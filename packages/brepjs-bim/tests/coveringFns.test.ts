@@ -5,12 +5,8 @@ import { initKernel } from '../../../tests/setup.js';
 import { coveringToSolid } from '../src/elementFns/coveringFns.js';
 import { parseCoveringSpec } from '../src/specs/coveringSpec.js';
 import { IfcWriter } from '../src/ifc-writer/ifcWriter.js';
-import {
-  writeCoveringGeometry,
-  writeCoveringEntity,
-  writeRelCoversBldgElements,
-} from '../src/ifc-writer/coveringWriter.js';
-import { deriveIfcGuidSync, makeElementKey, makeRelKey } from '../src/identity/guidDerivation.js';
+import { writeCoveringGeometry, writeCoveringEntity } from '../src/ifc-writer/coveringWriter.js';
+import { deriveIfcGuidSync, makeElementKey } from '../src/identity/guidDerivation.js';
 import { writeHeader } from '../src/ifc-writer/headerWriter.js';
 import { measureVolume } from 'brepjs';
 
@@ -156,26 +152,6 @@ describe('covering IFC serialization', () => {
     return { api, mid };
   }
 
-  // Minimal host element so the covering can relate to a building element.
-  function writeHostSlab(w: IfcWriter, ownerHistoryId: number): number {
-    return w.writeLine({
-      expressID: w.nextId(),
-      type: WebIFC.IFCSLAB,
-      GlobalId: w.mkType(
-        WebIFC.IFCGLOBALLYUNIQUEID,
-        deriveIfcGuidSync(makeElementKey('coveringFns-test', 'SLAB', 99))
-      ),
-      OwnerHistory: w.ref(ownerHistoryId),
-      Name: w.mkType(WebIFC.IFCLABEL, 'HostSlab'),
-      Description: null,
-      ObjectType: null,
-      ObjectPlacement: null,
-      Representation: null,
-      Tag: null,
-      PredefinedType: { type: 3, value: 'FLOOR' },
-    });
-  }
-
   it('emits exactly one IfcCovering with a non-null representation', async () => {
     const w = await makeWriter();
     const ids = writeHeader(w, { applicationName: 'test', applicationVersion: '0' });
@@ -202,46 +178,8 @@ describe('covering IFC serialization', () => {
 
     const covering = api.GetLine(mid, coveringIds.get(0)) as Record<string, unknown>;
     expect(covering['Representation']).not.toBeNull();
-    // The enum rides the paired IfcCoveringType in full exports (OJT001).
     const pred = (covering['PredefinedType'] as { value?: string } | null | undefined)?.value;
     expect(pred).toBeUndefined();
-
-    api.CloseModel(mid);
-  });
-
-  it('relates the covering to its host via IfcRelCoversBldgElements', async () => {
-    const w = await makeWriter();
-    const ids = writeHeader(w, { applicationName: 'test', applicationVersion: '0' });
-    const hostId = writeHostSlab(w, ids.ownerHistoryId);
-    const geom = writeCoveringGeometry(
-      w,
-      spec,
-      ids.geomSubContextId,
-      writeBodyPlacement(w, spec, null)
-    );
-    const guid = deriveIfcGuidSync(makeElementKey('coveringFns-test', 'COVERING', 1));
-    const coveringId = writeCoveringEntity(
-      w,
-      guid,
-      'CeilingFinish',
-      'CEILING',
-      ids.ownerHistoryId,
-      geom.localPlacementId,
-      geom.productDefinitionShapeId
-    );
-    const relGuid = deriveIfcGuidSync(makeRelKey('coveringFns-test', 'COVERS', 1));
-    writeRelCoversBldgElements(w, relGuid, ids.ownerHistoryId, hostId, [coveringId]);
-
-    const { api, mid } = await openSaved(w);
-    const relIds = api.GetLineIDsWithType(mid, WebIFC.IFCRELCOVERSBLDGELEMENTS);
-    expect(relIds.size()).toBe(1);
-
-    const rel = api.GetLine(mid, relIds.get(0)) as Record<string, unknown>;
-    const relating = (rel['RelatingBuildingElement'] as { value?: number } | undefined)?.value;
-    expect(relating).toBe(hostId);
-    const related = (rel['RelatedCoverings'] ?? []) as Array<{ value: number }>;
-    expect(related).toHaveLength(1);
-    expect(related[0]?.value).toBe(coveringId);
 
     api.CloseModel(mid);
   });

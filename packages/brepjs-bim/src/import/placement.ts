@@ -85,7 +85,13 @@ function planeAngleScaleFromUnit(reader: SpfReader, unitId: number): number | nu
   return null;
 }
 
-function lengthScaleFromUnit(reader: SpfReader, unitId: number): number | null {
+function lengthScaleFromUnit(
+  reader: SpfReader,
+  unitId: number,
+  seen = new Set<number>()
+): number | null {
+  if (seen.has(unitId)) return null;
+  seen.add(unitId);
   const unit = reader.getLine<Record<string, unknown>>(unitId);
   if (unit === null) return null;
   const type = reader.getLineType(unitId);
@@ -107,8 +113,10 @@ function lengthScaleFromUnit(reader: SpfReader, unitId: number): number | null {
     // ConversionFactor is "value of the named unit expressed in the base SI
     // unit"; e.g. INCH → 0.0254 m. The base unit may itself be prefixed.
     const baseId = refValue(measure?.['UnitComponent']);
-    const baseFactor = baseId !== null ? (lengthScaleFromUnit(reader, baseId) ?? 1.0) : 1.0;
-    return factor * baseFactor;
+    const baseFactor = baseId === null ? null : lengthScaleFromUnit(reader, baseId, seen);
+    return baseFactor === null || !Number.isFinite(factor) || factor <= 0
+      ? null
+      : factor * baseFactor;
   }
 
   return null;
@@ -163,6 +171,7 @@ function composeLocalPlacement(
   scale: number,
   seen: Set<number>
 ): Mat4x4 | null {
+  if (reader.getLineType(placementExpressId) !== WebIFC.IFCLOCALPLACEMENT) return null;
   if (seen.has(placementExpressId)) return null; // guard against malformed cycles
   seen.add(placementExpressId);
 

@@ -259,7 +259,7 @@ describe('writeRampAssembly serialization + aggregation', () => {
     api.CloseModel(mid);
   });
 
-  it('emits a tessellated body and an IfcRampType', async () => {
+  it('emits a tessellated body and leaves the ramp and its flights untyped', async () => {
     const base = await buildBaseModel();
     using model = new BimDocument();
     const id = unwrap(authoring(model).addRamp(rampSpec));
@@ -282,8 +282,8 @@ describe('writeRampAssembly serialization + aggregation', () => {
 
     const { api, mid } = await open(saved.value);
     expect(api.GetLineIDsWithType(mid, WebIFC.IFCTRIANGULATEDFACESET).size()).toBe(1);
-    expect(api.GetLineIDsWithType(mid, WebIFC.IFCRAMPTYPE).size()).toBe(1);
-    expect(api.GetLineIDsWithType(mid, WebIFC.IFCRAMPFLIGHTTYPE).size()).toBe(1);
+    expect(api.GetLineIDsWithType(mid, WebIFC.IFCRAMPTYPE).size()).toBe(0);
+    expect(api.GetLineIDsWithType(mid, WebIFC.IFCRAMPFLIGHTTYPE).size()).toBe(0);
     api.CloseModel(mid);
   });
 });

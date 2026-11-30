@@ -1,10 +1,10 @@
-# Proposed IFC exchange qualification
+# IFC exchange qualification
 
-This procedure supports [ADR-0006](adr/0006-ifc-exchange-adapter.md), [ADR-0007](adr/0007-ifc-import-fidelity-and-item-outcomes.md), and [ADR-0008](adr/0008-explicit-bim-type-identity.md). It defines future acceptance requirements for the architecture migration. The existing [validation record and tool instructions](../VALIDATION.md) remain unchanged.
+This procedure supports [ADR-0006](adr/0006-ifc-exchange-adapter.md), [ADR-0007](adr/0007-ifc-import-fidelity-and-item-outcomes.md), and [ADR-0008](adr/0008-explicit-bim-type-identity.md). It defines the checks for each claimed exchange profile. The existing [validation record and tool instructions](../VALIDATION.md) remain unchanged.
 
-**Status: Deferred under [ADR-0006](adr/0006-ifc-exchange-adapter.md), for re-review in migration step 4.**
+**Status**: Proposed for step-4 review under [ADR-0006](adr/0006-ifc-exchange-adapter.md).
 
-Keep existing IDS conformance and local IfcOpenShell checks during the initial Body and Placement work. The broader procedure below is a proposed acceptance requirement for later exchange work. It does not claim that all checks already run in CI.
+Keep existing IDS conformance and local IfcOpenShell checks during the initial Body and Placement work. The step-4 CI matrix runs the independent checks below on freshly generated IFC. Receiving-application and packed-consumer qualification follow at step 6.
 
 Maintain one matrix entry for each claimed schema release and exchange profile. List
 facility kinds, entity/type/predefined-value combinations, relationship kinds,
@@ -36,6 +36,41 @@ and IDS revisions, exact commands, expected and observed subject counts, toleran
 diagnostics, and report locations. Each check records pass, fail, unrun, unavailable,
 or not applicable with a reason. Failed, unrun, or unavailable required checks block
 the corresponding qualification claim; scoped passes do not qualify other profiles.
+
+## Step-4 matrix
+
+The writer option `IFC4X3` emits the exact `IFC4X3_ADD2` release. The reader reports both the schema family and the source release. Each row covers only the combinations exercised in its fixture.
+
+| File release | Facility            | Delivery fixture and scope                                                                                                                                                                                                                                        |
+| ------------ | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| IFC4X3_ADD2  | Bridge              | Direct IfcSign and IfcMember, one and two items, two external classification editions, two property scopes, occurrence material and per-element appearance. Pitched, already-cut Roof with a host-relative Reference Opening and an asymmetric swept Beam.        |
+| IFC4X3_ADD2  | Building            | The same six physical products, rotated ancestors and independent placement/containment checks under a Building and Storey.                                                                                                                                       |
+| IFC4         | Building            | One Family definition invoked 100 times. Each Member has a durable occurrence identity, one of two explicit type identities and its own property override. The negative controls change membership, role, properties and classifications while preserving counts. |
+| IFC4X3_ADD2  | Road, Railway       | The reader recognizes facilities and parts in the source spatial tree. Authoring, export and independent delivery qualification remain outside the supported subset.                                                                                              |
+| IFC2X3       | Source-file reading | The existing reader recognizes this schema. Step 4 makes no writer or independent delivery claim for it.                                                                                                                                                          |
+
+For durable delivery the fixture supplies a project identifier and stable occurrence keys. The writer preserves an untyped Beam in the Building and Bridge fixtures. The 100-Member fixture requests explicit typing. A type-required profile rejects an unassigned occurrence. Synthetic type grouping has no implementation in this profile. ADR-0008 defines the policy for any future proposal.
+
+The thin Roof has a 100 × 80 × 0.75 mm plate, a 20 × 20 mm corner notch and a 20 × 20 mm through-hole. Its analytical volume is 5,400 mm³. A 3:4 slope and Site coordinates of several million millimetres exercise local tessellation and World placement independently. All fixture faces are planar. The 0.02 mm bound and surface allowance is below 3% of the thinnest wall and accommodates native sewing and representation conversion. The volume allowance is the greater of 0.05 mm³ and one part per million. Every reloaded mesh must close. Each direct Body item has its own bounds check. Both readers compare the Opening’s World frame to its authored frame and verify its placement parent is the Roof.
+
+Run from the repository root with Node 24 and Python 3.12. The rule setup script provisions its own environment. The separate qualification environment pins matching IfcOpenShell and IfcTester releases.
+
+```sh
+npm ci
+npm run build
+npm run build -w brepjs-families
+npm run build -w brepjs-bim
+python3.12 -m venv /tmp/brepjs-ifc-check
+/tmp/brepjs-ifc-check/bin/pip install ifcopenshell==0.8.5 ifctester==0.8.5 lark==1.3.1 pytest==9.1.1
+bash packages/brepjs-bim/scripts/setupGherkinRunner.sh /tmp/brepjs-ifc-rules
+node packages/brepjs-bim/scripts/generateExchangeFixtures.mjs /tmp/brepjs-ifc-output
+for fixture in bridge building members; do
+  /tmp/brepjs-ifc-check/bin/python packages/brepjs-bim/scripts/qualifyExchange.py \
+    /tmp/brepjs-ifc-output "$fixture" --rules /tmp/brepjs-ifc-rules || exit 1
+done
+```
+
+CI retains the bytes, authored expectations, public-read result, rule catalog log and JSON receipt for each file. The comparer checks the public-read digest before accepting independent results. The project IDS requires a tag on every applicable Member. The additional negative controls exercise the strict STEP grammar and EXPRESS rejection of an unknown enum and an illegal relationship endpoint. A missing prerequisite or failed check exits with an error. The receipt qualifies the listed fixture and exact bytes at the recorded commit.
 
 ## Reproduction and evidence
 

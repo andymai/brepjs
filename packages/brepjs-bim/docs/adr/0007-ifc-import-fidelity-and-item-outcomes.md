@@ -1,6 +1,6 @@
 # ADR-0007: Preserve IFC import fidelity and item outcomes
 
-**Status**: Deferred
+**Status**: Proposed for migration step 4
 **Date**: 2026-09-10
 **Authors**: viktar-b
 

@@ -13,7 +13,7 @@ import {
 } from '../types/placementDefinition.js';
 import type { Result, ValidSolid } from 'brepjs';
 import { box, translate, ok, err } from 'brepjs';
-import { ordinalOf, type RecordRef } from '../identity/recordRef.js';
+import type { RecordRef } from '../identity/recordRef.js';
 import type { BimError } from '../errors/bimError.js';
 import { specError } from '../errors/bimError.js';
 import type { WallOpeningSpec, SlabOpeningSpec } from '../types/bimTypes.js';
@@ -36,10 +36,12 @@ import type { CoveringSpec } from '../specs/coveringSpec.js';
 import type { ElementAssemblySpec } from '../specs/assemblySpec.js';
 import type { ZoneSpec, SystemSpec } from '../specs/groupSpec.js';
 import type { SiteSpec, BuildingSpec, StoreySpec } from '../specs/spatialSpec.js';
-import type {
-  BridgePartSpec,
-  BridgeSpec,
-  EarthworksFillSpec,
+import {
+  parseBridgeSpec,
+  parseBridgePartSpec,
+  type BridgePartSpec,
+  type BridgeSpec,
+  type EarthworksFillSpec,
 } from '../specs/infrastructureSpec.js';
 import { wallToSolid } from '../elementFns/wallFns.js';
 import { slabToSolid } from '../elementFns/slabFns.js';
@@ -70,7 +72,7 @@ const roofOpening = z.strictObject({
 export class BimAuthoring {
   /** The supplied solids already contain the void. Its definition records intent only. */
   addRoofWithOpening(
-    input: Pick<AuthoredBodyInput, 'solids' | 'placement' | 'metadata'> & {
+    input: Omit<AuthoredBodyInput, 'category' | 'openingLocalId' | 'stableKey'> & {
       readonly stableKey: string;
       readonly opening: {
         readonly slot: string;
@@ -167,6 +169,8 @@ export class BimAuthoring {
   ): Result<RecordRef, BimError> {
     return this.#access.create('addBridge', (command) => {
       const snapshot = captureRecipe(spec);
+      const valid = parseBridgeSpec(snapshot);
+      if (!valid.ok) return valid;
       const placement = capturePlacement(
         {
           kind: 'LOCAL_FRAME',
@@ -205,6 +209,8 @@ export class BimAuthoring {
   ): Result<RecordRef, BimError> {
     return this.#access.create('addBridgePart', (command) => {
       const snapshot = captureRecipe(spec);
+      const valid = parseBridgePartSpec(snapshot);
+      if (!valid.ok) return valid;
       const placement = capturePlacement(
         {
           kind: 'LOCAL_FRAME',
@@ -579,6 +585,7 @@ export class BimAuthoring {
             command,
             {
               category,
+              role: category === 'PLATE' ? 'CURTAIN_PANEL' : 'MULLION',
               representation: 'BODY',
               placement: childPlacement.value,
               spec: captureRecipe({
@@ -587,7 +594,9 @@ export class BimAuthoring {
               }),
               geometry: { kind: 'PARAMETRIC', solids: [component.solid] },
             },
-            `${identity?.stableKey ?? 'curtain-wall/' + String(ordinalOf(id))}/${category}/${index}`
+            identity?.stableKey === undefined
+              ? undefined
+              : `${identity.stableKey}/${category}/${index}`
           );
           childIds.push(childId);
         }
@@ -683,7 +692,7 @@ export class BimAuthoring {
       const record = command.elements.at(-1);
       if (record?.representation !== 'BODY' || record.localId !== id)
         throw new Error('Missing staged flight Body');
-      bindFlightItems(record.geometry, id, realized.value.items);
+      bindFlightItems(record.geometry, realized.value.items);
       this.#associateMaterial(command, id, snapshot);
       this.#associateClassification(command, id, snapshot);
       return ok(id);
@@ -715,7 +724,7 @@ export class BimAuthoring {
       const record = command.elements.at(-1);
       if (record?.representation !== 'BODY' || record.localId !== id)
         throw new Error('Missing staged flight Body');
-      bindFlightItems(record.geometry, id, realized.value.items);
+      bindFlightItems(record.geometry, realized.value.items);
       this.#associateMaterial(command, id, snapshot);
       this.#associateClassification(command, id, snapshot);
       return ok(id);
@@ -751,8 +760,8 @@ export class BimAuthoring {
   }
 
   /**
-   * Adds an IfcCovering. When `hostLocalId` is supplied, an
-   * IfcRelCoversBldgElements linking the covering to its host (e.g. a slab it
+   * Adds an IfcCovering. When `hostLocalId` is supplied, a
+   * covering relationship linking the covering to its host (e.g. a slab it
    * finishes) is recorded for export.
    */
   addCovering(

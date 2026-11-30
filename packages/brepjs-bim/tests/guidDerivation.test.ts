@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { deriveIfcGuid, makeElementKey, makeRelKey } from '../src/identity/guidDerivation.js';
+import {
+  deriveIfcGuid,
+  makeAuthoredElementKey,
+  makeElementKey,
+  makeRelKey,
+} from '../src/identity/guidDerivation.js';
 import { isValidIfcGuid } from '../src/identity/ifcGuid.js';
 
 describe('deriveIfcGuid', () => {
@@ -56,5 +61,16 @@ describe('key composition helpers', () => {
     const b = await deriveIfcGuid(makeElementKey('proj-1', 'WALL', 3));
     expect(a).toBe(b);
     expect(isValidIfcGuid(a)).toBe(true);
+  });
+});
+
+describe('makeAuthoredElementKey', () => {
+  it('pins the string that every keyed GlobalId derives from', () => {
+    expect(makeAuthoredElementKey('Office::', 'south')).toBe('keyed:["Office::","south"]');
+  });
+
+  it('never repeats another scope and key pair, or a positional element', () => {
+    expect(makeAuthoredElementKey('a', 'b:c')).not.toBe(makeAuthoredElementKey('a:b', 'c'));
+    expect(makeAuthoredElementKey('p1', 'WALL:3')).not.toBe(makeElementKey('p1', 'WALL', 3));
   });
 });

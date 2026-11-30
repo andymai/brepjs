@@ -1,5 +1,5 @@
 import * as WebIFC from 'web-ifc';
-import type { IfcWriter } from './ifcWriter.js';
+import type { IfcWriter, IfcOccurrenceFields } from './ifcWriter.js';
 import { writeAxis2Placement3D, writeDirection } from './headerWriter.js';
 import { writeProfile } from './geometryWriter.js';
 import type { IfcGuid } from '../identity/ifcGuid.js';
@@ -15,6 +15,7 @@ import { toIfcLengthM } from '../units/units.js';
 export interface FoundationRepresentationIds {
   localPlacementId: number;
   productDefinitionShapeId: number;
+  bodyItemIds: readonly number[];
 }
 
 // Footing geometry mirrors a flat slab: a rectangle profile (length × width)
@@ -125,7 +126,7 @@ function finishRepresentation(
     Representations: [w.ref(shapeRepId)],
   });
 
-  return { localPlacementId, productDefinitionShapeId };
+  return { localPlacementId, productDefinitionShapeId, bodyItemIds: [extrusionId] };
 }
 
 export function writeFootingEntity(
@@ -135,7 +136,8 @@ export function writeFootingEntity(
   _predefinedType: FootingPredefinedType,
   ownerHistoryId: number,
   localPlacementId: number,
-  productDefinitionShapeId: number
+  productDefinitionShapeId: number,
+  fields: IfcOccurrenceFields = {}
 ): number {
   const id = w.nextId();
   w.writeLine({
@@ -149,8 +151,8 @@ export function writeFootingEntity(
     ObjectPlacement: w.ref(localPlacementId),
     Representation: w.ref(productDefinitionShapeId),
     Tag: null,
-    // Carried by the paired type object (OJT001): occurrence stays empty.
     PredefinedType: null,
+    ...fields,
   });
   return id;
 }
@@ -163,7 +165,8 @@ export function writePileEntity(
   constructionType: PileConstructionType | null,
   ownerHistoryId: number,
   localPlacementId: number,
-  productDefinitionShapeId: number
+  productDefinitionShapeId: number,
+  fields: IfcOccurrenceFields = {}
 ): number {
   const id = w.nextId();
   w.writeLine({
@@ -177,9 +180,9 @@ export function writePileEntity(
     ObjectPlacement: w.ref(localPlacementId),
     Representation: w.ref(productDefinitionShapeId),
     Tag: null,
-    // Carried by the paired type object (OJT001): occurrence stays empty.
     PredefinedType: null,
     ConstructionType: constructionType !== null ? { type: 3, value: constructionType } : null,
+    ...fields,
   });
   return id;
 }

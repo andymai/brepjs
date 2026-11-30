@@ -1,5 +1,5 @@
 import * as WebIFC from 'web-ifc';
-import type { IfcWriter } from './ifcWriter.js';
+import type { IfcWriter, IfcOccurrenceFields } from './ifcWriter.js';
 import { writeAxis2Placement3D, writeDirection } from './headerWriter.js';
 import type { SpaceSpec, SpacePredefinedType } from '../specs/spaceSpec.js';
 import type { IfcGuid } from '../identity/ifcGuid.js';
@@ -8,6 +8,7 @@ import { toIfcLengthM } from '../units/units.js';
 export interface SpaceRepresentationIds {
   localPlacementId: number;
   productDefinitionShapeId: number;
+  bodyItemIds: readonly number[];
 }
 
 // Emits IfcLocalPlacement + IfcExtrudedAreaSolid + IfcProductDefinitionShape for
@@ -85,7 +86,7 @@ export function writeSpaceGeometry(
     Representations: [w.ref(shapeRepId)],
   });
 
-  return { localPlacementId, productDefinitionShapeId };
+  return { localPlacementId, productDefinitionShapeId, bodyItemIds: [extrusionId] };
 }
 
 export function writeSpaceEntity(
@@ -96,7 +97,8 @@ export function writeSpaceEntity(
   _predefinedType: SpacePredefinedType,
   ownerHistoryId: number,
   localPlacementId: number,
-  productDefinitionShapeId: number
+  productDefinitionShapeId: number,
+  fields: IfcOccurrenceFields = {}
 ): number {
   const id = w.nextId();
   w.writeLine({
@@ -111,9 +113,9 @@ export function writeSpaceEntity(
     Representation: w.ref(productDefinitionShapeId),
     LongName: longName !== null ? w.mkType(WebIFC.IFCLABEL, longName) : null,
     CompositionType: { type: 3, value: 'ELEMENT' },
-    // Carried by the paired type object (OJT001): occurrence stays empty.
     PredefinedType: null,
     ElevationWithFlooring: null,
+    ...fields,
   });
   return id;
 }

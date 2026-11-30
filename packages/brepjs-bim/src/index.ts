@@ -43,7 +43,7 @@ export { toIfc, toIfcValidated } from './serialize/toIfc.js';
 export type { ValidatedIfcResult } from './serialize/toIfc.js';
 export { setIfcWasmLocateFile } from './ifcRuntime.js';
 export { fromIfc } from './import/fromIfc.js';
-export { disposeImportedModel } from './import/importedModel.js';
+export { disposeImportedModel, effectiveImportedProperty } from './import/importedModel.js';
 export type { FromIfcOptions } from './import/fromIfc.js';
 export { SpfReader } from './import/spfReader.js';
 export type { SpfReaderSettings } from './import/spfReader.js';
@@ -74,7 +74,6 @@ export { checkRoundTrip } from './validation/roundTrip.js';
 export { checkGeometryValidity } from './validation/geometryValidity.js';
 export { checkGherkinRules } from './validation/gherkinChecks.js';
 export { issue, emptyReport, hasErrors, countBySeverity } from './validation/severity.js';
-export { writeIfcType } from './ifc-writer/typeWriter.js';
 export {
   writeZoneEntity,
   writeSystemEntity,
@@ -106,7 +105,6 @@ export {
   writeMaterialProfileSet,
   writeMaterialSimple,
 } from './ifc-writer/materialWriter.js';
-export { writeClassificationRefs } from './ifc-writer/classificationWriter.js';
 export {
   PSET_TEMPLATES,
   PSET_PROPERTY_TYPE_TABLE,
@@ -223,7 +221,17 @@ export type {
   MaterialProfileSpec,
   MaterialSpec,
 } from './ifc-writer/materialWriter.js';
-export type { ClassificationRef } from './types/classificationTypes.js';
+export type {
+  ClassificationRef,
+  ClassificationReferenceNode,
+} from './types/classificationTypes.js';
+export type {
+  BimPropertySets,
+  ElementMetadata,
+  OccurrenceSemantics,
+  BimTypeSpec,
+  BimTypeDefinition,
+} from './types/elementSemantics.js';
 export type {
   PsetCategory,
   PsetMeasureType,
@@ -235,13 +243,24 @@ export type { BimError, BimErrorKind } from './errors/bimError.js';
 export type {
   ImportedModel,
   ImportedSchema,
+  ImportedSchemaRelease,
   ImportedElement,
   ImportedElementCategory,
   ImportedGeometry,
   ImportedBodyCompleteness,
+  ImportedBodyItem,
+  ImportedPlacement,
+  ImportedTypeDefinition,
+  ImportedClassificationAssociation,
+  ImportedClassificationReference,
+  ImportedRelationship,
+  ImportedStyleAssignment,
   GeometryFidelity,
   ImportedPset,
+  ImportedUnit,
+  ImportedPropertyValue,
   ImportedMaterial,
+  ImportedMaterialLayer,
   ImportedClassification,
   ImportedSpatialNode,
 } from './import/importedModel.js';
@@ -257,7 +276,7 @@ export type {
 } from './validation/severity.js';
 export type { ModelGraph, IntegrityInput } from './validation/referentialIntegrity.js';
 export type { RoundTripReport, EntityCounts } from './validation/roundTrip.js';
-export type { IfcTypeName, TypeWriteResult } from './ifc-writer/typeWriter.js';
+export type { IfcTypeName } from './ifc-writer/typeWriter.js';
 export type { IfcSchema } from './ifc-writer/schemaVersion.js';
 export type { OwnerHistoryAuthor, OwnerHistoryMeta } from './ifc-writer/ownerHistoryWriter.js';
 

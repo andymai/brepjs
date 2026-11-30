@@ -48,13 +48,20 @@ export type GeometryResult =
   | { readonly kind: 'SOLID'; readonly solid: ValidSolid; readonly lossy: boolean }
   | {
       readonly kind: 'MESH';
-      readonly vertices: Float32Array;
+      readonly vertices: Float64Array;
       readonly indices: Uint32Array;
       readonly diagnostic: string;
     }
   | { readonly kind: 'NONE' };
 
+interface SourceItem {
+  readonly expressId: number | null;
+  readonly representationExpressId: number;
+}
+
 export interface BodyGeometryItems {
+  readonly unresolvedSource: boolean;
+  readonly sourceItems: readonly SourceItem[];
   readonly hasBody: boolean;
   readonly itemCount: number;
   readonly items: readonly GeometryResult[];
@@ -79,29 +86,6 @@ export function setGeometryReadTestHooksForTesting(hooks: GeometryReadTestHooks 
   testHooks = hooks;
 }
 
-/**
- * Reconstructs the `Body` (SweptSolid) representation of a product into a brepjs
- * solid, falling back to tessellated mesh import when no parametric path exists.
- *
- * `scale` is metres-per-file-unit (1.0 for METRE files); all reconstructed
- * dimensions are converted to mm via `scale * 1000`. Per-item failures push a
- * diagnostic onto `diagnostics` and yield `NONE` rather than throwing, so a
- * single bad element never aborts a model import.
- */
-export function readBodyGeometry(
-  reader: SpfReader,
-  productExpressId: number,
-  scale: number,
-  diagnostics: ValidationIssue[]
-): GeometryResult {
-  const body = readBodyItems(reader, productExpressId, scale, diagnostics);
-  const selected = body.items.find((item) => item.kind !== 'NONE') ?? NONE;
-  for (const item of body.items) {
-    if (item !== selected && item.kind === 'SOLID') item.solid[Symbol.dispose]();
-  }
-  return selected;
-}
-
 /** Reconstructs each supported IFC Body item independently in representation order. */
 export function readBodyItems(
   reader: SpfReader,
@@ -109,25 +93,40 @@ export function readBodyItems(
   scale: number,
   diagnostics: ValidationIssue[]
 ): BodyGeometryItems {
-  const product = reader.getLine<Record<string, unknown>>(productExpressId);
-  if (product === null) return { hasBody: false, itemCount: 0, items: [] };
-  const representationRef = asRef(product['Representation']);
-  if (representationRef === undefined) return { hasBody: false, itemCount: 0, items: [] };
-
-  const productShape = reader.getLine<Record<string, unknown>>(representationRef.value);
-  const representations =
-    productShape === null ? undefined : asRefArray(productShape['Representations']);
-  if (representations === undefined) return { hasBody: false, itemCount: 0, items: [] };
-
-  const bodyItemIds = findBodyItems(reader, representations);
-  if (bodyItemIds === null) return { hasBody: false, itemCount: 0, items: [] };
+  const { product, sourceItems, unresolvedSource } = readSourceBody(reader, productExpressId);
+  if (unresolvedSource)
+    diagnostics.push(
+      issue(
+        'warning',
+        'UNRESOLVED_REPRESENTATION',
+        'Could not read the complete source representation list',
+        productExpressId
+      )
+    );
+  if (sourceItems === null || product === null)
+    return {
+      hasBody: unresolvedSource,
+      itemCount: 0,
+      sourceItems: [],
+      items: [],
+      unresolvedSource,
+    };
+  const bodyItemIds = sourceItems.flatMap((item) =>
+    item.expressId === null ? [] : [item.expressId]
+  );
 
   let worldTransform: MatrixTransform | null;
   try {
     worldTransform = readWorldTransform(reader, product, scale);
   } catch (cause) {
     diagnostics.push(issue('warning', 'PLACEMENT_READ_FAILED', errMsg(cause), productExpressId));
-    return { hasBody: true, itemCount: bodyItemIds.length, items: bodyItemIds.map(() => NONE) };
+    return {
+      hasBody: true,
+      itemCount: sourceItems.length,
+      sourceItems,
+      unresolvedSource,
+      items: sourceItems.map(() => NONE),
+    };
   }
   const itemTypes = new Map(bodyItemIds.map((id) => [id, reader.getLineType(id)]));
   const streamedItemIds = new Set(
@@ -148,7 +147,8 @@ export function readBodyItems(
       );
     }
   }
-  const items = bodyItemIds.map((bodyItemId): GeometryResult => {
+  const items = sourceItems.map(({ expressId: bodyItemId }): GeometryResult => {
+    if (bodyItemId === null) return NONE;
     const itemType = itemTypes.get(bodyItemId);
     try {
       if (itemType === WebIFC.IFCEXTRUDEDAREASOLID) {
@@ -158,13 +158,19 @@ export function readBodyItems(
         return reconstructRevolution(reader, bodyItemId, scale, worldTransform, diagnostics);
       }
       if (itemType === WebIFC.IFCTRIANGULATEDFACESET) {
-        return reconstructTriangulatedItem(reader, bodyItemId, scale, worldTransform, diagnostics);
+        return observedTessellation(
+          bodyItemId,
+          reconstructTriangulatedItem(reader, bodyItemId, scale, worldTransform, diagnostics)
+        );
       }
       if (isStreamedTessellatedType(itemType)) {
-        return reconstructStreamedTessellatedItem(
-          streamedMeshes.get(bodyItemId),
+        return observedTessellation(
           bodyItemId,
-          diagnostics
+          reconstructStreamedTessellatedItem(
+            streamedMeshes.get(bodyItemId),
+            bodyItemId,
+            diagnostics
+          )
         );
       }
     } catch (cause) {
@@ -193,12 +199,24 @@ export function readBodyItems(
     );
     return NONE;
   });
-  return { hasBody: true, itemCount: bodyItemIds.length, items };
+  return { hasBody: true, itemCount: sourceItems.length, sourceItems, items, unresolvedSource };
 }
 
 // ---------------------------------------------------------------------------
 // Extruded-area-solid reconstruction (the lossless parametric path)
 // ---------------------------------------------------------------------------
+
+function observedTessellation(itemId: number, result: GeometryResult): GeometryResult {
+  if (result.kind === 'SOLID') {
+    try {
+      testHooks?.afterItemSolid?.(itemId, result.solid);
+    } catch (cause) {
+      result.solid[Symbol.dispose]();
+      throw cause;
+    }
+  }
+  return result;
+}
 
 function reconstructExtrusion(
   reader: SpfReader,
@@ -389,8 +407,28 @@ function reconstructTriangulatedItem(
       : reader.getLine<Record<string, unknown>>(coordinatesRef.value);
   const rawPoints = pointList?.['CoordList'];
   const rawTriangles = faceSet?.['CoordIndex'];
-  const mesh = readTriangulatedMesh(rawPoints, rawTriangles, scale, worldTransform);
-  return reconstructTessellatedMesh(mesh, 1, itemExpressId, diagnostics);
+  // Reconstruct in the source frame. Narrowing far-from-origin coordinates for
+  // STL or mesh buffers before sewing can erase the thickness of a thin panel.
+  const mesh = readTriangulatedMesh(rawPoints, rawTriangles, faceSet?.['PnIndex'], scale);
+  const local = reconstructTessellatedMesh(mesh, 1, itemExpressId, diagnostics);
+  if (worldTransform === null || local.kind === 'NONE') return local;
+  if (local.kind === 'MESH') {
+    for (let i = 0; i < local.vertices.length; i += 3) {
+      const placed = transformPoint(
+        [local.vertices[i] ?? 0, local.vertices[i + 1] ?? 0, local.vertices[i + 2] ?? 0],
+        worldTransform
+      );
+      local.vertices.set(placed, i);
+    }
+    return local;
+  }
+  const placed = placeSolid(local.solid, [worldTransform]);
+  if (!placed.ok) {
+    diagnostics.push(issue('warning', placed.error.code, placed.error.message, itemExpressId));
+    return NONE;
+  }
+  const result = finalizeSolid(placed.value, itemExpressId, diagnostics);
+  return result.kind === 'SOLID' ? { ...result, lossy: true } : result;
 }
 
 function reconstructStreamedTessellatedItem(
@@ -455,12 +493,6 @@ function reconstructTessellatedMesh(
   }
 
   if (solid !== null) {
-    try {
-      testHooks?.afterItemSolid?.(itemExpressId, solid);
-    } catch (cause) {
-      solid[Symbol.dispose]();
-      throw cause;
-    }
     diagnostics.push(
       issue(
         'info',
@@ -482,14 +514,14 @@ function reconstructTessellatedMesh(
   );
   return {
     kind: 'MESH',
-    vertices: mesh.vertices,
+    vertices: scaleToMm === 1 ? mesh.vertices : mesh.vertices.map((value) => value * scaleToMm),
     indices: mesh.indices,
     diagnostic: 'TESSELLATED_LOSSY',
   };
 }
 
 interface MeshData {
-  readonly vertices: Float32Array;
+  readonly vertices: Float64Array;
   readonly indices: Uint32Array;
 }
 
@@ -527,16 +559,16 @@ function sewMeshToSolid(
     (vertices[index * 3 + 2] ?? 0) * scaleToMm,
   ];
   const triangles: KernelHandle[] = [];
-  for (let index = 0; index + 2 < indices.length; index += 3) {
-    const face: unknown = kernel.buildTriFace(
-      point(indices[index] ?? 0),
-      point(indices[index + 1] ?? 0),
-      point(indices[index + 2] ?? 0)
-    );
-    if (face !== null) triangles.push(face as KernelHandle);
-  }
-  if (triangles.length === 0) return null;
   try {
+    for (let index = 0; index + 2 < indices.length; index += 3) {
+      const face: unknown = kernel.buildTriFace(
+        point(indices[index] ?? 0),
+        point(indices[index + 1] ?? 0),
+        point(indices[index + 2] ?? 0)
+      );
+      if (face !== null) triangles.push(face as KernelHandle);
+    }
+    if (triangles.length === 0) return null;
     const sewn: unknown = kernel.sewAndSolidify(triangles, MESH_SEW_TOLERANCE_MM);
     const cast = castFreshResult(sewn);
     const valid = isSolid(cast) ? validSolid(cast) : null;
@@ -563,6 +595,20 @@ interface MeshAccumulator {
   readonly indices: number[];
 }
 
+/** web-ifc reports a face-based surface model's meshes under its connected face set IDs. */
+function meshOwners(
+  reader: SpfReader,
+  itemExpressIds: ReadonlySet<number>
+): ReadonlyMap<number, number> {
+  const owners = new Map<number, number>();
+  for (const itemId of itemExpressIds) {
+    owners.set(itemId, itemId);
+    const item = reader.getLine<Record<string, unknown>>(itemId);
+    for (const faceSet of asRefArray(item?.['FbsmFaces']) ?? []) owners.set(faceSet.value, itemId);
+  }
+  return owners;
+}
+
 /** Streams a product once, then separates web-ifc geometry by Body item express ID. */
 function collectItemMeshes(
   reader: SpfReader,
@@ -570,15 +616,13 @@ function collectItemMeshes(
   itemExpressIds: ReadonlySet<number>
 ): ReadonlyMap<number, MeshData> {
   const byItem = new Map<number, MeshAccumulator>();
-  const soleItemExpressId = itemExpressIds.size === 1 ? [...itemExpressIds][0] : undefined;
+  const owners = meshOwners(reader, itemExpressIds);
   reader.streamMeshes([productExpressId], (flatMesh) => {
     try {
       const geometries = flatMesh.geometries;
       for (let geometryIndex = 0; geometryIndex < geometries.size(); geometryIndex++) {
         const placed = geometries.get(geometryIndex);
-        const itemExpressId = itemExpressIds.has(placed.geometryExpressID)
-          ? placed.geometryExpressID
-          : soleItemExpressId;
+        const itemExpressId = owners.get(placed.geometryExpressID);
         if (itemExpressId === undefined) continue;
         const accumulator = byItem.get(itemExpressId) ?? { vertices: [], indices: [] };
         byItem.set(itemExpressId, accumulator);
@@ -631,7 +675,7 @@ function collectItemMeshes(
     [...byItem].map(([itemExpressId, mesh]) => [
       itemExpressId,
       {
-        vertices: new Float32Array(mesh.vertices),
+        vertices: new Float64Array(mesh.vertices),
         indices: new Uint32Array(mesh.indices),
       },
     ])
@@ -641,32 +685,43 @@ function collectItemMeshes(
 function readTriangulatedMesh(
   rawPoints: unknown,
   rawTriangles: unknown,
-  scale: number,
-  worldTransform: MatrixTransform | null
+  pointIndices: unknown,
+  scale: number
 ): MeshData | null {
   if (!Array.isArray(rawPoints) || !Array.isArray(rawTriangles)) return null;
   const vertices: number[] = [];
   const indices: number[] = [];
-  const lengthFactor = scale * 1000;
-  for (const rawPoint of rawPoints) {
-    if (!Array.isArray(rawPoint) || rawPoint.length < 3) return null;
-    const local: Vec3 = [
-      (readMeasure(rawPoint[0]) ?? 0) * lengthFactor,
-      (readMeasure(rawPoint[1]) ?? 0) * lengthFactor,
-      (readMeasure(rawPoint[2]) ?? 0) * lengthFactor,
-    ];
-    const placed = transformPoint(local, worldTransform);
-    vertices.push(placed[0], placed[1], placed[2]);
+  for (const point of rawPoints) {
+    if (!Array.isArray(point) || point.length !== 3) return null;
+    for (const component of point) {
+      const value = readMeasure(component);
+      if (value === undefined || !Number.isFinite(value)) return null;
+      vertices.push(value * scale * 1000);
+    }
   }
-  for (const rawTriangle of rawTriangles) {
-    if (!Array.isArray(rawTriangle) || rawTriangle.length < 3) return null;
-    indices.push(
-      (readMeasure(rawTriangle[0]) ?? 1) - 1,
-      (readMeasure(rawTriangle[1]) ?? 1) - 1,
-      (readMeasure(rawTriangle[2]) ?? 1) - 1
-    );
+  for (const triangle of rawTriangles) {
+    if (!Array.isArray(triangle) || triangle.length !== 3) return null;
+    for (const component of triangle) {
+      const sourceIndex = readMeasure(component);
+      if (sourceIndex === undefined || !Number.isSafeInteger(sourceIndex) || sourceIndex < 1)
+        return null;
+      const index =
+        pointIndices === null || pointIndices === undefined
+          ? sourceIndex
+          : Array.isArray(pointIndices)
+            ? readMeasure(pointIndices[sourceIndex - 1])
+            : undefined;
+      if (
+        index === undefined ||
+        !Number.isSafeInteger(index) ||
+        index < 1 ||
+        index > rawPoints.length
+      )
+        return null;
+      indices.push(index - 1);
+    }
   }
-  return { vertices: new Float32Array(vertices), indices: new Uint32Array(indices) };
+  return { vertices: new Float64Array(vertices), indices: new Uint32Array(indices) };
 }
 
 function transformPoint(point: Vec3, transform: MatrixTransform | null): Vec3 {
@@ -692,7 +747,7 @@ function transformPoint(point: Vec3, transform: MatrixTransform | null): Vec3 {
 // the source units (metres) to millimetres so the imported solid matches the
 // parametric reconstruction's coordinate space.
 function packBinaryStl(
-  vertices: Float32Array,
+  vertices: Float64Array,
   indices: Uint32Array,
   scaleToMm: number
 ): Uint8Array {
@@ -1003,9 +1058,13 @@ function placeSolid(
     return err(importError('PLACEMENT_READ_FAILED', errMsg(cause)));
   }
   if (composed === null || isIdentity(composed)) return ok(solid);
-  const applied = applyMatrix(solid, composed);
-  // applyMatrix returns a fresh solid and does not consume its input.
-  solid[Symbol.dispose]();
+  const applied = (() => {
+    try {
+      return applyMatrix(solid, composed);
+    } finally {
+      solid[Symbol.dispose]();
+    }
+  })();
   if (!applied.ok) {
     return err(
       importError('PLACEMENT_READ_FAILED', `Placement transform failed: ${applied.error.message}`)
@@ -1132,17 +1191,38 @@ function isIdentity(t: MatrixTransform): boolean {
 // Line / value extraction helpers
 // ---------------------------------------------------------------------------
 
-function findBodyItems(reader: SpfReader, representations: readonly IfcRef[]): number[] | null {
-  for (const repRef of representations) {
-    const rep = reader.getLine<Record<string, unknown>>(repRef.value);
-    if (rep === null) continue;
-    const repId = readLabel(rep['RepresentationIdentifier']);
-    if (repId !== 'Body') continue;
-    const items = asRefArray(rep['Items']);
-    if (items === undefined) return [];
-    return items.map((item) => item.value);
+export function readSourceBody(reader: SpfReader, productId: number) {
+  const product = reader.getLine<Record<string, unknown>>(productId);
+  const representation = product?.['Representation'];
+  const shapeId = asRef(representation);
+  if (representation === null || representation === undefined)
+    return { product, sourceItems: null, unresolvedSource: false };
+  const shape =
+    shapeId === undefined ? null : reader.getLine<Record<string, unknown>>(shapeId.value);
+  const rawRepresentations = shape?.['Representations'];
+  let sourceItems: SourceItem[] | null = null;
+  let unresolvedSource = !Array.isArray(rawRepresentations);
+  for (const entry of Array.isArray(rawRepresentations) ? rawRepresentations : []) {
+    const ref = asRef(entry);
+    const rep = ref && reader.getLine<Record<string, unknown>>(ref.value);
+    if (!ref || !rep) {
+      unresolvedSource = true;
+      continue;
+    }
+    if (readLabel(rep['RepresentationIdentifier']) !== 'Body') continue;
+    sourceItems ??= [];
+    const rawItems = rep['Items'];
+    if (!Array.isArray(rawItems) || !rawItems.length) {
+      unresolvedSource = true;
+      continue;
+    }
+    for (const raw of rawItems)
+      sourceItems.push({
+        expressId: asRef(raw)?.value ?? null,
+        representationExpressId: ref.value,
+      });
   }
-  return null;
+  return { product, sourceItems, unresolvedSource };
 }
 
 // Chords in a full circle or ellipse read from a profile curve. The polygon is
@@ -1293,7 +1373,7 @@ function releaseEmbind(value: unknown): void {
 function asRef(value: unknown): IfcRef | undefined {
   if (value !== null && typeof value === 'object' && 'value' in value) {
     const v = value.value;
-    if (typeof v === 'number') return { value: v };
+    if (typeof v === 'number' && Number.isSafeInteger(v) && v > 0) return { value: v };
   }
   return undefined;
 }

@@ -152,11 +152,15 @@ describe('Phase 2 geometry-validity gate', () => {
     const proxy = authoring(model).addProxy({ name: 'Degenerate', solid: degenerate });
     if (!proxy.ok) throw new Error(proxy.error.message);
 
-    const result = await toIfcValidated(model, META);
-    if (!result.ok) throw new Error(result.error.message);
-    const zeroVolume = result.value.report.issues.filter((i) => i.code === 'ZERO_VOLUME');
-    expect(zeroVolume.length).toBeGreaterThan(0);
-    expect(zeroVolume.some((i) => i.severity === 'error')).toBe(true);
+    for (const deliver of [toIfc, toIfcValidated]) {
+      const result = await deliver(model, META);
+      expect(result.ok).toBe(false);
+      if (result.ok) throw new Error('Unexpected successful IFC artifact');
+      expect(result.error.code).toBe('IFC_VALIDATION_FAILED');
+      expect(result.error.cause).toContainEqual(
+        expect.objectContaining({ code: 'ZERO_VOLUME', severity: 'error' })
+      );
+    }
   });
 
   it('toIfcValidated reports no geometry errors for an all-valid model', async () => {

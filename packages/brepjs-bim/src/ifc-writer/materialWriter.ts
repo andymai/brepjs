@@ -167,8 +167,10 @@ export function writeMaterialSimple(
   guid: IfcGuid,
   ownerHistoryId: number,
   materialName: string,
-  relatedObjectIds: readonly number[]
+  relatedObjectIds: readonly number[],
+  materials?: Map<string, number>
 ): void {
-  const materialId = writeMaterial(w, materialName);
+  const materialId = materials?.get(materialName) ?? writeMaterial(w, materialName);
+  materials?.set(materialName, materialId);
   writeRelAssociatesMaterial(w, guid, ownerHistoryId, materialId, relatedObjectIds);
 }

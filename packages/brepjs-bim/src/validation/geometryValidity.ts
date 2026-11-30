@@ -1,4 +1,4 @@
-import { autoHeal, isValid, measureVolume, type ValidSolid } from 'brepjs';
+import { isValid, measureVolume, type ValidSolid } from 'brepjs';
 import {
   appendIssues,
   emptyReport,
@@ -19,9 +19,7 @@ const MIN_VOLUME_MM3 = 1e-6;
  * GEOMETRY-VALIDITY gate.
  *
  * Validates one or more brepjs ValidSolids for IFC export readiness:
- *  - BRepCheck validity (isValid). Invalid topology that autoHeal cannot
- *    repair is an error; geometry that only became valid after healing is a
- *    warning (the exported solid differs from the authored one).
+ *  - Valid topology on the retained solid itself, before geometry is delivered.
  *  - Non-zero volume (measureVolume > MIN_VOLUME_MM3). Zero/negative volume
  *    is an error — such a solid carries no usable geometry.
  *
@@ -55,32 +53,9 @@ function checkOne(solid: ValidSolid, entity: string | undefined): readonly Valid
   const issues: ValidationIssue[] = [];
 
   if (!isValid(solid)) {
-    const heal = autoHeal(solid);
-    if (heal.ok && heal.value.report.isValid) {
-      issues.push(
-        issue(
-          'warning',
-          'HEALED_GEOMETRY',
-          'Solid was invalid but autoHeal repaired it; the exported geometry differs from the authored solid',
-          entity,
-          { steps: heal.value.report.steps }
-        )
-      );
-      // Volume of the original invalid solid is meaningless; the healed solid is
-      // what would be exported. Skip the volume check rather than measure garbage.
-      return issues;
-    } else {
-      issues.push(
-        issue(
-          'error',
-          'INVALID_GEOMETRY',
-          'Solid fails BRepCheck validity and could not be auto-healed',
-          entity
-        )
-      );
-      // A solid that fails validity has no trustworthy volume; stop here.
-      return issues;
-    }
+    return [
+      issue('error', 'INVALID_GEOMETRY', 'The retained solid fails topology validation', entity),
+    ];
   }
 
   const volume = measureVolume(solid);
@@ -96,6 +71,8 @@ function checkOne(solid: ValidSolid, entity: string | undefined): readonly Valid
     return issues;
   }
 
+  if (!Number.isFinite(volume.value))
+    return [issue('error', 'VOLUME_FAILED', 'The kernel returned a nonfinite volume', entity)];
   if (volume.value <= MIN_VOLUME_MM3) {
     issues.push(
       issue(

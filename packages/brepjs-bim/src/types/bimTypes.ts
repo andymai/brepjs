@@ -24,6 +24,7 @@ import type {
 } from '../specs/infrastructureSpec.js';
 import type { PlacementDefinition } from './placementDefinition.js';
 import type { Body } from './body.js';
+import type { OccurrenceSemantics } from './elementSemantics.js';
 
 export const bodyClassifications = [
   'WALL',
@@ -154,12 +155,14 @@ type RecordGeometry<C extends BimCategory> =
         readonly placement: PlacementDefinition | null;
       };
 
-export type BimElement<C extends BimCategory> = RecordGeometry<C> & {
-  readonly metadata?: Readonly<{ name?: string; description?: string }>;
-  readonly guid: IfcGuid;
-  readonly localId: RecordRef;
-  readonly category: C;
-  readonly spec: BodySpec<C>;
-};
+export type BimElement<C extends BimCategory> = RecordGeometry<C> &
+  OccurrenceSemantics & {
+    readonly stableKey?: string;
+    readonly definitionKey?: string;
+    readonly guid: IfcGuid;
+    readonly localId: RecordRef;
+    readonly category: C;
+    readonly spec: BodySpec<C>;
+  };
 
 export type AnyBimElement = { [C in BimCategory]: BimElement<C> }[BimCategory];

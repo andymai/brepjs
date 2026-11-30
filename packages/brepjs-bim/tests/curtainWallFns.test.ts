@@ -1,5 +1,7 @@
 import { authoring } from '../src/model/authoring.js';
 import { BimDocument } from '../src/model/bimDocument.js';
+import { fromIfc } from '../src/import/fromIfc.js';
+import { disposeImportedModel } from '../src/import/importedModel.js';
 import { toIfc } from '../src/serialize/toIfc.js';
 import { describe, it, expect, beforeAll } from 'vitest';
 import { currentKernel, initKernel } from '../../../tests/setup.js';
@@ -221,10 +223,21 @@ describe('writeCurtainWall serialization', () => {
 
 it('composes the parent once and replaces one child without changing its siblings', async () => {
   using model = new BimDocument();
-  unwrap(model.init({ name: 'Assembly' }));
+  const project = unwrap(model.init({ name: 'Assembly' }));
+  const recipes = authoring(model);
+  const site = unwrap(recipes.addSite({ name: 'Site' }));
+  const building = unwrap(recipes.addBuilding({ name: 'Building' }));
+  const level = unwrap(recipes.addStorey({ name: 'Level', elevation: 0 }));
+  for (const [above, below] of [
+    [project, site],
+    [site, building],
+    [building, level],
+  ] as const)
+    unwrap(model.aggregate(above, below));
   const parentId = unwrap(
     authoring(model).addCurtainWall({ ...SPEC, origin: [500, 700, 100], axisX: [0, 1, 0] })
   );
+  unwrap(model.assignContainer(parentId, level));
   const parent = model.getElement(parentId);
   if (parent?.category !== 'CURTAIN_WALL' || parent.placement?.kind !== 'LOCAL_FRAME')
     throw new Error('Missing curtain wall');
@@ -252,11 +265,59 @@ it('composes the parent once and replaces one child without changing its sibling
   expect(child.geometry.solids[0].disposed).toBe(true);
   siblings.forEach((sibling) => expect(model.getElement(sibling.localId)).toBe(sibling));
   expect(model.getElement(parentId)).toBe(parent);
+  const appearance = { name: 'Blue panel', r: 0.1, g: 0.3, b: 0.8, transparency: 0.25 };
+  unwrap(model.setSurfaceStyle(child.localId, appearance));
+  const bounds = unwrap(model.bounds(child.localId, 'WORLD')).bounds;
+  const occupied = unwrap(model.materialVolume(child.localId));
+  expect(occupied).toBeCloseTo(24);
   const bytes = unwrap(await toIfc(model, { applicationName: 'test', applicationVersion: '1' }));
   const text = new TextDecoder().decode(bytes);
   expect(text.match(/=IFCPLATE\(/g)).toHaveLength(4);
   expect(text.match(/=IFCMEMBER\(/g)).toHaveLength(6);
   expect(text.match(/=IFCTRIANGULATEDFACESET\(/g)).toHaveLength(2);
+  const imported = unwrap(await fromIfc(bytes));
+  try {
+    const matches = imported.elements.filter((e) => e.guid === parent.guid);
+    expect(matches).toHaveLength(1);
+    const assembly = matches[0];
+    if (!assembly?.placement) throw new Error('Missing imported assembly placement');
+    expect(assembly).toMatchObject({
+      ifcClass: 'IFCCURTAINWALL',
+      geometry: { completeness: 'ABSENT', items: [], solids: [], bounds: null, volumeMm3: null },
+    });
+    const childIds: number[] = [];
+    const styledItemIds: (number | null)[] = [];
+    for (const authored of [child, ...siblings]) {
+      const found = imported.elements.filter((e) => e.guid === authored.guid);
+      expect(found).toHaveLength(1);
+      const entry = found[0];
+      if (!entry) throw new Error('Missing imported child');
+      childIds.push(entry.expressId);
+      expect(entry.ifcClass).toBe('IFC' + authored.category);
+      expect(entry.placement?.parentPlacementExpressId).toBe(assembly.placement.expressId);
+      expect(entry.geometry.completeness).toBe('COMPLETE');
+      expect(entry.geometry.items).toHaveLength(authored === child ? 2 : 1);
+      if (authored === child) {
+        expect(entry.geometry.volumeMm3).toBeCloseTo(occupied, 4);
+        for (const axis of ['xMin', 'xMax', 'yMin', 'yMax', 'zMin', 'zMax'] as const)
+          expect(entry.geometry.bounds?.[axis]).toBeCloseTo(bounds[axis], 4);
+        styledItemIds.push(...entry.geometry.items.map((item) => item.expressId));
+      }
+    }
+    const endpoints = imported.relationships
+      .filter((r) => r.ifcClass === 'IFCRELAGGREGATES' && r.relating === assembly.expressId)
+      .flatMap((r) => r.related);
+    expect(endpoints.sort((a, b) => a - b)).toEqual(childIds.sort((a, b) => a - b));
+    expect(imported.elements).toHaveLength(childIds.length + 1);
+    expect(imported.styles.map((style) => style.itemExpressId)).toEqual(
+      expect.arrayContaining(styledItemIds)
+    );
+    expect(imported.styles).toHaveLength(2);
+    for (const assignment of imported.styles)
+      expect(assignment.surfaces).toMatchObject([appearance]);
+  } finally {
+    disposeImportedModel(imported);
+  }
 });
 
 it('keeps decomposition independent of the authored local frame', () => {

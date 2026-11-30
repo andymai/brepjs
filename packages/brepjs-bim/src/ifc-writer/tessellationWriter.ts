@@ -8,12 +8,14 @@ import type { FrameInput } from '../placementFrame.js';
 import type { NonEmpty } from '../types/body.js';
 
 export interface TessellationResult {
+  readonly bodyItemIds: readonly number[];
   readonly productDefinitionShapeId: number;
   /** True when the IfcFacetedBrep fallback was used because mesh() failed. */
   readonly usedFallback: false;
 }
 
 export interface TessellationFallbackResult {
+  readonly bodyItemIds: readonly number[];
   readonly productDefinitionShapeId: number;
   readonly usedFallback: true;
   readonly fallbackReason: string;
@@ -64,6 +66,15 @@ export function prepareTessellation(
     return { ok: false, reason: 'mesh() returned an empty triangle set' };
   }
 
+  if (
+    vertices.length % 3 !== 0 ||
+    triangles.length % 3 !== 0 ||
+    !vertices.every(Number.isFinite) ||
+    !triangles.every(
+      (index) => Number.isInteger(index) && index >= 0 && index < vertices.length / 3
+    )
+  )
+    return { ok: false, reason: 'mesh() returned malformed coordinates or triangle indices' };
   const coordList: Array<readonly [number, number, number]> = [];
   for (let i = 0; i + 2 < vertices.length; i += 3) {
     coordList.push([
@@ -115,13 +126,9 @@ export function writeTessellation(
     console.warn(`writeTessellation: mesh() failed, using IfcFacetedBrep fallback: ${reason}`);
     return writeFacetedBrepFallback(w, geomSubContextId, reason);
   }
-  const { productDefinitionShapeId } = writePreparedTessellationBody(
-    w,
-    [prepared.value],
-    geomSubContextId
-  );
+  const body = writePreparedTessellationBody(w, [prepared.value], geomSubContextId);
 
-  return { productDefinitionShapeId, usedFallback: false };
+  return { ...body, usedFallback: false };
 }
 
 export function writePreparedTessellationBody(
@@ -357,5 +364,10 @@ function writeFacetedBrepFallback(
     Representations: [w.ref(shapeRepId)],
   });
 
-  return { productDefinitionShapeId, usedFallback: true, fallbackReason: reason };
+  return {
+    productDefinitionShapeId,
+    bodyItemIds: [brepId],
+    usedFallback: true,
+    fallbackReason: reason,
+  };
 }

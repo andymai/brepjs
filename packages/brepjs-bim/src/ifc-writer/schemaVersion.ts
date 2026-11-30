@@ -1,3 +1,5 @@
+import { IFC4, IFC4X3, IfcLineObject } from 'web-ifc';
+
 /**
  * IFC schema-version abstraction for the writer.
  *
@@ -22,13 +24,11 @@ export const DEFAULT_IFC_SCHEMA: IfcSchema = 'IFC4';
 /**
  * The FILE_SCHEMA token for the STEP header and `CreateModel({ schema })`.
  *
- * web-ifc identifies schemas by these exact strings, and the STEP serializer
- * emits `FILE_SCHEMA(('<token>'));`. For the supported set the token equals the
- * schema identifier itself, but callers should route through this function so a
- * future schema whose header token diverges from its identifier stays correct.
+ * web-ifc 0.0.79 maps IFC4X3_ADD2 to its IFC4X3 implementation and preserves
+ * the precise token in FILE_SCHEMA. Older release candidates are incompatible aliases.
  */
 export function fileSchemaString(schema: IfcSchema): string {
-  return schema;
+  return schema === 'IFC4X3' ? 'IFC4X3_ADD2' : 'IFC4';
 }
 
 /** Type guard narrowing an unknown value to a supported {@link IfcSchema}. */
@@ -36,37 +36,9 @@ export function isIfcSchema(value: unknown): value is IfcSchema {
   return typeof value === 'string' && (IFC_SCHEMAS as readonly string[]).includes(value);
 }
 
-/**
- * Entity names that are valid only in IFC4X3 (a non-exhaustive, additive set of
- * linear-infrastructure entities). Entities absent from every per-schema set are
- * treated as schema-agnostic and supported everywhere (open-world default).
- */
-const IFC4X3_ONLY_ENTITIES: ReadonlySet<string> = new Set([
-  'IfcAlignment',
-  'IfcAlignmentHorizontal',
-  'IfcAlignmentVertical',
-  'IfcAlignmentCant',
-  'IfcAlignmentSegment',
-  'IfcLinearElement',
-  'IfcReferent',
-  'IfcRoad',
-  'IfcRailway',
-  'IfcBridge',
-  'IfcBridgePart',
-  'IfcEarthworksFill',
-  'IfcMarineFacility',
-]);
-
-/**
- * Whether `entityName` may be written in `schema`.
- *
- * Used by entity writers to gate emission of schema-specific entities: an
- * IFC4X3-only entity must not be written into an IFC4 model. Unknown entity
- * names default to supported so the guard never blocks schema-agnostic writes.
- */
+/** Schema declaration only. A declaration does not qualify an authoring or exchange capability. */
 export function schemaSupports(schema: IfcSchema, entityName: string): boolean {
-  if (IFC4X3_ONLY_ENTITIES.has(entityName)) {
-    return schema === 'IFC4X3';
-  }
-  return true;
+  const release = schema === 'IFC4' ? IFC4 : IFC4X3;
+  const declaration: unknown = Object.getOwnPropertyDescriptor(release, entityName)?.value;
+  return typeof declaration === 'function' && declaration.prototype instanceof IfcLineObject;
 }

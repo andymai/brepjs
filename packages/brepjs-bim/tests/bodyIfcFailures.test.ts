@@ -144,7 +144,10 @@ describe('retained Body export failures', () => {
               if (++lines === 5) throw cause;
             },
           });
-          await expect(toIfc(model, IFC_BODY_META)).rejects.toBe(cause);
+          expect(await toIfc(model, IFC_BODY_META)).toMatchObject({
+            ok: false,
+            error: { code: 'IFC_WRITE_FAILED', cause },
+          });
         } else {
           vi.spyOn(IfcAPI.prototype, 'SaveModel').mockImplementationOnce(() => {
             throw cause;
@@ -250,61 +253,52 @@ describe('retained Body import failures', () => {
       `releases reconstructed owners when reader close fails %s native release, primary failure=${String(primaryFailure)}`,
       async (point) => {
         const before = arena();
-        let recoverForeign: (() => void) | undefined;
-        try {
-          {
-            const fixture = bodyExchangeFixture('RAILING', 'PARAMETRIC', 'overlapping');
-            using model = fixture.model;
-            const bytes = unwrap(await toIfc(model, IFC_BODY_META));
-            const liveInputs = arena();
-            const releases: ReturnType<typeof vi.fn>[] = [];
-            setGeometryReadTestHooksForTesting({
-              afterItemSolid: (_id, solid) => {
-                releases.push(vi.spyOn(solid, Symbol.dispose));
+        {
+          const fixture = bodyExchangeFixture('RAILING', 'PARAMETRIC', 'overlapping');
+          using model = fixture.model;
+          const bytes = unwrap(await toIfc(model, IFC_BODY_META));
+          const liveInputs = arena();
+          const releases: ReturnType<typeof vi.fn>[] = [];
+          setGeometryReadTestHooksForTesting({
+            afterItemSolid: (_id, solid) => {
+              releases.push(vi.spyOn(solid, Symbol.dispose));
+            },
+          });
+          const primaryCause = new Error('model read failed');
+          if (primaryFailure)
+            setFromIfcTestHooksForTesting({
+              afterElement: () => {
+                throw primaryCause;
               },
             });
-            const primaryCause = new Error('model read failed');
-            if (primaryFailure)
-              setFromIfcTestHooksForTesting({
-                afterElement: () => {
-                  throw primaryCause;
-                },
-              });
-            const cleanupCause = new Error('reader close failed');
-            // eslint-disable-next-line @typescript-eslint/unbound-method -- Called with the captured real IfcAPI receiver.
-            const close = IfcAPI.prototype.CloseModel;
-            let isOpen: (() => boolean) | undefined;
-            const closeAttempt = vi
-              .spyOn(IfcAPI.prototype, 'CloseModel')
-              .mockImplementationOnce(function (this: IfcAPI, id) {
-                isOpen = () => this.IsModelOpen(id);
-                if (point === 'after') close.call(this, id);
-                else recoverForeign = () => close.call(this, id);
-                throw cleanupCause;
-              });
-            const result = await fromIfc(bytes);
-            expect(result.ok).toBe(false);
-            if (result.ok) {
-              disposeImportedModel(result.value);
-              throw new Error('Unexpected import success');
-            }
-            expect(result.error.code).toBe(
-              primaryFailure ? 'IMPORT_FAILED' : 'IMPORT_CLOSE_FAILED'
-            );
-            expect(result.error.cause).toBe(primaryFailure ? primaryCause : cleanupCause);
-            if (primaryFailure)
-              expect(result.error.metadata?.['readerCloseCause']).toBe(cleanupCause);
-            expect(closeAttempt).toHaveBeenCalledTimes(1);
-            expect(releases).toHaveLength(2);
-            releases.forEach((release) => expect(release).toHaveBeenCalledTimes(1));
-            expect(isOpen?.()).toBe(point === 'before');
-            expectLive(fixture.solids);
-            expectArena(liveInputs);
+          const cleanupCause = new Error('reader close failed');
+          // eslint-disable-next-line @typescript-eslint/unbound-method -- Called with the captured real IfcAPI receiver.
+          const close = IfcAPI.prototype.CloseModel;
+          const dispose = vi.spyOn(IfcAPI.prototype, 'Dispose');
+          const closeAttempt = vi
+            .spyOn(IfcAPI.prototype, 'CloseModel')
+            .mockImplementationOnce(function (this: IfcAPI, id) {
+              if (point === 'after') close.call(this, id);
+              throw cleanupCause;
+            });
+          const result = await fromIfc(bytes);
+          expect(result.ok).toBe(false);
+          if (result.ok) {
+            disposeImportedModel(result.value);
+            throw new Error('Unexpected import success');
           }
-          expectArena(before);
-        } finally {
-          recoverForeign?.();
+          expect(result.error.code).toBe(primaryFailure ? 'IMPORT_FAILED' : 'IMPORT_CLOSE_FAILED');
+          expect(result.error.cause).toBe(primaryFailure ? primaryCause : cleanupCause);
+          if (primaryFailure)
+            expect(result.error.metadata?.['readerCloseCause']).toBe(cleanupCause);
+          expect(closeAttempt).toHaveBeenCalledTimes(1);
+          expect(releases).toHaveLength(2);
+          releases.forEach((release) => expect(release).toHaveBeenCalledTimes(1));
+          expect(dispose).toHaveBeenCalledTimes(1);
+          expectLive(fixture.solids);
+          expectArena(liveInputs);
         }
+        expectArena(before);
       }
     );
   }

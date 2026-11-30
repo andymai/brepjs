@@ -1,6 +1,6 @@
 # ADR-0008: Explicit BIM type identity, metadata, and appearance
 
-**Status**: Deferred
+**Status**: Proposed for migration step 4
 **Date**: 2026-09-10
 **Authors**: viktar-b
 

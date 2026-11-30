@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { csg, unwrap } from 'brepjs';
 import { initKernel } from '../../../tests/setup.js';
 import { familiesToBim } from '../src/familiesAdapter.js';
-import { deriveIfcGuidSync } from '../src/identity/guidDerivation.js';
+import { deriveIfcGuidSync, makeAuthoredElementKey } from '../src/identity/guidDerivation.js';
 import { disposeImportedModel, type ImportedSpatialNode } from '../src/import/importedModel.js';
 import { fromIfc } from '../src/import/fromIfc.js';
 import { toIfcValidated } from '../src/serialize/toIfc.js';
@@ -45,7 +45,7 @@ describe('focused civil BIM Capability Profile', () => {
     expect(projected.proxied).toEqual([]);
     for (const [keyPath, localId] of projected.idByKeyPath) {
       expect(model.getElement(localId)?.guid).toBe(
-        deriveIfcGuidSync(`elem:migrated-civil-profile:${keyPath}`)
+        deriveIfcGuidSync(makeAuthoredElementKey('migrated-civil-profile', keyPath))
       );
     }
     expect(model.getAllElements().map(({ category }) => category)).toEqual([
@@ -130,7 +130,10 @@ describe('focused civil BIM Capability Profile', () => {
         );
         expect(element.guid).toBe(
           deriveIfcGuidSync(
-            `elem:migrated-civil-profile:migrated-profile/site/bridge/superstructure/deck/${productKey}`
+            makeAuthoredElementKey(
+              'migrated-civil-profile',
+              `migrated-profile/site/bridge/superstructure/deck/${productKey}`
+            )
           )
         );
       }

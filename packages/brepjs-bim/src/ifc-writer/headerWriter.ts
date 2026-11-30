@@ -28,7 +28,11 @@ export interface BimModelMeta {
    * record authoring time.
    */
   creationTimestamp?: number | undefined;
-  /** Target IFC schema (FILE_SCHEMA + CreateModel). Defaults to IFC4. */
+  /** Preserve missing type assignments unless delivery requires an explicit type on every physical record. */
+  typePolicy?: 'PRESERVE' | 'REQUIRE_EXPLICIT';
+  /** Require explicit occurrence identity for durable delivery. */
+  requireStableKeys?: boolean;
+  /** IFC4 or IFC4X3_ADD2, respectively. Defaults to IFC4. */
   ifcSchema?: IfcSchema | undefined;
 }
 
@@ -78,6 +82,7 @@ export function writeHeader(w: IfcWriter, meta: BimModelMeta): HeaderIds {
     Units: [w.ref(lengthUnitId), w.ref(areaUnitId), w.ref(volumeUnitId)],
   });
 
+  const worldCoordinateSystem = writeAxis2Placement3D(w);
   const geomContextId = w.nextId();
   w.writeLine({
     expressID: geomContextId,
@@ -86,7 +91,7 @@ export function writeHeader(w: IfcWriter, meta: BimModelMeta): HeaderIds {
     ContextType: w.mkType(WebIFC.IFCLABEL, 'Model'),
     CoordinateSpaceDimension: w.mkType(WebIFC.IFCDIMENSIONCOUNT, 3),
     Precision: w.mkType(WebIFC.IFCREAL, 1e-5),
-    WorldCoordinateSystem: w.ref(writeAxis2Placement3D(w)),
+    WorldCoordinateSystem: w.ref(worldCoordinateSystem),
     TrueNorth: null,
   });
 

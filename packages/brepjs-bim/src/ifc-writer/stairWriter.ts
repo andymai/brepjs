@@ -5,7 +5,7 @@ import { preflightBody } from '../serialize/bodyPreflight.js';
 import type { RecordRef } from '../identity/recordRef.js';
 import { ok, err } from 'brepjs';
 import * as WebIFC from 'web-ifc';
-import type { IfcWriter } from './ifcWriter.js';
+import type { IfcWriter, IfcOccurrenceFields } from './ifcWriter.js';
 import { writeAxis2Placement3D } from './headerWriter.js';
 import { writePreparedTessellationBody } from './tessellationWriter.js';
 import { writeRelAggregates } from './relWriter.js';
@@ -20,17 +20,17 @@ function prepareFlight(body: Body, localId: RecordRef, index: number, properties
   const bindings = flightItems(body);
   if (!bindings.ok) return bindings;
   const binding = bindings.value[index];
-  if (!binding || binding.item.properties !== properties)
+  if (!binding || binding.properties !== properties)
     return err(
       specError(
         'FLIGHT_ASSOCIATION_REQUIRED',
         'Flight description is not bound to the retained Body'
       )
     );
-  const solid = body.solids[binding.item.index];
+  const solid = body.solids[binding.index];
   if (!solid)
     return err(specError('FLIGHT_ASSOCIATION_REQUIRED', 'Flight Body item is unavailable'));
-  const inverse = frameInverse(binding.item.frame);
+  const inverse = frameInverse(binding.frame);
   if (!inverse.ok) return inverse;
   const local = transformBody({ kind: body.kind, solids: [solid] }, inverse.value);
   if (!local.ok) return local;
@@ -44,7 +44,7 @@ function prepareFlight(body: Body, localId: RecordRef, index: number, properties
         cleanup
       )
     );
-  return prepared.ok ? ok({ items: prepared.value, key: binding.key }) : prepared;
+  return prepared.ok ? ok(prepared.value) : prepared;
 }
 
 export interface AssemblyWriteResult {
@@ -59,6 +59,7 @@ export interface AssemblyWriteResult {
    * stepped solids and set this false unless tessellation itself fell back.
    */
   readonly geometrySimplified: boolean;
+  readonly bodyItemIds: readonly number[];
 }
 
 // Local placement helper: an IfcLocalPlacement relative to an optional parent.
@@ -83,46 +84,6 @@ function writeLocalPlacement(
     RelativePlacement: w.ref(placement3DId),
   });
   return localPlacementId;
-}
-
-// Self-contained IfcXxxType + IfcRelDefinesByType writer for the stair/ramp
-// assembly entities. Kept local so the shared typeWriter hub (whose IfcTypeName
-// union is owned by the integrator) does not need editing for these categories.
-function writeAssemblyType(
-  w: IfcWriter,
-  typeConstant: number,
-  typeName: string,
-  typeGuid: string,
-  relGuid: string,
-  predefinedType: string,
-  ownerHistoryId: number,
-  occurrenceExpressIds: readonly number[]
-): void {
-  const typeId = w.nextId();
-  w.writeLine({
-    expressID: typeId,
-    type: typeConstant,
-    GlobalId: w.mkType(WebIFC.IFCGLOBALLYUNIQUEID, typeGuid),
-    OwnerHistory: w.ref(ownerHistoryId),
-    Name: w.mkType(WebIFC.IFCLABEL, typeName),
-    Description: null,
-    ApplicableOccurrence: null,
-    HasPropertySets: null,
-    RepresentationMaps: null,
-    Tag: null,
-    ElementType: null,
-    PredefinedType: { type: 3, value: predefinedType },
-  });
-  w.writeLine({
-    expressID: w.nextId(),
-    type: WebIFC.IFCRELDEFINESBYTYPE,
-    GlobalId: w.mkType(WebIFC.IFCGLOBALLYUNIQUEID, relGuid),
-    OwnerHistory: w.ref(ownerHistoryId),
-    Name: null,
-    Description: null,
-    RelatedObjects: occurrenceExpressIds.map((eid) => w.ref(eid)),
-    RelatingType: w.ref(typeId),
-  });
 }
 
 function writeStairFlightEntity(
@@ -152,8 +113,7 @@ function writeStairFlightEntity(
     NumberOfTreads: null,
     RiserHeight: null,
     TreadLength: null,
-    // Carried by the paired type object (OJT001): occurrence stays empty.
-    PredefinedType: null,
+    PredefinedType: { type: 3, value: 'STRAIGHT' },
   });
   writeStairFlightCommonPset(w, ownerHistoryId, id, flight);
   return id;
@@ -215,6 +175,7 @@ function writeSingleValue(w: IfcWriter, name: string, value: unknown): number {
     type: WebIFC.IFCPROPERTYSINGLEVALUE,
     Name: w.mkType(WebIFC.IFCIDENTIFIER, name),
     Description: null,
+    Specification: null,
     NominalValue: value,
     Unit: null,
   });
@@ -227,7 +188,8 @@ function writeStairEntity(
   name: string,
   _predefinedType: string,
   ownerHistoryId: number,
-  localPlacementId: number
+  localPlacementId: number,
+  fields: IfcOccurrenceFields
 ): number {
   const id = w.nextId();
   // The IfcStair is the assembly container: geometry lives in its flights, so its
@@ -243,8 +205,8 @@ function writeStairEntity(
     ObjectPlacement: w.ref(localPlacementId),
     Representation: null,
     Tag: null,
-    // Carried by the paired type object (OJT001): occurrence stays empty.
-    PredefinedType: null,
+    PredefinedType: { type: 3, value: _predefinedType },
+    ...fields,
   });
   return id;
 }
@@ -270,8 +232,7 @@ function writeRampFlightEntity(
     ObjectPlacement: w.ref(localPlacementId),
     Representation: w.ref(productDefinitionShapeId),
     Tag: null,
-    // Carried by the paired type object (OJT001): occurrence stays empty.
-    PredefinedType: null,
+    PredefinedType: { type: 3, value: _predefinedType },
   });
   return id;
 }
@@ -282,7 +243,8 @@ function writeRampEntity(
   name: string,
   _predefinedType: string,
   ownerHistoryId: number,
-  localPlacementId: number
+  localPlacementId: number,
+  fields: IfcOccurrenceFields
 ): number {
   const id = w.nextId();
   w.writeLine({
@@ -296,8 +258,8 @@ function writeRampEntity(
     ObjectPlacement: w.ref(localPlacementId),
     Representation: null,
     Tag: null,
-    // Carried by the paired type object (OJT001): occurrence stays empty.
     PredefinedType: null,
+    ...fields,
   });
   return id;
 }
@@ -308,9 +270,7 @@ function writeRampEntity(
  * IfcRelAggregates linking the flights to the stair. Flight placements are
  * relative to the stair placement, which is relative to `parentPlacementId`
  * (typically the storey). The assembly's GlobalId is the element's stored guid
- * (stableKey-derived when the caller provided one); flight, type, and
- * relationship GUIDs are deterministic, keyed on `stairKey`/index so
- * re-serializing an identical model is byte-stable.
+ * Flight identity derives from that occurrence GUID and the ordered flight index.
  *
  * Returns a BimError if any flight solid cannot be built. Stair flights are real
  * stepped solids; tessellation failure is flagged via `geometrySimplified`.
@@ -324,7 +284,8 @@ export function writeStairAssembly(
   assemblyGuid: string,
   ownerHistoryId: number,
   geomSubContextId: number,
-  stairPlacementId: number
+  stairPlacementId: number,
+  fields: IfcOccurrenceFields = {}
 ): { ok: true; value: AssemblyWriteResult } | { ok: false; error: BimError } {
   const predefinedType = spec.predefinedType ?? 'NOTDEFINED';
   const stairName = spec.name ?? 'Stair';
@@ -345,10 +306,12 @@ export function writeStairAssembly(
     stairName,
     predefinedType,
     ownerHistoryId,
-    stairPlacementId
+    stairPlacementId,
+    fields
   );
 
   const flightExpressIds: number[] = [];
+  const bodyItemIds: number[] = [];
   const geometrySimplified = false;
 
   for (const [i, flight] of spec.flights.entries()) {
@@ -361,9 +324,9 @@ export function writeStairAssembly(
       flight.axisX,
       stairPlacementId
     );
-    const tess = writePreparedTessellationBody(w, prepared.value.items, geomSubContextId);
+    const tess = writePreparedTessellationBody(w, prepared.value, geomSubContextId);
 
-    const flightGuid = deriveIfcGuidSync(`elem:STAIR_FLIGHT:${prepared.value.key}`);
+    const flightGuid = deriveIfcGuidSync(`elem:STAIR_FLIGHT:${assemblyGuid}:${i}`);
     const flightExpressId = writeStairFlightEntity(
       w,
       flightGuid,
@@ -374,36 +337,16 @@ export function writeStairAssembly(
       tess.productDefinitionShapeId
     );
     flightExpressIds.push(flightExpressId);
+    bodyItemIds.push(...tess.bodyItemIds);
   }
 
   const aggGuid = deriveIfcGuidSync(`rel:AGGREGATES:STAIR:${stairKey}`);
   writeRelAggregates(w, aggGuid, ownerHistoryId, assemblyExpressId, flightExpressIds);
 
-  // Type layer: one IfcStairType + IfcStairFlightType for the assembly.
-  writeAssemblyType(
-    w,
-    WebIFC.IFCSTAIRTYPE,
-    'Stair Type',
-    deriveIfcGuidSync(`type:STAIR:${stairKey}`),
-    deriveIfcGuidSync(`rel-type:STAIR:${stairKey}`),
-    predefinedType,
-    ownerHistoryId,
-    [assemblyExpressId]
-  );
-  if (flightExpressIds.length > 0) {
-    writeAssemblyType(
-      w,
-      WebIFC.IFCSTAIRFLIGHTTYPE,
-      'Stair Flight Type',
-      deriveIfcGuidSync(`type:STAIR_FLIGHT:${stairKey}`),
-      deriveIfcGuidSync(`rel-type:STAIR_FLIGHT:${stairKey}`),
-      'STRAIGHT',
-      ownerHistoryId,
-      flightExpressIds
-    );
-  }
-
-  return { ok: true, value: { assemblyExpressId, flightExpressIds, geometrySimplified } };
+  return {
+    ok: true,
+    value: { assemblyExpressId, flightExpressIds, geometrySimplified, bodyItemIds },
+  };
 }
 
 /**
@@ -422,7 +365,8 @@ export function writeRampAssembly(
   assemblyGuid: string,
   ownerHistoryId: number,
   geomSubContextId: number,
-  rampPlacementId: number
+  rampPlacementId: number,
+  fields: IfcOccurrenceFields = {}
 ): { ok: true; value: AssemblyWriteResult } | { ok: false; error: BimError } {
   const predefinedType = spec.predefinedType ?? 'NOTDEFINED';
   const rampName = spec.name ?? 'Ramp';
@@ -440,10 +384,12 @@ export function writeRampAssembly(
     rampName,
     predefinedType,
     ownerHistoryId,
-    rampPlacementId
+    rampPlacementId,
+    fields
   );
 
   const flightExpressIds: number[] = [];
+  const bodyItemIds: number[] = [];
   // Ramp flights are simplified inclined slabs by construction.
   const geometrySimplified = true;
 
@@ -457,9 +403,9 @@ export function writeRampAssembly(
       flight.axisX,
       rampPlacementId
     );
-    const tess = writePreparedTessellationBody(w, prepared.value.items, geomSubContextId);
+    const tess = writePreparedTessellationBody(w, prepared.value, geomSubContextId);
 
-    const flightGuid = deriveIfcGuidSync(`elem:RAMP_FLIGHT:${prepared.value.key}`);
+    const flightGuid = deriveIfcGuidSync(`elem:RAMP_FLIGHT:${assemblyGuid}:${i}`);
     const flightPredefined = flight.predefinedType ?? 'STRAIGHT';
     const flightExpressId = writeRampFlightEntity(
       w,
@@ -471,33 +417,14 @@ export function writeRampAssembly(
       tess.productDefinitionShapeId
     );
     flightExpressIds.push(flightExpressId);
+    bodyItemIds.push(...tess.bodyItemIds);
   }
 
   const aggGuid = deriveIfcGuidSync(`rel:AGGREGATES:RAMP:${rampKey}`);
   writeRelAggregates(w, aggGuid, ownerHistoryId, assemblyExpressId, flightExpressIds);
 
-  writeAssemblyType(
-    w,
-    WebIFC.IFCRAMPTYPE,
-    'Ramp Type',
-    deriveIfcGuidSync(`type:RAMP:${rampKey}`),
-    deriveIfcGuidSync(`rel-type:RAMP:${rampKey}`),
-    predefinedType,
-    ownerHistoryId,
-    [assemblyExpressId]
-  );
-  if (flightExpressIds.length > 0) {
-    writeAssemblyType(
-      w,
-      WebIFC.IFCRAMPFLIGHTTYPE,
-      'Ramp Flight Type',
-      deriveIfcGuidSync(`type:RAMP_FLIGHT:${rampKey}`),
-      deriveIfcGuidSync(`rel-type:RAMP_FLIGHT:${rampKey}`),
-      'STRAIGHT',
-      ownerHistoryId,
-      flightExpressIds
-    );
-  }
-
-  return { ok: true, value: { assemblyExpressId, flightExpressIds, geometrySimplified } };
+  return {
+    ok: true,
+    value: { assemblyExpressId, flightExpressIds, geometrySimplified, bodyItemIds },
+  };
 }

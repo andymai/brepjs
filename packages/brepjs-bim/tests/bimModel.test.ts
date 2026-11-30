@@ -3,7 +3,7 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { unwrap, measureVolume, box } from 'brepjs';
 import { initKernel } from '../../../tests/setup.js';
 import { BimDocument } from '../src/model/bimDocument.js';
-import { deriveIfcGuidSync } from '../src/identity/guidDerivation.js';
+import { deriveIfcGuidSync, makeAuthoredElementKey } from '../src/identity/guidDerivation.js';
 import { measureBodyMaterial } from '../src/types/body.js';
 import { identityPlacement } from '../src/types/placementDefinition.js';
 
@@ -37,7 +37,7 @@ describe('BimDocument', () => {
     };
     const space = unwrap(authoring(model).addSpace(spaceSpec, { stableKey: 'zone/office' }));
     const el = model.getAllElements().find((e) => e.localId === space);
-    expect(el?.guid).toBe(deriveIfcGuidSync('elem:proj:zone/office'));
+    expect(el?.guid).toBe(deriveIfcGuidSync(makeAuthoredElementKey('proj', 'zone/office')));
 
     const railing = authoring(model).addRailing(
       {
@@ -111,7 +111,9 @@ describe('BimDocument', () => {
       expect(added.ok, label).toBe(true);
       const id = (added as { value: unknown }).value;
       const elem = model.getAllElements().find((e) => e.localId === id);
-      expect(elem?.guid, label).toBe(deriveIfcGuidSync(`elem:proj:k/${label}`));
+      expect(elem?.guid, label).toBe(
+        deriveIfcGuidSync(makeAuthoredElementKey('proj', `k/${label}`))
+      );
     }
   });
 

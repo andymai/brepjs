@@ -88,7 +88,7 @@ it('adopts a notched Roof and existing hole at the authored locations exactly on
   brep.unwrap(document.delete(roof));
 });
 
-it('reports an unsupported Roof void on both IFC delivery paths', async () => {
+it('writes the Roof void as Reference geometry on both IFC delivery paths', async () => {
   using doc = new BimDocument();
   brep.unwrap(doc.init({ name: 'Roof' }));
   const { roof } = brep.unwrap(
@@ -101,11 +101,15 @@ it('reports an unsupported Roof void on both IFC delivery paths', async () => {
   );
   const level = brep.unwrap(authoring(doc).addStorey({ name: 'L', elevation: 0 }));
   brep.unwrap(doc.placeIn(roof, level));
-  for (const deliver of [toIfc, toIfcValidated])
-    expect(await deliver(doc, { applicationName: 'test', applicationVersion: '1' })).toMatchObject({
-      ok: false,
-      error: { code: 'IFC_ROOF_OPENING_UNSUPPORTED' },
-    });
+  for (const bytes of [
+    brep.unwrap(await toIfc(doc, { applicationName: 'test', applicationVersion: '1' })),
+    brep.unwrap(await toIfcValidated(doc, { applicationName: 'test', applicationVersion: '1' }))
+      .bytes,
+  ]) {
+    const step = new TextDecoder().decode(bytes);
+    expect(step).toContain('IFCRELVOIDSELEMENT');
+    expect(step).toMatch(/IFCSHAPEREPRESENTATION\([^\n]*'Reference','SweptSolid'/);
+  }
 });
 it('rolls back a Roof staged before an invalid Opening frame', () => {
   using doc = new BimDocument();

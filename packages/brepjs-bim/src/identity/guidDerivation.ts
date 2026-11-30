@@ -73,6 +73,15 @@ export function makeElementKey(modelScope: string, category: string, localId: nu
   return `elem:${modelScope}:${category}:${localId}`;
 }
 
+/**
+ * Encodes the scope and the authored key as one JSON pair. No two pairs share a
+ * derivation, and none repeats a positional `elem:` key. A change to this string
+ * changes every keyed GlobalId.
+ */
+export function makeAuthoredElementKey(modelScope: string, stableKey: string): string {
+  return 'keyed:' + JSON.stringify([modelScope, stableKey]);
+}
+
 /** `"rel:{modelScope}:{kind}:{localId}"` — model-scoped stable key for a relationship. */
 export function makeRelKey(modelScope: string, kind: string, localId: number): string {
   return `rel:${modelScope}:${kind}:${localId}`;

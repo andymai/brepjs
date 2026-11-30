@@ -15,24 +15,18 @@ import {
 import { SpfReader, type SpfReaderSettings } from './spfReader.js';
 import { readLengthScale } from './placement.js';
 import { buildSpatialTree, buildElementContainmentMap, type SpatialNode } from './spatialTree.js';
-import { readBodyGeometry, readBodyItems } from './geometryRead.js';
+import { readBodyItems, readSourceBody } from './geometryRead.js';
+import { readSourceGraph, sourcePlacement } from './sourceGraph.js';
 import { cutImportedSolids } from './cutImportedSolids.js';
 import { cleanupOwnedResources, cleanupReport, type CleanupReport } from '../bodyCleanup.js';
 import { reportedGeometryCleanup } from '../geometryCleanupDiagnostics.js';
-import {
-  readPsets,
-  readMaterial,
-  readClassification,
-  readVoids,
-  readOwnerHistory,
-  type ImportedPset as DataPset,
-} from './dataRead.js';
+import { readUnit, refList, stringValue, refValue, readOwnerHistory } from './dataRead.js';
 import type {
   ImportedModel,
   ImportedElement,
   ImportedElementCategory,
   ImportedGeometry,
-  ImportedPset,
+  ImportedBodyItem,
   ImportedSpatialNode,
 } from './importedModel.js';
 
@@ -58,13 +52,11 @@ export function setFromIfcTestHooksForTesting(hooks: FromIfcTestHooks | null): v
   testHooks = hooks;
 }
 
-/**
- * Each enumerated physical-element IFC type and the {@link ImportedElementCategory}
- * it maps to. Curtain-wall sub-components (IfcPlate/IfcMember) and stair/ramp
- * flights are mapped to their assembly-level category; anything not listed falls
- * back to PROXY.
- */
-const ELEMENT_TYPES: ReadonlyArray<readonly [number, ImportedElementCategory]> = [
+/** Known occurrence categories. Enumeration itself follows the schema hierarchy. */
+const ELEMENT_TYPES: ReadonlyMap<number, ImportedElementCategory> = new Map([
+  [WebIFC.IFCSIGN, 'SIGN'],
+  [WebIFC.IFCMEMBER, 'MEMBER'],
+  [WebIFC.IFCPLATE, 'PLATE'],
   [WebIFC.IFCWALL, 'WALL'],
   [WebIFC.IFCWALLSTANDARDCASE, 'WALL'],
   [WebIFC.IFCSLAB, 'SLAB'],
@@ -87,7 +79,7 @@ const ELEMENT_TYPES: ReadonlyArray<readonly [number, ImportedElementCategory]> =
   [WebIFC.IFCELEMENTASSEMBLY, 'ELEMENT_ASSEMBLY'],
   [WebIFC.IFCEARTHWORKSFILL, 'EARTHWORKS_FILL'],
   [WebIFC.IFCBUILDINGELEMENTPROXY, 'PROXY'],
-];
+]);
 
 /**
  * Reads an IFC STEP-SPF byte buffer into an {@link ImportedModel}: schema, unit
@@ -132,34 +124,74 @@ export async function fromIfc(
     const scale = readLengthScale(reader);
     const spatialRoot = buildSpatialTree(reader, scale);
     const containment = buildElementContainmentMap(reader);
-    const typeEnums = buildTypePredefinedMap(reader);
+    const semanticDiagnostics: ValidationIssue[] = [];
+    const graph = readSourceGraph(reader, semanticDiagnostics, scale);
 
     const byExpressId = new Map<number, ImportedElement>();
-    for (const [type, category] of ELEMENT_TYPES) {
-      for (const expressId of reader.getLinesOfType(type)) {
-        const element = readElement(
-          reader,
-          expressId,
-          category,
-          scale,
-          containment,
-          typeEnums,
-          options.skipGeometry ?? false,
-          diagnostics
+    const ids = new Set([
+      ...reader.getLinesIncludingSubtypes(WebIFC.IFCELEMENT),
+      ...reader.getLinesIncludingSubtypes(WebIFC.IFCSPACE),
+    ]);
+    for (const expressId of ids) {
+      const category = ELEMENT_TYPES.get(reader.getLineType(expressId)) ?? 'UNSUPPORTED';
+      if (category === 'UNSUPPORTED')
+        semanticDiagnostics.push(
+          issue(
+            'warning',
+            'UNSUPPORTED_ELEMENT_CLASS',
+            'Source occurrence has no supported semantic handler',
+            expressId,
+            { ifcClass: reader.typeNameOf(expressId) }
+          )
         );
-        if (element === null) continue;
-        elements.push(element);
-        byExpressId.set(element.expressId, element);
-        testHooks?.afterElement?.(element, elements.length);
+      const element = readElement(
+        reader,
+        expressId,
+        category,
+        scale,
+        containment,
+        graph,
+        semanticDiagnostics,
+        options.skipGeometry ?? false,
+        diagnostics
+      );
+      if (element === null) {
+        semanticDiagnostics.push(
+          issue('error', 'UNRESOLVED_ELEMENT', 'Could not retain the source occurrence', expressId)
+        );
+        continue;
       }
+      elements.push(element);
+      byExpressId.set(element.expressId, element);
+      testHooks?.afterElement?.(element, elements.length);
     }
-
+    const mappedSpatialRoot =
+      spatialRoot === null ? null : mapSpatialNode(spatialRoot, reader, scale, semanticDiagnostics);
+    // A spread push passes each issue as an argument, and a large file overflows the stack.
+    for (const diagnostic of semanticDiagnostics) diagnostics.push(diagnostic);
     const report: ValidationReport = appendIssues(emptyReport(), diagnostics);
     const applicationName = readApplicationName(reader);
 
     const model: ImportedModel = {
+      types: graph.types,
+      relationships: graph.relationships,
+      styles: graph.styles,
+      semantics: {
+        completeness: semanticDiagnostics.length ? 'PARTIAL' : 'COMPLETE',
+        diagnostics: semanticDiagnostics,
+      },
       schema: reader.schema,
-      spatialTree: spatialRoot === null ? null : mapSpatialNode(spatialRoot),
+      schemaRelease: reader.schemaRelease,
+      spatialTree: mappedSpatialRoot,
+      materials: graph.materials,
+      lengthUnitToMm: scale * 1000,
+      projectUnits: reader
+        .getLinesOfType(WebIFC.IFCUNITASSIGNMENT)
+        .flatMap((id) =>
+          refList(reader.getLine<Record<string, unknown>>(id)?.['Units']).map((unit) =>
+            readUnit(reader, unit)
+          )
+        ),
       elements,
       byExpressId,
       diagnostics: report,
@@ -193,7 +225,8 @@ function readElement(
   category: ImportedElementCategory,
   scale: number,
   containment: ReadonlyMap<number, number>,
-  typeEnums: ReadonlyMap<number, string>,
+  graph: ReturnType<typeof readSourceGraph>,
+  semanticDiagnostics: ValidationIssue[],
   skipGeometry: boolean,
   diagnostics: ValidationIssue[]
 ): ImportedElement | null {
@@ -214,40 +247,66 @@ function readElement(
 
     const guid = readGuid(line);
     const name = readName(reader, line);
-    // Conformant exports carry the enum on the relating type object (OJT001)
-    // with the occurrence attribute empty; fall back through IfcRelDefinesByType.
-    const predefinedType = readPredefinedType(line) ?? typeEnums.get(expressId);
+    // A typed occurrence can inherit PredefinedType through IfcRelDefinesByType.
+    const typeExpressId = graph.memberships.get(expressId);
+    const type = typeExpressId === undefined ? undefined : graph.types.get(typeExpressId);
+    const predefinedType = stringValue(reader, line['PredefinedType']) ?? type?.predefinedType;
 
-    const voids = readVoids(reader, expressId);
-    const voidedBy = voids.map((v) => v.openingExpressId);
-    const fills = findFills(reader, expressId);
+    const voidedBy = graph.openings.get(expressId) ?? [];
+    const fills = graph.fills.get(expressId);
 
-    geometry = skipGeometry
-      ? {
-          fidelity: 'NONE',
-          completeness: 'NONE',
-          solids: [],
-          solid: null,
-          bounds: null,
-          volumeMm3: null,
-        }
-      : reconstructGeometry(reader, expressId, scale, voidedBy, diagnostics);
+    try {
+      geometry = skipGeometry
+        ? unreadGeometry(reader, expressId)
+        : reconstructGeometry(reader, expressId, scale, voidedBy, diagnostics);
+    } catch (cause) {
+      const failure = issue(
+        'error',
+        'GEOMETRY_RECONSTRUCTION_FAILED',
+        'Could not retain the reconstructed Body',
+        expressId,
+        { cause }
+      );
+      diagnostics.push(failure);
+      geometry = unreadGeometry(reader, expressId, failure);
+    }
     testHooks?.afterGeometry?.(expressId, geometry);
 
-    const psets = readPsets(reader, expressId).map(toImportedPset);
-    const material = readMaterial(reader, expressId, scale);
-    const classification = readClassification(reader, expressId);
+    const psets = graph.psets.get(expressId) ?? [];
+    const materialId = graph.materialIds.get(expressId);
+    const material = materialId === undefined ? null : (graph.materials.get(materialId) ?? null);
+    const classifications = graph.classifications.get(expressId) ?? [];
+    const association = classifications[0];
+    const reference = association?.references[0];
+    const classification =
+      reference?.code === undefined
+        ? null
+        : {
+            system: association?.system?.name ?? '',
+            code: reference.code,
+            description: reference.name,
+          };
     const spatialStructureExpressId = containment.get(expressId);
 
     return {
       expressId,
       guid,
+      ifcClass: reader.typeNameOf(expressId),
+      description: stringValue(reader, line['Description']),
+      objectType: stringValue(reader, line['ObjectType']),
+      tag: stringValue(reader, line['Tag']),
+      placement: sourcePlacement(
+        reader,
+        refValue(line['ObjectPlacement']),
+        scale,
+        semanticDiagnostics
+      ),
+      typeExpressId,
+      classifications,
       name,
       category,
       ...(predefinedType !== undefined ? { predefinedType } : {}),
-      ...(spatialStructureExpressId !== undefined
-        ? { spatialStructureExpressId, storeyExpressId: spatialStructureExpressId }
-        : {}),
+      ...(spatialStructureExpressId !== undefined ? { spatialStructureExpressId } : {}),
       geometry,
       psets,
       material,
@@ -277,18 +336,6 @@ function readElement(
   }
 }
 
-/** Finds the opening this element fills (door/window), via IfcRelFillsElement. */
-function findFills(reader: SpfReader, elementExpressId: number): number | undefined {
-  for (const relId of reader.getLinesOfType(WebIFC.IFCRELFILLSELEMENT)) {
-    const rel = reader.getLine<Record<string, unknown>>(relId);
-    if (rel === null) continue;
-    if (refValue(rel['RelatedBuildingElement']) !== elementExpressId) continue;
-    const opening = refValue(rel['RelatingOpeningElement']);
-    if (opening !== undefined) return opening;
-  }
-  return undefined;
-}
-
 /**
  * Reconstructs a host element's body geometry and, per IFC `IfcRelVoidsElement`
  * semantics, subtracts each opening's Body representation from a parametric host —
@@ -309,50 +356,99 @@ function reconstructGeometry(
 
   const firstHost = base.solids[0];
   if (firstHost === undefined) return base;
-  const hosts = [...base.solids];
+  const hosts = base.items.flatMap((item, sourceIndex) =>
+    item.kind === 'SOLID' ? item.solids.map((solid) => ({ solid, sourceIndex })) : []
+  );
+  const failedCuts = new Map<number, ValidationIssue[]>();
   try {
     for (const openingId of voidedBy) {
-      const opening = readBodyGeometry(reader, openingId, scale, diagnostics);
-      // Reference geometry describes an existing aperture, never a cutting tool.
-      if (opening.kind !== 'SOLID') continue;
-      using openingOwner = ownOpening(opening.solid, openingId);
-      // Keep each source item's outputs together. This owner list always reflects
-      // the current live hosts, including if a later cut or opening read throws.
-      for (let hostIndex = 0; hostIndex < hosts.length;) {
-        const host = hosts[hostIndex];
-        if (host === undefined) break;
-        const cutResult = cutImportedSolids(host, openingOwner.solid);
-        if (!cutResult.ok) {
-          diagnostics.push(
-            issue(
+      const opening = readBodyItems(reader, openingId, scale, diagnostics);
+      // A Reference representation describes an existing aperture.
+      if (!opening.hasBody) continue;
+      using openingOwner = ownOpening(
+        opening.items.flatMap((item) => (item.kind === 'SOLID' ? [item.solid] : [])),
+        openingId
+      );
+      if (
+        opening.unresolvedSource ||
+        openingOwner.solids.length !== opening.itemCount ||
+        opening.itemCount === 0
+      ) {
+        const unavailable = issue(
+          'warning',
+          'VOID_TOOL_INCOMPLETE',
+          'Opening Body could not be reconstructed completely',
+          openingId,
+          { host: expressId }
+        );
+        diagnostics.push(unavailable);
+        for (const host of hosts) failedCuts.set(host.sourceIndex, [unavailable]);
+      }
+      for (const tool of openingOwner.solids) {
+        // Keep each source item's outputs together. This owner list always reflects
+        // the current live hosts, including if a later cut or opening read throws.
+        for (let hostIndex = 0; hostIndex < hosts.length;) {
+          const host = hosts[hostIndex];
+          if (host === undefined) break;
+          const cutResult = cutImportedSolids(host.solid, tool);
+          if (!cutResult.ok) {
+            const failure = issue(
               'warning',
               'VOID_SUBTRACTION_FAILED',
               `Opening ${openingId} could not be subtracted from element ${expressId}: ${cutResult.error.message}`,
               expressId,
               { cause: cutResult.error }
-            )
+            );
+            diagnostics.push(failure);
+            failedCuts.set(host.sourceIndex, [
+              ...(failedCuts.get(host.sourceIndex) ?? []),
+              failure,
+            ]);
+            hostIndex++;
+            continue;
+          }
+          hosts.splice(
+            hostIndex,
+            1,
+            ...cutResult.value.map((solid) => ({ solid, sourceIndex: host.sourceIndex }))
           );
-          hostIndex++;
-          continue;
+          const cleanup = cleanupOwnedResources([{ resource: host.solid, itemIndex: hostIndex }], {
+            operation: 'importOpening',
+          });
+          if (cleanup.kind === 'FAILED')
+            diagnostics.push(
+              issue(
+                'warning',
+                'VOID_HOST_CLEANUP_FAILED',
+                'Opening result retained, but previous host release failed',
+                expressId,
+                { cleanup }
+              )
+            );
+          hostIndex += cutResult.value.length;
         }
-        hosts.splice(hostIndex, 1, ...cutResult.value);
-        const cleanup = cleanupOwnedResources([{ resource: host, itemIndex: hostIndex }], {
-          operation: 'importOpening',
-        });
-        if (cleanup.kind === 'FAILED')
-          diagnostics.push(
-            issue(
-              'warning',
-              'VOID_HOST_CLEANUP_FAILED',
-              'Opening result retained, but previous host release failed',
-              expressId,
-              { cleanup }
-            )
-          );
-        hostIndex += cutResult.value.length;
       }
     }
-    return completeImportedGeometry('PARAMETRIC', hosts, expressId, diagnostics);
+    const items = base.items.map((item, index) =>
+      item.kind === 'SOLID'
+        ? {
+            ...item,
+            diagnostics: [...item.diagnostics, ...(failedCuts.get(index) ?? [])],
+            solids: hosts.filter((host) => host.sourceIndex === index).map((host) => host.solid),
+          }
+        : item
+    );
+    const solids = hosts.map((host) => host.solid);
+    return {
+      ...base,
+      items,
+      solids,
+      completeness: failedCuts.size ? 'PARTIAL' : 'COMPLETE',
+      solid: !failedCuts.size && solids.length === 1 ? (solids[0] ?? null) : null,
+      ...(failedCuts.size
+        ? { bounds: null, volumeMm3: null }
+        : measureCompleteBody(solids, expressId, diagnostics)),
+    };
   } catch (cause) {
     const failure = importError(
       'GEOMETRY_RECONSTRUCTION_FAILED',
@@ -360,7 +456,7 @@ function reconstructGeometry(
       cause
     );
     const cleanup = cleanupOwnedResources(
-      hosts.map((resource, itemIndex) => ({ resource, itemIndex })),
+      hosts.map(({ solid }, itemIndex) => ({ resource: solid, itemIndex })),
       { operation: 'reconstructGeometry' }
     );
     throw Object.assign(new Error(failure.message, { cause }), {
@@ -371,15 +467,18 @@ function reconstructGeometry(
 }
 
 function ownOpening(
-  solid: ValidSolid,
+  solids: readonly ValidSolid[],
   openingId: number
-): Disposable & { readonly solid: ValidSolid } {
+): Disposable & { readonly solids: readonly ValidSolid[] } {
   return {
-    solid,
+    solids,
     [Symbol.dispose]() {
-      const cleanup = cleanupOwnedResources([{ resource: solid, itemIndex: 0 }], {
-        operation: 'importOpeningTool',
-      });
+      const cleanup = cleanupOwnedResources(
+        solids.map((resource, itemIndex) => ({ resource, itemIndex })),
+        {
+          operation: 'importOpeningTool',
+        }
+      );
       if (cleanup.kind === 'FAILED')
         throw new Error(`Opening ${openingId} cleanup failed`, {
           cause: {
@@ -410,26 +509,67 @@ function toImportedGeometry(
   scale: number,
   diagnostics: ValidationIssue[]
 ): ImportedGeometry {
+  const firstDiagnostic = diagnostics.length;
   const body = readBodyItems(reader, expressId, scale, diagnostics);
   const solids: ValidSolid[] = [];
   let hasTessellatedSolid = false;
   let lossyMesh: { readonly vertices: number[]; readonly indices: number[] } | null = null;
-  for (const item of body.items) {
+  const issuesByItem = new Map<number, ValidationIssue[]>();
+  for (const diagnostic of diagnostics.slice(firstDiagnostic)) {
+    if (typeof diagnostic.entity !== 'number') continue;
+    const existing = issuesByItem.get(diagnostic.entity);
+    if (existing) existing.push(diagnostic);
+    else issuesByItem.set(diagnostic.entity, [diagnostic]);
+  }
+  const items: ImportedBodyItem[] = [];
+  for (const [index, source] of body.sourceItems.entries()) {
+    const item = body.items[index] ?? { kind: 'NONE' };
+    const itemIssues = source.expressId === null ? [] : (issuesByItem.get(source.expressId) ?? []);
     if (item.kind === 'SOLID') {
       solids.push(item.solid);
       hasTessellatedSolid ||= item.lossy;
+      items.push({
+        ...source,
+        kind: 'SOLID',
+        fidelity: item.lossy ? 'TESSELLATED_MANIFOLD' : 'PARAMETRIC',
+        solids: [item.solid],
+        diagnostics: itemIssues,
+      });
     } else if (item.kind === 'MESH') {
-      const meshAccumulator: { readonly vertices: number[]; readonly indices: number[] } =
-        lossyMesh ?? { vertices: [], indices: [] };
+      const meshAccumulator: { vertices: number[]; indices: number[] } = lossyMesh ?? {
+        vertices: [],
+        indices: [],
+      };
       lossyMesh = meshAccumulator;
       const vertexOffset = meshAccumulator.vertices.length / 3;
       for (const vertex of item.vertices) meshAccumulator.vertices.push(vertex);
-      for (const index of item.indices) meshAccumulator.indices.push(vertexOffset + index);
+      for (const i of item.indices) meshAccumulator.indices.push(vertexOffset + i);
+      items.push({
+        ...source,
+        kind: 'MESH',
+        vertices: item.vertices,
+        indices: item.indices,
+        diagnostics: itemIssues,
+      });
+    } else {
+      if (!itemIssues.length) {
+        const failure = issue(
+          'warning',
+          'BODY_ITEM_FAILED',
+          'Could not reconstruct source Body item',
+          source.expressId ?? source.representationExpressId,
+          { productExpressId: expressId, sourceItemIndex: index }
+        );
+        diagnostics.push(failure);
+        itemIssues.push(failure);
+      }
+      items.push({ ...source, kind: 'FAILED', diagnostics: itemIssues });
     }
   }
 
-  const completeness =
-    body.hasBody && body.itemCount > 0 && solids.length === body.itemCount
+  const completeness = !body.hasBody
+    ? 'ABSENT'
+    : !body.unresolvedSource && body.itemCount > 0 && solids.length === body.itemCount
       ? 'COMPLETE'
       : solids.length > 0
         ? 'PARTIAL'
@@ -469,6 +609,8 @@ function toImportedGeometry(
       ? measureCompleteBody(solids, expressId, diagnostics)
       : { bounds: null, volumeMm3: null };
   return {
+    coordinateSpace: 'WORLD',
+    items,
     fidelity,
     completeness,
     solids,
@@ -483,18 +625,26 @@ function toImportedGeometry(
   };
 }
 
-function completeImportedGeometry(
-  fidelity: ImportedGeometry['fidelity'],
-  solids: readonly ValidSolid[],
+function unreadGeometry(
+  reader: SpfReader,
   expressId: number,
-  diagnostics: ValidationIssue[]
+  failure?: ValidationIssue
 ): ImportedGeometry {
+  const { sourceItems, unresolvedSource } = readSourceBody(reader, expressId);
   return {
-    fidelity,
-    completeness: 'COMPLETE',
-    solids,
-    solid: solids.length === 1 ? (solids[0] ?? null) : null,
-    ...measureCompleteBody(solids, expressId, diagnostics),
+    coordinateSpace: 'WORLD',
+    items: (sourceItems ?? []).map((source) => ({
+      ...source,
+      kind: failure ? 'FAILED' : 'SKIPPED',
+      diagnostics: failure ? [failure] : [],
+    })),
+    fidelity: 'NONE',
+    completeness:
+      unresolvedSource || failure ? 'NONE' : sourceItems === null ? 'ABSENT' : 'SKIPPED',
+    solids: [],
+    solid: null,
+    bounds: null,
+    volumeMm3: null,
   };
 }
 
@@ -546,23 +696,25 @@ function disposeElements(elements: readonly ImportedElement[]): CleanupReport {
   );
 }
 
-function toImportedPset(pset: DataPset): ImportedPset {
-  return {
-    name: pset.name,
-    isQuantity: pset.isQuantity,
-    properties: pset.properties,
-    measureTypes: pset.measureTypes,
-  };
-}
-
-function mapSpatialNode(node: SpatialNode): ImportedSpatialNode {
+function mapSpatialNode(
+  node: SpatialNode,
+  reader: SpfReader,
+  scale: number,
+  diagnostics: ValidationIssue[]
+): ImportedSpatialNode {
   return {
     expressId: node.expressId,
+    placement: sourcePlacement(
+      reader,
+      refValue(reader.getLine<Record<string, unknown>>(node.expressId)?.['ObjectPlacement']),
+      scale,
+      diagnostics
+    ),
     guid: brandGuid(node.guid),
     name: node.name,
     category: node.category,
     ...(node.elevation !== undefined ? { elevationMm: node.elevation } : {}),
-    children: node.children.map(mapSpatialNode),
+    children: node.children.map((child) => mapSpatialNode(child, reader, scale, diagnostics)),
     containedElements: node.containedElements,
   };
 }
@@ -591,39 +743,6 @@ function brandGuid(s: string): IfcGuid {
 function readName(reader: SpfReader, line: Record<string, unknown>): string {
   const raw = (line['Name'] as { value?: unknown } | null | undefined)?.value;
   return typeof raw === 'string' ? reader.decodeText(raw) : '';
-}
-
-/** occurrence expressId -> the relating type object's PredefinedType literal. */
-function buildTypePredefinedMap(reader: SpfReader): Map<number, string> {
-  const map = new Map<number, string>();
-  for (const relId of reader.getLinesOfType(WebIFC.IFCRELDEFINESBYTYPE)) {
-    const rel = reader.getLine<Record<string, unknown>>(relId);
-    if (rel === null) continue;
-    const typeId = refValue(rel['RelatingType']);
-    if (typeId === undefined) continue;
-    const typeLine = reader.getLine<Record<string, unknown>>(typeId);
-    if (typeLine === null) continue;
-    const pred = readPredefinedType(typeLine);
-    if (pred === undefined) continue;
-    const related = rel['RelatedObjects'];
-    if (!Array.isArray(related)) continue;
-    for (const ref of related) {
-      const id = refValue(ref);
-      if (id !== undefined) map.set(id, pred);
-    }
-  }
-  return map;
-}
-
-function readPredefinedType(line: Record<string, unknown>): string | undefined {
-  const raw = (line['PredefinedType'] as { value?: unknown } | null | undefined)?.value;
-  return typeof raw === 'string' ? raw : undefined;
-}
-
-function refValue(v: unknown): number | undefined {
-  if (v === null || v === undefined) return undefined;
-  const value = (v as { value?: unknown }).value;
-  return typeof value === 'number' ? value : undefined;
 }
 
 function errMsg(e: unknown): string {

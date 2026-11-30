@@ -245,6 +245,38 @@ cover dependency checks and rollback. The [Roof fixture](tests/authoredRoofOpeni
 occupied material at the notch, hole and interior. The [IFC placement fixture](tests/documentIfcPlacement.test.ts)
 reads W-01’s placement parent and spatial container from the exported file.
 
+## Types and IFC delivery
+
+Define a shared BIM type once on the document. Pass its key when adding an authored Body, or use `assignType` on a live record. Assignments survive geometry replacement. Two definitions may have identical geometry and properties.
+
+```ts
+const type = unwrap(
+  document.defineType({
+    definitionKey: 'wayfinding',
+    category: 'SIGN',
+    name: 'Wayfinding sign',
+    role: 'PICTORAL',
+    properties: { Wayfinding: { Finish: 'Powder coat' } },
+  })
+);
+const sign = unwrap(
+  document.addAuthoredBody({
+    stableKey: 'sign-west',
+    category: 'SIGN',
+    solids: [panel],
+    placement,
+    definitionKey: type.definitionKey,
+    metadata: { name: 'West entrance', tag: 'W-1' },
+    properties: { Wayfinding: { Finish: 'Reflective' } },
+  })
+);
+unwrap(document.assignContainer(sign, facility));
+```
+
+Select `ifcSchema: 'IFC4X3'` for Sign. Use `requireStableKeys` for durable occurrence identity and `typePolicy: 'REQUIRE_EXPLICIT'` when every delivered element needs a type. The default preserves unassigned occurrences. Both export functions return an error when a required runtime check fails. Use `toIfcValidated` to read warnings on a successful export. On import, `element.typeExpressId` addresses the source definition in `model.types`. The element and its type expose their own property sets and classification associations. Inspect `geometry.items` and `geometry.completeness` before using whole-Body measurements. Release the imported model with `disposeImportedModel`.
+
+See the [exchange matrix and runnable qualification](docs/exchange-qualification.md#step-4-matrix) for supported profiles, tolerances and independent checks.
+
 ## Design
 
 Each `add*` call parses and validates its spec and stores a typed `BimElement` addressed by a document-issued `RecordRef`.

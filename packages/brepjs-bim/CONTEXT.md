@@ -46,7 +46,7 @@ Authoring validates recipes, generates local geometry, and changes the document 
 
 A **Family definition** describes reusable parameterized geometry, composition, and optional domain meaning. A **Family invocation** is one use with supplied parameters and context. Families remain useful independently for geometry authoring and preview. Helper nesting does not automatically create Physical elements, and Family reuse does not establish a shared BIM type.
 
-Families projection, broader IFC exchange/import contracts, and detailed type, metadata, and appearance models remain Deferred under ADR-0005 through ADR-0008. Preserve existing identity, metadata, and relationships during the initial refactor.
+ADR-0006 through ADR-0008 are proposed for step-4 review. They distinguish an authored type definition key from the IFC type object identified in a source file. A physical element can have occurrence properties that override shared type properties. Both scopes remain inspectable. Families projection remains Deferred under ADR-0005.
 
 The [migration note](docs/architecture-migration.md#migration-order) owns the implementation order, the extension checks, and the later ADR review points. Extending the existing `ProductBody` is the starting point. Migrating its consumers, enforcing ownership, and qualifying exchange behavior remain necessary work; introducing a shared type alone does not establish those guarantees.
 
