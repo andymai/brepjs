@@ -511,7 +511,6 @@ describe('civil Families Projection', () => {
         materialName: 'Compacted soil',
         predefinedType: 'EMBANKMENT',
       });
-      expect(projected.proxied).toEqual([]);
 
       const sourceVolume = unwrap(measureVolume(source));
       const projectedVolume = unwrap(measureVolume(fill.geometry.solids[0]));
@@ -818,26 +817,9 @@ describe('civil Families Projection', () => {
       ok: false,
       error: { kind: 'BIM_SPEC', code: 'FAMILIES_UNSUPPORTED_TYPE' },
     });
-
-    using proxyEvaluator = new csg.Evaluator();
-    const projected = unwrap(
-      familiesToBim(root, {
-        project: { name: 'Civil gate', projectId: 'civil-gate' },
-        proxyEvaluator,
-      })
-    );
-    using model = projected.model;
-    expect(model.getBeams()).toHaveLength(1);
-    expect(model.getProxies()).toHaveLength(1);
-    expect(projected.proxied).toEqual([
-      expect.objectContaining({
-        keyPath: 'civil-model/north-site/river-bridge/deck/semantic-member',
-        archetype: 'beam',
-      }),
-    ]);
   });
 
-  it('keeps unsupported Products strict unless proxy fallback is explicitly enabled', () => {
+  it('rejects unsupported Product intent even with an evaluator', () => {
     const root = civilModel({}, [UnsupportedMember({ key: 'arch-member' })]);
 
     using bodyEvaluator = new csg.Evaluator();
@@ -849,41 +831,5 @@ describe('civil Families Projection', () => {
       ok: false,
       error: { kind: 'BIM_SPEC', code: 'FAMILIES_UNSUPPORTED_TYPE' },
     });
-
-    const memberOccurrence = findByKeyPath(
-      root,
-      'civil-model/north-site/river-bridge/deck/arch-member'
-    );
-    using proxyEvaluator = new csg.Evaluator();
-    const source = unwrap(proxyEvaluator.evaluate(memberOccurrence?.geometry ?? csg.emptySolid()));
-    const projected = unwrap(
-      familiesToBim(root, {
-        project: { name: 'Civil gate', projectId: 'civil-gate' },
-        proxyEvaluator,
-      })
-    );
-    using model = projected.model;
-    expect(projected.proxied).toEqual([
-      {
-        keyPath: 'civil-model/north-site/river-bridge/deck/arch-member',
-        type: 'UnsupportedMember',
-        archetype: undefined,
-      },
-    ]);
-    expect(model.getProxies()).toHaveLength(1);
-    expect(model.getAllElements().some(({ category }) => category === 'EARTHWORKS_FILL')).toBe(
-      false
-    );
-    const sourceBounds = getBounds(source);
-    const proxy = required(model.getProxies()[0], 'projected proxy');
-    const proxyBounds = getBounds(proxy.geometry.solids[0]);
-    expect(proxyBounds.xMin).toBeCloseTo(sourceBounds.xMin - 6_000, 5);
-    expect(proxyBounds.xMax).toBeCloseTo(sourceBounds.xMax - 6_000, 5);
-
-    const placed = unwrap(model.placedSolids(proxy.localId, 'WORLD'));
-    using worldBody = required(placed[0], 'world-placed proxy body');
-    const worldBounds = getBounds(worldBody);
-    expect(worldBounds.xMin).toBeCloseTo(sourceBounds.xMin, 5);
-    expect(worldBounds.xMax).toBeCloseTo(sourceBounds.xMax, 5);
   });
 });

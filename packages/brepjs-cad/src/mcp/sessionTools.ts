@@ -624,11 +624,6 @@ export function sessionTools(sessions: SessionManager, host: SessionToolHost): T
               description: { type: 'string' },
             },
           },
-          proxies: {
-            type: 'boolean',
-            description:
-              'Export elements without an IFC route as IfcBuildingElementProxy (default true). false makes them fail the export.',
-          },
           overwrite: { type: 'boolean', description: 'Replace an existing file without asking.' },
           timeoutMs: {
             type: 'number',
@@ -652,7 +647,6 @@ export function sessionTools(sessions: SessionManager, host: SessionToolHost): T
         const out = resolve(sessions.cwd, outArg);
         const s = sessions.get(sessionId);
         const project = parseProject(a['project'], defaultProject(s.path));
-        const proxies = optionalBoolean(a, 'proxies') ?? true;
         const timeoutMs = optionalPositive(a, 'timeoutMs', MAX_TIMEOUT_MS) ?? EXPORT_TIMEOUT_MS;
         let approved = optionalBoolean(a, 'overwrite') === true;
         const what = `an IFC export of ${basename(s.path)}`;
@@ -664,7 +658,7 @@ export function sessionTools(sessions: SessionManager, host: SessionToolHost): T
         }
         const { outcome, buildHash } = await sessions.exportIfc(
           sessionId,
-          { project, proxies, applicationVersion: host.version },
+          { project, applicationVersion: host.version },
           { timeoutMs, expectBuild }
         );
         if (!outcome.ok) {
@@ -688,7 +682,6 @@ export function sessionTools(sessions: SessionManager, host: SessionToolHost): T
             path: out,
             bytes: outcome.bytes.byteLength,
             project,
-            ...(outcome.proxied.length > 0 ? { proxied: outcome.proxied } : {}),
             validation: { errors, warnings, ...cap(outcome.issues, MAX_EXPORT_ISSUES, 'issues') },
             globalIds: Object.fromEntries(ids.slice(0, MAX_GLOBAL_IDS)),
             ...(ids.length > MAX_GLOBAL_IDS

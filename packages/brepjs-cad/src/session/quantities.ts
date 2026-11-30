@@ -20,7 +20,7 @@ export async function familiesQuantities(
 ): Promise<QuantitiesOutcome> {
   const projected = bim.familiesToBim(resolved, {
     project: { name: 'brep-mcp-quantities' },
-    proxyEvaluator: evaluator,
+    bodyEvaluator: evaluator,
   });
   if (!projected.ok) return { ok: false, error: errorMessage(projected.error) };
   const { model, idByKeyPath } = projected.value;

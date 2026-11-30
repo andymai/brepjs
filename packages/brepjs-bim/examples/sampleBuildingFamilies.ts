@@ -34,16 +34,20 @@ interface WallProps {
   readonly fireRating?: string;
 }
 
-const Wall = family<WallProps>('Wall', (p) => {
-  const alongY = (p.axisX ?? [1, 0, 0])[1] !== 0;
-  return el('Box', {
-    size: alongY ? [p.thickness, p.length, p.height] : [p.length, p.thickness, p.height],
-    voids: p.voids ?? [],
-    // A +Y wall's thickness spans world -X (axisY = axisZ x axisX), so the
-    // IR box shifts to coincide with the spec solid.
-    transform: [tTranslate(alongY ? [p.at[0] - p.thickness, p.at[1], p.at[2]] : p.at)],
-  });
-});
+const Wall = family<WallProps>(
+  'Wall',
+  (p) => {
+    const alongY = (p.axisX ?? [1, 0, 0])[1] !== 0;
+    return el('Box', {
+      size: alongY ? [p.thickness, p.length, p.height] : [p.length, p.thickness, p.height],
+      voids: p.voids ?? [],
+      // A +Y wall's thickness spans world -X (axisY = axisZ x axisX), so the
+      // IR box shifts to coincide with the spec solid.
+      transform: [tTranslate(alongY ? [p.at[0] - p.thickness, p.at[1], p.at[2]] : p.at)],
+    });
+  },
+  { archetype: 'wall' }
+);
 
 interface FillProps {
   readonly width: number;
@@ -64,8 +68,8 @@ const fillRender = (p: FillProps): Element =>
     transform: [tTranslate(p.alongY ? [0, p.at[0], p.at[1]] : [p.at[0], 0, p.at[1]])],
   });
 
-const Door = family<FillProps>('Door', fillRender, { role: 'fill' });
-const Window = family<FillProps>('Window', fillRender, { role: 'fill' });
+const Door = family<FillProps>('Door', fillRender, { archetype: 'door', role: 'fill' });
+const Window = family<FillProps>('Window', fillRender, { archetype: 'window', role: 'fill' });
 
 interface SlabProps {
   readonly length: number;
@@ -78,16 +82,20 @@ interface SlabProps {
   readonly isExternal?: boolean;
 }
 
-const Slab = family<SlabProps>('Slab', (p) =>
-  el('Box', {
-    size: [p.length, p.width, p.thickness],
-    transform: [tTranslate(p.at)],
-  })
+const Slab = family<SlabProps>(
+  'Slab',
+  (p) =>
+    el('Box', {
+      size: [p.length, p.width, p.thickness],
+      transform: [tTranslate(p.at)],
+    }),
+  { archetype: 'slab' }
 );
 
 const Storey = family<{ readonly elevation: number; readonly items: readonly Element[] }>(
   'Storey',
-  (p) => el('Group', {}, p.items)
+  (p) => el('Group', {}, p.items),
+  { archetype: 'storey' }
 );
 
 const Building = family<{ readonly storeys: readonly Element[] }>('Building', (p) =>

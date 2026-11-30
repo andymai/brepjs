@@ -1,0 +1,222 @@
+import { csg, unwrap } from 'brepjs';
+import {
+  el,
+  family,
+  resolve,
+  tTranslate,
+  type Element,
+  type OccurrenceIntent,
+} from 'brepjs-families';
+import { beforeAll, expect, it } from 'vitest';
+import { initKernel } from '../../../tests/setup.js';
+import { disposeImportedModel, familiesToBim, fromIfc, toIfc } from '../src/index.js';
+
+beforeAll(() => initKernel(), 30000);
+const storey = family<{ children: readonly Element[]; elevation?: number }>(
+  'Deck',
+  (p) => el('Group', {}, p.children),
+  { archetype: 'storey' }
+);
+const frame = { origin: [2, 1, 0], axisX: [1, 0, 0], axisZ: [0, 0, 1] } as const;
+const member = family<{ intent: OccurrenceIntent }>(
+  'Detail',
+  () => el('Box', { size: [1, 1, 1] }),
+  { semantics: (p) => p.intent }
+);
+
+it('projects a cut Roof, its Opening, and ordered bodyless assembly children', async () => {
+  const roof = family(
+    'Panel',
+    () =>
+      el('Geometry', {
+        node: csg.cutAll(csg.box(10, 6, 1), [csg.translate(csg.box(2, 2, 1), [2, 1, 0])]),
+        transform: [tTranslate([7, 0, 0])],
+      }),
+    {
+      semantics: {
+        kind: 'occurrence',
+        category: 'ROOF',
+        placementParent: 'level/module',
+        container: 'level',
+        opening: { slot: 'hatch', sizeX: 2, sizeY: 2, depth: 1, frame },
+      },
+    }
+  );
+  const wrapper = family('Display label', () => roof({ key: 'internal' }));
+  const module = family('Module', () => el('Group', { transform: [tTranslate([3, 0, 0])] }), {
+    semantics: { kind: 'occurrence', category: 'ELEMENT_ASSEMBLY' },
+  });
+  using evaluator = new csg.Evaluator();
+  const { model, idByKeyPath } = unwrap(
+    familiesToBim(
+      resolve(
+        storey({
+          key: 'level',
+          children: [
+            wrapper({ key: 'roof' }),
+            module({ key: 'module' }),
+            ...['second', 'first', 'other'].map((key) =>
+              member({
+                key,
+                intent: {
+                  kind: 'occurrence',
+                  category: 'MEMBER',
+                  decomposition: {
+                    kind: key === 'other' ? 'aggregate' : 'nest',
+                    parent: 'level/module',
+                  },
+                },
+              })
+            ),
+          ],
+        })
+      ),
+      { project: { name: 'Building' }, bodyEvaluator: evaluator }
+    )
+  );
+  using doc = model;
+  const id = (key: string) => {
+    const ref = idByKeyPath.get(key);
+    if (!ref) throw Error(key);
+    return ref;
+  };
+  expect(doc.getElementAssemblies()[0]).toMatchObject({ representation: 'NONE' });
+  expect(doc.getRoofs()).toHaveLength(1);
+  expect(unwrap(doc.materialVolume(id('level/roof')))).toBeCloseTo(56);
+  expect(doc.getElement(id('level/roof')).placement).toMatchObject({
+    relativeTo: id('level/module'),
+  });
+  const imported = unwrap(
+    await fromIfc(unwrap(await toIfc(doc, { applicationName: 'Test', applicationVersion: '1' })))
+  );
+  try {
+    const byKey = (key: string) =>
+      imported.elements.find((e) => e.guid === doc.getElement(id(key)).guid);
+    const delivered = byKey('level/roof');
+    expect(delivered?.geometry.volumeMm3).toBeCloseTo(56);
+    expect(delivered?.geometry.bounds?.xMin).toBeCloseTo(7);
+    expect(delivered?.spatialStructureExpressId).toBeDefined();
+    const opening = imported.elements.filter((e) => e.category === 'OPENING');
+    expect(opening).toHaveLength(1);
+    expect(opening[0]?.placement?.parentPlacementExpressId).toBe(delivered?.placement?.expressId);
+    expect(opening[0]?.placement?.worldMatrix?.slice(12, 15)).toEqual([9, 1, 0]);
+    expect(imported.relationships.find((r) => r.ifcClass === 'IFCRELNESTS')?.related).toEqual([
+      byKey('level/second')?.expressId,
+      byKey('level/first')?.expressId,
+    ]);
+    expect(imported.relationships).toContainEqual(
+      expect.objectContaining({
+        ifcClass: 'IFCRELAGGREGATES',
+        relating: byKey('level/module')?.expressId,
+        related: [byKey('level/other')?.expressId],
+      })
+    );
+  } finally {
+    disposeImportedModel(imported);
+  }
+});
+
+it('retains ordered Local and World items at equivalent bounds after the evaluator closes', () => {
+  const geom = [csg.box(1, 2, 3), csg.translate(csg.box(2, 1, 1), [4, 0, 0])] as const;
+  const make = (world: boolean) =>
+    family('Piece', () => el('Box', { size: [1, 2, 3], transform: [tTranslate([10, 0, 0])] }), {
+      semantics: {
+        kind: 'occurrence',
+        category: 'SIGN',
+        body: world
+          ? {
+              frame: 'WORLD',
+              items: [csg.translate(geom[0], [10, 0, 17]), csg.translate(geom[1], [10, 0, 17])],
+            }
+          : { frame: 'LOCAL', items: geom },
+      },
+    });
+  const projected = (() => {
+    using ev = new csg.Evaluator();
+    return unwrap(
+      familiesToBim(
+        resolve(
+          storey({
+            key: 's',
+            elevation: 17,
+            children: [make(false)({ key: 'local' }), make(true)({ key: 'world' })],
+          })
+        ),
+        { project: { name: 'Items' }, bodyEvaluator: ev }
+      )
+    );
+  })();
+  using doc = projected.model;
+  for (const ref of ['s/local', 's/world'].map((k) => projected.idByKeyPath.get(k))) {
+    if (!ref) throw Error('missing Sign');
+    const rec = doc.getElement(ref);
+    expect(rec).toMatchObject({ category: 'SIGN', geometry: { kind: 'AUTHORITATIVE' } });
+    if (rec.representation !== 'BODY') throw Error('missing Body');
+    expect(rec.geometry.solids).toHaveLength(2);
+    const { bounds } = unwrap(doc.bounds(ref, 'WORLD'));
+    expect(bounds?.xMin).toBeCloseTo(10);
+    expect(bounds?.xMax).toBeCloseTo(16);
+    expect(bounds?.zMin).toBeCloseTo(17);
+    expect(unwrap(doc.materialVolume(ref))).toBeCloseTo(8);
+  }
+});
+
+it('preserves keyed occurrences, forward type references and untyped siblings beside a civil Site', () => {
+  const site = family('Plot', () => el('Group', {}), {
+    semantics: { kind: 'site', category: 'site', role: 'transport-site', composition: 'element' },
+  });
+  const levels = storey({
+    key: 'floor',
+    children: [
+      member({
+        key: 'early',
+        intent: { kind: 'occurrence', category: 'MEMBER', definitionKey: 'stock' },
+      }),
+      member({
+        key: 'late',
+        intent: {
+          kind: 'occurrence',
+          category: 'MEMBER',
+          definition: { key: 'stock', name: 'Stock' },
+        },
+      }),
+      member({ key: 'single', intent: { kind: 'occurrence', category: 'MEMBER' } }),
+      member({ key: 'custom', intent: { kind: 'occurrence', category: 'PROXY' } }),
+    ],
+  });
+  using ev = new csg.Evaluator();
+  const project = (label: string, children: Element[]) =>
+    familiesToBim(resolve(family(label, () => el('Group', {}, children))({ key: 'root' })), {
+      project: { name: 'Mixed', projectId: 'mixed' },
+      bodyEvaluator: ev,
+    });
+  const guid = (label: string, children: Element[]) => {
+    const { model } = unwrap(project(label, children));
+    using doc = model;
+    const record = (leaf: string) => doc.getElement(unwrap(doc.lookupKey('root/floor/' + leaf)));
+    expect(record('early').definitionKey).toBe('stock');
+    expect(record('late').definitionKey).toBe('stock');
+    expect(record('single').definitionKey).toBeUndefined();
+    expect(record('custom').category).toBe('PROXY');
+    return record('early').guid;
+  };
+  expect(guid('Before', [levels])).toBe(guid('Opening', [site({ key: 'plot' }), levels]));
+  const nested = storey({ key: 'floor', children: [site({ key: 'plot' })] });
+  expect(project('Hierarchy', [nested])).toMatchObject({
+    ok: false,
+    error: { code: 'FAMILIES_INVALID_CIVIL_HIERARCHY' },
+  });
+  const missing = storey({
+    key: 'floor',
+    children: [
+      member({
+        key: 'orphan',
+        intent: { kind: 'occurrence', category: 'MEMBER', definitionKey: 'unknown' },
+      }),
+    ],
+  });
+  expect(project('Types', [missing])).toMatchObject({
+    ok: false,
+    error: { metadata: { keyPath: 'root/floor/orphan' } },
+  });
+});

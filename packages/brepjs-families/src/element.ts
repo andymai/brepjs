@@ -6,7 +6,7 @@
 
 import { noteOrigin } from './sourceLocation.js';
 import type { ZodType } from 'zod';
-import { validateCivilSemantics, type EngineeringSemantics } from './engineeringSemantics.js';
+import { validateEngineeringSemantics, type EngineeringSemantics } from './engineeringSemantics.js';
 
 export interface Element {
   readonly type: string | FamilyComponent<never>;
@@ -116,7 +116,7 @@ export function family<P extends object, I extends object = P>(
 ): FamilyComponent<P, I> {
   const schema = options?.props;
   if (options?.semantics !== undefined && typeof options.semantics !== 'function') {
-    validateCivilSemantics(options.semantics);
+    validateEngineeringSemantics(options.semantics);
   }
   const make = (props: I & WithKey & IdentityProps & WithChildren): Element => {
     const { key, children, ...rest } = props;
@@ -156,7 +156,7 @@ export function family<P extends object, I extends object = P>(
         typeof options?.semantics === 'function'
           ? options.semantics(props as P)
           : options?.semantics;
-      if (semantics !== undefined) validateCivilSemantics(semantics);
+      if (semantics !== undefined) validateEngineeringSemantics(semantics);
       return semantics;
     },
     renderErased: (props: object) => render(props as P),

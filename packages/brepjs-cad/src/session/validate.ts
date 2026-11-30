@@ -82,7 +82,7 @@ export async function validateFamilies(
 ): Promise<ValidateOutcome> {
   const projected = bim.familiesToBim(resolved, {
     project: { name: 'brep-mcp-validation' },
-    proxyEvaluator: evaluator,
+    bodyEvaluator: evaluator,
   });
   if (!projected.ok)
     return {

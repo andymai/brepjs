@@ -1,5 +1,5 @@
 import { csg } from 'brepjs';
-import { civilSemantics, el, family, resolve, type Element } from 'brepjs-families';
+import { civilSemantics, el, family, resolve, tTranslate, type Element } from 'brepjs-families';
 
 interface GroupProps {
   readonly children?: readonly Element[] | undefined;
@@ -105,16 +105,20 @@ const Slab = family<{
   'ReferenceApproachSlab',
   (props) =>
     el('Geometry', {
-      node: csg.translate(csg.box(props.length, props.width, props.thickness), [
-        props.longitudinalSide === 'positive' ? 0 : -props.length,
-        props.transverseSide === 'positive' ? 0 : -props.width,
-        -props.thickness,
-      ]),
+      node: csg.box(props.length, props.width, props.thickness),
+      transform: [
+        tTranslate([
+          props.longitudinalSide === 'positive' ? 0 : -props.length,
+          props.transverseSide === 'positive' ? 0 : -props.width,
+          -props.thickness,
+        ]),
+      ],
     }),
   {
     semantics: (props) =>
       civilSemantics({
         kind: 'product',
+        authority: 'recipe',
         category: 'slab',
         role: 'deck',
         material: props.material,
@@ -137,16 +141,16 @@ const Beam = family<{
   'ReferenceCrossGirder',
   (props) =>
     el('Geometry', {
-      node: csg.translate(csg.box(props.length, props.width, props.depth), [
-        -props.length,
-        props.transverseSide === 'positive' ? 0 : -props.width,
-        0,
-      ]),
+      node: csg.box(props.length, props.width, props.depth),
+      transform: [
+        tTranslate([-props.length, props.transverseSide === 'positive' ? 0 : -props.width, 0]),
+      ],
     }),
   {
     semantics: (props) =>
       civilSemantics({
         kind: 'product',
+        authority: 'recipe',
         category: 'beam',
         role: 'cross-girder',
         material: props.material,
@@ -165,16 +169,16 @@ const Column = family<{
   'ReferencePierStem',
   (props) =>
     el('Geometry', {
-      node: csg.translate(csg.box(props.length, props.width, props.height), [
-        -props.length / 2,
-        -props.width / 2,
-        -(props.capOffset + props.height),
-      ]),
+      node: csg.box(props.length, props.width, props.height),
+      transform: [
+        tTranslate([-props.length / 2, -props.width / 2, -(props.capOffset + props.height)]),
+      ],
     }),
   {
     semantics: (props) =>
       civilSemantics({
         kind: 'product',
+        authority: 'recipe',
         category: 'column',
         role: 'pier-stem',
         material: props.material,
@@ -192,16 +196,14 @@ const Footing = family<{
   'ReferenceFooting',
   (props) =>
     el('Geometry', {
-      node: csg.translate(csg.box(props.length, props.width, props.thickness), [
-        -props.length / 2,
-        -props.width / 2,
-        -props.thickness,
-      ]),
+      node: csg.box(props.length, props.width, props.thickness),
+      transform: [tTranslate([-props.length / 2, -props.width / 2, -props.thickness])],
     }),
   {
     semantics: (props) =>
       civilSemantics({
         kind: 'product',
+        authority: 'recipe',
         category: 'footing',
         role: 'pad',
         material: props.material,
@@ -314,24 +316,11 @@ const EarthworksFill = family<{
   }
 );
 
-export const Member = family('ExcludedMember', () => el('Box', { size: [1_000, 200, 300] }), {
-  semantics: civilSemantics({
-    kind: 'product',
-    category: 'member',
-    role: 'arch-segment',
-    material: 'Steel',
-    dimensionsMm: { length: 1_000, width: 200, height: 300 },
-  }),
+export const Member = family('Member', () => el('Box', { size: [1000, 200, 300] }), {
+  semantics: { kind: 'occurrence', category: 'MEMBER' },
 });
-
-export const Sign = family('ExcludedSign', () => el('Box', { size: [500, 30, 300] }), {
-  semantics: civilSemantics({
-    kind: 'product',
-    category: 'sign',
-    role: 'marker',
-    material: 'Aluminium',
-    dimensionsMm: { width: 500, thickness: 30, height: 300 },
-  }),
+export const Sign = family('Sign', () => el('Box', { size: [500, 30, 300] }), {
+  semantics: { kind: 'occurrence', category: 'SIGN' },
 });
 
 export function profileModel(

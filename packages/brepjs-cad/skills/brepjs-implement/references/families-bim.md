@@ -97,8 +97,7 @@ own. `npx brepjs diff room` shows upstream drift. Registry props feed the IFC sp
 ## Arbitrary geometry under a families identity
 
 `el('Geometry', { node })` accepts any `csg` IR node (profile→extrude, revolve, loft, booleans), so
-a family can own real modeling while keeping key-path identity for the viewport. Only routed types
-reach IFC — a custom-geometry family is viewport-only until you add it imperatively.
+a family can own real modeling while keeping key-path identity for the viewport. Declare a physical occurrence with `semantics: { kind: 'occurrence', category: 'MEMBER' }` and supply a `bodyEvaluator` to project the geometry into BIM.
 
 ## Project workflow (scaffolded projects)
 
@@ -109,8 +108,7 @@ evaluation — never put top-level kernel work in the model module.
   reports its key path; failed elements are listed. Add `-- --watch` to re-evaluate on save (the
   kernel stays warm — edits to any project source or tsconfig re-render). `--write-only` +
   `--json`/`--glb` for CI.
-- `npm run export:ifc`: `resolve()` → `familiesToBim` → `toIfc` → `dist/model.ifc`. Check
-  `projected.proxied` — a key path there means the element lost its typed route.
+- `npm run export:ifc`: `resolve()` → `familiesToBim` → `toIfc` → `dist/model.ifc`. Projection errors identify unsupported declarations by key path.
 - `brep export src/main.tsx --3dm`: Rhino export, one named mesh object per element (name = key
   path), layered by archetype/key-path prefix. Needs the optional `rhino3dm` install.
 - The `brep` CLI transpiles TS/TSX itself (tsconfig-driven JSX) and maps `./x.js` specifiers onto

@@ -40,13 +40,16 @@ interface WallProps {
   readonly psets?: Readonly<Record<string, Readonly<Record<string, unknown>>>> | undefined;
 }
 
-const Wall = family<WallProps>('Wall', (p) =>
-  el('Box', { size: [p.length, p.thickness, p.height] })
+const Wall = family<WallProps>(
+  'Wall',
+  (p) => el('Box', { size: [p.length, p.thickness, p.height] }),
+  { archetype: 'wall' }
 );
 
 const Storey = family<{ readonly walls: readonly Element[]; readonly elevation?: number }>(
   'Storey',
-  (p) => el('Group', {}, p.walls)
+  (p) => el('Group', {}, p.walls),
+  { archetype: 'storey' }
 );
 
 const PROJECT = { name: 'Gate', projectId: 'gate-project' };
@@ -123,7 +126,8 @@ describe('familiesToBim', () => {
         el('Box', {
           size: [p.length, p.thickness, p.height],
           transform: [tTranslate(p.at)],
-        })
+        }),
+      { archetype: 'wall' }
     );
     const storey = resolve(
       Storey({
@@ -143,12 +147,15 @@ describe('familiesToBim', () => {
       readonly height: number;
       readonly profile: { readonly kind: 'CIRCULAR'; readonly radius: number };
       readonly at: readonly [number, number, number];
-    }>('Column', (p) =>
-      el('Cylinder', {
-        radius: p.profile.radius,
-        height: p.height,
-        transform: [tTranslate(p.at)],
-      })
+    }>(
+      'Column',
+      (p) =>
+        el('Cylinder', {
+          radius: p.profile.radius,
+          height: p.height,
+          transform: [tTranslate(p.at)],
+        }),
+      { archetype: 'column' }
     );
     const storey = resolve(
       Storey({
@@ -182,11 +189,14 @@ describe('familiesToBim', () => {
       readonly length: number;
       readonly profile: Readonly<Record<string, unknown>>;
       readonly at: readonly [number, number, number];
-    }>('Beam', (p) =>
-      el('Box', {
-        size: [p.length, 100, 200],
-        transform: [tTranslate(p.at)],
-      })
+    }>(
+      'Beam',
+      (p) =>
+        el('Box', {
+          size: [p.length, 100, 200],
+          transform: [tTranslate(p.at)],
+        }),
+      { archetype: 'beam' }
     );
     const storey = resolve(
       Storey({
@@ -225,7 +235,7 @@ describe('familiesToBim', () => {
     const Column = family<{
       readonly height: number;
       readonly profile: Readonly<Record<string, unknown>>;
-    }>('Column', (p) => el('Box', { size: [300, 300, p.height] }));
+    }>('Column', (p) => el('Box', { size: [300, 300, p.height] }), { archetype: 'column' });
     const storey = resolve(
       Storey({
         key: 's',
@@ -253,7 +263,7 @@ describe('familiesToBim', () => {
       readonly thickness: number;
       readonly predefinedType: string;
       readonly pitch: number;
-    }>('Roof', (p) => el('Box', { size: [p.length, p.width, p.thickness] }));
+    }>('Roof', (p) => el('Box', { size: [p.length, p.width, p.thickness] }), { archetype: 'roof' });
     const storey = resolve(
       Storey({
         key: 's',
@@ -285,11 +295,14 @@ describe('familiesToBim', () => {
     const Stair = family<{
       readonly flights: ReadonlyArray<Record<string, unknown>>;
       readonly at: readonly [number, number, number];
-    }>('Stair', (p) =>
-      el('Box', {
-        size: [2240, 1200, 1400],
-        transform: [tTranslate(p.at)],
-      })
+    }>(
+      'Stair',
+      (p) =>
+        el('Box', {
+          size: [2240, 1200, 1400],
+          transform: [tTranslate(p.at)],
+        }),
+      { archetype: 'stair' }
     );
     const flight = {
       width: 1200,
@@ -343,8 +356,10 @@ describe('familiesToBim', () => {
   });
 
   it('rejects unmapped element types with a Result error', () => {
-    const Widget = family<{ readonly size: number }>('Widget', (p) =>
-      el('Box', { size: [p.size, p.size, p.size] })
+    const Widget = family<{ readonly size: number }>(
+      'Widget',
+      (p) => el('Box', { size: [p.size, p.size, p.size] }),
+      { semantics: { kind: 'occurrence', category: 'UNKNOWN' } }
     );
     const bad = resolve(Storey({ key: 's', walls: [Widget({ key: 'x', size: 10 })] }));
     const r = familiesToBim(bad, { project: PROJECT });
@@ -366,7 +381,7 @@ const Door = family<FillProps>(
       size: [p.width, 300, p.height],
       transform: [tTranslate([p.at[0], 0, p.at[1]])],
     }),
-  { role: 'fill' }
+  { archetype: 'door', role: 'fill' }
 );
 
 const Window = family<FillProps>(
@@ -376,7 +391,7 @@ const Window = family<FillProps>(
       size: [p.width, 300, p.height],
       transform: [tTranslate([p.at[0], 0, p.at[1]])],
     }),
-  { role: 'fill' }
+  { archetype: 'window', role: 'fill' }
 );
 
 const VoidedWall = family<
@@ -384,12 +399,15 @@ const VoidedWall = family<
     readonly voids: readonly Element[];
     readonly transform?: readonly ReturnType<typeof tTranslate>[] | undefined;
   }
->('Wall', (p) =>
-  el('Box', {
-    size: [p.length, p.thickness, p.height],
-    voids: p.voids,
-    ...(p.transform ? { transform: p.transform } : {}),
-  })
+>(
+  'Wall',
+  (p) =>
+    el('Box', {
+      size: [p.length, p.thickness, p.height],
+      voids: p.voids,
+      ...(p.transform ? { transform: p.transform } : {}),
+    }),
+  { archetype: 'wall' }
 );
 
 const WALL_DIMS = { length: 3000, height: 2700, thickness: 200 };
@@ -488,8 +506,10 @@ describe('familiesToBim openings', () => {
   });
 
   it('rejects an opening synthesized outside a wall', () => {
-    const VoidedSlab = family<{ readonly voids: readonly Element[] }>('Slab', (p) =>
-      el('Box', { size: [4000, 4000, 200], voids: p.voids })
+    const VoidedSlab = family<{ readonly voids: readonly Element[] }>(
+      'Slab',
+      (p) => el('Box', { size: [4000, 4000, 200], voids: p.voids }),
+      { archetype: 'slab' }
     );
     const bad = resolve(
       Storey({
@@ -581,7 +601,6 @@ describe('archetype routing', () => {
 
     expect(result.idByKeyPath.has('l1')).toBe(true);
     expect(result.idByKeyPath.has('l1/p1')).toBe(true);
-    expect(result.proxied).toEqual([]);
 
     const text = await ifcText(model);
     expect(text).toContain('IFCBUILDINGSTOREY');
@@ -589,22 +608,13 @@ describe('archetype routing', () => {
     expect(text).not.toContain('IFCBUILDINGELEMENTPROXY');
   });
 
-  it('an undeclared rename loses its route and is reported as proxied', () => {
-    const Undeclared = family<WallProps>('Partition', (p) =>
-      el('Box', { size: [p.length, p.thickness, p.height] })
-    );
-    const tree = resolve(Level({ key: 'l1', items: [Undeclared({ key: 'p1', ...DIMS })] }));
-
-    // Without an evaluator the lost route is a hard error, as before.
-    const strict = familiesToBim(tree, { project: PROJECT });
-    expect(isOk(strict)).toBe(false);
-    if (!strict.ok) expect(strict.error.code).toBe('FAMILIES_UNSUPPORTED_TYPE');
-
-    using ev = new csg.Evaluator();
-    const result = unwrap(familiesToBim(tree, { project: PROJECT, proxyEvaluator: ev }));
-    using model = result.model;
-    expect(model.getProxies()).toHaveLength(1);
-    expect(result.proxied).toEqual([{ keyPath: 'l1/p1', type: 'Partition', archetype: undefined }]);
+  it('keeps undeclared supporting geometry out of the physical graph', () => {
+    const helper = family('Wall', () => el('Box', { size: [1, 2, 3] }));
+    const tree = resolve(Level({ key: 'l1', items: [helper({ key: 'helper' })] }));
+    const projected = unwrap(familiesToBim(tree, { project: PROJECT }));
+    using model = projected.model;
+    expect(projected.idByKeyPath.has('l1/helper')).toBe(false);
+    expect(model.getProxies()).toHaveLength(0);
   });
 
   it('a renamed wall keeps its openings, filler and relationships', async () => {
@@ -675,25 +685,7 @@ describe('archetype routing', () => {
       })
     );
     using evaluator = new csg.Evaluator();
-    const volumesByWall = new Map<
-      Parameters<BimDocument['replaceBody']>[0]['localId'],
-      readonly [number, number]
-    >();
-    // eslint-disable-next-line @typescript-eslint/unbound-method -- Invoked below with the explicit model receiver via .call().
-    const replace = BimDocument.prototype.replaceBody;
-    vi.spyOn(BimDocument.prototype, 'replaceBody').mockImplementation(function (
-      this: BimDocument,
-      input
-    ) {
-      const candidate = this.getElement(input.localId);
-      if (candidate?.category === 'WALL') {
-        volumesByWall.set(input.localId, [
-          unwrap(measureVolume(input.body.solids[0])),
-          unwrap(measureVolume(candidate.geometry.solids[0])),
-        ]);
-      }
-      return replace.call(this, input);
-    });
+    const replacements = vi.spyOn(BimDocument.prototype, 'replaceBody');
     const result = unwrap(familiesToBim(tree, { project: PROJECT, bodyEvaluator: evaluator }));
     using model = result.model;
 
@@ -705,12 +697,8 @@ describe('archetype routing', () => {
     expect(wall?.category).toBe('WALL');
     if (wall?.category !== 'WALL') throw new Error('Expected projected wall');
     const expectedVolume = 3_000 * 200 * 2_700 - 900 * 200 * 2_100;
-    const candidateVolumes = volumesByWall.get(wallId);
-    expect(candidateVolumes).toBeDefined();
-    if (candidateVolumes === undefined)
-      throw new Error('Expected authored and post-opening volumes');
-    expect(candidateVolumes[0]).toBeCloseTo(expectedVolume, 3);
-    expect(candidateVolumes[1]).toBeCloseTo(expectedVolume, 3);
+    expect(replacements).not.toHaveBeenCalled();
+    expect(unwrap(measureVolume(wall.geometry.solids[0]))).toBeCloseTo(expectedVolume, 3);
     expect(wall.geometry.kind).toBe('AUTHORITATIVE');
     expect(unwrap(measureVolume(bodySolids(wall.geometry)[0]))).toBeCloseTo(expectedVolume, 3);
     expect(model.getAllRelationships().filter(({ kind }) => kind === 'VOIDS')).toHaveLength(1);
@@ -770,7 +758,6 @@ describe('archetype routing', () => {
     const result = unwrap(familiesToBim(tree, { project: PROJECT }));
     using model = result.model;
     expect(result.idByKeyPath.has('l1/c1')).toBe(true);
-    expect(result.proxied).toEqual([]);
     expect(model.getColumns()).toHaveLength(1);
     expect(model.getWalls()).toHaveLength(0);
   });
@@ -798,8 +785,10 @@ describe('familiesToBim route breadth', () => {
       readonly width: number;
       readonly thickness: number;
       readonly at: readonly [number, number, number];
-    }>('Footing', (p) =>
-      el('Box', { size: [p.length, p.width, p.thickness], transform: [tTranslate(p.at)] })
+    }>(
+      'Footing',
+      (p) => el('Box', { size: [p.length, p.width, p.thickness], transform: [tTranslate(p.at)] }),
+      { archetype: 'footing' }
     );
     const { ifc, ids } = await project(
       Footing({ key: 'f1', length: 2000, width: 1500, thickness: 500, at: [1234, 0, 0] })
@@ -816,7 +805,9 @@ describe('familiesToBim route breadth', () => {
     const Pile = family<{
       readonly length: number;
       readonly profile: { readonly kind: 'CIRCULAR'; readonly radius: number };
-    }>('Pile', (p) => el('Cylinder', { radius: p.profile.radius, height: p.length }));
+    }>('Pile', (p) => el('Cylinder', { radius: p.profile.radius, height: p.length }), {
+      archetype: 'pile',
+    });
     const { ifc, ids } = await project(
       Pile({ key: 'p1', length: 12000, profile: { kind: 'CIRCULAR', radius: 300 } })
     );
@@ -830,7 +821,9 @@ describe('familiesToBim route breadth', () => {
       readonly length: number;
       readonly height: number;
       readonly thickness: number;
-    }>('Railing', (p) => el('Box', { size: [p.length, p.thickness, p.height] }));
+    }>('Railing', (p) => el('Box', { size: [p.length, p.thickness, p.height] }), {
+      archetype: 'railing',
+    });
     const { ifc, ids } = await project(
       Railing({ key: 'r1', length: 3000, height: 1100, thickness: 100 })
     );
@@ -842,7 +835,9 @@ describe('familiesToBim route breadth', () => {
     const Ramp = family<{
       readonly flights: ReadonlyArray<Record<string, unknown>>;
       readonly at: readonly [number, number, number];
-    }>('Ramp', (p) => el('Box', { size: [6000, 1200, 500], transform: [tTranslate(p.at)] }));
+    }>('Ramp', (p) => el('Box', { size: [6000, 1200, 500], transform: [tTranslate(p.at)] }), {
+      archetype: 'ramp',
+    });
     const flight = {
       width: 1200,
       length: 6000,
@@ -867,7 +862,9 @@ describe('familiesToBim route breadth', () => {
       readonly length: number;
       readonly width: number;
       readonly thickness: number;
-    }>('Covering', (p) => el('Box', { size: [p.length, p.width, p.thickness] }));
+    }>('Covering', (p) => el('Box', { size: [p.length, p.width, p.thickness] }), {
+      archetype: 'covering',
+    });
     const { ifc, ids } = await project(
       Covering({
         key: 'c1',
@@ -885,7 +882,9 @@ describe('familiesToBim route breadth', () => {
     const CurtainWall = family<{
       readonly width: number;
       readonly height: number;
-    }>('CurtainWall', (p) => el('Box', { size: [p.width, 30, p.height] }));
+    }>('CurtainWall', (p) => el('Box', { size: [p.width, 30, p.height] }), {
+      archetype: 'curtainWall',
+    });
     const { ifc, ids } = await project(
       CurtainWall({
         key: 'cw1',
@@ -910,7 +909,7 @@ describe('familiesToBim route breadth', () => {
       readonly length: number;
       readonly width: number;
       readonly height: number;
-    }>('Space', (p) => el('Box', { size: [p.length, p.width, p.height] }));
+    }>('Space', (p) => el('Box', { size: [p.length, p.width, p.height] }), { archetype: 'space' });
     const { ifc, ids } = await project(
       Space({ key: 'sp1', name: 'Office 101', length: 4000, width: 3000, height: 2700 })
     );

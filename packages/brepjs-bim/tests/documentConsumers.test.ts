@@ -37,14 +37,17 @@ it('addresses the projected occurrence by key and resolves the storey translatio
   expect(unwrap(doc.frame(pad, storey)).frame.matrix.slice(12, 15)).toEqual([10, 0, 0]);
   expect(unwrap(doc.frame(pad, 'WORLD')).frame.matrix.slice(12, 15)).toEqual([110, 0, 400]);
 });
-it('rejects a mismatched occurrence wrapper with the affected key', () => {
+it('uses declared placement even when recipe geometry has another translation', () => {
   const root = fixture();
   const children = root.children.map((child) => ({
     ...child,
     geometry: csg.translate(child.geometry, [999, 0, 0]),
   }));
-  const result = familiesToBim({ ...root, children }, { project: { name: 'Invalid' } });
-  if (result.ok) throw Error('Expected a rejected occurrence');
-  expect(result.error.code).toBe('FAMILIES_INVALID_PLACEMENT');
-  expect(result.error.message).toContain('level/pad');
+  const { model, idByKeyPath } = unwrap(
+    familiesToBim({ ...root, children }, { project: { name: 'Placement' } })
+  );
+  using doc = model;
+  const pad = unwrap(doc.lookupKey('level/pad'));
+  expect(idByKeyPath.get('level/pad')).toBe(pad);
+  expect(unwrap(doc.frame(pad, 'WORLD')).frame.matrix.slice(12, 15)).toEqual([110, 0, 400]);
 });

@@ -25,7 +25,6 @@ export interface BimDocumentLike {
 export interface FamiliesBimLike {
   readonly model: BimDocumentLike;
   readonly idByKeyPath: ReadonlyMap<string, object>;
-  readonly proxied: readonly { readonly keyPath: string }[];
 }
 
 export interface IfcProjectSpec {
@@ -149,7 +148,6 @@ export interface BimNs {
     options: {
       readonly project: IfcProjectSpec;
       readonly bodyEvaluator?: unknown;
-      readonly proxyEvaluator?: unknown;
     }
   ): BimResult<FamiliesBimLike>;
   /** Takes the BimDocument from familiesToBim. */

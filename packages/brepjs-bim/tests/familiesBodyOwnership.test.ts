@@ -1,10 +1,9 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { csg, err, getKernel, type ValidSolid } from 'brepjs';
-import { el, family } from 'brepjs-families';
 import { currentKernel, initKernel } from '../../../tests/setup.js';
 import { specError } from '../src/errors/bimError.js';
 import { familiesToBim, setFamiliesAdapterTestHooksForTesting } from '../src/familiesAdapter.js';
-import { BimDocument } from '../src/model/bimDocument.js';
+import { BimAuthoring } from '../src/model/authoring.js';
 import { setBodyTestHooksForTesting } from '../src/bodyTestHooks.js';
 import { nativeShapeCount } from './helpers/nativeArena.js';
 import {
@@ -26,7 +25,6 @@ afterEach(() => {
 
 const FAILURE = specError('INJECTED', 'injected ownership failure');
 const THROWN = new Error('injected ownership failure');
-const Unsupported = family('Unsupported', () => el('Geometry', { node: csg.box(1, 1, 1) }));
 type Release = ReturnType<typeof vi.fn>;
 type ReleaseFault = 'complete' | 'before-release' | 'after-release';
 
@@ -222,18 +220,19 @@ describe('Families Body adoption ownership', () => {
       const candidates: Release[] = [];
       const outstanding = fault === 'before-release' ? 1 : 0;
       // eslint-disable-next-line @typescript-eslint/unbound-method -- Invoked below with the explicit model receiver via .call().
-      const replace = BimDocument.prototype.replaceBody;
-      vi.spyOn(BimDocument.prototype, 'replaceBody').mockImplementation(function (
-        this: BimDocument,
-        input
+      const add = BimAuthoring.prototype.addRailing;
+      vi.spyOn(BimAuthoring.prototype, 'addRailing').mockImplementation(function (
+        this: BimAuthoring,
+        spec,
+        options
       ) {
-        input.body.solids.forEach((solid, index) =>
+        options?.body?.solids.forEach((solid, index) =>
           candidates.push(releaseProbe(solid, index === 0 ? fault : 'complete', recoveries))
         );
         setBodyTestHooksForTesting({
           before: ({ step }) => (step === 'validate' ? err(FAILURE) : undefined),
         });
-        return replace.call(this, input);
+        return add.call(this, spec, options);
       });
       try {
         {
@@ -269,91 +268,6 @@ describe('Families Body adoption ownership', () => {
       expectArena(baseline);
     }
   );
-
-  for (const later of ['success', 'error', 'throw'] as const) {
-    it.each(['before-release', 'after-release'] as const)(
-      `keeps COMMITTED ownership through ${later} with retirement failure %s`,
-      (fault) => {
-        const baseline = arena();
-        const recoveries: (() => void)[] = [];
-        const adopted: Release[] = [];
-        const retired: Release[] = [];
-        const outstanding = fault === 'before-release' ? 1 : 0;
-        // eslint-disable-next-line @typescript-eslint/unbound-method -- Invoked below with the explicit model receiver via .call().
-        const replace = BimDocument.prototype.replaceBody;
-        vi.spyOn(BimDocument.prototype, 'replaceBody').mockImplementation(function (
-          this: BimDocument,
-          input
-        ) {
-          const target = this.getElement(input.localId);
-          if (target?.category !== 'RAILING') throw new Error('Missing candidate');
-          retired.push(releaseProbe(target.geometry.solids[0], fault, recoveries));
-          input.body.solids.forEach((solid) =>
-            adopted.push(releaseProbe(solid, 'complete', recoveries))
-          );
-          const receipt = replace.call(this, input);
-          expect(receipt).toMatchObject({
-            ok: true,
-            value: { kind: 'COMMITTED', cleanup: { kind: 'FAILED' } },
-          });
-          return receipt;
-        });
-        if (later === 'throw')
-          setFamiliesAdapterTestHooksForTesting({
-            afterCivilBody: () => {
-              throw THROWN;
-            },
-          });
-        try {
-          {
-            using evaluator = new csg.Evaluator();
-            const root = bodyTree(
-              civilBody(disconnectedBody()),
-              ...(later === 'error' ? [Unsupported({ key: 'later' })] : [])
-            );
-            const source = borrowedSources(evaluator, root);
-            const inputs = arena();
-            const result = familiesToBim(root, { project: BODY_PROJECT, bodyEvaluator: evaluator });
-            if (later === 'success') {
-              if (!result.ok) throw new Error(result.error.message);
-              try {
-                expect(result.value.model.getGeometryCleanupDiagnostics()).toHaveLength(1);
-                adopted.forEach((release) => expect(release).not.toHaveBeenCalled());
-              } finally {
-                result.value.model[Symbol.dispose]();
-              }
-            } else {
-              expect(result).toMatchObject({
-                ok: false,
-                error: {
-                  code:
-                    later === 'error' ? 'FAMILIES_UNSUPPORTED_TYPE' : 'FAMILIES_PROJECTION_FAILED',
-                  metadata: {
-                    cleanup: {
-                      kind: 'FAILED',
-                      diagnostics: [expect.objectContaining({ operation: 'replaceBody' })],
-                    },
-                  },
-                },
-              });
-            }
-            expect(adopted).toHaveLength(2);
-            adopted.forEach((release) => expect(release).toHaveBeenCalledTimes(1));
-            retired.forEach((release) => expect(release).toHaveBeenCalledTimes(1));
-            source.releases.forEach((release) => expect(release).not.toHaveBeenCalled());
-            source.solids.forEach((solid) =>
-              expect(getKernel().volume(solid.wrapped)).toBeCloseTo(0.4, 8)
-            );
-            expectArena(inputs, outstanding);
-          }
-          expectArena(baseline, outstanding);
-        } finally {
-          recoveries.forEach((recover) => recover());
-        }
-        expectArena(baseline);
-      }
-    );
-  }
 
   it.each(['before-release', 'after-release'] as const)(
     'preserves the primary projection error when model cleanup fails %s',

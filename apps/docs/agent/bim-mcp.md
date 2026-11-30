@@ -109,7 +109,7 @@ The `edit-and-verify` prompt walks an agent through this loop, `inspect-building
 | `show_elements`           | Frames the viewer's camera on elements and selects them.                                                                                                             |
 | `get_viewer_selection`    | Returns what is selected in the viewer, including what the user clicked.                                                                                             |
 | `render_view`             | Renders to PNG: `highlight`, `isolate`, `colorBy` category, storey or family, a storey `plan`, or a `section`.                                                       |
-| `export_ifc`              | Writes a families session to `.ifc` with the validation report, proxied elements and GlobalIds. Asks before replacing a file.                                        |
+| `export_ifc`              | Writes a families session to `.ifc` with the validation report and GlobalIds. Asks before replacing a file.                                                          |
 | `search_reference`        | Searches the bundled brepjs API reference and these families docs, no session needed.                                                                                |
 
 ## Schedules
