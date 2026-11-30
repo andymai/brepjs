@@ -24,11 +24,6 @@ export type IfcTypeName =
   | 'IFCRAILINGTYPE'
   | 'IFCCOVERINGTYPE';
 
-export interface TypeWriteResult {
-  typeExpressId: number;
-  relExpressId: number;
-}
-
 const TYPE_CONSTANT: Record<IfcTypeName, number> = {
   IFCSIGNTYPE: WebIFC.IFCSIGNTYPE,
   IFCMEMBERTYPE: WebIFC.IFCMEMBERTYPE,
@@ -76,30 +71,23 @@ export function writeTypeObject(
   guid: IfcGuid,
   ownerHistoryId: number,
   predefinedType: string,
-  authored?: {
+  authored: {
     readonly name: string;
     readonly objectType?: string;
     readonly propertyIds: readonly number[];
   }
 ): number {
   const id = w.nextId();
-  // IfcTypeObject.NameRequired: every type object must carry a Name.
-  const label = typeName
-    .slice(3, -4)
-    .replace('CURTAINWALL', 'CURTAIN WALL')
-    .toLowerCase()
-    .replace(/(^|\s)\S/g, (c) => c.toUpperCase());
   const base = {
-    ...commonTypeFields(w, guid, ownerHistoryId, authored?.name ?? `${label} Type`),
-    HasPropertySets: authored?.propertyIds.length
+    ...commonTypeFields(w, guid, ownerHistoryId, authored.name),
+    HasPropertySets: authored.propertyIds.length
       ? authored.propertyIds.map((id) => w.ref(id))
       : null,
   };
   const elementType =
-    authored?.objectType === undefined ? null : w.mkType(WebIFC.IFCLABEL, authored.objectType);
+    authored.objectType === undefined ? null : w.mkType(WebIFC.IFCLABEL, authored.objectType);
 
-  // IfcDoorType carries door-specific required attributes and does not share the
-  // ElementType/PredefinedType tail of the other IfcElementTypes.
+  // IfcDoorType appends operation and parameter-precedence fields after PredefinedType.
   if (typeName === 'IFCDOORTYPE') {
     w.writeLine({
       expressID: id,
@@ -153,31 +141,6 @@ export function writeTypeObject(
     PredefinedType: { type: 3, value: predefinedType },
   });
   return id;
-}
-
-/**
- * Writes one IfcXxxType plus an IfcRelDefinesByType that
- * links it to the given occurrence expressIDs. `typeGuid`/`relGuid` are the
- * deterministic GUIDs derived for the type object and its relationship.
- */
-export function writeIfcType(
-  w: IfcWriter,
-  ownerHistoryId: number,
-  typeName: IfcTypeName,
-  typeGuid: IfcGuid,
-  relGuid: IfcGuid,
-  predefinedType: string,
-  occurrenceExpressIds: readonly number[]
-): TypeWriteResult {
-  const typeExpressId = writeTypeObject(w, typeName, typeGuid, ownerHistoryId, predefinedType);
-  const relExpressId = writeTypeMembership(
-    w,
-    ownerHistoryId,
-    relGuid,
-    typeExpressId,
-    occurrenceExpressIds
-  );
-  return { typeExpressId, relExpressId };
 }
 
 export function writeTypeMembership(

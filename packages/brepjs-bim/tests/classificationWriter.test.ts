@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import * as WebIFC from 'web-ifc';
 import { IfcWriter } from '../src/ifc-writer/ifcWriter.js';
-import { writeClassificationRefs } from '../src/ifc-writer/classificationWriter.js';
+import { writeClassificationAssignments } from '../src/ifc-writer/classificationWriter.js';
 import type { ClassificationRef } from '../src/types/classificationTypes.js';
 import { newIfcGuid } from '../src/identity/ifcGuid.js';
 
@@ -100,9 +100,7 @@ describe('classificationWriter', () => {
       code: 'Ss_15_10_30_14',
       description: 'Concrete wall systems',
     };
-    const refs = new Map<ClassificationRef, readonly number[]>([[ref, [wall]]]);
-
-    writeClassificationRefs(w, oh, refs);
+    writeClassificationAssignments(w, oh, [{ ref, targets: [wall] }]);
 
     const { api, mid } = await openSaved(w);
 
@@ -149,12 +147,10 @@ describe('classificationWriter', () => {
 
     const refA: ClassificationRef = { system: 'Uniclass2015', code: 'Ss_15_10_30_14' };
     const refB: ClassificationRef = { system: 'Uniclass2015', code: 'Ss_20_05_15' };
-    const refs = new Map<ClassificationRef, readonly number[]>([
-      [refA, [wallA]],
-      [refB, [wallB]],
+    writeClassificationAssignments(w, oh, [
+      { ref: refA, targets: [wallA] },
+      { ref: refB, targets: [wallB] },
     ]);
-
-    writeClassificationRefs(w, oh, refs);
 
     const { api, mid } = await openSaved(w);
     expect(api.GetLineIDsWithType(mid, WebIFC.IFCCLASSIFICATION).size()).toBe(1);
@@ -170,11 +166,7 @@ describe('classificationWriter', () => {
       const w = await makeWriter();
       const oh = writeOwnerHistory(w);
       const wall = writeWall(w, oh);
-      writeClassificationRefs(
-        w,
-        oh,
-        new Map<ClassificationRef, readonly number[]>([[ref, [wall]]])
-      );
+      writeClassificationAssignments(w, oh, [{ ref, targets: [wall] }]);
       const { api, mid } = await openSaved(w);
       const relIds = api.GetLineIDsWithType(mid, WebIFC.IFCRELASSOCIATESCLASSIFICATION);
       const rel = api.GetLine(mid, relIds.get(0)) as Record<string, unknown>;

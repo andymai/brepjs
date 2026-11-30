@@ -1,5 +1,5 @@
 import type { IfcGuid } from '../identity/ifcGuid.js';
-import type { BodyClassification } from './bimTypes.js';
+import type { AnyBimElement, BodyClassification } from './bimTypes.js';
 import type { ClassificationRef } from './classificationTypes.js';
 
 export type BimPropertySets = Readonly<
@@ -32,4 +32,10 @@ export interface BimTypeSpec {
 
 export interface BimTypeDefinition extends BimTypeSpec {
   readonly guid: IfcGuid;
+}
+
+export function declaredRole(element: AnyBimElement): string | undefined {
+  if (element.role !== undefined) return element.role;
+  if (element.spec && 'predefinedType' in element.spec) return element.spec.predefinedType;
+  return undefined;
 }

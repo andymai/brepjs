@@ -1,5 +1,6 @@
 import { box, translate, unwrap } from 'brepjs';
 import { beforeAll, expect, it } from 'vitest';
+import { addDeliveryStorey } from './helpers/deliveryStorey.js';
 import { initKernel } from '../../../tests/setup.js';
 import { authoring, BimDocument, fromIfc, disposeImportedModel, toIfc } from '../src/index.js';
 
@@ -118,6 +119,60 @@ for (const facility of ['Building', 'Bridge'] as const) {
   }
 }
 
+it.each(['IFC4', 'IFC4X3'] as const)(
+  '%s delivers assigned Door, Window and Space types with their schema-specific attributes',
+  async (ifcSchema) => {
+    using doc = new BimDocument();
+    const project = unwrap(doc.init({ name: 'Typed products' }));
+    const build = authoring(doc);
+    const site = unwrap(build.addSite({ name: 'Site' }));
+    const building = unwrap(build.addBuilding({ name: 'Building' }));
+    const storey = unwrap(build.addStorey({ name: 'Storey', elevation: 0 }));
+    unwrap(doc.aggregate(project, site));
+    unwrap(doc.aggregate(site, building));
+    unwrap(doc.aggregate(building, storey));
+
+    const products = [
+      // Door operation and Window partitioning are required enums. Each is followed
+      // by ParameterTakesPrecedence and the optional user-defined label.
+      ['DOOR', 'DOOR', '.DOOR.,.NOTDEFINED.,.F.,$);'],
+      ['WINDOW', 'WINDOW', '.WINDOW.,.NOTDEFINED.,.F.,$);'],
+      // IfcSpaceType has an optional LongName after PredefinedType.
+      ['SPACE', 'INTERNAL', '.INTERNAL.,$);'],
+    ] as const;
+    const expected = products.map(([category, role, tail]) => {
+      const ref = unwrap(doc.addAuthoredBody({ category, placement, solids: [box(1, 2, 3)] }));
+      unwrap(doc.placeIn(ref, storey));
+      const type = unwrap(
+        doc.defineType({ category, definitionKey: category, name: category, role })
+      );
+      unwrap(doc.assignType(ref, type.definitionKey));
+      return { category, role, tail, type, guid: unwrap(doc.record(ref)).guid };
+    });
+
+    const bytes = unwrap(await toIfc(doc, { ...meta, ifcSchema }));
+    const lines = new TextDecoder().decode(bytes).split(/\r?\n/);
+    const read = unwrap(await fromIfc(bytes, { skipGeometry: true }));
+    try {
+      expect(read.schemaRelease).toBe(ifcSchema === 'IFC4' ? 'IFC4' : 'IFC4X3_ADD2');
+      for (const { category, role, tail, type, guid } of expected) {
+        const ifcClass = `IFC${category}TYPE`;
+        const line = lines.find((line) => line.includes(`=${ifcClass}('${type.guid}',`));
+        expect(line?.slice(-tail.length)).toBe(tail);
+        const element = read.elements.find((element) => element.guid === guid);
+        expect(read.types.get(element?.typeExpressId ?? -1)).toMatchObject({
+          guid: type.guid,
+          name: type.name,
+          ifcClass,
+          predefinedType: role,
+        });
+      }
+    } finally {
+      disposeImportedModel(read);
+    }
+  }
+);
+
 it('rejects an invalid enum even when the runtime accepts arbitrary STEP enumeration tokens', async () => {
   using doc = new BimDocument();
   unwrap(doc.init({ name: 'Invalid' }));
@@ -173,4 +228,61 @@ it('rejects overlapping standard and authored property sets at the same scope', 
   if (result.ok) throw new Error('Unexpected successful artifact');
   expect(result.error.cause).toBeInstanceOf(Error);
   expect(String(result.error.cause)).toContain('two property sets named Pset_WallCommon');
+});
+
+it('preserves custom property scalar types when names also occur in standard templates', async () => {
+  using doc = new BimDocument();
+  unwrap(doc.init({ name: 'Custom properties' }));
+  const typeValues = {
+    IsExternal: 'Unknown',
+    ThermalTransmittance: 'Unmeasured',
+    FireRating: true,
+  };
+  const occurrenceValues = { IsExternal: 2, ThermalTransmittance: false, FireRating: 45 };
+  const type = unwrap(
+    doc.defineType({
+      definitionKey: 'member',
+      category: 'MEMBER',
+      name: 'Member',
+      properties: { Survey: typeValues },
+    })
+  );
+  const member = unwrap(
+    doc.addAuthoredBody({
+      category: 'MEMBER',
+      definitionKey: type.definitionKey,
+      solids: [box(2, 3, 4)],
+      placement,
+      properties: { Survey: occurrenceValues },
+    })
+  );
+  addDeliveryStorey(doc, member);
+  const imported = unwrap(await fromIfc(unwrap(await toIfc(doc, meta)), { skipGeometry: true }));
+  try {
+    const occurrence = imported.elements.find((el) => el.guid === unwrap(doc.record(member)).guid);
+    expect(occurrence?.psets.find((set) => set.name === 'Survey')?.properties).toEqual(
+      occurrenceValues
+    );
+    const definition = [...imported.types.values()].find((t) => t.guid === type.guid);
+    expect(definition?.psets.find((set) => set.name === 'Survey')?.properties).toEqual(typeValues);
+  } finally {
+    disposeImportedModel(imported);
+  }
+});
+
+it('rejects authored properties incompatible with a known standard template', async () => {
+  using doc = new BimDocument();
+  unwrap(doc.init({ name: 'Invalid standard property' }));
+  unwrap(
+    doc.defineType({
+      definitionKey: 'wall',
+      category: 'WALL',
+      name: 'Wall',
+      properties: { Pset_WallCommon: { ThermalTransmittance: 'Unmeasured' } },
+    })
+  );
+  const result = await toIfc(doc, meta);
+  expect(result.ok).toBe(false);
+  if (result.ok) throw new Error('Expected the incompatible standard measure to block export');
+  expect(String(result.error.cause)).toContain('ThermalTransmittance');
 });

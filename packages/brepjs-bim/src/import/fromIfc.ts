@@ -246,8 +246,7 @@ function readElement(
 
     const guid = readGuid(line);
     const name = readName(reader, line);
-    // Conformant exports carry the enum on the relating type object (OJT001)
-    // with the occurrence attribute empty; fall back through IfcRelDefinesByType.
+    // A typed occurrence can inherit PredefinedType through IfcRelDefinesByType.
     const typeExpressId = graph.memberships.get(expressId);
     const type = typeExpressId === undefined ? undefined : graph.types.get(typeExpressId);
     const predefinedType = stringValue(reader, line['PredefinedType']) ?? type?.predefinedType;
@@ -306,9 +305,7 @@ function readElement(
       name,
       category,
       ...(predefinedType !== undefined ? { predefinedType } : {}),
-      ...(spatialStructureExpressId !== undefined
-        ? { spatialStructureExpressId, storeyExpressId: spatialStructureExpressId }
-        : {}),
+      ...(spatialStructureExpressId !== undefined ? { spatialStructureExpressId } : {}),
       geometry,
       psets,
       material,

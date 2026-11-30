@@ -9,21 +9,6 @@ import type {
 
 export type { ClassificationRef } from '../types/classificationTypes.js';
 
-/** Classifications and intermediate references can be shared by occurrences and definitions. */
-export function writeClassificationRefs(
-  w: IfcWriter,
-  ownerHistoryId: number,
-  refs: ReadonlyMap<ClassificationRef, readonly number[]>,
-  schema: IfcSchema = 'IFC4'
-): void {
-  writeClassificationAssignments(
-    w,
-    ownerHistoryId,
-    Array.from(refs, ([ref, targets]) => ({ ref, targets })),
-    schema
-  );
-}
-
 export interface ClassificationAssignment {
   readonly ref: ClassificationRef;
   readonly targets: readonly number[];

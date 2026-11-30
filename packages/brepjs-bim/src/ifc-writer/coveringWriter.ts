@@ -120,27 +120,3 @@ export function writeCoveringEntity(
   });
   return id;
 }
-
-// IfcRelCoversBldgElements links coverings to the building element they cover
-// (e.g. a ceiling covering to its slab, cladding to a wall). The host element is
-// the RelatingBuildingElement; coverings are the RelatedCoverings set.
-export function writeRelCoversBldgElements(
-  w: IfcWriter,
-  guid: IfcGuid,
-  ownerHistoryId: number,
-  relatingBuildingElementId: number,
-  relatedCoveringIds: readonly number[]
-): number {
-  const id = w.nextId();
-  w.writeLine({
-    expressID: id,
-    type: WebIFC.IFCRELCOVERSBLDGELEMENTS,
-    GlobalId: w.mkType(WebIFC.IFCGLOBALLYUNIQUEID, guid),
-    OwnerHistory: w.ref(ownerHistoryId),
-    Name: null,
-    Description: null,
-    RelatingBuildingElement: w.ref(relatingBuildingElementId),
-    RelatedCoverings: relatedCoveringIds.map((rid) => w.ref(rid)),
-  });
-  return id;
-}

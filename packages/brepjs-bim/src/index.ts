@@ -74,7 +74,6 @@ export { checkRoundTrip } from './validation/roundTrip.js';
 export { checkGeometryValidity } from './validation/geometryValidity.js';
 export { checkGherkinRules } from './validation/gherkinChecks.js';
 export { issue, emptyReport, hasErrors, countBySeverity } from './validation/severity.js';
-export { writeIfcType } from './ifc-writer/typeWriter.js';
 export {
   writeZoneEntity,
   writeSystemEntity,
@@ -106,7 +105,6 @@ export {
   writeMaterialProfileSet,
   writeMaterialSimple,
 } from './ifc-writer/materialWriter.js';
-export { writeClassificationRefs } from './ifc-writer/classificationWriter.js';
 export {
   PSET_TEMPLATES,
   PSET_PROPERTY_TYPE_TABLE,
@@ -278,7 +276,7 @@ export type {
 } from './validation/severity.js';
 export type { ModelGraph, IntegrityInput } from './validation/referentialIntegrity.js';
 export type { RoundTripReport, EntityCounts } from './validation/roundTrip.js';
-export type { IfcTypeName, TypeWriteResult } from './ifc-writer/typeWriter.js';
+export type { IfcTypeName } from './ifc-writer/typeWriter.js';
 export type { IfcSchema } from './ifc-writer/schemaVersion.js';
 export type { OwnerHistoryAuthor, OwnerHistoryMeta } from './ifc-writer/ownerHistoryWriter.js';
 

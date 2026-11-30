@@ -22,17 +22,6 @@ interface TypedValue {
 type Primitive = string | number | boolean;
 
 export type { ImportedMaterial, ImportedPset } from './importedModel.js';
-export interface ImportedClassification {
-  readonly system: string;
-  readonly code: string;
-  readonly description?: string | undefined;
-}
-
-export interface VoidRelation {
-  readonly openingExpressId: number;
-  readonly fillerExpressId?: number | undefined;
-}
-
 export interface ImportedOwnerHistory {
   readonly applicationName: string;
   readonly creationDate?: number | undefined;
@@ -280,30 +269,6 @@ export function readPropertyDefinition(
   return result;
 }
 
-/**
- * Reads every property/quantity set associated with an element via
- * IfcRelDefinesByProperties. IfcPropertySet definitions yield
- * `isQuantity: false`; IfcElementQuantity definitions yield `isQuantity: true`.
- * Per-property measure-type codes are captured in {@link ImportedPset.measureTypes}.
- */
-export function readPsets(
-  reader: SpfReader,
-  elementExpressId: number,
-  diagnostics: ValidationIssue[] = []
-): ImportedPset[] {
-  const out: ImportedPset[] = [];
-  for (const relId of reader.getLinesOfType(WebIFC.IFCRELDEFINESBYPROPERTIES)) {
-    const rel = reader.getLine<Record<string, unknown>>(relId);
-    if (rel === null) continue;
-    if (!refList(rel['RelatedObjects']).includes(elementExpressId)) continue;
-    const defId = refValue(rel['RelatingPropertyDefinition']);
-    if (defId === undefined) continue;
-    const set = readPropertyDefinition(reader, defId, diagnostics);
-    if (set !== null) out.push(set);
-  }
-  return out;
-}
-
 /** Reads the IfcMaterialLayerSet layers behind an IfcMaterialLayerSetUsage. */
 function readLayerSet(
   reader: SpfReader,
@@ -397,104 +362,6 @@ export function resolveMaterial(
   }
 
   return null;
-}
-
-/**
- * Reads the material associated with an element via IfcRelAssociatesMaterial.
- * Bare IfcMaterial yields `kind: 'SIMPLE'`; IfcMaterialLayerSet(Usage) yields
- * `kind: 'LAYER_SET'` with the per-layer name and thickness (mm). Returns the
- * first association found, or null.
- */
-export function readMaterial(
-  reader: SpfReader,
-  elementExpressId: number,
-  scale: number,
-  diagnostics: ValidationIssue[] = []
-): ImportedMaterial | null {
-  for (const relId of reader.getLinesOfType(WebIFC.IFCRELASSOCIATESMATERIAL)) {
-    const rel = reader.getLine<Record<string, unknown>>(relId);
-    if (rel === null) continue;
-    if (!refList(rel['RelatedObjects']).includes(elementExpressId)) continue;
-    const materialId = refValue(rel['RelatingMaterial']);
-    if (materialId === undefined) continue;
-    const material = resolveMaterial(reader, materialId, scale);
-    if (!material)
-      diagnostics.push(
-        issue('warning', 'UNSUPPORTED_MATERIAL', 'Could not read associated material', materialId, {
-          elementExpressId,
-        })
-      );
-    if (material !== null) return material;
-  }
-  return null;
-}
-
-/**
- * Reads the classification associated with an element via
- * IfcRelAssociatesClassification. The reference's Identification is the code, its
- * ReferencedSource's Name is the system, and its Name is the description.
- * Returns the first association found, or null.
- */
-export function readClassification(
-  reader: SpfReader,
-  elementExpressId: number
-): ImportedClassification | null {
-  for (const relId of reader.getLinesOfType(WebIFC.IFCRELASSOCIATESCLASSIFICATION)) {
-    const rel = reader.getLine<Record<string, unknown>>(relId);
-    if (rel === null) continue;
-    if (!refList(rel['RelatedObjects']).includes(elementExpressId)) continue;
-    const refId = refValue(rel['RelatingClassification']);
-    if (refId === undefined) continue;
-    const refLine = reader.getLine<Record<string, unknown>>(refId);
-    if (refLine === null) continue;
-    const code = stringValue(reader, refLine['Identification']);
-    if (code === undefined) continue;
-    const description = stringValue(reader, refLine['Name']);
-    const sourceId = refValue(refLine['ReferencedSource']);
-    const system =
-      sourceId !== undefined
-        ? stringValue(reader, reader.getLine<Record<string, unknown>>(sourceId)?.['Name'])
-        : undefined;
-    return {
-      system: system ?? '',
-      code,
-      ...(description !== undefined ? { description } : {}),
-    };
-  }
-  return null;
-}
-
-/**
- * Reads the openings that void an element via IfcRelVoidsElement, pairing each
- * with the filler element (door/window) supplied through IfcRelFillsElement when
- * present.
- */
-export function readVoids(reader: SpfReader, elementExpressId: number): VoidRelation[] {
-  const out: VoidRelation[] = [];
-  for (const relId of reader.getLinesOfType(WebIFC.IFCRELVOIDSELEMENT)) {
-    const rel = reader.getLine<Record<string, unknown>>(relId);
-    if (rel === null) continue;
-    if (refValue(rel['RelatingBuildingElement']) !== elementExpressId) continue;
-    const openingExpressId = refValue(rel['RelatedOpeningElement']);
-    if (openingExpressId === undefined) continue;
-    const fillerExpressId = findFiller(reader, openingExpressId);
-    out.push(
-      fillerExpressId !== undefined ? { openingExpressId, fillerExpressId } : { openingExpressId }
-    );
-  }
-  return out;
-}
-
-/** Finds the filler element (e.g. door) for an opening via IfcRelFillsElement. */
-function findFiller(reader: SpfReader, openingExpressId: number): number | undefined {
-  for (const relId of reader.getLinesOfType(WebIFC.IFCRELFILLSELEMENT)) {
-    const rel = reader.getLine<Record<string, unknown>>(relId);
-    if (rel === null) continue;
-    if (refValue(rel['RelatingOpeningElement']) !== openingExpressId) continue;
-    const filler = refValue(rel['RelatedBuildingElement']);
-    if (filler !== undefined) return filler;
-  }
-  return undefined;
 }
 
 /**

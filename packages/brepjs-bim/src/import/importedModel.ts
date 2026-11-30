@@ -268,8 +268,6 @@ export interface ImportedElement {
   readonly predefinedType?: string | undefined;
   /** Express id of the directly containing spatial structure. */
   readonly spatialStructureExpressId?: number | undefined;
-  /** @deprecated Use `spatialStructureExpressId`; retained as a compatibility alias. */
-  readonly storeyExpressId?: number | undefined;
   readonly geometry: ImportedGeometry;
   readonly psets: readonly ImportedPset[];
   readonly material: ImportedMaterial | null;

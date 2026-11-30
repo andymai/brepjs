@@ -28,10 +28,11 @@ import type {
   NestsRel,
   AssignsToGroupRel,
 } from '../types/relationships.js';
-import type {
-  BimTypeDefinition,
-  BimTypeSpec,
-  OccurrenceSemantics,
+import {
+  declaredRole,
+  type BimTypeDefinition,
+  type BimTypeSpec,
+  type OccurrenceSemantics,
 } from '../types/elementSemantics.js';
 import {
   captureOccurrence,
@@ -835,14 +836,9 @@ export class BimDocument {
       if (definitionKey === null) {
         if (previous !== undefined) command.elements.push(Object.freeze(occurrence));
       } else {
-        const role =
-          occurrence.role ??
-          (occurrence.spec && 'predefinedType' in occurrence.spec
-            ? occurrence.spec.predefinedType
-            : undefined);
         const check = checkAssignment(
           occurrence.category,
-          role,
+          declaredRole(occurrence),
           this.#typeDefinitions.get(definitionKey)
         );
         if (!check.ok) return check;
@@ -863,7 +859,7 @@ export class BimDocument {
       if (updated.definitionKey !== undefined) {
         const check = checkAssignment(
           updated.category,
-          updated.role,
+          declaredRole(updated),
           this.#typeDefinitions.get(updated.definitionKey)
         );
         if (!check.ok) return check;

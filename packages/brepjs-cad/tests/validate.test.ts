@@ -1,7 +1,9 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeAll } from 'vitest';
+import { init, unwrap } from 'brepjs';
+import * as bim from 'brepjs-bim';
 import type { BimNs } from '@/session/bim.js';
 import type { ImportedModelLike } from '@/session/buildIfc.js';
-import { validateFamilies, validateIfc } from '@/session/validate.js';
+import { CHECKS, validateFamilies, validateIfc, type CheckName } from '@/session/validate.js';
 
 const issue = (code: string, entity?: object | number | string) => ({
   code,
@@ -54,6 +56,98 @@ function fakeBim(): BimNs {
 }
 
 describe('families validation', () => {
+  beforeAll(async () => {
+    await init();
+  });
+
+  it.each([
+    { checks: ['integrity'], ran: ['integrity'], skipped: [] },
+    { checks: ['integrity', 'schema'], ran: ['integrity'], skipped: ['schema'] },
+    {
+      checks: [...CHECKS],
+      ran: ['integrity', 'geometry'],
+      skipped: ['schema', 'roundtrip', 'gherkin'],
+    },
+    { checks: ['schema'], ran: [], skipped: ['schema'] },
+  ] satisfies { checks: CheckName[]; ran: CheckName[]; skipped: CheckName[] }[])(
+    'preserves completed checks for an uncontained wall with $checks selected',
+    async ({ checks, ran, skipped }) => {
+      const model = new bim.BimDocument();
+      unwrap(model.init({ name: 'Validation' }));
+      const wall = unwrap(
+        bim.authoring(model).addWall({
+          length: 5000,
+          height: 3000,
+          thickness: 200,
+          materialName: 'Brick',
+          origin: [0, 0, 0],
+          axisX: [1, 0, 0],
+          axisZ: [0, 0, 1],
+        })
+      );
+      const projected: BimNs = {
+        ...bim,
+        familiesToBim: () => ({
+          ok: true as const,
+          value: { model, idByKeyPath: new Map([['ground/wall', wall]]), proxied: [] },
+        }),
+      };
+      const result = await validateFamilies(projected, {}, {}, new Map(), new Set(checks));
+      expect(result.ok).toBe(skipped.length === 0);
+      if (!result.ok) {
+        expect(result.partial?.writerDiagnostics).toContainEqual(
+          expect.objectContaining({
+            code: 'ELEMENT_NOT_CONTAINED',
+            id: 'ground/wall',
+          })
+        );
+      }
+      const report = result.ok ? result : result.partial;
+      expect(report?.ran).toEqual(ran);
+      expect(report?.skipped.map((entry) => entry.check)).toEqual(skipped);
+      expect(report?.findings).toEqual(
+        checks.includes('integrity')
+          ? [
+              expect.objectContaining({
+                check: 'integrity',
+                code: 'ELEMENT_NOT_CONTAINED',
+                severity: 'error',
+                id: 'ground/wall',
+              }),
+            ]
+          : []
+      );
+    }
+  );
+
+  it('keeps post-save diagnostics separate from the checks requested on the bytes', async () => {
+    const rejected = {
+      ...fakeBim(),
+      toIfc: () =>
+        Promise.resolve({
+          ok: false as const,
+          error: {
+            code: 'IFC_VALIDATION_FAILED',
+            message: 'Rejected IFC',
+            cause: [issue('DUPLICATE_GUID', 101)],
+          },
+        }),
+    };
+    const result = await validateFamilies(rejected, {}, {}, new Map(), new Set(['roundtrip']));
+    expect(result).toMatchObject({
+      ok: false,
+      partial: {
+        findings: [],
+        ran: [],
+        skipped: [{ check: 'roundtrip', reason: 'the IFC writer failed: Rejected IFC' }],
+        writerDiagnostics: [
+          { code: 'IFC_VALIDATION_FAILED' },
+          { code: 'DUPLICATE_GUID', severity: 'error', id: '#101' },
+        ],
+      },
+    });
+  });
+
   it('names local ids and express ids by key path, and leaves unknown entities as written', async () => {
     const out = await validateFamilies(
       fakeBim(),

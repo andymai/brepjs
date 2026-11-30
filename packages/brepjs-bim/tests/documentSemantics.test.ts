@@ -136,6 +136,45 @@ describe('authored shared definitions and occurrence semantics', () => {
     expect(unwrap(doc.record(id)).definitionKey).toBeUndefined();
   });
 
+  it('rejects clearing a role override that would expose an incompatible recipe role', async () => {
+    using doc = new BimDocument();
+    unwrap(doc.init({ name: 'Typed slab' }));
+    const slab = unwrap(
+      authoring(doc).addSlab({
+        length: 2000,
+        width: 1000,
+        thickness: 200,
+        materialName: 'Concrete',
+        origin: [0, 0, 0],
+        axisX: [1, 0, 0],
+        axisZ: [0, 0, 1],
+        predefinedType: 'FLOOR',
+      })
+    );
+    addDeliveryStorey(doc, slab);
+    unwrap(doc.setOccurrence(slab, { role: 'LANDING' }));
+    unwrap(
+      doc.defineType({
+        definitionKey: 'landing',
+        category: 'SLAB',
+        role: 'LANDING',
+        name: 'Landing',
+      })
+    );
+    unwrap(doc.assignType(slab, 'landing'));
+    unwrap(doc.setOccurrence(slab, { metadata: { name: 'North landing' } }));
+    const before = unwrap(doc.record(slab));
+    const revision = doc.revision;
+    // @ts-expect-error JavaScript callers can explicitly clear an optional field.
+    expect(doc.setOccurrence(slab, { role: undefined })).toMatchObject({
+      ok: false,
+      error: { code: 'INCOMPATIBLE_TYPE' },
+    });
+    expect(doc.revision).toBe(revision);
+    expect(unwrap(doc.record(slab))).toBe(before);
+    expect((await toIfc(doc, META)).ok).toBe(true);
+  });
+
   it('rejects missing durable keys and missing explicitly required types at delivery', async () => {
     using doc = new BimDocument();
     unwrap(doc.init({ name: 'Unkeyed' }));

@@ -6,7 +6,7 @@ import type { BimModelMeta } from '../ifc-writer/headerWriter.js';
 import type { IfcWriter } from '../ifc-writer/ifcWriter.js';
 import type { IfcSchema } from '../ifc-writer/schemaVersion.js';
 import type { AnyBimElement } from '../types/bimTypes.js';
-import type { BimTypeDefinition } from '../types/elementSemantics.js';
+import { declaredRole, type BimTypeDefinition } from '../types/elementSemantics.js';
 
 const classNames = {
   WALL: 'Wall',
@@ -44,12 +44,6 @@ function validEnum(release: typeof WebIFC.IFC4 | typeof WebIFC.IFC4X3, name: str
     /^[A-Z][A-Z0-9_]*$/.test(role) &&
     Object.hasOwn(enumType, role)
   );
-}
-
-function declaredRole(element: AnyBimElement): string | undefined {
-  if (element.role !== undefined) return element.role;
-  if (element.spec && 'predefinedType' in element.spec) return element.spec.predefinedType;
-  return undefined;
 }
 
 export function checkExchangeSemantics(

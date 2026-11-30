@@ -86,29 +86,6 @@ export function setGeometryReadTestHooksForTesting(hooks: GeometryReadTestHooks 
   testHooks = hooks;
 }
 
-/**
- * Reconstructs the `Body` (SweptSolid) representation of a product into a brepjs
- * solid, falling back to tessellated mesh import when no parametric path exists.
- *
- * `scale` is metres-per-file-unit (1.0 for METRE files); all reconstructed
- * dimensions are converted to mm via `scale * 1000`. Per-item failures push a
- * diagnostic onto `diagnostics` and yield `NONE` rather than throwing, so a
- * single bad element never aborts a model import.
- */
-export function readBodyGeometry(
-  reader: SpfReader,
-  productExpressId: number,
-  scale: number,
-  diagnostics: ValidationIssue[]
-): GeometryResult {
-  const body = readBodyItems(reader, productExpressId, scale, diagnostics);
-  const selected = body.items.find((item) => item.kind !== 'NONE') ?? NONE;
-  for (const item of body.items) {
-    if (item !== selected && item.kind === 'SOLID') item.solid[Symbol.dispose]();
-  }
-  return selected;
-}
-
 /** Reconstructs each supported IFC Body item independently in representation order. */
 export function readBodyItems(
   reader: SpfReader,

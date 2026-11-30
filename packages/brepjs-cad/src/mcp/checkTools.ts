@@ -85,35 +85,40 @@ export function checkTools(sessions: SessionManager): ToolDef[] {
             expectBuild: optionalString(a, 'expectBuild'),
           }
         );
-        if (!outcome.ok)
-          return jsonResult(
-            { ok: false, sessionId: session.id, buildHash, error: outcome.error },
-            true
-          );
+        const report = outcome.ok ? outcome : outcome.partial;
+        const error = outcome.ok ? undefined : outcome.error;
+        if (!report)
+          return jsonResult({ ok: false, sessionId: session.id, buildHash, error }, true);
         const counts = { error: 0, warning: 0, info: 0 };
         const byCheck: Record<string, number> = {};
-        for (const f of outcome.findings) {
+        for (const f of report.findings) {
           counts[f.severity]++;
           byCheck[f.check] = (byCheck[f.check] ?? 0) + 1;
         }
-        const shown: Finding[] = outcome.findings
+        const shown: Finding[] = report.findings
           .filter((f) => SEVERITIES.indexOf(f.severity) <= rank)
           .sort((x, y) => SEVERITIES.indexOf(x.severity) - SEVERITIES.indexOf(y.severity));
         const offset = optionalCount(a, 'offset') ?? 0;
         const limit = Math.min(optionalCount(a, 'limit') ?? FINDINGS_PAGE, MAX_FINDINGS_PAGE);
         const end = offset + limit;
-        return jsonResult({
-          ok: counts.error === 0,
-          sessionId: session.id,
-          buildHash,
-          ran: outcome.ran,
-          ...(outcome.skipped.length > 0 ? { skipped: outcome.skipped } : {}),
-          counts,
-          byCheck,
-          findingsTotal: shown.length,
-          findings: shown.slice(offset, end),
-          ...(end < shown.length ? { nextOffset: end } : {}),
-        });
+        return jsonResult(
+          {
+            ok: outcome.ok && counts.error === 0,
+            ...(!outcome.ok
+              ? { error, writerDiagnostics: outcome.partial?.writerDiagnostics }
+              : {}),
+            sessionId: session.id,
+            buildHash,
+            ran: report.ran,
+            ...(report.skipped.length > 0 ? { skipped: report.skipped } : {}),
+            counts,
+            byCheck,
+            findingsTotal: shown.length,
+            findings: shown.slice(offset, end),
+            ...(end < shown.length ? { nextOffset: end } : {}),
+          },
+          !outcome.ok
+        );
       },
     },
     {

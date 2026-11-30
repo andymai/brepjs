@@ -1030,17 +1030,6 @@ async function writeDocument(
   writeTypeDefinitions(w, ownerHistoryId, model, idMap, classifications);
   writeClassificationAssignments(w, ownerHistoryId, classifications, meta.ifcSchema);
 
-  for (const { record, parent } of schedule.value) {
-    if (parent !== undefined && (!idMap.has(record) || !idMap.has(parent)))
-      return err(
-        ifcError(
-          'IFC_UNREPRESENTABLE_PLACEMENT_PARENT',
-          'Placement edge requires both products in the delivered IFC',
-          undefined,
-          { record, parent }
-        )
-      );
-  }
   const saved = w.save();
   return saved.ok ? ok({ bytes: saved.value, issues }) : saved;
 }

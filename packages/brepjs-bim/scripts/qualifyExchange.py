@@ -202,7 +202,17 @@ def check_semantics(model, manifest):
     return {"subjects": len(rows), "types": len(model.by_type("IfcTypeObject"))}
 
 
+def world_matrix(product, unit_to_mm, expected):
+    matrix = placement.get_local_placement(product.ObjectPlacement)
+    matrix[:3, 3] *= unit_to_mm
+    np.testing.assert_allclose(
+        matrix, np.reshape(expected, (4, 4), order="F"), atol=1e-5, rtol=0
+    )
+    return matrix
+
+
 def check_geometry(model, rows):
+    unit_to_mm = ifcopenshell.util.unit.calculate_unit_scale(model) * 1000
     settings = ifcopenshell.geom.settings()
     for row in rows:
         p = model.by_guid(row["guid"])
@@ -211,11 +221,9 @@ def check_geometry(model, rows):
         local = (
             shape.get_vertices(mesh) * 1000
         )  # IfcOpenShell geometry uses SI by default.
-        matrix = placement.get_local_placement(p.ObjectPlacement)
-        matrix[:3, 3] *= ifcopenshell.util.unit.calculate_unit_scale(model) * 1000
-        np.testing.assert_allclose(
-            matrix, np.reshape(row["matrix"], (4, 4), order="F"), atol=1e-5, rtol=0
-        )
+        matrix = world_matrix(p, unit_to_mm, row["matrix"])
+        if "opening" in row:
+            world_matrix(model.by_guid(row["opening"]), unit_to_mm, row["openingMatrix"])
         world = local @ matrix[:3, :3].T + matrix[:3, 3]
         np.testing.assert_allclose(
             np.r_[world.min(axis=0), world.max(axis=0)],
@@ -313,6 +321,7 @@ def check_negatives(model, manifest, path):
             (*classification_rel.RelatedObjects, first),
         ),
         (rel, "RelatingType", other),
+        (rel.RelatingType, "PredefinedType", "POST"),
     ]:
         old = getattr(obj, attr)
         setattr(obj, attr, changed)
@@ -357,6 +366,7 @@ def check_negatives(model, manifest, path):
         "unexpected occurrence classification",
         "classification code",
         "type membership",
+        "valid but incorrect predefined type",
         "unknown enum",
         "illegal endpoint",
         "invalid STEP delimiter",

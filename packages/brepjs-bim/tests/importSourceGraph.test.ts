@@ -54,6 +54,30 @@ it('retains Road, Railway and their parts in the source spatial tree', async () 
   ]);
 });
 
+it('preserves the class, identity and endpoints of a foreign IfcRelCoversBldgElements', async () => {
+  const bytes = file(
+    [
+      `#1=IFCSLAB('${guid(1)}',$,'Host',$,$,$,$,$,.FLOOR.);`,
+      `#2=IFCCOVERING('${guid(2)}',$,'Finish',$,$,$,$,$,.FLOORING.);`,
+      `#3=IFCRELCOVERSBLDGELEMENTS('${guid(3)}',$,$,$,#1,(#2));`,
+    ],
+    'IFC4'
+  );
+  const model = unwrap(await fromIfc(bytes, { skipGeometry: true }));
+  try {
+    expect(model.relationships).toContainEqual(
+      expect.objectContaining({
+        ifcClass: 'IFCRELCOVERSBLDGELEMENTS',
+        guid: guid(3),
+        relating: 1,
+        related: [2],
+      })
+    );
+  } finally {
+    disposeImportedModel(model);
+  }
+});
+
 it('keeps an unsupported occurrence, source identities, memberships, scoped values and every classification when a sibling item fails', async () => {
   const bytes = await bodyFixture({ extrudedCubes: 1, unsupportedItems: 1 });
   const source = new TextDecoder().decode(bytes);

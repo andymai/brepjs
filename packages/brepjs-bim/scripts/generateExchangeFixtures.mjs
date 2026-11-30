@@ -206,6 +206,8 @@ function roofAndBeam(doc, part) {
     category: 'ROOF',
     count: 1,
     opening: key(doc, opening),
+    openingMatrix: [...unwrap(doc.frame(opening, 'WORLD')).frame.matrix],
+    role: roofType.role,
     type: roofType.guid,
     localSamples: [
       [0, 0, 0],
@@ -273,6 +275,7 @@ function repeatedFamily(doc, part) {
     return remember(doc, ref, part, part, {
       category: 'MEMBER',
       count: 1,
+      role: type.role,
       type: type.guid,
       tag,
       finish: tag,
@@ -394,7 +397,12 @@ function checkRead(model, rows) {
         for (const [field, value] of Object.entries(color)) assert.equal(surfaces[0][field], value);
       } else assert.equal(surfaces, undefined);
     }
-    if (row.opening) assert.deepEqual(e.voidedBy, [byGuid.get(row.opening)?.expressId]);
+    if (row.opening) {
+      const opening = byGuid.get(row.opening);
+      assert.deepEqual(e.voidedBy, [opening.expressId]);
+      assert.equal(opening.placement.parentPlacementExpressId, e.placement.expressId);
+      opening.placement.worldMatrix.forEach((v, i) => eta(v, row.openingMatrix[i], 0.00001));
+    }
   }
 }
 

@@ -98,10 +98,10 @@ describe('families IFC round trip', () => {
     expect(storeys).toBeGreaterThan(0);
     const wall = byGuid.get(guidOf('office/ground/south'));
     const slabFirst = byGuid.get(guidOf('office/first/floor'));
-    expect(wall?.storeyExpressId).toBeDefined();
-    expect(slabFirst?.storeyExpressId).toBeDefined();
+    expect(wall?.spatialStructureExpressId).toBeDefined();
+    expect(slabFirst?.spatialStructureExpressId).toBeDefined();
     // Ground-floor wall and first-floor slab live in different storeys.
-    expect(wall?.storeyExpressId).not.toBe(slabFirst?.storeyExpressId);
+    expect(wall?.spatialStructureExpressId).not.toBe(slabFirst?.spatialStructureExpressId);
   });
 
   it('wall and slab volumes match the families-evaluated shapes', () => {

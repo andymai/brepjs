@@ -6,6 +6,7 @@ import { initKernel } from '../../../tests/setup.js';
 import * as WebIFC from 'web-ifc';
 import { BimDocument } from '../src/model/bimDocument.js';
 import { toIfc } from '../src/serialize/toIfc.js';
+import { disposeImportedModel, fromIfc } from '../src/index.js';
 
 beforeAll(async () => {
   await initKernel();
@@ -327,25 +328,23 @@ describe('Phase 3 Group B integration', () => {
     });
     const edge = doc.getAllRelationships().find((rel) => rel.kind === 'COVERS_ELEMENT');
     const bytes = await serialize(doc);
-    const api = new WebIFC.IfcAPI();
-    await api.Init();
-    const mid = api.OpenModel(bytes);
-    expect(countOf(api, mid, WebIFC.IFCRELCOVERSBLDGELEMENTS)).toBe(0);
-    const ids = api.GetLineIDsWithType(mid, WebIFC.IFCRELAGGREGATES);
-    const edges = Array.from(
-      { length: ids.size() },
-      (_, i) => api.GetLine(mid, ids.get(i)) as WebIFC.IFC4.IfcRelAggregates
-    );
-    const encoded = edges.find((rel) => rel.GlobalId.value === edge?.guid);
-    expect(encoded?.RelatingObject).toMatchObject({
-      value: api.GetLineIDsWithType(mid, WebIFC.IFCSLAB).get(0),
-    });
-    expect(encoded?.RelatedObjects).toMatchObject([
-      { value: api.GetLineIDsWithType(mid, WebIFC.IFCCOVERING).get(0) },
-    ]);
+    const read = unwrap(await fromIfc(bytes, { skipGeometry: true }));
+    try {
+      const slab = read.elements.find((el) => el.guid === unwrap(doc.record(slabRef)).guid);
+      const covering = read.elements.find((el) => el.guid === unwrap(doc.record(coveringRef)).guid);
+      expect(read.relationships.find((rel) => rel.guid === edge?.guid)).toMatchObject({
+        ifcClass: 'IFCRELAGGREGATES',
+        relating: slab?.expressId,
+        related: [covering?.expressId],
+      });
+      expect(read.relationships.some((rel) => rel.ifcClass === 'IFCRELCOVERSBLDGELEMENTS')).toBe(
+        false
+      );
+    } finally {
+      disposeImportedModel(read);
+    }
     unwrap(doc.detachDecomposition(coveringRef));
     expect(doc.getChildren(slabRef)).toHaveLength(0);
-    api.CloseModel(mid);
   });
 
   it('retains the four explicitly assigned BIM types', async () => {
