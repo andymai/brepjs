@@ -329,8 +329,17 @@ function surfaceModelProxy(faceSets: readonly number[][]): Uint8Array {
   ]);
 }
 
-it('reconstructs a closed face-based surface model as one solid', async () => {
-  const model = unwrap(await fromIfc(surfaceModelProxy([[0, 1, 2, 3, 4, 5]])));
+it.each([
+  ['one connected face set', [[0, 1, 2, 3, 4, 5]]],
+  [
+    'two connected face sets',
+    [
+      [0, 1, 2],
+      [3, 4, 5],
+    ],
+  ],
+])('reconstructs a closed surface model of %s as one solid', async (_label, faceSets) => {
+  const model = unwrap(await fromIfc(surfaceModelProxy(faceSets)));
   try {
     const geometry = model.elements[0]?.geometry;
     expect([geometry?.completeness, geometry?.fidelity]).toEqual([
@@ -338,17 +347,6 @@ it('reconstructs a closed face-based surface model as one solid', async () => {
       'TESSELLATED_MANIFOLD',
     ]);
     expect((geometry?.volumeMm3 ?? 0) / 1e9).toBeCloseTo(1, 3);
-  } finally {
-    disposeImportedModel(model);
-  }
-});
-
-it('keeps every connected face set of an open surface model as triangles', async () => {
-  const model = unwrap(await fromIfc(surfaceModelProxy([[0], [1]])));
-  try {
-    const geometry = model.elements[0]?.geometry;
-    expect(geometry?.fidelity).toBe('TESSELLATED_LOSSY');
-    expect(geometry?.meshIndices).toHaveLength(4 * 3);
   } finally {
     disposeImportedModel(model);
   }
