@@ -1,0 +1,19 @@
+package-lock.json
+  s_b2bc9ba9791e49::t_9de10660b68683 10232-10269
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6831c7c67892ba2dd84b1eb3e49722d3fd61f89d",
+  "prompts": {},
+  "sessions": {
+    "s_b2bc9ba9791e49": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dfded9a1-ade0-432d-a3aa-5ca4b86521bf",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
