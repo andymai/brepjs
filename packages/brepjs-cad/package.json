@@ -69,7 +69,7 @@
     "rhino3dm": "8.35.0"
   },
   "devDependencies": {
-    "@anthropic-ai/sdk": "1.8.0",
+    "@anthropic-ai/sdk": "1.12.0",
     "@langfuse/client": "6.1.1",
     "@langfuse/otel": "6.1.1",
     "@langfuse/tracing": "6.1.1",
@@ -83,7 +83,7 @@
     "@vitejs/plugin-react": "6.3.0",
     "brepjs-viewer": "*",
     "eslint": "^10.4.0",
-    "jsdom": "31.0.0",
+    "jsdom": "31.0.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "three": "0.187.0",

@@ -11,7 +11,7 @@
   "dependencies": {
     "@vercel/analytics": "2.0.1",
     "@vercel/speed-insights": "2.1.0",
-    "posthog-js": "1.450.0",
+    "posthog-js": "1.453.2",
     "three": "0.187.0",
     "three-stdlib": "2.36.1"
   },
@@ -20,6 +20,6 @@
     "lz-string": "1.5.0",
     "mermaid": "12.3.0",
     "vitepress": "1.6.4",
-    "vue": "3.5.45"
+    "vue": "3.5.46"
   }
 }
