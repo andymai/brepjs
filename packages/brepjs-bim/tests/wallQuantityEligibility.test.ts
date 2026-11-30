@@ -2,7 +2,7 @@ import { authoring } from '../src/model/authoring.js';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { box, getKernel, unwrap } from 'brepjs';
 import { currentKernel, initKernel } from '../../../tests/setup.js';
-import { readPsets } from '../src/import/dataRead.js';
+import { readFixtureGraph } from './helpers/readFixtureGraph.js';
 import { SpfReader } from '../src/import/spfReader.js';
 import { setBodyTestHooksForTesting } from '../src/bodyTestHooks.js';
 import { toIfcValidated } from '../src/serialize/toIfc.js';
@@ -45,9 +45,9 @@ describe('Wall quantity eligibility', () => {
         using reader = unwrap(await SpfReader.create(exported.bytes));
         const body = emittedBody(reader, wall.guid);
         expect(body.items).toHaveLength(2);
-        const quantities = readPsets(reader, body.expressId).find(
-          ({ name }) => name === 'Qto_WallBaseQuantities'
-        );
+        const quantities = readFixtureGraph(reader)
+          .psets.get(body.expressId)
+          ?.find(({ name }) => name === 'Qto_WallBaseQuantities');
         expectWallQuantities(quantities, {
           Length: 2,
           Width: 0.1,
@@ -92,9 +92,9 @@ describe('Wall quantity eligibility', () => {
         const exported = unwrap(await toIfcValidated(model, IFC_BODY_META));
         using reader = unwrap(await SpfReader.create(exported.bytes));
         const body = emittedBody(reader, wall.guid);
-        const quantities = readPsets(reader, body.expressId).find(
-          ({ name }) => name === 'Qto_WallBaseQuantities'
-        );
+        const quantities = readFixtureGraph(reader)
+          .psets.get(body.expressId)
+          ?.find(({ name }) => name === 'Qto_WallBaseQuantities');
         expectWallQuantities(quantities, {
           Length: 2,
           Width: 0.1,
@@ -161,9 +161,9 @@ describe('Wall quantity eligibility', () => {
         const exported = unwrap(await toIfcValidated(model, IFC_BODY_META));
         using reader = unwrap(await SpfReader.create(exported.bytes));
         const body = emittedBody(reader, wall.guid);
-        const quantities = readPsets(reader, body.expressId).find(
-          ({ name }) => name === 'Qto_WallBaseQuantities'
-        );
+        const quantities = readFixtureGraph(reader)
+          .psets.get(body.expressId)
+          ?.find(({ name }) => name === 'Qto_WallBaseQuantities');
         // Length/Width/Height remain nominal class facts. Only NetVolume follows
         // the replacement Body; stale nominal dimensions cannot restore gross quantities.
         expectWallQuantities(quantities, {

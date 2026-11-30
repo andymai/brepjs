@@ -28,6 +28,8 @@ if (result.ok) await writeFile('model.ifc', result.value);
 
 `toIfcValidated` runs export plus the [validation suite](/bim/validation) in one call and returns the bytes together with the reports.
 
+Declare shared IFC types with `BimDocument.defineType` and assign them with `assignType`. These methods replace `writeIfcType` and its `TypeWriteResult` return type. For code that used `writeClassificationRefs`, call `addClassification` to classify occurrences or pass `classifications` to `defineType` to classify a type.
+
 ## Import
 
 `fromIfc(bytes)` parses an IFC file (via `web-ifc`) into an `ImportedModel`: elements with geometry, property sets, materials, and the spatial tree.
@@ -55,8 +57,7 @@ inspection without geometry, `SpfReader` parses the STEP structure directly.
 
 The IFC4X3 importer recognizes Bridge and Bridge Part nodes in `spatialTree` and imports
 `IfcEarthworksFill` as `EARTHWORKS_FILL`. Each imported product exposes
-`spatialStructureExpressId` for its direct Storey or civil Spatial Part;
-`storeyExpressId` remains as a compatibility alias.
+`spatialStructureExpressId` for its direct Storey or civil Spatial Part. This field replaces `storeyExpressId`.
 
 ## Round-tripping
 

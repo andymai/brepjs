@@ -1,6 +1,6 @@
 # ADR-0006: Keep IFC exchange behind an adapter
 
-**Status**: Deferred
+**Status**: Proposed for migration step 4
 **Date**: 2026-09-10
 **Authors**: viktar-b
 
@@ -18,7 +18,7 @@ Cleanup already exists at that revision. `toIfc` scopes its writer with `using`,
 
 The [Python validator][ifc-independent-script] enables EXPRESS rules and geometry generation. The [BIM CI job][ifc-ci] requires the pinned 334-case IDS checker conformance output, but does not invoke that Python validator or the complete normative-rule runner. Checker conformance and validation of an exported project are different claims.
 
-The [upstream validation record][upstream-validation] documents fixture-level results and receiving-application gaps. Those historical results qualify neither a new implementation nor untested schemas and profiles. [VALIDATION.md](../../VALIDATION.md) retains the existing upstream results and tool instructions. The [proposed qualification procedure](../exchange-qualification.md) holds the future acceptance requirements. This documentation revision runs no IFC or native geometry tests.
+The [upstream validation record][upstream-validation] documents fixture-level results and receiving-application gaps. Those historical results qualify neither a new implementation nor untested schemas and profiles. [VALIDATION.md](../../VALIDATION.md) retains the existing upstream results and tool instructions. The [qualification procedure](../exchange-qualification.md) specifies the per-fixture checks and receipts used in step-4 review.
 
 The proposed adapter makes exchange policy and failure reporting explicit while retaining existing validation. That separation adds integration work and a larger qualification matrix; it does not provide broader IFC support merely by moving code.
 

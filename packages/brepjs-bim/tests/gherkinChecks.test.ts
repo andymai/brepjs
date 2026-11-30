@@ -85,8 +85,8 @@ describe('gherkin-layer checks', () => {
     // would: patch a flight line's NumberOfRisers slot in the STEP text.
     const text = new TextDecoder().decode(bytes);
     const patched = text.replace(
-      /IFCSTAIRFLIGHT\(([^;]*),\$,\$,\$,\$,\$\);/,
-      'IFCSTAIRFLIGHT($1,8,7,0.175,0.28,$);'
+      /IFCSTAIRFLIGHT\(([^;]*),\$,\$,\$,\$,(\$|\.[A-Z_]+\.)\);/,
+      'IFCSTAIRFLIGHT($1,8,7,0.175,0.28,$2);'
     );
     expect(patched).not.toBe(text);
     const issues = await checkGherkinRules(new TextEncoder().encode(patched));

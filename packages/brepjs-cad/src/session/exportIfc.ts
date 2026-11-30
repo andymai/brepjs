@@ -44,7 +44,10 @@ function issueDiagnostic(issue: BimIssueLike, keyOf: ReadonlyMap<object, string>
   };
 }
 
-function errorDiagnostics(error: unknown, keyOf: ReadonlyMap<object, string>): BuildDiagnostic[] {
+export function ifcErrorDiagnostics(
+  error: unknown,
+  keyOf: ReadonlyMap<object, string>
+): BuildDiagnostic[] {
   const e = error as { code?: unknown; cause?: unknown; metadata?: Record<string, unknown> };
   const where = e.metadata?.['keyPath'] ?? e.metadata?.['path'];
   const head: BuildDiagnostic = {
@@ -73,7 +76,7 @@ export async function exportFamiliesIfc(
     ...(args.proxies ? { proxyEvaluator: evaluator } : { bodyEvaluator: evaluator }),
   });
   if (!projected.ok)
-    return { ok: false, diagnostics: errorDiagnostics(projected.error, new Map()) };
+    return { ok: false, diagnostics: ifcErrorDiagnostics(projected.error, new Map()) };
   const { model, idByKeyPath, proxied } = projected.value;
   try {
     const keyOf = new Map([...idByKeyPath].map(([keyPath, id]) => [id, keyPath]));
@@ -81,7 +84,7 @@ export async function exportFamiliesIfc(
       applicationName: 'brepjs-cad',
       applicationVersion: args.applicationVersion,
     });
-    if (!written.ok) return { ok: false, diagnostics: errorDiagnostics(written.error, keyOf) };
+    if (!written.ok) return { ok: false, diagnostics: ifcErrorDiagnostics(written.error, keyOf) };
     const globalIds: Record<string, string> = {};
     for (const [keyPath, id] of idByKeyPath) {
       const guid = model.getElement(id)?.guid;

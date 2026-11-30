@@ -15,41 +15,32 @@ import type { RampSpec } from '../specs/rampSpec.js';
 import type { WallOpeningSpec, SlabOpeningSpec } from '../types/bimTypes.js';
 import { profileCrossSectionArea } from '../elementFns/profileFns.js';
 import { toIfcLengthM } from '../units/units.js';
-import type { PsetCategory, PsetTemplate } from '../psets/psetTemplates.js';
-import { measureTypeFor, webIfcConstantFor, templateFor } from '../psets/psetTemplates.js';
+import type {
+  PsetCategory,
+  PsetMeasureType,
+  PsetPropertyTemplate,
+  PsetTemplate,
+} from '../psets/psetTemplates.js';
+import { PSET_TEMPLATES, webIfcConstantFor, templateFor } from '../psets/psetTemplates.js';
 import { densityFor, writeWeightQuantity } from '../psets/qtoWeights.js';
 
 type PsetValue = string | number | boolean;
 
-/**
- * Resolves the IFC measure value for a Pset property by name. Properties listed
- * in the Pset measure-type table emit their canonical IFC measure type (e.g.
- * `ThermalTransmittance` → IFCTHERMALTRANSMITTANCEMEASURE); unlisted properties
- * fall back to the JS-type heuristic (boolean→IFCBOOLEAN, number→IFCREAL,
- * string→IFCLABEL).
- */
-function writePsetValueTyped(
-  w: IfcWriter,
-  name: string,
-  value: PsetValue
-): Record<string, unknown> {
-  const measureType = measureTypeFor(name);
-  if (measureType !== undefined) {
-    return w.mkType(webIfcConstantFor(measureType), value);
-  }
-  if (typeof value === 'boolean') {
-    return w.mkType(WebIFC.IFCBOOLEAN, value);
-  }
-  if (typeof value === 'number') {
-    return w.mkType(WebIFC.IFCREAL, value);
-  }
-  return w.mkType(WebIFC.IFCLABEL, value);
+const templatesByName = new Map(
+  Object.values(PSET_TEMPLATES).map((template) => [template.psetName, template])
+);
+
+function scalarMeasureType(value: PsetValue): PsetMeasureType {
+  if (typeof value === 'boolean') return 'IFCBOOLEAN';
+  if (typeof value === 'number') return 'IFCREAL';
+  return 'IFCLABEL';
 }
 
-export function writePropertySingleValueTyped(
+function writePropertySingleValue(
   w: IfcWriter,
   name: string,
-  value: PsetValue
+  value: PsetValue,
+  measureType: PsetMeasureType = scalarMeasureType(value)
 ): number {
   const id = w.nextId();
   w.writeLine({
@@ -57,7 +48,8 @@ export function writePropertySingleValueTyped(
     type: WebIFC.IFCPROPERTYSINGLEVALUE,
     Name: w.mkType(WebIFC.IFCIDENTIFIER, name),
     Description: null,
-    NominalValue: writePsetValueTyped(w, name, value),
+    Specification: null,
+    NominalValue: w.mkType(webIfcConstantFor(measureType), value),
     Unit: null,
   });
   return id;
@@ -88,6 +80,7 @@ export function writePropertyEnumeratedValue(
     type: WebIFC.IFCPROPERTYENUMERATEDVALUE,
     Name: w.mkType(WebIFC.IFCIDENTIFIER, name),
     Description: null,
+    Specification: null,
     EnumerationValues: [w.mkType(WebIFC.IFCLABEL, value)],
     EnumerationReference: w.ref(enumerationId),
   });
@@ -132,6 +125,24 @@ export function writeRelDefinesByProperties(
   });
 }
 
+function writeTemplateProperty(w: IfcWriter, prop: PsetPropertyTemplate, value: PsetValue): number {
+  if (prop.kind === 'enumerated') {
+    if (typeof value !== 'string' || !prop.enumValues.includes(value))
+      throw new Error(`Invalid enumeration value for ${prop.name}`);
+    return writePropertyEnumeratedValue(w, prop.name, value, prop.enumValues);
+  }
+  const measure = prop.measureType;
+  const expected =
+    measure === 'IFCBOOLEAN'
+      ? 'boolean'
+      : measure === 'IFCLABEL' || measure === 'IFCTEXT' || measure === 'IFCIDENTIFIER'
+        ? 'string'
+        : 'number';
+  if (typeof value !== expected)
+    throw new Error(`${prop.name} requires a ${expected} value for ${measure}`);
+  return writePropertySingleValue(w, prop.name, value, measure);
+}
+
 /**
  * Writes the Pset_*Common set for an element from its category template: each
  * value present in `values` is emitted with the measure type declared in the
@@ -149,13 +160,10 @@ function writeCommonPsetFromTemplate(
   for (const prop of template.properties) {
     const value = values[prop.name];
     if (value === undefined) continue;
-    if (prop.kind === 'enumerated') {
-      propIds.push(writePropertyEnumeratedValue(w, prop.name, String(value), prop.enumValues));
-    } else {
-      propIds.push(writePropertySingleValueTyped(w, prop.name, value));
-    }
+    propIds.push(writeTemplateProperty(w, prop, value));
   }
   if (propIds.length === 0) return;
+  w.claimOccurrencePropertySet(entityExpressId, template.psetName);
   const psetId = writePropertySet(w, ownerHistoryId, template.psetName, propIds);
   writeRelDefinesByProperties(w, ownerHistoryId, entityExpressId, psetId);
 }
@@ -211,8 +219,9 @@ export function writeManufacturerPset(
     // Pset_ManufacturerTypeInformation.ProductionYear is an IfcLabel (string) in
     // IFC4; stringify the numeric year so the SPF token is well-formed.
     props['ProductionYear'] = String(spec.manufacturerProductionYear);
-  const propIds = Object.entries(props).map(([k, v]) => writePropertySingleValueTyped(w, k, v));
+  const propIds = Object.entries(props).map(([k, v]) => writePropertySingleValue(w, k, v));
   if (propIds.length === 0) return;
+  w.claimOccurrencePropertySet(entityExpressId, 'Pset_ManufacturerTypeInformation');
   const psetId = writePropertySet(w, ownerHistoryId, 'Pset_ManufacturerTypeInformation', propIds);
   writeRelDefinesByProperties(w, ownerHistoryId, entityExpressId, psetId);
 }
@@ -223,12 +232,32 @@ export function writeCustomPsets(
   entityExpressId: number,
   customProperties: Readonly<Record<string, Readonly<Record<string, string | number | boolean>>>>
 ): void {
+  for (const [name, values] of Object.entries(customProperties)) {
+    if (Object.keys(values).length) w.claimOccurrencePropertySet(entityExpressId, name);
+  }
+  for (const id of writeCustomPropertySets(w, ownerHistoryId, customProperties))
+    writeRelDefinesByProperties(w, ownerHistoryId, entityExpressId, id);
+}
+
+export function writeCustomPropertySets(
+  w: IfcWriter,
+  ownerHistoryId: number,
+  customProperties: Readonly<Record<string, Readonly<Record<string, string | number | boolean>>>>
+): readonly number[] {
+  const ids: number[] = [];
   for (const [psetName, props] of Object.entries(customProperties)) {
-    const propIds = Object.entries(props).map(([k, v]) => writePropertySingleValueTyped(w, k, v));
+    const template = templatesByName.get(psetName);
+    const propIds = Object.entries(props).map(([name, value]) => {
+      const prop = template?.properties.find((p) => p.name === name);
+      return prop
+        ? writeTemplateProperty(w, prop, value)
+        : writePropertySingleValue(w, name, value);
+    });
     if (propIds.length === 0) continue;
     const psetId = writePropertySet(w, ownerHistoryId, psetName, propIds);
-    writeRelDefinesByProperties(w, ownerHistoryId, entityExpressId, psetId);
+    ids.push(psetId);
   }
+  return ids;
 }
 
 // Openings whose floor offset is within this many metres of 0 are treated as

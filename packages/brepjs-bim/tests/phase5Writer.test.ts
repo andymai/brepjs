@@ -80,11 +80,11 @@ describe('Phase 5 writer integration', () => {
     }
   });
 
-  it("meta.schema='IFC4X3' yields FILE_SCHEMA IFC4X3", async () => {
+  it("meta.schema='IFC4X3' yields FILE_SCHEMA IFC4X3_ADD2", async () => {
     const result = await toIfc(buildModel(), { ...META, ifcSchema: 'IFC4X3' });
     if (!result.ok) throw new Error(result.error.message);
     const text = new TextDecoder().decode(result.value.subarray(0, 1024));
-    expect(text).toContain("FILE_SCHEMA(('IFC4X3'))");
+    expect(text).toContain("FILE_SCHEMA(('IFC4X3_ADD2'))");
   });
 
   it('defaults to FILE_SCHEMA IFC4 when no schema is given', async () => {

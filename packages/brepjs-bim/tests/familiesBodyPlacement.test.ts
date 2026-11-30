@@ -13,7 +13,7 @@ import {
 } from 'brepjs-families';
 import { currentKernel, initKernel } from '../../../tests/setup.js';
 import { familiesToBim } from '../src/familiesAdapter.js';
-import { deriveIfcGuidSync } from '../src/identity/guidDerivation.js';
+import { deriveIfcGuidSync, makeAuthoredElementKey } from '../src/identity/guidDerivation.js';
 import { BimDocument } from '../src/model/bimDocument.js';
 import { toIfc } from '../src/serialize/toIfc.js';
 import { fromIfc } from '../src/import/fromIfc.js';
@@ -267,7 +267,7 @@ describe('retained Families Body placement and openings', () => {
             const openingId = idByKeyPath.get(key);
             if (openingId === undefined) throw new Error('Missing opening/fill identity');
             expect(model.getElement(openingId)?.guid).toBe(
-              deriveIfcGuidSync(`elem:${BODY_PROJECT.projectId}:${key}`)
+              deriveIfcGuidSync(makeAuthoredElementKey(BODY_PROJECT.projectId, key))
             );
           }
         }

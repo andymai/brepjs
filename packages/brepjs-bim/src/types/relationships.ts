@@ -98,7 +98,7 @@ export interface ConnectsPathElementsRel {
   readonly description?: string | undefined;
 }
 
-/** Links a covering to the building element it covers (IfcRelCoversBldgElements). */
+/** Links a covering to its host as a physical part (IfcRelAggregates in IFC4 and later). */
 export interface CoversElementRel {
   readonly kind: 'COVERS_ELEMENT';
   readonly guid: IfcGuid;

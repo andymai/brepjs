@@ -1,5 +1,5 @@
 import * as WebIFC from 'web-ifc';
-import type { IfcWriter } from './ifcWriter.js';
+import type { IfcWriter, IfcOccurrenceFields } from './ifcWriter.js';
 import type { IfcGuid } from '../identity/ifcGuid.js';
 import { toIfcLengthM } from '../units/units.js';
 import type { SiteSpec } from '../specs/spatialSpec.js';
@@ -120,7 +120,8 @@ export function writeWallEntity(
   name: string,
   ownerHistoryId: number,
   localPlacementId: number,
-  productDefinitionShapeId: number
+  productDefinitionShapeId: number,
+  fields: IfcOccurrenceFields = {}
 ): number {
   const id = w.nextId();
   w.writeLine({
@@ -135,6 +136,7 @@ export function writeWallEntity(
     Representation: w.ref(productDefinitionShapeId),
     Tag: null,
     PredefinedType: null,
+    ...fields,
   });
   return id;
 }
@@ -146,7 +148,8 @@ export function writeSlabEntity(
   _predefinedType: 'FLOOR' | 'ROOF' | 'LANDING' | 'BASESLAB' | 'NOTDEFINED',
   ownerHistoryId: number,
   localPlacementId: number,
-  productDefinitionShapeId: number
+  productDefinitionShapeId: number,
+  fields: IfcOccurrenceFields = {}
 ): number {
   const id = w.nextId();
   w.writeLine({
@@ -160,8 +163,8 @@ export function writeSlabEntity(
     ObjectPlacement: w.ref(localPlacementId),
     Representation: w.ref(productDefinitionShapeId),
     Tag: null,
-    // Carried by the paired type object (OJT001): occurrence stays empty.
     PredefinedType: null,
+    ...fields,
   });
   return id;
 }
@@ -184,7 +187,8 @@ export function writeBeamEntity(
   _predefinedType: BeamPredefinedTypeIfc,
   ownerHistoryId: number,
   localPlacementId: number,
-  productDefinitionShapeId: number
+  productDefinitionShapeId: number,
+  fields: IfcOccurrenceFields = {}
 ): number {
   const id = w.nextId();
   w.writeLine({
@@ -198,8 +202,8 @@ export function writeBeamEntity(
     ObjectPlacement: w.ref(localPlacementId),
     Representation: w.ref(productDefinitionShapeId),
     Tag: null,
-    // Carried by the paired type object (OJT001): occurrence stays empty.
     PredefinedType: null,
+    ...fields,
   });
   return id;
 }
@@ -213,7 +217,8 @@ export function writeColumnEntity(
   _predefinedType: ColumnPredefinedTypeIfc,
   ownerHistoryId: number,
   localPlacementId: number,
-  productDefinitionShapeId: number
+  productDefinitionShapeId: number,
+  fields: IfcOccurrenceFields = {}
 ): number {
   const id = w.nextId();
   w.writeLine({
@@ -227,8 +232,8 @@ export function writeColumnEntity(
     ObjectPlacement: w.ref(localPlacementId),
     Representation: w.ref(productDefinitionShapeId),
     Tag: null,
-    // Carried by the paired type object (OJT001): occurrence stays empty.
     PredefinedType: null,
+    ...fields,
   });
   return id;
 }

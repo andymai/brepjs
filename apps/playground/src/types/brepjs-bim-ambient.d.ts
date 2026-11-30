@@ -30,6 +30,7 @@ interface ModelCommand {
     }>>;
     readonly generated: Map<ValidSolid, object | undefined>;
     readonly retired: OwnedGeometry[];
+    readonly typeDefinitions: BimTypeDefinition[];
     readonly styles: Map<RecordRef, SurfaceStyleSpec>;
     readonly recipeEligibility: Map<RecordRef, boolean>;
 }
@@ -76,20 +77,6 @@ interface ElementIdentityOptions {
     readonly stableKey?: string | undefined;
 }
 
-interface AuthoredBodyInput {
-    readonly category: BodyClassification;
-    readonly placement: PlacementDefinition;
-    readonly solids: Extract<Body, {
-        kind: 'AUTHORITATIVE';
-    }>['solids'];
-    readonly stableKey?: string;
-    readonly metadata?: Readonly<{
-        name?: string;
-        description?: string;
-    }>;
-    readonly openingLocalId?: RecordRef;
-}
-
 declare class BimDocument {
     #private;
     /** Monotonic revision for asynchronous consumers of borrowed geometry. */
@@ -102,6 +89,8 @@ declare class BimDocument {
         bounds: Readonly<import('brepjs').Bounds3D>;
     }>>;
     materialVolume(ref: RecordRef): import('brepjs').Err<BimError> | import('brepjs').Ok<number>;
+    /** Check that durable occurrence keys were issued in this project's explicit identity scope. */
+    checkStableIdentityScope(): Result<void, BimError>;
     lookupKey(key: string): Result<RecordRef, BimError>;
     record(ref: RecordRef): Result<AnyBimElement, BimError>;
     getGeometryCleanupDiagnostics(): readonly GeometryCleanupDiagnostic[];
@@ -135,11 +124,21 @@ declare class BimDocument {
      * elements at the given path ends. Returns the relationship's localId.
      */
     connectPathElements(relatingElementLocalId: RecordRef, relatedElementLocalId: RecordRef, relatingConnectionType: 'ATSTART' | 'ATEND' | 'ATPATH' | 'NOTDEFINED', relatedConnectionType: 'ATSTART' | 'ATEND' | 'ATPATH' | 'NOTDEFINED', description?: string): Result<RecordRef, BimError>;
+    /** Register an immutable, project-scoped BIM definition. Reuse requires equal declarations. */
+    defineType(input: BimTypeSpec): Result<BimTypeDefinition, BimError>;
+    getTypeDefinitions(): readonly BimTypeDefinition[];
+    assignType(ref: RecordRef, definitionKey: string | null): Result<void, BimError>;
+    /** Replace the supplied occurrence fields. Omitted fields and shared type data stay intact. */
+    setOccurrence(ref: RecordRef, fields: OccurrenceSemantics): Result<void, BimError>;
+    /** Assign a material (optionally a layered build-up) directly to physical occurrences. */
+    addMaterial(material: {
+        readonly materialName: string;
+        readonly materialLayers?: readonly MaterialLayer[];
+        readonly layerSetName?: string;
+    }, occurrences: readonly RecordRef[]): Result<RecordRef, BimError>;
     /**
-     * Assigns a surface style (colour + transparency) to an element. On export the
-     * style is emitted as IfcSurfaceStyle and linked to the element's body geometry
-     * via IfcStyledItem (currently honoured for railings and coverings, whose body
-     * representation item is surfaced by their geometry writers).
+     * Assign one appearance to the occurrence. Its own styleable items share that
+     * appearance. Geometry-bearing assembly children carry their own assignments.
      */
     setSurfaceStyle(elementLocalId: RecordRef, style: SurfaceStyleSpec): Result<void, BimError>;
     detachContainment(child: RecordRef): Result<void, BimError>;
@@ -226,7 +225,7 @@ declare class BimAuthoring {
     #private;
     private readonly document;
     /** The supplied solids already contain the void. Its definition records intent only. */
-    addRoofWithOpening(input: Pick<AuthoredBodyInput, 'solids' | 'placement' | 'metadata'> & {
+    addRoofWithOpening(input: Omit<AuthoredBodyInput, 'category' | 'openingLocalId' | 'stableKey'> & {
         readonly stableKey: string;
         readonly opening: {
             readonly slot: string;
@@ -271,8 +270,8 @@ declare class BimAuthoring {
     addRamp(spec: RampSpec, options?: ElementIdentityOptions): Result<RecordRef, BimError>;
     addRailing(spec: RailingSpec, options?: ElementIdentityOptions): Result<RecordRef, BimError>;
     /**
-     * Adds an IfcCovering. When `hostLocalId` is supplied, an
-     * IfcRelCoversBldgElements linking the covering to its host (e.g. a slab it
+     * Adds an IfcCovering. When `hostLocalId` is supplied, a
+     * covering relationship linking the covering to its host (e.g. a slab it
      * finishes) is recorded for export.
      */
     addCovering(spec: CoveringSpec, hostLocalId?: RecordRef, options?: ElementIdentityOptions): Result<RecordRef, BimError>;
@@ -535,6 +534,8 @@ declare function fromIfc(bytes: Uint8Array, options?: FromIfcOptions): Promise<R
 /** Schema strings web-ifc reports and this reader supports. */
 type ImportedSchema = 'IFC2X3' | 'IFC4' | 'IFC4X3';
 
+type ImportedSchemaRelease = ImportedSchema | 'IFC4X3_ADD2';
+
 /**
  * How faithfully the least faithful retained Body item was reconstructed:
  * - `PARAMETRIC` — rebuilt losslessly from a swept solid (extrude/revolve).
@@ -546,9 +547,29 @@ type ImportedSchema = 'IFC2X3' | 'IFC4' | 'IFC4X3';
  */
 type GeometryFidelity = 'PARAMETRIC' | 'TESSELLATED_MANIFOLD' | 'TESSELLATED_LOSSY' | 'NONE';
 
-type ImportedBodyCompleteness = 'COMPLETE' | 'PARTIAL' | 'NONE';
+type ImportedBodyCompleteness = 'COMPLETE' | 'PARTIAL' | 'NONE' | 'ABSENT' | 'SKIPPED';
+
+/** Borrows any solids from the imported document, including split host material. */
+type ImportedBodyItem = {
+    /** Null only for a malformed source item without a reference. */
+    readonly expressId: number | null;
+    readonly representationExpressId: number;
+    readonly diagnostics: readonly ValidationIssue[];
+} & ({
+    readonly kind: 'SOLID';
+    readonly fidelity: 'PARAMETRIC' | 'TESSELLATED_MANIFOLD';
+    readonly solids: readonly ValidSolid[];
+} | {
+    readonly kind: 'MESH';
+    readonly vertices: Float64Array;
+    readonly indices: Uint32Array;
+} | {
+    readonly kind: 'FAILED' | 'SKIPPED';
+});
 
 interface ImportedGeometry {
+    readonly coordinateSpace: 'WORLD';
+    readonly items: readonly ImportedBodyItem[];
     readonly fidelity: GeometryFidelity;
     /** Whether every IFC Body item reconstructed into an owned solid. */
     readonly completeness: ImportedBodyCompleteness;
@@ -569,7 +590,18 @@ interface ImportedGeometry {
     readonly meshIndices?: Uint32Array | undefined;
 }
 
+interface ImportedUnit {
+    readonly expressId: number;
+    readonly ifcClass: string;
+    readonly name?: string | undefined;
+    readonly unitType?: string | undefined;
+    readonly prefix?: string | undefined;
+}
+
 interface ImportedPset {
+    readonly expressId: number;
+    /** Source property values use these explicit unit overrides, otherwise project units. */
+    readonly units: Readonly<Record<string, ImportedUnit>>;
     readonly name: string;
     /** `true` when sourced from an IfcElementQuantity rather than an IfcPropertySet. */
     readonly isQuantity: boolean;
@@ -583,13 +615,39 @@ interface ImportedPset {
     readonly measureTypes: Readonly<Record<string, number>>;
 }
 
-interface ImportedMaterial {
-    readonly kind: 'SIMPLE' | 'LAYER_SET';
+interface ImportedPropertyValue {
+    readonly scope: 'TYPE' | 'OCCURRENCE';
+    readonly sourceExpressId: number;
+    readonly unit?: ImportedUnit | undefined;
+    readonly value: string | number | boolean;
+    readonly measureType?: number | undefined;
+}
+
+/** Resolves occurrence overrides without flattening or modifying either source property set. */
+declare function effectiveImportedProperty(model: ImportedModel, element: ImportedElement, setName: string, propertyName: string): ImportedPropertyValue | undefined;
+
+interface ImportedMaterialLayer {
+    readonly expressId: number;
     readonly name: string;
-    readonly layers?: readonly {
-        readonly name: string;
-        readonly thicknessMm: number;
-    }[] | undefined;
+    readonly materialExpressId?: number | undefined;
+    readonly materialName?: string | undefined;
+    readonly thicknessMm: number;
+    readonly priority?: number | undefined;
+    readonly isVentilated?: boolean | undefined;
+}
+
+interface ImportedMaterial {
+    readonly kind: 'SIMPLE' | 'LAYER_SET' | 'PROFILE_SET';
+    readonly profiles?: readonly {
+        readonly expressId: number;
+        readonly name?: string | undefined;
+        readonly materialName?: string | undefined;
+    }[];
+    readonly name: string;
+    readonly layers?: readonly ImportedMaterialLayer[] | undefined;
+    readonly layerSetDirection?: string | undefined;
+    readonly directionSense?: string | undefined;
+    readonly offsetFromReferenceLineMm?: number | undefined;
 }
 
 interface ImportedClassification {
@@ -598,9 +656,91 @@ interface ImportedClassification {
     readonly description?: string | undefined;
 }
 
-type ImportedElementCategory = 'WALL' | 'SLAB' | 'BEAM' | 'COLUMN' | 'DOOR' | 'WINDOW' | 'OPENING' | 'SPACE' | 'ROOF' | 'CURTAIN_WALL' | 'FOOTING' | 'PILE' | 'STAIR' | 'RAMP' | 'RAILING' | 'COVERING' | 'ELEMENT_ASSEMBLY' | 'EARTHWORKS_FILL' | 'PROXY';
+type ImportedElementCategory = 'WALL' | 'SLAB' | 'BEAM' | 'COLUMN' | 'DOOR' | 'WINDOW' | 'OPENING' | 'SPACE' | 'ROOF' | 'CURTAIN_WALL' | 'FOOTING' | 'PILE' | 'STAIR' | 'RAMP' | 'RAILING' | 'COVERING' | 'ELEMENT_ASSEMBLY' | 'EARTHWORKS_FILL' | 'PLATE' | 'MEMBER' | 'SIGN' | 'UNSUPPORTED' | 'PROXY';
+
+/** Unresolved source placements remain identifiable even when no World frame is available. */
+interface ImportedPlacement {
+    readonly ifcClass: string;
+    readonly expressId: number;
+    readonly parentPlacementExpressId?: number | undefined;
+    readonly relativePlacementExpressId?: number | undefined;
+    /** Column-major World matrix with translation in mm. Geometry is already in this frame. */
+    readonly worldMatrix: Mat4x4 | null;
+}
+
+interface ImportedClassificationReference {
+    readonly expressId: number;
+    readonly code?: string | undefined;
+    readonly name?: string | undefined;
+    readonly description?: string | undefined;
+    readonly location?: string | undefined;
+}
+
+interface ImportedClassificationAssociation {
+    readonly expressId: number;
+    readonly targetExpressId: number;
+    /** Leaf first. A direct association to an IfcClassification has an empty chain. */
+    readonly references: readonly ImportedClassificationReference[];
+    readonly system: {
+        readonly expressId: number;
+        readonly name?: string | undefined;
+        readonly edition?: string | undefined;
+        readonly source?: string | undefined;
+        readonly editionDate?: string | undefined;
+        readonly description?: string | undefined;
+        readonly location?: string | undefined;
+    } | null;
+}
+
+interface ImportedTypeDefinition {
+    readonly expressId: number;
+    readonly guid: IfcGuid;
+    readonly ifcClass: string;
+    readonly name?: string | undefined;
+    readonly description?: string | undefined;
+    readonly elementType?: string | undefined;
+    readonly predefinedType?: string | undefined;
+    readonly psets: readonly ImportedPset[];
+    readonly classifications: readonly ImportedClassificationAssociation[];
+}
+
+interface ImportedRelationship {
+    readonly expressId: number;
+    readonly guid: IfcGuid;
+    readonly ifcClass: string;
+    readonly description?: string | undefined;
+    readonly name?: string | undefined;
+    readonly relatingConnectionType?: string | undefined;
+    readonly relatedConnectionType?: string | undefined;
+    readonly physicalOrVirtualBoundary?: string | undefined;
+    readonly internalOrExternalBoundary?: string | undefined;
+    readonly relating: number;
+    /** Preserves source order, significant for IfcRelNests. */
+    readonly related: readonly number[];
+}
+
+interface ImportedStyleAssignment {
+    readonly expressId: number;
+    readonly itemExpressId: number;
+    readonly styleExpressIds: readonly number[];
+    readonly surfaces: readonly {
+        readonly expressId: number;
+        readonly name?: string | undefined;
+        readonly r: number;
+        readonly g: number;
+        readonly b: number;
+        readonly transparency?: number | undefined;
+    }[];
+}
 
 interface ImportedElement {
+    readonly ifcClass: string;
+    readonly description?: string | undefined;
+    readonly objectType?: string | undefined;
+    readonly tag?: string | undefined;
+    readonly placement: ImportedPlacement | null;
+    readonly typeExpressId?: number | undefined;
+    readonly classifications: readonly ImportedClassificationAssociation[];
     readonly expressId: number;
     readonly guid: IfcGuid;
     readonly name: string;
@@ -608,8 +748,6 @@ interface ImportedElement {
     readonly predefinedType?: string | undefined;
     /** Express id of the directly containing spatial structure. */
     readonly spatialStructureExpressId?: number | undefined;
-    /** @deprecated Use `spatialStructureExpressId`; retained as a compatibility alias. */
-    readonly storeyExpressId?: number | undefined;
     readonly geometry: ImportedGeometry;
     readonly psets: readonly ImportedPset[];
     readonly material: ImportedMaterial | null;
@@ -621,10 +759,11 @@ interface ImportedElement {
 }
 
 interface ImportedSpatialNode {
+    readonly placement: ImportedPlacement | null;
     readonly expressId: number;
     readonly guid: IfcGuid;
     readonly name: string;
-    readonly category: 'PROJECT' | 'SITE' | 'BUILDING' | 'STOREY' | 'BRIDGE' | 'BRIDGE_PART';
+    readonly category: 'PROJECT' | 'SITE' | 'BUILDING' | 'STOREY' | 'BRIDGE' | 'BRIDGE_PART' | 'ROAD' | 'ROAD_PART' | 'RAILWAY' | 'RAILWAY_PART';
     readonly elevationMm?: number | undefined;
     readonly children: readonly ImportedSpatialNode[];
     readonly containedElements: readonly number[];
@@ -642,7 +781,19 @@ declare function disposeImportedModel(model: ImportedModel): void;
  * call {@link disposeImportedModel} when finished to avoid leaking them.
  */
 interface ImportedModel {
+    readonly lengthUnitToMm: number;
+    readonly projectUnits: readonly ImportedUnit[];
+    readonly materials: ReadonlyMap<number, ImportedMaterial>;
+    readonly types: ReadonlyMap<number, ImportedTypeDefinition>;
+    readonly relationships: readonly ImportedRelationship[];
+    readonly styles: readonly ImportedStyleAssignment[];
+    /** Completeness within the supported semantic subset, independent of Body fidelity. */
+    readonly semantics: {
+        readonly completeness: 'COMPLETE' | 'PARTIAL';
+        readonly diagnostics: readonly ValidationIssue[];
+    };
     readonly schema: ImportedSchema;
+    readonly schemaRelease: ImportedSchemaRelease;
     readonly spatialTree: ImportedSpatialNode | null;
     readonly elements: readonly ImportedElement[];
     /** Express id → ImportedElement for fast lookup. */
@@ -662,6 +813,7 @@ interface SpfReaderSettings {
 declare class SpfReader {
     #private;
     readonly schema: ImportedSchema;
+    readonly schemaRelease: ImportedSchemaRelease;
     readonly modelId: number;
     private constructor();
     static create(bytes: Uint8Array, settings?: SpfReaderSettings): Promise<Result<SpfReader, BimError>>;
@@ -676,9 +828,11 @@ declare class SpfReader {
     getLine<T = unknown>(expressId: number, flatten?: boolean): T | null;
     /** Express ids of every line whose type equals `type` (no inherited types). */
     getLinesOfType(type: number): number[];
+    /** Includes every schema-defined subtype, even when no category handler exists. */
+    getLinesIncludingSubtypes(type: number): number[];
     /** Express ids of every line in the model. */
     getAllLines(): number[];
-    /** IFC type code for an express id. */
+    typeCodeFor(name: string): number;
     /** Uppercased IFC entity name of the instance (e.g. `IFCWALL`). */
     typeNameOf(expressId: number): string;
     getLineType(expressId: number): number;
@@ -1464,9 +1618,7 @@ declare function checkRoundTrip(bytes: Uint8Array): Promise<RoundTripReport>;
  * GEOMETRY-VALIDITY gate.
  *
  * Validates one or more brepjs ValidSolids for IFC export readiness:
- *  - BRepCheck validity (isValid). Invalid topology that autoHeal cannot
- *    repair is an error; geometry that only became valid after healing is a
- *    warning (the exported solid differs from the authored one).
+ *  - Valid topology on the retained solid itself, before geometry is delivered.
  *  - Non-zero volume (measureVolume > MIN_VOLUME_MM3). Zero/negative volume
  *    is an error — such a solid carries no usable geometry.
  *
@@ -1521,20 +1673,6 @@ type SeverityCounts = Readonly<Record<ValidationSeverity, number>>;
 
 declare function countBySeverity(report: ValidationReport): SeverityCounts;
 
-type IfcTypeName = 'IFCWALLTYPE' | 'IFCSLABTYPE' | 'IFCBEAMTYPE' | 'IFCCOLUMNTYPE' | 'IFCDOORTYPE' | 'IFCWINDOWTYPE' | 'IFCSPACETYPE' | 'IFCFOOTINGTYPE' | 'IFCPILETYPE' | 'IFCRAILINGTYPE' | 'IFCCOVERINGTYPE';
-
-interface TypeWriteResult {
-    typeExpressId: number;
-    relExpressId: number;
-}
-
-/**
- * Writes one IfcXxxType plus an IfcRelDefinesByType that
- * links it to the given occurrence expressIDs. `typeGuid`/`relGuid` are the
- * deterministic GUIDs derived for the type object and its relationship.
- */
-declare function writeIfcType(w: IfcWriter, ownerHistoryId: number, typeName: IfcTypeName, typeGuid: IfcGuid, relGuid: IfcGuid, predefinedType: string, occurrenceExpressIds: readonly number[]): TypeWriteResult;
-
 /**
  * Emits an IfcZone grouping object. `longName` (a descriptive label such as
  * "Top Floor Thermal Zone") maps to the entity Description since IfcZone has no
@@ -1578,23 +1716,15 @@ declare const DEFAULT_IFC_SCHEMA: IfcSchema;
 /**
  * The FILE_SCHEMA token for the STEP header and `CreateModel({ schema })`.
  *
- * web-ifc identifies schemas by these exact strings, and the STEP serializer
- * emits `FILE_SCHEMA(('<token>'));`. For the supported set the token equals the
- * schema identifier itself, but callers should route through this function so a
- * future schema whose header token diverges from its identifier stays correct.
+ * web-ifc 0.0.79 maps IFC4X3_ADD2 to its IFC4X3 implementation and preserves
+ * the precise token in FILE_SCHEMA. Older release candidates are incompatible aliases.
  */
 declare function fileSchemaString(schema: IfcSchema): string;
 
 /** Type guard narrowing an unknown value to a supported {@link IfcSchema}. */
 declare function isIfcSchema(value: unknown): value is IfcSchema;
 
-/**
- * Whether `entityName` may be written in `schema`.
- *
- * Used by entity writers to gate emission of schema-specific entities: an
- * IFC4X3-only entity must not be written into an IFC4 model. Unknown entity
- * names default to supported so the guard never blocks schema-agnostic writes.
- */
+/** Schema declaration only. A declaration does not qualify an authoring or exchange capability. */
 declare function schemaSupports(schema: IfcSchema, entityName: string): boolean;
 
 /**
@@ -1614,7 +1744,7 @@ type ElementAssemblyPredefinedTypeIfc = 'ACCESSORY_ASSEMBLY' | 'ARCH' | 'BEAM_GR
  * {@link writeRelAggregatesElements} (or {@link writeRelNests} for ordered nesting).
  * Pass `productDefinitionShapeId` only when the assembly has an explicit envelope.
  */
-declare function writeElementAssemblyEntity(w: IfcWriter, guid: IfcGuid, name: string, predefinedType: ElementAssemblyPredefinedTypeIfc, ownerHistoryId: number, localPlacementId: number | null, productDefinitionShapeId: number | null, assemblyPlace?: AssemblyPlaceIfc): number;
+declare function writeElementAssemblyEntity(w: IfcWriter, guid: IfcGuid, name: string, predefinedType: ElementAssemblyPredefinedTypeIfc, ownerHistoryId: number, localPlacementId: number | null, productDefinitionShapeId: number | null, assemblyPlace?: AssemblyPlaceIfc, fields?: IfcOccurrenceFields): number;
 
 /**
  * Links child elements to an assembly via IfcRelAggregates. Use this for the
@@ -1713,23 +1843,7 @@ declare function writeMaterialProfileSet(w: IfcWriter, guid: IfcGuid, ownerHisto
  * Writes a bare IfcMaterial + IfcRelAssociatesMaterial. This is the
  * single-material path used when no layer/profile spec is present.
  */
-declare function writeMaterialSimple(w: IfcWriter, guid: IfcGuid, ownerHistoryId: number, materialName: string, relatedObjectIds: readonly number[]): void;
-
-/**
- * Writes the IFC classification entities for a set of references and associates
- * each to its elements.
- *
- * For every distinct classification system a single `IfcClassification` is
- * emitted (deduplicated by system name within this call). Each reference yields
- * one `IfcClassificationReference` pointing at that system, plus one
- * `IfcRelAssociatesClassification` linking the reference to its related objects.
- * The rel's GlobalId is derived deterministically from the reference's
- * system/code so re-exports stay byte-stable.
- *
- * @param refs maps each classification reference to the express IDs of the IFC
- *   elements it classifies.
- */
-declare function writeClassificationRefs(w: IfcWriter, ownerHistoryId: number, refs: ReadonlyMap<ClassificationRef, readonly number[]>): void;
+declare function writeMaterialSimple(w: IfcWriter, guid: IfcGuid, ownerHistoryId: number, materialName: string, relatedObjectIds: readonly number[], materials?: Map<string, number>): void;
 
 interface SingleValueTemplate {
     readonly name: string;
@@ -2102,7 +2216,7 @@ interface ConnectsPathElementsRel {
     readonly description?: string | undefined;
 }
 
-/** Links a covering to the building element it covers (IfcRelCoversBldgElements). */
+/** Links a covering to its host as a physical part (IfcRelAggregates in IFC4 and later). */
 interface CoversElementRel {
     readonly kind: 'COVERS_ELEMENT';
     readonly guid: IfcGuid;
@@ -2141,21 +2255,40 @@ interface MaterialLayer {
     readonly densityKgM3?: number | undefined;
 }
 
-/**
- * A reference into an external classification system (e.g. Uniclass 2015 or
- * OmniClass). Pure data, no imports, so it is safe to import from any layer.
- */
-interface ClassificationRef {
-    /** Classification system name, e.g. 'Uniclass2015'. */
-    readonly system: string;
-    /** Edition of the system, e.g. '2015'. */
-    readonly edition?: string | undefined;
-    /** URL locating the system or table. */
-    readonly location?: string | undefined;
-    /** The classification code, e.g. 'Ss_15_10_30_14'. */
+/** One reference within a system. A parent chain terminates at that same system. */
+interface ClassificationReferenceNode {
     readonly code: string;
-    /** Human-readable label for the referenced code. */
+    /** The reference label (IfcClassificationReference.Name). */
     readonly description?: string | undefined;
+    readonly referenceDescription?: string | undefined;
+    readonly referenceLocation?: string | undefined;
+    readonly parent?: ClassificationReferenceNode | undefined;
+}
+
+type BimPropertySets = Readonly<Record<string, Readonly<Record<string, string | number | boolean>>>>;
+
+interface ElementMetadata {
+    readonly name?: string;
+    readonly description?: string;
+    readonly objectType?: string;
+    readonly tag?: string;
+}
+
+interface OccurrenceSemantics {
+    readonly metadata?: ElementMetadata;
+    readonly role?: string;
+    readonly properties?: BimPropertySets;
+}
+
+interface BimTypeSpec {
+    readonly definitionKey: string;
+    readonly category: BodyClassification | 'CURTAIN_WALL' | 'ELEMENT_ASSEMBLY';
+    readonly name: string;
+    readonly role?: string;
+    /** Authored type label for a user-defined role. */
+    readonly objectType?: string;
+    readonly properties?: BimPropertySets;
+    readonly classifications?: readonly ClassificationRef[];
 }
 
 declare class RecordRef {
@@ -2178,9 +2311,15 @@ interface BimModelMeta {
      * record authoring time.
      */
     creationTimestamp?: number | undefined;
-    /** Target IFC schema (FILE_SCHEMA + CreateModel). Defaults to IFC4. */
+    /** Preserve missing type assignments unless delivery requires an explicit type on every physical record. */
+    typePolicy?: 'PRESERVE' | 'REQUIRE_EXPLICIT';
+    /** Require explicit occurrence identity for durable delivery. */
+    requireStableKeys?: boolean;
+    /** IFC4 or IFC4X3_ADD2, respectively. Defaults to IFC4. */
     ifcSchema?: IfcSchema | undefined;
 }
+
+type IfcTypeName = 'IFCSIGNTYPE' | 'IFCMEMBERTYPE' | 'IFCPLATETYPE' | 'IFCROOFTYPE' | 'IFCRAMPTYPE' | 'IFCSTAIRTYPE' | 'IFCELEMENTASSEMBLYTYPE' | 'IFCCURTAINWALLTYPE' | 'IFCBUILDINGELEMENTPROXYTYPE' | 'IFCWALLTYPE' | 'IFCSLABTYPE' | 'IFCBEAMTYPE' | 'IFCCOLUMNTYPE' | 'IFCDOORTYPE' | 'IFCWINDOWTYPE' | 'IFCSPACETYPE' | 'IFCFOOTINGTYPE' | 'IFCPILETYPE' | 'IFCRAILINGTYPE' | 'IFCCOVERINGTYPE';
 
 /** Authoring person for the IfcOwnerHistory chain. */
 interface OwnerHistoryAuthor {
@@ -2747,16 +2886,39 @@ type BodySpec<C extends BimCategory> = BimGeometryFor<C> extends Body ? BimSpecF
 
 type BimSpecFor<C extends BimCategory> = ClassificationSpecs[C];
 
-type BimElement<C extends BimCategory> = RecordGeometry<C> & {
-    readonly metadata?: Readonly<{
-        name?: string;
-        description?: string;
-    }>;
+type BimElement<C extends BimCategory> = RecordGeometry<C> & OccurrenceSemantics & {
+    readonly stableKey?: string;
+    readonly definitionKey?: string;
     readonly guid: IfcGuid;
     readonly localId: RecordRef;
     readonly category: C;
     readonly spec: BodySpec<C>;
 };
+
+interface ClassificationRef extends ClassificationReferenceNode {
+    readonly system: string;
+    readonly source?: string | undefined;
+    readonly edition?: string | undefined;
+    readonly editionDate?: string | undefined;
+    /** Classification system URI, separate from an individual reference's URI. */
+    readonly location?: string | undefined;
+    readonly systemDescription?: string | undefined;
+}
+
+interface AuthoredBodyInput extends OccurrenceSemantics {
+    readonly category: BodyClassification;
+    readonly placement: PlacementDefinition;
+    readonly solids: Extract<Body, {
+        kind: 'AUTHORITATIVE';
+    }>['solids'];
+    readonly stableKey?: string;
+    readonly definitionKey?: string;
+    readonly openingLocalId?: RecordRef;
+}
+
+interface BimTypeDefinition extends BimTypeSpec {
+    readonly guid: IfcGuid;
+}
 
 interface BridgeSpec extends CivilSpatialSpec {
     readonly predefinedType?: BridgePredefinedType | undefined;

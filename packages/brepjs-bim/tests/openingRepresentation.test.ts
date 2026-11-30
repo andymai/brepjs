@@ -61,7 +61,7 @@ describe('IFC opening representation semantics', () => {
               expect(filler.fills).toBe(opening.expressId);
               expect(filler.category).toBe(fillerKind);
               // Reference geometry is informative; it is not an imported display Body.
-              expect(opening.geometry.completeness).toBe('NONE');
+              expect(opening.geometry.completeness).toBe('ABSENT');
               expect(opening.geometry.solids).toHaveLength(0);
               expect(host.geometry.completeness).toBe('COMPLETE');
               expect(host.geometry.solids).toHaveLength(2);

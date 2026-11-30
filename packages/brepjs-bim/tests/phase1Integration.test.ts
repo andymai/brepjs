@@ -37,6 +37,8 @@ function buildModel(): BimDocument {
   });
   if (!wall.ok) throw new Error(wall.error.message);
   model.placeIn(wall.value, storeyId);
+  unwrap(model.defineType({ definitionKey: 'fixture/wall', category: 'WALL', name: 'Core wall' }));
+  unwrap(model.assignType(wall.value, 'fixture/wall'));
 
   const slab = authoring(model).addSlab({
     length: 6000,
@@ -50,6 +52,15 @@ function buildModel(): BimDocument {
   });
   if (!slab.ok) throw new Error(slab.error.message);
   model.placeIn(slab.value, storeyId);
+  unwrap(
+    model.defineType({
+      definitionKey: 'fixture/slab',
+      category: 'SLAB',
+      name: 'Ground floor',
+      role: 'FLOOR',
+    })
+  );
+  unwrap(model.assignType(slab.value, 'fixture/slab'));
 
   return model;
 }

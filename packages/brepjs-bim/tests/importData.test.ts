@@ -1,18 +1,13 @@
 import { authoring } from '../src/model/authoring.js';
 import { unwrap } from 'brepjs';
-import { describe, it, expect, beforeAll } from 'vitest';
+import { assert, describe, it, expect, beforeAll } from 'vitest';
 import * as WebIFC from 'web-ifc';
 import { initKernel } from '../../../tests/setup.js';
 import { BimDocument } from '../src/model/bimDocument.js';
 import { toIfc } from '../src/serialize/toIfc.js';
 import { SpfReader } from '../src/import/spfReader.js';
-import {
-  readPsets,
-  readMaterial,
-  readClassification,
-  readVoids,
-  readOwnerHistory,
-} from '../src/import/dataRead.js';
+import { readOwnerHistory } from '../src/import/dataRead.js';
+import { readFixtureGraph } from './helpers/readFixtureGraph.js';
 
 beforeAll(async () => {
   await initKernel();
@@ -77,7 +72,8 @@ function buildModel(): Built {
 }
 
 async function readerFor(built: Built): Promise<SpfReader> {
-  const result = await toIfc(built.model, META);
+  using model = built.model;
+  const result = await toIfc(model, META);
   if (!result.ok) throw new Error(result.error.message);
   const readerResult = await SpfReader.create(result.value);
   if (!readerResult.ok) throw new Error(readerResult.error.message);
@@ -92,13 +88,13 @@ function wallExpressId(reader: SpfReader, guid: string): number {
   return id;
 }
 
-describe('dataRead — round-trip data readback', () => {
+describe('IFC data round-trip', () => {
   it('reads back a custom Pset with its name and typed values', async () => {
     const built = buildModel();
     const reader = await readerFor(built);
     try {
       const wallId = wallExpressId(reader, built.wallGuid);
-      const psets = readPsets(reader, wallId);
+      const psets = readFixtureGraph(reader).psets.get(wallId) ?? [];
       const custom = psets.find((p) => p.name === 'Pset_Custom');
       expect(custom).toBeDefined();
       if (custom === undefined) return;
@@ -115,7 +111,7 @@ describe('dataRead — round-trip data readback', () => {
     const reader = await readerFor(built);
     try {
       const wallId = wallExpressId(reader, built.wallGuid);
-      const psets = readPsets(reader, wallId);
+      const psets = readFixtureGraph(reader).psets.get(wallId) ?? [];
       const common = psets.find((p) => p.name === 'Pset_WallCommon');
       expect(common).toBeDefined();
       expect(common?.properties['IsExternal']).toBe(true);
@@ -130,9 +126,10 @@ describe('dataRead — round-trip data readback', () => {
     const reader = await readerFor(built);
     try {
       const wallId = wallExpressId(reader, built.wallGuid);
-      const material = readMaterial(reader, wallId, 1);
-      expect(material).not.toBeNull();
-      expect(material?.name).toBe('Concrete');
+      const graph = readFixtureGraph(reader);
+      const materialId = graph.materialIds.get(wallId);
+      assert.exists(materialId);
+      expect(graph.materials.get(materialId)?.name).toBe('Concrete');
     } finally {
       reader.close();
     }
@@ -143,10 +140,9 @@ describe('dataRead — round-trip data readback', () => {
     const reader = await readerFor(built);
     try {
       const wallId = wallExpressId(reader, built.wallGuid);
-      const classification = readClassification(reader, wallId);
-      expect(classification).not.toBeNull();
-      expect(classification?.system).toBe('Uniclass');
-      expect(classification?.code).toBe('EF_25_10');
+      const [classification] = readFixtureGraph(reader).classifications.get(wallId) ?? [];
+      expect(classification?.system?.name).toBe('Uniclass');
+      expect(classification?.references[0]?.code).toBe('EF_25_10');
     } finally {
       reader.close();
     }
@@ -157,18 +153,17 @@ describe('dataRead — round-trip data readback', () => {
     const reader = await readerFor(built);
     try {
       const wallId = wallExpressId(reader, built.wallGuid);
-      const voids = readVoids(reader, wallId);
-      expect(voids.length).toBe(1);
-      const relation = voids[0];
-      expect(relation).toBeDefined();
-      if (relation === undefined) return;
-
-      // The voided element is an opening...
-      expect(reader.getLineType(relation.openingExpressId)).toBe(WebIFC.IFCOPENINGELEMENT);
-      // ...and a door fills it.
-      expect(relation.fillerExpressId).toBeDefined();
-      if (relation.fillerExpressId === undefined) return;
-      expect(reader.getLineType(relation.fillerExpressId)).toBe(WebIFC.IFCDOOR);
+      const graph = readFixtureGraph(reader);
+      const openings = graph.openings.get(wallId);
+      expect(openings).toHaveLength(1);
+      const openingId = openings?.[0];
+      assert.exists(openingId);
+      expect(reader.getLineType(openingId)).toBe(WebIFC.IFCOPENINGELEMENT);
+      const doorIds = reader.getLinesOfType(WebIFC.IFCDOOR);
+      expect(doorIds).toHaveLength(1);
+      const [doorId] = doorIds;
+      assert.exists(doorId);
+      expect(graph.fills.get(doorId)).toBe(openingId);
     } finally {
       reader.close();
     }

@@ -4,16 +4,28 @@ import { ifcError } from '../errors/bimError.js';
 import type { IfcGuid } from '../identity/ifcGuid.js';
 import { deriveIfcGuidSync, makeLineKey } from '../identity/guidDerivation.js';
 import type { IfcSchema } from './schemaVersion.js';
-import { DEFAULT_IFC_SCHEMA, fileSchemaString } from './schemaVersion.js';
+import { DEFAULT_IFC_SCHEMA, fileSchemaString, isIfcSchema } from './schemaVersion.js';
 import { initIfcApi } from '../ifcRuntime.js';
 import type { Result } from 'brepjs';
 import { ok, err } from 'brepjs';
+
+/** Optional occurrence attributes that a semantic handler can supply to an entity writer. */
+export type IfcOccurrenceFields = Readonly<
+  Partial<
+    Record<
+      'Name' | 'Description' | 'ObjectType' | 'Tag' | 'PredefinedType',
+      Record<string, unknown> | null
+    >
+  >
+>;
 
 export interface IfcWriterApiForTesting {
   WriteLine(modelId: number, entity: unknown): void;
   CreateIfcType(modelId: number, type: number, value: unknown): Record<string, unknown>;
   SaveModel(modelId: number): Uint8Array;
   CloseModel(modelId: number): void;
+  Dispose?(): void;
+  GetLineType?(modelId: number, expressID: number): number;
 }
 
 export interface IfcWriterTestHooks {
@@ -80,6 +92,7 @@ export class IfcWriter {
   readonly #organization: string;
   #nextExpressId = 1;
   #closed = false;
+  readonly #occurrencePropertyNames = new Map<number, Set<string>>();
   // Per-model scope mixed into writer-minted GUIDs (psets/quantities/rels) so
   // they stay globally unique across models, matching element/rel/type scoping.
   #modelScope = '';
@@ -102,12 +115,19 @@ export class IfcWriter {
     ifcSchema: IfcSchema = DEFAULT_IFC_SCHEMA,
     header: IfcHeaderMeta = {}
   ): Promise<Result<IfcWriter, BimError>> {
+    if (!isIfcSchema(ifcSchema))
+      return err(ifcError('IFC_UNSUPPORTED_SCHEMA', 'Unsupported IFC writer schema'));
+    const api = new IfcAPI();
+    let initialized = false;
     try {
-      const api = new IfcAPI();
       await initIfcApi(api);
+      initialized = true;
       const modelId = api.CreateModel({ schema: fileSchemaString(ifcSchema) });
+      if (!Number.isInteger(modelId) || modelId < 0)
+        throw new Error('web-ifc returned an invalid model ID');
       return ok(new IfcWriter(api, modelId, mvdViewDefinition, header));
     } catch (e) {
+      if (initialized) api.Dispose();
       return err(ifcError('IFC_INIT_FAILED', 'Failed to initialize web-ifc', e));
     }
   }
@@ -115,6 +135,15 @@ export class IfcWriter {
   /** Package-internal lifecycle seam for deterministic writer cleanup tests. */
   static fromApiForTesting(api: IfcWriterApiForTesting, modelId = 0): IfcWriter {
     return new IfcWriter(api, modelId, DEFAULT_MVD_VIEW_DEFINITION, {});
+  }
+
+  /** IFC requires distinct property-set names for each occurrence. */
+  claimOccurrencePropertySet(occurrenceId: number, name: string): void {
+    const names = this.#occurrencePropertyNames.get(occurrenceId) ?? new Set<string>();
+    if (names.has(name))
+      throw new Error(`IFC occurrence #${occurrenceId} has two property sets named ${name}`);
+    names.add(name);
+    this.#occurrencePropertyNames.set(occurrenceId, names);
   }
 
   nextId(): number {
@@ -136,7 +165,18 @@ export class IfcWriter {
   }
 
   writeLine(entity: { expressID: number } & Record<string, unknown>): number {
-    this.#api.WriteLine(this.#modelId, entity);
+    try {
+      this.#api.WriteLine(this.#modelId, entity);
+    } catch (cause) {
+      throw new Error(`Failed to write IFC line #${entity.expressID}`, { cause });
+    }
+    if (
+      this.#api.GetLineType &&
+      this.#api.GetLineType(this.#modelId, entity.expressID) !== entity['type']
+    )
+      throw new Error(
+        `web-ifc did not store IFC line #${entity.expressID} with the requested entity type`
+      );
     testHooks?.afterWriteLine?.();
     return entity.expressID;
   }
@@ -149,14 +189,21 @@ export class IfcWriter {
   }
 
   mkType(type: number, value: unknown): Record<string, unknown> {
-    return this.#api.CreateIfcType(this.#modelId, type, value);
+    const result = this.#api.CreateIfcType(this.#modelId, type, value);
+    if (!result || typeof result !== 'object')
+      throw new Error(`web-ifc could not create IFC value of type ${type}`);
+    return result;
   }
 
   close(): void {
     if (this.#closed) return;
     this.#closed = true;
-    this.#api.CloseModel(this.#modelId);
-    testHooks?.afterClose?.();
+    try {
+      this.#api.CloseModel(this.#modelId);
+    } finally {
+      this.#api.Dispose?.();
+      testHooks?.afterClose?.();
+    }
   }
 
   [Symbol.dispose](): void {
@@ -169,6 +216,8 @@ export class IfcWriter {
     }
     try {
       const bytes = this.#api.SaveModel(this.#modelId);
+      if (!(bytes instanceof Uint8Array) || bytes.length === 0)
+        throw new Error('web-ifc returned an empty or invalid artifact');
       return ok(normalizeStepReals(this.#patchHeader(bytes)));
     } catch (e) {
       return err(ifcError('IFC_SAVE_FAILED', 'Failed to serialize IFC model', e));

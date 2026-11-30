@@ -254,7 +254,6 @@ describe('foundationWriter serialize round-trip', () => {
     const footings = api.GetLineIDsWithType(mid, WebIFC.IFCFOOTING);
     expect(footings.size()).toBe(1);
     const footing = api.GetLine(mid, footings.get(0)) as Record<string, unknown>;
-    // The enum rides the paired IfcFootingType in full exports (OJT001).
     const pred = (footing['PredefinedType'] as { value?: string } | null | undefined)?.value;
     expect(pred).toBeUndefined();
     const rep = (footing['Representation'] as { value?: number } | undefined)?.value;

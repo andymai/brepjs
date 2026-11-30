@@ -1,5 +1,6 @@
 import type { BimIssueLike, BimNs } from './bim.js';
 import { BODY_FAILURE_CODES, type ImportedModelLike } from './buildIfc.js';
+import { ifcErrorDiagnostics } from './exportIfc.js';
 import { errorMessage, type BuildDiagnostic } from './records.js';
 
 /** brepjs-bim's checks, by the name validate_model takes. */
@@ -8,14 +9,19 @@ export type CheckName = (typeof CHECKS)[number];
 
 export type Finding = BuildDiagnostic & { readonly check: CheckName };
 
+interface CheckResults {
+  readonly findings: readonly Finding[];
+  readonly ran: readonly CheckName[];
+  readonly skipped: readonly { readonly check: CheckName; readonly reason: string }[];
+}
+
 export type ValidateOutcome =
+  | ({ readonly ok: true } & CheckResults)
   | {
-      readonly ok: true;
-      readonly findings: readonly Finding[];
-      readonly ran: readonly CheckName[];
-      readonly skipped: readonly { readonly check: CheckName; readonly reason: string }[];
-    }
-  | { readonly ok: false; readonly error: string };
+      readonly ok: false;
+      readonly error: string;
+      readonly partial?: CheckResults & { readonly writerDiagnostics: readonly BuildDiagnostic[] };
+    };
 
 /** Map an issue's entity (a BimDocument local id, an IFC express id, or a label) to a record id. */
 type Resolve = (entity: object | string | number) => string | undefined;
@@ -86,6 +92,10 @@ export async function validateFamilies(
   const { model, idByKeyPath } = projected.value;
   const findings: Finding[] = [];
   const ran: CheckName[] = [];
+  let failure: { error: string; diagnostics: readonly BuildDiagnostic[] } | undefined;
+  const byteChecks = (['schema', 'roundtrip', 'gherkin'] as const).filter((check) =>
+    checks.has(check)
+  );
   try {
     const keyOfLocal = new Map([...idByKeyPath].map(([keyPath, id]) => [id, keyPath]));
     if (checks.has('integrity')) {
@@ -94,29 +104,34 @@ export async function validateFamilies(
       for (const i of report.issues) findings.push(finding('integrity', i, resolve));
       ran.push('integrity');
     }
-    if (checks.has('schema') || checks.has('roundtrip') || checks.has('gherkin')) {
+    if (byteChecks.length > 0) {
       const written = await bim.toIfc(model, {
         applicationName: 'brepjs-cad',
         applicationVersion: '0',
       });
-      if (!written.ok)
-        return { ok: false, error: `the IFC writer failed: ${errorMessage(written.error)}` };
-      const keyOfGuid = new Map<string, string>();
-      for (const [keyPath, id] of idByKeyPath) {
-        const guid = model.getElement(id)?.guid;
-        if (guid !== undefined) keyOfGuid.set(guid, keyPath);
-      }
-      const keyOfExpress = new Map<number, string>();
-      const read = await bim.fromIfc(written.value, { skipGeometry: true });
-      if (read.ok) {
-        for (const el of read.value.elements) {
-          const keyPath = keyOfGuid.get(el.guid);
-          if (keyPath !== undefined) keyOfExpress.set(el.expressId, keyPath);
+      if (!written.ok) {
+        failure = {
+          error: `the IFC writer failed: ${errorMessage(written.error)}`,
+          diagnostics: ifcErrorDiagnostics(written.error, keyOfLocal),
+        };
+      } else {
+        const keyOfGuid = new Map<string, string>();
+        for (const [keyPath, id] of idByKeyPath) {
+          const guid = model.getElement(id)?.guid;
+          if (guid !== undefined) keyOfGuid.set(guid, keyPath);
         }
-        bim.disposeImportedModel(read.value);
+        const keyOfExpress = new Map<number, string>();
+        const read = await bim.fromIfc(written.value, { skipGeometry: true });
+        if (read.ok) {
+          for (const el of read.value.elements) {
+            const keyPath = keyOfGuid.get(el.guid);
+            if (keyPath !== undefined) keyOfExpress.set(el.expressId, keyPath);
+          }
+          bim.disposeImportedModel(read.value);
+        }
+        const resolve: Resolve = (e) => (typeof e === 'number' ? keyOfExpress.get(e) : undefined);
+        await checkBytes(bim, written.value, checks, resolve, findings, ran);
       }
-      const resolve: Resolve = (e) => (typeof e === 'number' ? keyOfExpress.get(e) : undefined);
-      await checkBytes(bim, written.value, checks, resolve, findings, ran);
     }
   } finally {
     model[Symbol.dispose]();
@@ -128,6 +143,19 @@ export async function validateFamilies(
       }
     }
     ran.push('geometry');
+  }
+  if (failure !== undefined) {
+    const { error, diagnostics } = failure;
+    return {
+      ok: false,
+      error,
+      partial: {
+        findings,
+        ran,
+        skipped: byteChecks.map((check) => ({ check, reason: error })),
+        writerDiagnostics: diagnostics,
+      },
+    };
   }
   return { ok: true, findings, ran, skipped: [] };
 }

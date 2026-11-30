@@ -1,5 +1,5 @@
 import * as WebIFC from 'web-ifc';
-import type { IfcWriter } from './ifcWriter.js';
+import type { IfcWriter, IfcOccurrenceFields } from './ifcWriter.js';
 import { writeAxis2Placement3D, writeDirection } from './headerWriter.js';
 import type { IfcGuid } from '../identity/ifcGuid.js';
 import { toIfcLengthM } from '../units/units.js';
@@ -14,7 +14,7 @@ export function writeComponentGeometry(
   size: readonly [number, number, number],
   geomSubContextId: number,
   localPlacementId: number
-): { localPlacementId: number; productDefinitionShapeId: number } {
+): { localPlacementId: number; productDefinitionShapeId: number; bodyItemIds: readonly number[] } {
   const [sizeX, sizeY, sizeZ] = size;
   const xDimM = toIfcLengthM(sizeX);
   const yDimM = toIfcLengthM(sizeY);
@@ -82,55 +82,32 @@ export function writeComponentGeometry(
     Representations: [w.ref(shapeRepId)],
   });
 
-  return { localPlacementId, productDefinitionShapeId };
+  return { localPlacementId, productDefinitionShapeId, bodyItemIds: [extrusionId] };
 }
 
-export function writePlate(
+export function writeBodyProduct(
   w: IfcWriter,
+  category: 'SIGN' | 'MEMBER' | 'PLATE',
   guid: IfcGuid,
-  name: string,
+  name: string | undefined,
   ownerHistoryId: number,
   localPlacementId: number,
-  productDefinitionShapeId: number
+  productDefinitionShapeId: number,
+  fields: IfcOccurrenceFields
 ): number {
   const id = w.nextId();
   w.writeLine({
     expressID: id,
-    type: WebIFC.IFCPLATE,
+    type: { SIGN: WebIFC.IFCSIGN, MEMBER: WebIFC.IFCMEMBER, PLATE: WebIFC.IFCPLATE }[category],
     GlobalId: w.mkType(WebIFC.IFCGLOBALLYUNIQUEID, guid),
     OwnerHistory: w.ref(ownerHistoryId),
-    Name: w.mkType(WebIFC.IFCLABEL, name),
+    Name: name === undefined ? null : w.mkType(WebIFC.IFCLABEL, name),
     Description: null,
     ObjectType: null,
     ObjectPlacement: w.ref(localPlacementId),
     Representation: w.ref(productDefinitionShapeId),
     Tag: null,
-    PredefinedType: { type: 3, value: 'CURTAIN_PANEL' },
-  });
-  return id;
-}
-
-export function writeMember(
-  w: IfcWriter,
-  guid: IfcGuid,
-  name: string,
-  ownerHistoryId: number,
-  localPlacementId: number,
-  productDefinitionShapeId: number
-): number {
-  const id = w.nextId();
-  w.writeLine({
-    expressID: id,
-    type: WebIFC.IFCMEMBER,
-    GlobalId: w.mkType(WebIFC.IFCGLOBALLYUNIQUEID, guid),
-    OwnerHistory: w.ref(ownerHistoryId),
-    Name: w.mkType(WebIFC.IFCLABEL, name),
-    Description: null,
-    ObjectType: null,
-    ObjectPlacement: w.ref(localPlacementId),
-    Representation: w.ref(productDefinitionShapeId),
-    Tag: null,
-    PredefinedType: { type: 3, value: 'MULLION' },
+    ...fields,
   });
   return id;
 }
@@ -141,7 +118,8 @@ export function writeCurtainWall(
   guid: IfcGuid,
   name: string,
   ownerHistoryId: number,
-  wallPlacementId: number
+  wallPlacementId: number,
+  fields: IfcOccurrenceFields = {}
 ): number {
   const predefinedType = spec.predefinedType ?? 'NOTDEFINED';
   const curtainWallId = w.nextId();
@@ -157,6 +135,7 @@ export function writeCurtainWall(
     Representation: null,
     Tag: null,
     PredefinedType: { type: 3, value: predefinedType },
+    ...fields,
   });
 
   return curtainWallId;

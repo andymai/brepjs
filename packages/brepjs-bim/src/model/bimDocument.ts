@@ -1,5 +1,5 @@
 import { storeyElevations } from './storeyElevations.js';
-import { relationshipEnds, withoutRecord } from './documentGraph.js';
+import { decompositionEndpoints, relationshipEnds, withoutRecord } from './documentGraph.js';
 import { resolveDocumentFrame, type FrameSpace } from './documentFrames.js';
 import { transformBody, bodyBounds, measureBodyMaterial } from '../types/body.js';
 import { IDENTITY_FRAME, decomposeFrame, type FrameInput } from '../placementFrame.js';
@@ -9,7 +9,12 @@ import { capturePlacement, type PlacementDefinition } from '../types/placementDe
 import type { Result, ValidSolid } from 'brepjs';
 import { ok, err } from 'brepjs';
 import type { IfcGuid } from '../identity/ifcGuid.js';
-import { deriveIfcGuidSync, makeElementKey, makeRelKey } from '../identity/guidDerivation.js';
+import {
+  deriveIfcGuidSync,
+  makeAuthoredElementKey,
+  makeElementKey,
+  makeRelKey,
+} from '../identity/guidDerivation.js';
 import type { RecordRef } from '../identity/recordRef.js';
 import { recordCounter, ordinalOf } from '../identity/recordRef.js';
 import type { BimError } from '../errors/bimError.js';
@@ -23,8 +28,22 @@ import type {
   NestsRel,
   AssignsToGroupRel,
 } from '../types/relationships.js';
+import {
+  declaredRole,
+  type BimTypeDefinition,
+  type BimTypeSpec,
+  type OccurrenceSemantics,
+} from '../types/elementSemantics.js';
+import {
+  captureOccurrence,
+  captureType,
+  sameDefinition,
+  checkAssignment,
+} from './documentSemantics.js';
+import { ClassificationRefSchema, MaterialLayerSchema } from '../specs/materialSpec.js';
+import type { MaterialLayer } from '../types/materialTypes.js';
 import type { ClassificationRef } from '../types/classificationTypes.js';
-import type { SurfaceStyleSpec } from '../specs/styleSpec.js';
+import { parseSurfaceStyleSpec, type SurfaceStyleSpec } from '../specs/styleSpec.js';
 import type { ProjectSpec } from '../specs/spatialSpec.js';
 import {
   snapshotBodyInput,
@@ -75,6 +94,7 @@ export interface ModelCommand {
   readonly adoptions: Map<ValidSolid, Extract<GeometryOwner, { state: 'RETAINED' }>>;
   readonly generated: Map<ValidSolid, object | undefined>;
   readonly retired: OwnedGeometry[];
+  readonly typeDefinitions: BimTypeDefinition[];
   readonly styles: Map<RecordRef, SurfaceStyleSpec>;
   readonly recipeEligibility: Map<RecordRef, boolean>;
 }
@@ -105,18 +125,19 @@ export interface OpeningIdentityOptions extends ElementIdentityOptions {
   readonly solids?: NonEmpty<ValidSolid>;
 }
 export const prepareRecords = Symbol('prepareRecords');
-export interface AuthoredBodyInput {
+export interface AuthoredBodyInput extends OccurrenceSemantics {
   readonly category: BodyClassification;
   readonly placement: PlacementDefinition;
   readonly solids: Extract<Body, { kind: 'AUTHORITATIVE' }>['solids'];
   readonly stableKey?: string;
-  readonly metadata?: Readonly<{ name?: string; description?: string }>;
+  readonly definitionKey?: string;
   readonly openingLocalId?: RecordRef;
 }
 
 export class BimDocument {
   readonly #elements = new Map<RecordRef, AnyBimElement>();
   readonly #relationships = new Map<RecordRef, BimRelationship>();
+  readonly #typeDefinitions = new Map<string, BimTypeDefinition>();
   readonly #surfaceStyles = new Map<RecordRef, SurfaceStyleSpec>();
   readonly #counter = recordCounter();
   #revision = 0;
@@ -181,6 +202,32 @@ export class BimDocument {
   materialVolume(ref: RecordRef) {
     const body = this.#ownBody(ref);
     return body.ok ? measureBodyMaterial(body.value.solids) : body;
+  }
+
+  /** Check that durable occurrence keys were issued in this project's explicit identity scope. */
+  checkStableIdentityScope(): Result<void, BimError> {
+    const projectId = this.getProject()?.spec.projectId;
+    if (!projectId?.trim())
+      return err(
+        specError(
+          'PROJECT_ID_REQUIRED',
+          'Durable occurrence identity requires an explicit projectId'
+        )
+      );
+    for (const record of this.#elements.values()) {
+      if (
+        record.stableKey !== undefined &&
+        record.guid !== deriveIfcGuidSync(makeAuthoredElementKey(projectId, record.stableKey))
+      )
+        return err(
+          graphError(
+            'UNSCOPED_STABLE_KEY',
+            'Record was created before its project identity scope was initialized',
+            record.localId
+          )
+        );
+    }
+    return ok(undefined);
   }
 
   lookupKey(key: string): Result<RecordRef, BimError> {
@@ -254,6 +301,7 @@ export class BimDocument {
       retired: [],
       recipeEligibility: new Map(),
       styles: new Map(),
+      typeDefinitions: [],
     };
     this.#phase = 'MUTATING';
     try {
@@ -328,6 +376,8 @@ export class BimDocument {
         if (eligible) this.#recipeQuantityEligible.add(id);
         else this.#recipeQuantityEligible.delete(id);
       }
+      for (const definition of command.typeDefinitions)
+        this.#typeDefinitions.set(definition.definitionKey, definition);
       for (const [id, style] of command.styles) this.#surfaceStyles.set(id, style);
       this.#revision++;
       this.#counter.advanceTo(command.counter.current());
@@ -531,7 +581,17 @@ export class BimDocument {
   }
 
   #stageAuthoredBody(command: ModelCommand, input: AuthoredBodyInput): Result<RecordRef, BimError> {
-    const { category, stableKey } = input;
+    const { category, stableKey, role, properties, metadata, definitionKey } = input;
+    const semantics = captureOccurrence({
+      ...(metadata === undefined ? {} : { metadata }),
+      ...(properties === undefined ? {} : { properties }),
+      ...(role === undefined ? {} : { role }),
+    });
+    if (!semantics.ok) return semantics;
+    if (definitionKey !== undefined) {
+      const check = checkAssignment(category, role, this.#typeDefinitions.get(definitionKey));
+      if (!check.ok) return check;
+    }
     if (!bodyClassifications.includes(category)) {
       return err(specError('BODY_UNSUPPORTED_CATEGORY', 'Unsupported Body classification'));
     }
@@ -547,7 +607,8 @@ export class BimDocument {
         category,
         representation: 'BODY',
         spec: null,
-        ...(input.metadata !== undefined ? { metadata: Object.freeze({ ...input.metadata }) } : {}),
+        ...semantics.value,
+        ...(definitionKey === undefined ? {} : { definitionKey }),
         placement: placement.value,
         geometry: { kind: 'AUTHORITATIVE', solids: input.solids },
       },
@@ -723,17 +784,130 @@ export class BimDocument {
     });
   }
 
+  /** Register an immutable, project-scoped BIM definition. Reuse requires equal declarations. */
+  defineType(input: BimTypeSpec): Result<BimTypeDefinition, BimError> {
+    return this.#edit('defineType', (command) => {
+      if (!command.projectId)
+        return err(
+          specError('PROJECT_REQUIRED', 'Initialize the project before defining shared BIM types')
+        );
+      const captured = captureType(input);
+      if (!captured.ok) return captured;
+      const spec = captured.value;
+      const existing = this.#typeDefinitions.get(spec.definitionKey);
+      if (existing) {
+        return sameDefinition(existing, spec)
+          ? ok(existing)
+          : err(
+              specError(
+                'CONFLICTING_TYPE_DEFINITION',
+                `Conflicting BIM type definition: ${spec.definitionKey}`
+              )
+            );
+      }
+      const definition = Object.freeze({
+        ...spec,
+        guid: deriveIfcGuidSync(
+          'definition:' + JSON.stringify([command.modelScope, spec.definitionKey])
+        ),
+      });
+      command.typeDefinitions.push(definition);
+      return ok(definition);
+    });
+  }
+
+  getTypeDefinitions(): readonly BimTypeDefinition[] {
+    return Object.freeze([...this.#typeDefinitions.values()]);
+  }
+
+  #occurrence(ref: RecordRef): Result<AnyBimElement, BimError> {
+    const record = this.record(ref);
+    if (!record.ok) return record;
+    return record.value.representation === 'NONE' && record.value.reason !== 'ASSEMBLY'
+      ? err(graphError('INVALID_OCCURRENCE_TARGET', 'Expected a Body or physical assembly', ref))
+      : record;
+  }
+
+  assignType(ref: RecordRef, definitionKey: string | null): Result<void, BimError> {
+    return this.#edit('assignType', (command) => {
+      const record = this.#occurrence(ref);
+      if (!record.ok) return record;
+      const { definitionKey: previous, ...occurrence } = record.value;
+      if (definitionKey === null) {
+        if (previous !== undefined) command.elements.push(Object.freeze(occurrence));
+      } else {
+        const check = checkAssignment(
+          occurrence.category,
+          declaredRole(occurrence),
+          this.#typeDefinitions.get(definitionKey)
+        );
+        if (!check.ok) return check;
+        command.elements.push(Object.freeze({ ...occurrence, definitionKey }));
+      }
+      return ok(undefined);
+    });
+  }
+
+  /** Replace the supplied occurrence fields. Omitted fields and shared type data stay intact. */
+  setOccurrence(ref: RecordRef, fields: OccurrenceSemantics): Result<void, BimError> {
+    return this.#edit('setOccurrence', (command) => {
+      const record = this.#occurrence(ref);
+      if (!record.ok) return record;
+      const captured = captureOccurrence(fields);
+      if (!captured.ok) return captured;
+      const updated = Object.freeze({ ...record.value, ...captured.value });
+      if (updated.definitionKey !== undefined) {
+        const check = checkAssignment(
+          updated.category,
+          declaredRole(updated),
+          this.#typeDefinitions.get(updated.definitionKey)
+        );
+        if (!check.ok) return check;
+      }
+      command.elements.push(updated);
+      return ok(undefined);
+    });
+  }
+
+  /** Assign a material (optionally a layered build-up) directly to physical occurrences. */
+  addMaterial(
+    material: {
+      readonly materialName: string;
+      readonly materialLayers?: readonly MaterialLayer[];
+      readonly layerSetName?: string;
+    },
+    occurrences: readonly RecordRef[]
+  ): Result<RecordRef, BimError> {
+    return this.#edit('addMaterial', (command) => {
+      const data = snapshotData(material);
+      if (
+        !data.materialName.trim() ||
+        (data.materialLayers !== undefined &&
+          (!data.materialLayers.length ||
+            !data.materialLayers.every((layer) => MaterialLayerSchema.safeParse(layer).success)))
+      )
+        return err(specError('INVALID_MATERIAL', 'Expected a named material and valid layers'));
+      return ok(
+        this.#makeRel(
+          { ...data, kind: 'ASSOCIATES_MATERIAL', relatedObjects: occurrences },
+          command
+        )
+      );
+    });
+  }
+
   /**
-   * Assigns a surface style (colour + transparency) to an element. On export the
-   * style is emitted as IfcSurfaceStyle and linked to the element's body geometry
-   * via IfcStyledItem (currently honoured for railings and coverings, whose body
-   * representation item is surfaced by their geometry writers).
+   * Assign one appearance to the occurrence. Its own styleable items share that
+   * appearance. Geometry-bearing assembly children carry their own assignments.
    */
   setSurfaceStyle(elementLocalId: RecordRef, style: SurfaceStyleSpec): Result<void, BimError> {
     return this.#edit('setSurfaceStyle', (command) => {
-      if (!this.#elements.has(elementLocalId))
-        return err(graphError('INVALID_ENDPOINT', 'Missing style target', elementLocalId));
-      command.styles.set(elementLocalId, snapshotData(style));
+      const target = this.#occurrence(elementLocalId);
+      if (!target.ok) return target;
+      const captured = snapshotData(style);
+      const parsed = parseSurfaceStyleSpec(captured);
+      if (!parsed.ok) return parsed;
+      command.styles.set(elementLocalId, captured);
       return ok(undefined);
     });
   }
@@ -776,6 +950,10 @@ export class BimDocument {
       if (!this.#elements.has(child))
         return err(graphError('INVALID_ENDPOINT', 'Missing child', child));
       for (const edge of this.#relationships.values()) {
+        if (edge.kind === 'COVERS_ELEMENT' && edge.coveringLocalId === child) {
+          command.removedEdges.add(edge.localId);
+          continue;
+        }
         if (
           (edge.kind !== 'AGGREGATES' && edge.kind !== 'NESTS') ||
           !edge.relatedObjects.includes(child)
@@ -880,8 +1058,9 @@ export class BimDocument {
       for (const edge of this.#relationships.values()) {
         if (edge.kind === 'CONTAINED_IN' && edge.relatingStructure === ref)
           dependants.push(...edge.relatedElements.map((record) => ({ kind: edge.kind, record })));
-        if ((edge.kind === 'AGGREGATES' || edge.kind === 'NESTS') && edge.relatingObject === ref)
-          dependants.push(...edge.relatedObjects.map((record) => ({ kind: edge.kind, record })));
+        const parts = decompositionEndpoints(edge);
+        if (parts?.parent === ref)
+          dependants.push(...parts.children.map((record) => ({ kind: edge.kind, record })));
       }
       if (dependants.length)
         return err({
@@ -972,11 +1151,15 @@ export class BimDocument {
     elementLocalIds: readonly RecordRef[]
   ): Result<RecordRef, BimError> {
     return this.#edit('addClassification', (command) => {
+      const snapshot = snapshotData(ref);
+      const validated = ClassificationRefSchema.safeParse(snapshot);
+      if (!validated.success)
+        return err(specError('INVALID_CLASSIFICATION', validated.error.message));
       return ok(
         this.#makeRel(
           {
             kind: 'ASSOCIATES_CLASSIFICATION',
-            ref,
+            ref: snapshot,
             relatedObjects: [...elementLocalIds],
           },
           command
@@ -1107,8 +1290,8 @@ export class BimDocument {
     this.getElement(id);
     const children = new Set<RecordRef>();
     for (const rel of this.#relationships.values()) {
-      if ((rel.kind === 'AGGREGATES' || rel.kind === 'NESTS') && rel.relatingObject === id)
-        for (const child of rel.relatedObjects) children.add(child);
+      const parts = decompositionEndpoints(rel);
+      if (parts?.parent === id) for (const child of parts.children) children.add(child);
     }
     return [...children].flatMap((child) => {
       const record = this.#elements.get(child);
@@ -1360,10 +1543,16 @@ export class BimDocument {
         specError('DUPLICATE_STABLE_KEY', `BimDocument: duplicate stableKey '${stableKey}'`)
       );
     }
+    if (stableKey !== undefined && !stableKey.trim()) {
+      throw new RejectedModelCommand(
+        specError('INVALID_STABLE_KEY', 'Expected a nonempty stable key')
+      );
+    }
+    const identity = stableKey === undefined ? {} : { stableKey };
     const localId = command.counter.next();
     const guid = deriveIfcGuidSync(
       stableKey !== undefined
-        ? `elem:${command.modelScope}:${stableKey}`
+        ? makeAuthoredElementKey(command.modelScope, stableKey)
         : makeElementKey(command.modelScope, fields.category, ordinalOf(localId))
     );
     if (fields.representation === 'BODY') {
@@ -1371,10 +1560,10 @@ export class BimDocument {
       if (!body.ok) throw new RejectedModelCommand(body.error);
       this.#stageElement(
         command,
-        Object.freeze({ ...fields, guid, localId, geometry: body.value })
+        Object.freeze({ ...fields, ...identity, guid, localId, geometry: body.value })
       );
     } else {
-      const prepared = protectElement({ ...fields, guid, localId });
+      const prepared = protectElement({ ...fields, ...identity, guid, localId });
       if (!prepared.ok) throw new RejectedModelCommand(prepared.error);
       this.#stageElement(command, prepared.value);
     }

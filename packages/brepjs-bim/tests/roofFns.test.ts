@@ -6,7 +6,7 @@ import { roofToSolid } from '../src/elementFns/roofFns.js';
 import { parseRoofSpec } from '../src/specs/roofSpec.js';
 import type { RoofSpec } from '../src/specs/roofSpec.js';
 import { IfcWriter } from '../src/ifc-writer/ifcWriter.js';
-import { writeRoofEntity, writeRoofType } from '../src/ifc-writer/roofWriter.js';
+import { writeRoofEntity } from '../src/ifc-writer/roofWriter.js';
 import { deriveIfcGuidSync } from '../src/identity/guidDerivation.js';
 import { newIfcGuid } from '../src/identity/ifcGuid.js';
 
@@ -232,34 +232,8 @@ describe('roofWriter serialization', () => {
     expect(roofIds.size()).toBe(1);
 
     const roof = api.GetLine(mid, roofIds.get(0)) as Record<string, unknown>;
-    // The enum rides the paired IfcRoofType in full exports (OJT001).
     const predefined = (roof['PredefinedType'] as { value?: string } | null | undefined)?.value;
     expect(predefined).toBeUndefined();
-    api.CloseModel(mid);
-  });
-
-  it('writes an IfcRoofType plus IfcRelDefinesByType linking the occurrence', async () => {
-    const w = await makeWriter();
-    const oh = writeOwnerHistory(w);
-    const guid = deriveIfcGuidSync('elem:ROOF:1');
-    const roofId = writeRoofEntity(w, guid, 'Roof', 'FLAT_ROOF', oh, null, null);
-    const typeGuid = deriveIfcGuidSync('type:ROOF:FLAT_ROOF');
-    const relGuid = deriveIfcGuidSync('rel-type:ROOF:FLAT_ROOF');
-
-    const res = writeRoofType(w, oh, typeGuid, relGuid, 'FLAT_ROOF', [roofId]);
-    expect(res.typeExpressId).toBeGreaterThan(0);
-    expect(res.relExpressId).toBeGreaterThan(0);
-
-    const { api, mid } = await openSaved(w);
-    expect(api.GetLineIDsWithType(mid, WebIFC.IFCROOFTYPE).size()).toBe(1);
-
-    const relIds = api.GetLineIDsWithType(mid, WebIFC.IFCRELDEFINESBYTYPE);
-    expect(relIds.size()).toBe(1);
-    const rel = api.GetLine(mid, relIds.get(0)) as Record<string, unknown>;
-    const related = (rel['RelatedObjects'] ?? []) as Array<{ value: number }>;
-    expect(related).toHaveLength(1);
-    const relating = (rel['RelatingType'] as { value?: number } | undefined)?.value;
-    expect(relating).toBe(res.typeExpressId);
     api.CloseModel(mid);
   });
 

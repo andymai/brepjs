@@ -4,7 +4,7 @@ import { err, getKernel, ok, unwrap } from 'brepjs';
 import { currentKernel, initKernel } from '../../../tests/setup.js';
 import { toIfcValidated } from '../src/serialize/toIfc.js';
 import { SpfReader } from '../src/import/spfReader.js';
-import { readPsets } from '../src/import/dataRead.js';
+import { readFixtureGraph } from './helpers/readFixtureGraph.js';
 import { setBodyTestHooksForTesting } from '../src/bodyTestHooks.js';
 import { measureBodyMaterial } from '../src/types/body.js';
 import { nativeShapeCount } from './helpers/nativeArena.js';
@@ -53,7 +53,13 @@ describe('Wall quantity omission', () => {
       const body = emittedBody(reader, wall.guid);
       expect(body.items).toHaveLength(1);
       expect(body.items[0]?.type).toBe(WebIFC.IFCTRIANGULATEDFACESET);
-      expect.soft(readPsets(reader, body.expressId).filter((pset) => pset.isQuantity)).toEqual([]);
+      expect
+        .soft(
+          (readFixtureGraph(reader).psets.get(body.expressId) ?? []).filter(
+            (pset) => pset.isQuantity
+          )
+        )
+        .toEqual([]);
       const omissions = exported.report.issues.filter(
         ({ code }) => code === 'WALL_QUANTITY_OMITTED'
       );
@@ -124,9 +130,11 @@ describe('Wall quantity omission', () => {
           using reader = unwrap(await SpfReader.create(exported.bytes));
           const body = emittedBody(reader, wall.guid);
           expect(body.items).toHaveLength(1);
-          expect(readPsets(reader, body.expressId).filter(({ isQuantity }) => isQuantity)).toEqual(
-            []
-          );
+          expect(
+            (readFixtureGraph(reader).psets.get(body.expressId) ?? []).filter(
+              ({ isQuantity }) => isQuantity
+            )
+          ).toEqual([]);
           const omissions = exported.report.issues.filter(
             ({ code }) => code === 'WALL_QUANTITY_OMITTED'
           );

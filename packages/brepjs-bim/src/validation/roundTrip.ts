@@ -53,49 +53,45 @@ export interface RoundTripReport extends ValidationReport {
  * returning, even if reading throws.
  */
 export async function firstPassCounts(bytes: Uint8Array): Promise<EntityCounts> {
+  return withModel(bytes, collectCounts);
+}
+
+async function secondPassCounts(bytes: Uint8Array): Promise<EntityCounts> {
+  const resaved = await withModel(bytes, (api, id) => api.SaveModel(id));
+  return firstPassCounts(resaved);
+}
+
+async function withModel<T>(bytes: Uint8Array, read: (api: IfcAPI, id: number) => T): Promise<T> {
   const api = new IfcAPI();
   await initIfcApi(api);
-  const modelId = api.OpenModel(bytes);
   try {
-    return collectCounts(api, modelId);
+    const id = api.OpenModel(bytes);
+    if (!Number.isInteger(id) || id < 0 || !api.IsModelOpen(id))
+      throw new Error('Could not open IFC for round-trip check');
+    try {
+      return read(api, id);
+    } finally {
+      api.CloseModel(id);
+    }
   } finally {
-    api.CloseModel(modelId);
+    api.Dispose();
   }
 }
 
-/**
- * Re-open the bytes, re-serialize, then re-open the re-serialized bytes and
- * count again. Models are always closed, even on failure.
- */
-async function secondPassCounts(bytes: Uint8Array): Promise<EntityCounts> {
-  const api = new IfcAPI();
-  await initIfcApi(api);
-  const sourceModelId = api.OpenModel(bytes);
-  let resaved: Uint8Array;
+function vectorSize(vector: WebIFC.Vector<number>) {
   try {
-    resaved = api.SaveModel(sourceModelId);
+    return vector.size();
   } finally {
-    api.CloseModel(sourceModelId);
-  }
-
-  const reopenedId = api.OpenModel(resaved);
-  try {
-    return collectCounts(api, reopenedId);
-  } finally {
-    api.CloseModel(reopenedId);
+    const native = vector as WebIFC.Vector<number> & { delete?: () => void };
+    native.delete?.();
   }
 }
 
 function collectCounts(api: IfcAPI, modelId: number): EntityCounts {
-  const allLines = api.GetAllLines(modelId);
-  const totalCount = allLines.size();
-
+  const totalCount = vectorSize(api.GetAllLines(modelId));
   const typeCounts: Record<string, number> = {};
-  for (const [name, type] of KEY_ENTITY_TYPES) {
-    const ids = api.GetLineIDsWithType(modelId, type);
-    typeCounts[name] = ids.size();
-  }
-
+  for (const [name, type] of KEY_ENTITY_TYPES)
+    typeCounts[name] = vectorSize(api.GetLineIDsWithType(modelId, type));
   return { totalCount, typeCounts };
 }
 

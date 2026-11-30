@@ -13,7 +13,7 @@ import { resolve, evaluateModel } from 'brepjs-families';
 import { familiesToBim } from '../src/familiesAdapter.js';
 import { toIfc } from '../src/serialize/toIfc.js';
 import { fromIfc } from '../src/import/fromIfc.js';
-import { deriveIfcGuidSync } from '../src/identity/guidDerivation.js';
+import { deriveIfcGuidSync, makeAuthoredElementKey } from '../src/identity/guidDerivation.js';
 import type { ImportedElement, ImportedModel } from '../src/import/importedModel.js';
 import {
   buildSampleBuilding,
@@ -27,7 +27,8 @@ beforeAll(async () => {
 }, 30000);
 
 const SCOPE = SAMPLE_PROJECT.projectId;
-const guidOf = (keyPath: string): string => deriveIfcGuidSync(`elem:${SCOPE}:${keyPath}`);
+const guidOf = (keyPath: string): string =>
+  deriveIfcGuidSync(makeAuthoredElementKey(SCOPE, keyPath));
 
 const KEY_PATHS = {
   storeys: ['office/ground', 'office/first'],
@@ -98,10 +99,10 @@ describe('families IFC round trip', () => {
     expect(storeys).toBeGreaterThan(0);
     const wall = byGuid.get(guidOf('office/ground/south'));
     const slabFirst = byGuid.get(guidOf('office/first/floor'));
-    expect(wall?.storeyExpressId).toBeDefined();
-    expect(slabFirst?.storeyExpressId).toBeDefined();
+    expect(wall?.spatialStructureExpressId).toBeDefined();
+    expect(slabFirst?.spatialStructureExpressId).toBeDefined();
     // Ground-floor wall and first-floor slab live in different storeys.
-    expect(wall?.storeyExpressId).not.toBe(slabFirst?.storeyExpressId);
+    expect(wall?.spatialStructureExpressId).not.toBe(slabFirst?.spatialStructureExpressId);
   });
 
   it('wall and slab volumes match the families-evaluated shapes', () => {

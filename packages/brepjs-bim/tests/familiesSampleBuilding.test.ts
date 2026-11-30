@@ -16,7 +16,7 @@ import { isOk, unwrap } from 'brepjs';
 import { family, el, resolve, tTranslate, type Element } from 'brepjs-families';
 import { familiesToBim } from '../src/familiesAdapter.js';
 import { toIfcValidated } from '../src/serialize/toIfc.js';
-import { deriveIfcGuidSync } from '../src/identity/guidDerivation.js';
+import { deriveIfcGuidSync, makeAuthoredElementKey } from '../src/identity/guidDerivation.js';
 import {
   buildSampleBuilding,
   SAMPLE_META,
@@ -63,10 +63,14 @@ describe('families sample building (Phase 6 gate)', () => {
     }
     // Identity is key-path-derived, including on the Y-running east wall.
     const scope = SAMPLE_PROJECT.projectId;
-    expect(ifc).toContain(deriveIfcGuidSync(`elem:${scope}:office/ground/south`));
-    expect(ifc).toContain(deriveIfcGuidSync(`elem:${scope}:office/ground/east/voids:door-1`));
-    expect(ifc).toContain(deriveIfcGuidSync(`elem:${scope}:office/ground/south/voids:win-1/fill`));
-    expect(ifc).toContain(deriveIfcGuidSync(`elem:${scope}:office/first/floor`));
+    expect(ifc).toContain(deriveIfcGuidSync(makeAuthoredElementKey(scope, 'office/ground/south')));
+    expect(ifc).toContain(
+      deriveIfcGuidSync(makeAuthoredElementKey(scope, 'office/ground/east/voids:door-1'))
+    );
+    expect(ifc).toContain(
+      deriveIfcGuidSync(makeAuthoredElementKey(scope, 'office/ground/south/voids:win-1/fill'))
+    );
+    expect(ifc).toContain(deriveIfcGuidSync(makeAuthoredElementKey(scope, 'office/first/floor')));
   });
 
   it('is content-identical across independent rebuilds', async () => {

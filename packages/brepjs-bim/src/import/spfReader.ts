@@ -10,7 +10,7 @@ import { ok, err } from 'brepjs';
 /** Schema strings web-ifc reports and this reader supports. */
 export type ImportedSchema = 'IFC2X3' | 'IFC4' | 'IFC4X3';
 
-const SUPPORTED_SCHEMAS: readonly string[] = ['IFC2X3', 'IFC4', 'IFC4X3'];
+export type ImportedSchemaRelease = ImportedSchema | 'IFC4X3_ADD2';
 
 export interface SpfReaderSettings {
   /**
@@ -49,8 +49,17 @@ function readLineIds(vec: { size(): number; get(index: number): number }): numbe
   return ids;
 }
 
+function closeApi(api: IfcAPI, modelId: number): void {
+  try {
+    if (modelId >= 0) api.CloseModel(modelId);
+  } finally {
+    api.Dispose();
+  }
+}
+
 export class SpfReader {
   readonly schema: ImportedSchema;
+  readonly schemaRelease: ImportedSchemaRelease;
   readonly modelId: number;
   readonly #api: IfcAPI;
   #closed = false;
@@ -62,10 +71,11 @@ export class SpfReader {
     readonly byExpressId: ReadonlyMap<number, string>;
   } | null = null;
 
-  private constructor(api: IfcAPI, modelId: number, schema: ImportedSchema) {
+  private constructor(api: IfcAPI, modelId: number, release: ImportedSchemaRelease) {
     this.#api = api;
     this.modelId = modelId;
-    this.schema = schema;
+    this.schemaRelease = release;
+    this.schema = release === 'IFC4X3_ADD2' ? 'IFC4X3' : release;
   }
 
   static async create(
@@ -80,41 +90,48 @@ export class SpfReader {
       return err(importError('OPEN_MODEL_FAILED', 'Failed to initialize web-ifc', e));
     }
 
-    let modelId: number;
+    let modelId = -1;
+    let failure: BimError;
     try {
       modelId = api.OpenModel(bytes, {
         COORDINATE_TO_ORIGIN: settings.coordinateToOrigin ?? false,
       });
-    } catch (e) {
-      return err(importError('OPEN_MODEL_FAILED', 'web-ifc OpenModel threw', e));
-    }
-
-    if (modelId < 0 || !api.IsModelOpen(modelId)) {
-      if (modelId >= 0) api.CloseModel(modelId);
-      return err(
-        importError('OPEN_MODEL_FAILED', 'web-ifc OpenModel returned an invalid model id')
+      if (!Number.isSafeInteger(modelId) || modelId < 0 || !api.IsModelOpen(modelId)) {
+        failure = importError('OPEN_MODEL_FAILED', 'web-ifc returned an invalid model id');
+      } else {
+        // Undo web-ifc's Y-up viewer convention for streamed meshes.
+        api.SetGeometryTransformation(modelId, IFC_Z_UP_TRANSFORMATION);
+        const release = api.GetModelSchema(modelId);
+        if (
+          release === 'IFC2X3' ||
+          release === 'IFC4' ||
+          release === 'IFC4X3' ||
+          release === 'IFC4X3_ADD2'
+        ) {
+          return ok(new SpfReader(api, modelId, release));
+        }
+        failure = importError('SCHEMA_UNSUPPORTED', `Unsupported IFC schema "${release}"`);
+      }
+    } catch (cause) {
+      failure = importError(
+        'OPEN_MODEL_FAILED',
+        'Could not open and configure the IFC reader',
+        cause
       );
     }
-
-    // web-ifc composes every streamed mesh placement with its Y-up viewer
-    // normalisation (x, y, z) -> (x, z, -y) regardless of this matrix, so the
-    // inverse is set to get IFC's native Z-up frame back.
-    api.SetGeometryTransformation(modelId, IFC_Z_UP_TRANSFORMATION);
-
-    const schemaRaw = api.GetModelSchema(modelId);
-    if (!SUPPORTED_SCHEMAS.includes(schemaRaw)) {
-      api.CloseModel(modelId);
-      return err(importError('SCHEMA_UNSUPPORTED', `Unsupported IFC schema "${schemaRaw}"`));
+    try {
+      closeApi(api, modelId);
+    } catch (readerCloseCause) {
+      return err({ ...failure, metadata: { ...failure.metadata, readerCloseCause } });
     }
-
-    return ok(new SpfReader(api, modelId, schemaRaw as ImportedSchema));
+    return err(failure);
   }
 
   /** Always issues CloseModel; safe to call more than once. */
   close(): void {
     if (this.#closed) return;
     this.#closed = true;
-    this.#api.CloseModel(this.modelId);
+    closeApi(this.#api, this.modelId);
   }
 
   [Symbol.dispose](): void {
@@ -144,13 +161,21 @@ export class SpfReader {
     return out;
   }
 
+  /** Includes every schema-defined subtype, even when no category handler exists. */
+  getLinesIncludingSubtypes(type: number): number[] {
+    return readLineIds(this.#api.GetLineIDsWithType(this.modelId, type, true));
+  }
+
   /** Express ids of every line in the model. */
   getAllLines(): number[] {
     // Free the WASM-heap vector; CloseModel does not reclaim it.
     return readLineIds(this.#api.GetAllLines(this.modelId));
   }
 
-  /** IFC type code for an express id. */
+  typeCodeFor(name: string): number {
+    return this.#api.GetTypeCodeFromName(name);
+  }
+
   /** Uppercased IFC entity name of the instance (e.g. `IFCWALL`). */
   typeNameOf(expressId: number): string {
     return this.#api.GetNameFromTypeCode(this.getLineType(expressId)).toUpperCase();

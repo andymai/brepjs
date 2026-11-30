@@ -1,3 +1,5 @@
+import { isIfcSchema } from '../ifc-writer/schemaVersion.js';
+import { checkExchangeSemantics, occurrenceFields } from './occurrenceSemantics.js';
 import { storeyElevations } from '../model/storeyElevations.js';
 import { placementSchedule, writeDocumentPlacements } from './documentPlacements.js';
 import type { BimDocument } from '../model/bimDocument.js';
@@ -18,66 +20,29 @@ import {
   writeBeamEntity,
   writeColumnEntity,
 } from '../ifc-writer/entityWriter.js';
-import {
-  writeSlabGeometry,
-  writeBeamGeometry,
-  writeColumnGeometry,
-  writeRoofGeometry,
-} from '../ifc-writer/geometryWriter.js';
-import {
-  writeSpaceGeometry,
-  writeSpaceEntity,
-  writeRelSpaceBoundary,
-} from '../ifc-writer/spaceWriter.js';
-import { writeRoofEntity, writeRoofType } from '../ifc-writer/roofWriter.js';
-import type { RoofPredefinedType } from '../specs/roofSpec.js';
-import {
-  writeCurtainWall,
-  writePlate,
-  writeMember,
-  writeComponentGeometry,
-} from '../ifc-writer/curtainWallWriter.js';
-import {
-  writeFootingGeometry,
-  writePileGeometry,
-  writeFootingEntity,
-  writePileEntity,
-} from '../ifc-writer/foundationWriter.js';
+import { writeSpaceEntity } from '../ifc-writer/spaceWriter.js';
+import { writeRoofEntity } from '../ifc-writer/roofWriter.js';
+import { writeCurtainWall, writeBodyProduct } from '../ifc-writer/curtainWallWriter.js';
+import { writeFootingEntity, writePileEntity } from '../ifc-writer/foundationWriter.js';
 import { writeStairAssembly, writeRampAssembly } from '../ifc-writer/stairWriter.js';
 import { writeRailingEntity } from '../ifc-writer/railingWriter.js';
-import {
-  writeCoveringGeometry,
-  writeCoveringEntity,
-  writeRelCoversBldgElements,
-} from '../ifc-writer/coveringWriter.js';
-import { writeElementAssemblyEntity, writeRelNests } from '../ifc-writer/assemblyWriter.js';
+import { writeCoveringEntity } from '../ifc-writer/coveringWriter.js';
+import { writeElementAssemblyEntity } from '../ifc-writer/assemblyWriter.js';
 import {
   writeBridge,
   writeBridgePart,
   writeEarthworksFillEntity,
 } from '../ifc-writer/infrastructureWriter.js';
+import { writeZoneEntity, writeSystemEntity } from '../ifc-writer/groupWriter.js';
+import { prepareBodyEncodings, applyBodyStyle } from './bodyRepresentation.js';
+import { writeDocumentRelationships } from './documentRelationships.js';
 import {
-  writeZoneEntity,
-  writeSystemEntity,
-  writeRelAssignsToGroup,
-} from '../ifc-writer/groupWriter.js';
-import { writeSurfaceStyle, writeStyledItem } from '../ifc-writer/styleWriter.js';
-import {
-  writeRelConnectsElements,
-  writeRelConnectsPathElements,
-} from '../ifc-writer/connectivityWriter.js';
-import {
-  writeRelAggregates,
-  writeRelContainedInSpatialStructure,
-} from '../ifc-writer/relWriter.js';
-import { writeMaterialLayerSet, writeMaterialSimple } from '../ifc-writer/materialWriter.js';
-import type { MaterialLayer } from '../types/materialTypes.js';
-import { writeClassificationRefs } from '../ifc-writer/classificationWriter.js';
-import type { ClassificationRef } from '../types/classificationTypes.js';
+  writeClassificationAssignments,
+  type ClassificationAssignment,
+} from '../ifc-writer/classificationWriter.js';
 import {
   writeWallCommonPset,
   writeManufacturerPset,
-  writeCustomPsets,
   writeWallBaseQuantities,
   writeWallBodyQuantities,
   writeSlabCommonPset,
@@ -103,9 +68,8 @@ import {
 } from '../ifc-writer/psetWriter.js';
 import {
   writeOpeningGeometry,
-  writeSlabOpeningGeometry,
+  writeRectangularOpening,
   writeDoorEntity,
-  writePanelBody,
   writeWindowEntity,
   writeRelVoidsElement,
   writeRelFillsElement,
@@ -113,17 +77,14 @@ import {
   writeWindowCommonPset,
 } from '../ifc-writer/openingWriter.js';
 import { writeProxyEntity } from '../ifc-writer/proxyWriter.js';
-import { writeIfcType } from '../ifc-writer/typeWriter.js';
-import type { IfcTypeName } from '../ifc-writer/typeWriter.js';
+import { writeTypeDefinitions } from './typeDefinitions.js';
 import { toIfcLengthM } from '../units/units.js';
 import { checkGeometryValidity } from '../validation/geometryValidity.js';
 import type { BimError } from '../errors/bimError.js';
 import { ifcError } from '../errors/bimError.js';
 import type { Result } from 'brepjs';
 import { err, ok } from 'brepjs';
-import { ordinalOf, type RecordRef } from '../identity/recordRef.js';
-import type { IfcGuid } from '../identity/ifcGuid.js';
-import { deriveIfcGuidSync } from '../identity/guidDerivation.js';
+import type { RecordRef } from '../identity/recordRef.js';
 import type {
   AnyBimElement,
   BimElement,
@@ -143,50 +104,9 @@ import {
   type ValidationIssue,
 } from '../validation/severity.js';
 import { bodySolids, measureBodyMaterial } from '../types/body.js';
-import type { NonEmpty } from '../types/body.js';
-import { preflightBody } from './bodyPreflight.js';
 import { deriveWallQuantities } from './wallQuantities.js';
-import { writeBodyGeometry, type PreparedTessellation } from '../ifc-writer/tessellationWriter.js';
 
 type BodyElement = Extract<AnyBimElement, { representation: 'BODY' }>;
-
-interface PreflightedProductElement<E extends BodyElement> {
-  readonly element: E;
-  readonly items: NonEmpty<PreparedTessellation>;
-}
-
-function preflightBodies<E extends BodyElement>(
-  elements: readonly E[]
-): Result<readonly PreflightedProductElement<E>[], BimError> {
-  const preflighted: PreflightedProductElement<E>[] = [];
-  for (const element of elements) {
-    const prepared = preflightBody({
-      localId: element.localId,
-      solids: bodySolids(element.geometry),
-    });
-    if (!prepared.ok) return err(prepared.error);
-    preflighted.push({
-      element,
-      items: prepared.value,
-    });
-  }
-  return ok(preflighted);
-}
-
-/** Use analytic parameters only while model ownership still binds them to this Body. */
-function writeRetainedBody(
-  writer: IfcWriter,
-  element: BodyElement,
-  contextId: number,
-  placementId: number
-) {
-  const prepared = preflightBody({
-    localId: element.localId,
-    solids: element.geometry.solids,
-  });
-  if (!prepared.ok) return prepared;
-  return ok(writeBodyGeometry(writer, prepared.value, contextId, placementId));
-}
 
 function writeMaterialQuantities(
   element: BodyElement,
@@ -211,8 +131,8 @@ export async function toIfc(
   model: BimDocument,
   meta: BimModelMeta
 ): Promise<Result<Uint8Array, BimError>> {
-  const serialized = await serializeIfc(model, meta);
-  return serialized.ok ? ok(serialized.value.bytes) : serialized;
+  const delivered = await toIfcValidated(model, meta);
+  return delivered.ok ? ok(delivered.value.bytes) : delivered;
 }
 
 interface SerializedIfc {
@@ -224,6 +144,23 @@ async function serializeIfc(
   model: BimDocument,
   meta: BimModelMeta
 ): Promise<Result<SerializedIfc, BimError>> {
+  try {
+    return await writeDocument(model, meta);
+  } catch (cause) {
+    return err(ifcError('IFC_WRITE_FAILED', 'Could not encode the document', cause));
+  }
+}
+
+async function writeDocument(
+  model: BimDocument,
+  meta: BimModelMeta
+): Promise<Result<SerializedIfc, BimError>> {
+  if (meta.ifcSchema !== undefined && !isIfcSchema(meta.ifcSchema))
+    return err(
+      ifcError('IFC_UNSUPPORTED_SCHEMA', 'Unsupported exchange schema', undefined, {
+        schema: meta.ifcSchema,
+      })
+    );
   const revision = model.revision;
   const issues: ValidationIssue[] = [];
   const project = model.getProject();
@@ -262,17 +199,8 @@ async function serializeIfc(
   }
   const schedule = placementSchedule(elements);
   if (!schedule.ok) return schedule;
-  if (relationships.some((edge) => edge.kind === 'VOIDS' && edge.hostCategory === 'ROOF'))
-    return err(
-      ifcError(
-        'IFC_ROOF_OPENING_UNSUPPORTED',
-        'Cannot encode the already-cut Roof void relationship'
-      )
-    );
   const unsupportedStandalone = elements.find(
-    (element) =>
-      element.category === 'SIGN' ||
-      ((element.category === 'MEMBER' || element.category === 'PLATE') && element.spec === null)
+    (element) => element.category === 'SIGN' && (meta.ifcSchema ?? 'IFC4') === 'IFC4'
   );
   if (unsupportedStandalone) {
     const dependent = schedule.value.find(
@@ -297,17 +225,20 @@ async function serializeIfc(
     );
   }
 
-  const containment = checkReferentialIntegrity({ elements, relationships }).issues.filter(
-    (issue) => issue.code === 'ELEMENT_NOT_CONTAINED' || issue.code === 'ELEMENT_DOUBLE_CONTAINED'
-  );
-  if (containment.length)
+  const semantics = checkExchangeSemantics(model, meta);
+  if (!semantics.ok) return semantics;
+  const integrity = checkReferentialIntegrity(model);
+  if (hasErrors(integrity)) {
     return err(
       ifcError(
         'INTEGRITY_FAILURE',
-        'IFC delivery requires exactly one spatial container for these elements',
-        containment
+        'Model failed referential integrity check',
+        integrity.issues.filter((i) => i.severity === 'error')
       )
     );
+  }
+
+  issues.push(...integrity.issues);
   const authorName = [meta.author?.givenName, meta.author?.familyName]
     .filter((p): p is string => Boolean(p))
     .join(' ');
@@ -350,12 +281,9 @@ async function serializeIfc(
   const zones = model.getZones();
   const systems = model.getSystems();
 
-  const preflightedWallsResult = preflightBodies(walls);
-  if (!preflightedWallsResult.ok) return err(preflightedWallsResult.error);
-  const preflightedRailingsResult = preflightBodies(railings);
-  if (!preflightedRailingsResult.ok) return err(preflightedRailingsResult.error);
-  const preflightedWalls = preflightedWallsResult.value;
-  const preflightedRailings = preflightedRailingsResult.value;
+  const plan = prepareBodyEncodings(model, elements);
+  if (!plan.ok) return plan;
+  const writeBody = plan.value;
 
   const { ownerHistoryId, geomContextId, geomSubContextId, unitAssignmentId, lengthUnitId } =
     writeHeader(w, meta);
@@ -461,17 +389,16 @@ async function serializeIfc(
     openingsBySlab.set(rel.hostLocalId, list);
   }
 
-  for (const [i, preflighted] of preflightedWalls.entries()) {
-    const wall = preflighted.element;
+  for (const [i, wall] of walls.entries()) {
     const productPlacement = placementOf(wall.localId);
     const bodyQuantities = deriveWallQuantities({
       spec: wall.spec,
       solids: bodySolids(wall.geometry),
     });
 
-    const { localPlacementId, productDefinitionShapeId, bodyItemIds } = writeBodyGeometry(
+    const { localPlacementId, productDefinitionShapeId } = writeBody(
       w,
-      preflighted.items,
+      wall,
       geomSubContextId,
       productPlacement
     );
@@ -481,15 +408,12 @@ async function serializeIfc(
       `Wall ${i + 1}`,
       ownerHistoryId,
       localPlacementId,
-      productDefinitionShapeId
+      productDefinitionShapeId,
+      occurrenceFields(w, wall)
     );
     idMap.set(wall.localId, wallExpressId);
     if (wall.spec !== null) writeWallCommonPset(w, ownerHistoryId, wallExpressId, wall.spec);
     if (wall.spec !== null) writeManufacturerPset(w, ownerHistoryId, wallExpressId, wall.spec);
-    if (wall.spec?.customProperties !== undefined) {
-      writeCustomPsets(w, ownerHistoryId, wallExpressId, wall.spec.customProperties);
-    }
-    for (const itemId of bodyItemIds) applySurfaceStyle(w, model, wall.localId, itemId);
     if (!bodyQuantities.ok) {
       issues.push(
         issue(
@@ -517,12 +441,8 @@ async function serializeIfc(
 
   for (const [i, slab] of slabs.entries()) {
     const productPlacement = placementOf(slab.localId);
-    const geometry =
-      slab.spec !== null && model.isRecipeQuantityEligible(slab.localId)
-        ? ok(writeSlabGeometry(w, slab.spec, geomSubContextId, productPlacement))
-        : writeRetainedBody(w, slab, geomSubContextId, productPlacement);
-    if (!geometry.ok) return geometry;
-    const { localPlacementId, productDefinitionShapeId } = geometry.value;
+    const geometry = writeBody(w, slab, geomSubContextId, productPlacement);
+    const { localPlacementId, productDefinitionShapeId } = geometry;
     const slabExpressId = writeSlabEntity(
       w,
       slab.guid,
@@ -530,14 +450,12 @@ async function serializeIfc(
       slab.spec?.predefinedType ?? 'NOTDEFINED',
       ownerHistoryId,
       localPlacementId,
-      productDefinitionShapeId
+      productDefinitionShapeId,
+      occurrenceFields(w, slab)
     );
     idMap.set(slab.localId, slabExpressId);
     if (slab.spec !== null) writeSlabCommonPset(w, ownerHistoryId, slabExpressId, slab.spec);
     if (slab.spec !== null) writeManufacturerPset(w, ownerHistoryId, slabExpressId, slab.spec);
-    if (slab.spec?.customProperties !== undefined) {
-      writeCustomPsets(w, ownerHistoryId, slabExpressId, slab.spec?.customProperties);
-    }
     writeMaterialQuantities(slab, issues, (netM3) =>
       writeSlabBaseQuantities(
         w,
@@ -553,12 +471,8 @@ async function serializeIfc(
 
   for (const [i, beam] of beams.entries()) {
     const productPlacement = placementOf(beam.localId);
-    const geometry =
-      beam.spec !== null && model.isRecipeQuantityEligible(beam.localId)
-        ? ok(writeBeamGeometry(w, beam.spec, geomSubContextId, productPlacement))
-        : writeRetainedBody(w, beam, geomSubContextId, productPlacement);
-    if (!geometry.ok) return geometry;
-    const { localPlacementId, productDefinitionShapeId } = geometry.value;
+    const geometry = writeBody(w, beam, geomSubContextId, productPlacement);
+    const { localPlacementId, productDefinitionShapeId } = geometry;
     const beamExpressId = writeBeamEntity(
       w,
       beam.guid,
@@ -566,14 +480,12 @@ async function serializeIfc(
       beam.spec?.predefinedType ?? 'NOTDEFINED',
       ownerHistoryId,
       localPlacementId,
-      productDefinitionShapeId
+      productDefinitionShapeId,
+      occurrenceFields(w, beam)
     );
     idMap.set(beam.localId, beamExpressId);
     if (beam.spec !== null) writeBeamCommonPset(w, ownerHistoryId, beamExpressId, beam.spec);
     if (beam.spec !== null) writeManufacturerPset(w, ownerHistoryId, beamExpressId, beam.spec);
-    if (beam.spec?.customProperties !== undefined) {
-      writeCustomPsets(w, ownerHistoryId, beamExpressId, beam.spec?.customProperties);
-    }
     writeMaterialQuantities(beam, issues, (netM3) =>
       writeBeamBaseQuantities(
         w,
@@ -587,12 +499,8 @@ async function serializeIfc(
 
   for (const [i, column] of columns.entries()) {
     const productPlacement = placementOf(column.localId);
-    const geometry =
-      column.spec !== null && model.isRecipeQuantityEligible(column.localId)
-        ? ok(writeColumnGeometry(w, column.spec, geomSubContextId, productPlacement))
-        : writeRetainedBody(w, column, geomSubContextId, productPlacement);
-    if (!geometry.ok) return geometry;
-    const { localPlacementId, productDefinitionShapeId } = geometry.value;
+    const geometry = writeBody(w, column, geomSubContextId, productPlacement);
+    const { localPlacementId, productDefinitionShapeId } = geometry;
     const columnExpressId = writeColumnEntity(
       w,
       column.guid,
@@ -600,16 +508,14 @@ async function serializeIfc(
       column.spec?.predefinedType ?? 'NOTDEFINED',
       ownerHistoryId,
       localPlacementId,
-      productDefinitionShapeId
+      productDefinitionShapeId,
+      occurrenceFields(w, column)
     );
     idMap.set(column.localId, columnExpressId);
     if (column.spec !== null)
       writeColumnCommonPset(w, ownerHistoryId, columnExpressId, column.spec);
     if (column.spec !== null)
       writeManufacturerPset(w, ownerHistoryId, columnExpressId, column.spec);
-    if (column.spec?.customProperties !== undefined) {
-      writeCustomPsets(w, ownerHistoryId, columnExpressId, column.spec?.customProperties);
-    }
     writeMaterialQuantities(column, issues, (netM3) =>
       writeColumnBaseQuantities(
         w,
@@ -623,9 +529,8 @@ async function serializeIfc(
 
   for (const [i, proxy] of proxies.entries()) {
     const productPlacement = placementOf(proxy.localId);
-    const geometry = writeRetainedBody(w, proxy, geomSubContextId, productPlacement);
-    if (!geometry.ok) return geometry;
-    const { localPlacementId, productDefinitionShapeId } = geometry.value;
+    const geometry = writeBody(w, proxy, geomSubContextId, productPlacement);
+    const { localPlacementId, productDefinitionShapeId } = geometry;
     const proxyExpressId = writeProxyEntity(
       w,
       proxy.guid,
@@ -633,41 +538,32 @@ async function serializeIfc(
       proxy.spec?.predefinedType ?? 'NOTDEFINED',
       ownerHistoryId,
       localPlacementId,
-      productDefinitionShapeId
+      productDefinitionShapeId,
+      occurrenceFields(w, proxy)
     );
     idMap.set(proxy.localId, proxyExpressId);
-    if (proxy.spec?.customProperties !== undefined) {
-      writeCustomPsets(w, ownerHistoryId, proxyExpressId, proxy.spec?.customProperties);
-    }
   }
 
   for (const fill of earthworksFills) {
     const productPlacement = placementOf(fill.localId);
-    const geometry = writeRetainedBody(w, fill, geomSubContextId, productPlacement);
-    if (!geometry.ok) return geometry;
-    const { localPlacementId, productDefinitionShapeId } = geometry.value;
+    const geometry = writeBody(w, fill, geomSubContextId, productPlacement);
+    const { localPlacementId, productDefinitionShapeId } = geometry;
     const expressId = writeEarthworksFillEntity(
       w,
       fill.guid,
       fill.spec ?? { name: 'Earthworks Fill' },
       ownerHistoryId,
       localPlacementId,
-      productDefinitionShapeId
+      productDefinitionShapeId,
+      occurrenceFields(w, fill)
     );
     idMap.set(fill.localId, expressId);
-    if (fill.spec?.customProperties !== undefined) {
-      writeCustomPsets(w, ownerHistoryId, expressId, fill.spec?.customProperties);
-    }
   }
 
   for (const [i, space] of spaces.entries()) {
     const productPlacement = placementOf(space.localId);
-    const geometry =
-      space.spec !== null && model.isRecipeQuantityEligible(space.localId)
-        ? ok(writeSpaceGeometry(w, space.spec, geomSubContextId, productPlacement))
-        : writeRetainedBody(w, space, geomSubContextId, productPlacement);
-    if (!geometry.ok) return geometry;
-    const { localPlacementId, productDefinitionShapeId } = geometry.value;
+    const geometry = writeBody(w, space, geomSubContextId, productPlacement);
+    const { localPlacementId, productDefinitionShapeId } = geometry;
     const spaceExpressId = writeSpaceEntity(
       w,
       space.guid,
@@ -676,13 +572,11 @@ async function serializeIfc(
       space.spec?.predefinedType ?? 'NOTDEFINED',
       ownerHistoryId,
       localPlacementId,
-      productDefinitionShapeId
+      productDefinitionShapeId,
+      occurrenceFields(w, space)
     );
     idMap.set(space.localId, spaceExpressId);
     if (space.spec !== null) writeSpaceCommonPset(w, ownerHistoryId, spaceExpressId, space.spec);
-    if (space.spec?.customProperties !== undefined) {
-      writeCustomPsets(w, ownerHistoryId, spaceExpressId, space.spec?.customProperties);
-    }
     writeMaterialQuantities(space, issues, (netM3) =>
       writeSpaceBaseQuantities(
         w,
@@ -696,22 +590,8 @@ async function serializeIfc(
 
   for (const [i, roof] of roofs.entries()) {
     const productPlacement = placementOf(roof.localId);
-    const geometry =
-      roof.spec !== null &&
-      model.isRecipeQuantityEligible(roof.localId) &&
-      roof.spec?.pitch === undefined
-        ? ok(
-            writeRoofGeometry(
-              w,
-              roof.spec,
-              roof.geometry.solids[0],
-              geomSubContextId,
-              productPlacement
-            )
-          )
-        : writeRetainedBody(w, roof, geomSubContextId, productPlacement);
-    if (!geometry.ok) return geometry;
-    const { localPlacementId, productDefinitionShapeId } = geometry.value;
+    const geometry = writeBody(w, roof, geomSubContextId, productPlacement);
+    const { localPlacementId, productDefinitionShapeId } = geometry;
     const roofExpressId = writeRoofEntity(
       w,
       roof.guid,
@@ -719,14 +599,12 @@ async function serializeIfc(
       roof.spec?.predefinedType ?? 'NOTDEFINED',
       ownerHistoryId,
       localPlacementId,
-      productDefinitionShapeId
+      productDefinitionShapeId,
+      occurrenceFields(w, roof)
     );
     idMap.set(roof.localId, roofExpressId);
     if (roof.spec !== null) writeRoofCommonPset(w, ownerHistoryId, roofExpressId, roof.spec);
     if (roof.spec !== null) writeManufacturerPset(w, ownerHistoryId, roofExpressId, roof.spec);
-    if (roof.spec?.customProperties !== undefined) {
-      writeCustomPsets(w, ownerHistoryId, roofExpressId, roof.spec?.customProperties);
-    }
     if (roof.spec !== null && model.isRecipeQuantityEligible(roof.localId))
       writeRoofBaseQuantities(w, ownerHistoryId, roofExpressId, roof.spec);
   }
@@ -742,46 +620,35 @@ async function serializeIfc(
       curtainWall.guid,
       `Curtain Wall ${i + 1}`,
       ownerHistoryId,
-      wallPlacement
+      wallPlacement,
+      occurrenceFields(w, curtainWall)
     );
     idMap.set(curtainWall.localId, curtainWallId);
     writeCurtainWallCommonPset(w, ownerHistoryId, curtainWallId, curtainWall.spec);
-    if (curtainWall.spec.customProperties !== undefined) {
-      writeCustomPsets(w, ownerHistoryId, curtainWallId, curtainWall.spec.customProperties);
-    }
   }
 
   for (const child of elements) {
-    if (child.category !== 'MEMBER' && child.category !== 'PLATE') continue;
-    if (!child.spec)
-      return err(
-        ifcError('IFC_UNSUPPORTED_CLASSIFICATION', 'Unsupported standalone curtain component')
-      );
-    const childPlacement = placementOf(child.localId);
-    const geometry = model.isRecipeQuantityEligible(child.localId)
-      ? ok(writeComponentGeometry(w, child.spec.size, geomSubContextId, childPlacement))
-      : writeRetainedBody(w, child, geomSubContextId, childPlacement);
-    if (!geometry.ok) return geometry;
-    const write = child.category === 'PLATE' ? writePlate : writeMember;
-    const id = write(
+    if (child.category !== 'MEMBER' && child.category !== 'PLATE' && child.category !== 'SIGN')
+      continue;
+    const placement = placementOf(child.localId);
+    const geometry = writeBody(w, child, geomSubContextId, placement);
+    const id = writeBodyProduct(
       w,
+      child.category,
       child.guid,
-      child.spec.name,
+      child.spec?.name,
       ownerHistoryId,
-      geometry.value.localPlacementId,
-      geometry.value.productDefinitionShapeId
+      placement,
+      geometry.productDefinitionShapeId,
+      occurrenceFields(w, child)
     );
     idMap.set(child.localId, id);
   }
 
   for (const [i, footing] of footings.entries()) {
     const productPlacement = placementOf(footing.localId);
-    const geometry =
-      footing.spec !== null && model.isRecipeQuantityEligible(footing.localId)
-        ? ok(writeFootingGeometry(w, footing.spec, geomSubContextId, productPlacement))
-        : writeRetainedBody(w, footing, geomSubContextId, productPlacement);
-    if (!geometry.ok) return geometry;
-    const { localPlacementId, productDefinitionShapeId } = geometry.value;
+    const geometry = writeBody(w, footing, geomSubContextId, productPlacement);
+    const { localPlacementId, productDefinitionShapeId } = geometry;
     const footingExpressId = writeFootingEntity(
       w,
       footing.guid,
@@ -789,14 +656,12 @@ async function serializeIfc(
       footing.spec?.predefinedType ?? 'NOTDEFINED',
       ownerHistoryId,
       localPlacementId,
-      productDefinitionShapeId
+      productDefinitionShapeId,
+      occurrenceFields(w, footing)
     );
     idMap.set(footing.localId, footingExpressId);
     if (footing.spec !== null)
       writeFootingCommonPset(w, ownerHistoryId, footingExpressId, footing.spec);
-    if (footing.spec?.customProperties !== undefined) {
-      writeCustomPsets(w, ownerHistoryId, footingExpressId, footing.spec?.customProperties);
-    }
     writeMaterialQuantities(footing, issues, (netM3) =>
       writeFootingBaseQuantities(
         w,
@@ -810,12 +675,8 @@ async function serializeIfc(
 
   for (const [i, pile] of piles.entries()) {
     const productPlacement = placementOf(pile.localId);
-    const geometry =
-      pile.spec !== null && model.isRecipeQuantityEligible(pile.localId)
-        ? ok(writePileGeometry(w, pile.spec, geomSubContextId, productPlacement))
-        : writeRetainedBody(w, pile, geomSubContextId, productPlacement);
-    if (!geometry.ok) return geometry;
-    const { localPlacementId, productDefinitionShapeId } = geometry.value;
+    const geometry = writeBody(w, pile, geomSubContextId, productPlacement);
+    const { localPlacementId, productDefinitionShapeId } = geometry;
     const pileExpressId = writePileEntity(
       w,
       pile.guid,
@@ -824,13 +685,11 @@ async function serializeIfc(
       pile.spec?.constructionType ?? null,
       ownerHistoryId,
       localPlacementId,
-      productDefinitionShapeId
+      productDefinitionShapeId,
+      occurrenceFields(w, pile)
     );
     idMap.set(pile.localId, pileExpressId);
     if (pile.spec !== null) writePileCommonPset(w, ownerHistoryId, pileExpressId, pile.spec);
-    if (pile.spec?.customProperties !== undefined) {
-      writeCustomPsets(w, ownerHistoryId, pileExpressId, pile.spec?.customProperties);
-    }
     writeMaterialQuantities(pile, issues, (netM3) =>
       writePileBaseQuantities(
         w,
@@ -852,7 +711,8 @@ async function serializeIfc(
       ownerHistoryId,
       productPlacement,
       null,
-      assembly.spec.assemblyPlace ?? 'NOTDEFINED'
+      assembly.spec.assemblyPlace ?? 'NOTDEFINED',
+      occurrenceFields(w, assembly)
     );
     idMap.set(assembly.localId, assemblyExpressId);
   }
@@ -893,16 +753,18 @@ async function serializeIfc(
     const result = writeStairAssembly(
       w,
       stair.spec,
-      String(ordinalOf(stair.localId)),
+      stair.guid,
       stair.geometry,
       stair.localId,
       stair.guid,
       ownerHistoryId,
       geomSubContextId,
-      productPlacement
+      productPlacement,
+      occurrenceFields(w, stair)
     );
     if (!result.ok) return err(result.error);
     idMap.set(stair.localId, result.value.assemblyExpressId);
+    applyBodyStyle(w, model, stair.localId, result.value.bodyItemIds);
     writeStairCommonPset(w, ownerHistoryId, result.value.assemblyExpressId, stair.spec);
   }
 
@@ -918,25 +780,26 @@ async function serializeIfc(
     const result = writeRampAssembly(
       w,
       ramp.spec,
-      String(ordinalOf(ramp.localId)),
+      ramp.guid,
       ramp.geometry,
       ramp.localId,
       ramp.guid,
       ownerHistoryId,
       geomSubContextId,
-      productPlacement
+      productPlacement,
+      occurrenceFields(w, ramp)
     );
     if (!result.ok) return err(result.error);
     idMap.set(ramp.localId, result.value.assemblyExpressId);
+    applyBodyStyle(w, model, ramp.localId, result.value.bodyItemIds);
     writeRampCommonPset(w, ownerHistoryId, result.value.assemblyExpressId, ramp.spec);
   }
 
-  for (const [i, preflighted] of preflightedRailings.entries()) {
-    const railing = preflighted.element;
+  for (const [i, railing] of railings.entries()) {
     const productPlacement = placementOf(railing.localId);
-    const { localPlacementId, productDefinitionShapeId, bodyItemIds } = writeBodyGeometry(
+    const { localPlacementId, productDefinitionShapeId } = writeBody(
       w,
-      preflighted.items,
+      railing,
       geomSubContextId,
       productPlacement
     );
@@ -947,27 +810,20 @@ async function serializeIfc(
       railing.spec?.predefinedType ?? 'NOTDEFINED',
       ownerHistoryId,
       localPlacementId,
-      productDefinitionShapeId
+      productDefinitionShapeId,
+      occurrenceFields(w, railing)
     );
     idMap.set(railing.localId, railingExpressId);
     if (railing.spec !== null)
       writeRailingCommonPset(w, ownerHistoryId, railingExpressId, railing.spec);
     if (railing.spec !== null)
       writeManufacturerPset(w, ownerHistoryId, railingExpressId, railing.spec);
-    if (railing.spec?.customProperties !== undefined) {
-      writeCustomPsets(w, ownerHistoryId, railingExpressId, railing.spec.customProperties);
-    }
-    for (const itemId of bodyItemIds) applySurfaceStyle(w, model, railing.localId, itemId);
   }
 
   for (const [i, covering] of coverings.entries()) {
     const productPlacement = placementOf(covering.localId);
-    const geometry =
-      covering.spec !== null && model.isRecipeQuantityEligible(covering.localId)
-        ? ok(writeCoveringGeometry(w, covering.spec, geomSubContextId, productPlacement))
-        : writeRetainedBody(w, covering, geomSubContextId, productPlacement);
-    if (!geometry.ok) return geometry;
-    const { localPlacementId, productDefinitionShapeId } = geometry.value;
+    const geometry = writeBody(w, covering, geomSubContextId, productPlacement);
+    const { localPlacementId, productDefinitionShapeId } = geometry;
     const coveringExpressId = writeCoveringEntity(
       w,
       covering.guid,
@@ -975,19 +831,14 @@ async function serializeIfc(
       covering.spec?.predefinedType ?? 'NOTDEFINED',
       ownerHistoryId,
       localPlacementId,
-      productDefinitionShapeId
+      productDefinitionShapeId,
+      occurrenceFields(w, covering)
     );
     idMap.set(covering.localId, coveringExpressId);
     if (covering.spec !== null)
       writeCoveringCommonPset(w, ownerHistoryId, coveringExpressId, covering.spec);
     if (covering.spec !== null)
       writeManufacturerPset(w, ownerHistoryId, coveringExpressId, covering.spec);
-    if (covering.spec?.customProperties !== undefined) {
-      writeCustomPsets(w, ownerHistoryId, coveringExpressId, covering.spec?.customProperties);
-    }
-    const items =
-      'bodyItemIds' in geometry.value ? geometry.value.bodyItemIds : [geometry.value.bodyItemId];
-    for (const item of items) applySurfaceStyle(w, model, covering.localId, item);
   }
 
   let referenceContextId: number | undefined;
@@ -1059,11 +910,11 @@ async function serializeIfc(
       );
     const alreadyCut = !model.isRecipeQuantityEligible(slabElement.localId);
     if (alreadyCut) referenceContextId ??= writeGeometricSubContext(w, geomContextId, 'Reference');
-    const { openingEntityId } = writeSlabOpeningGeometry(
+    const { openingEntityId } = writeRectangularOpening(
       w,
       openingElement.guid,
       openingElement.spec,
-      slabElement.spec,
+      slabElement.spec.thickness,
       placementOf(rel.openingLocalId),
       alreadyCut ? (referenceContextId ?? geomSubContextId) : geomSubContextId,
       ownerHistoryId,
@@ -1072,6 +923,31 @@ async function serializeIfc(
     idMap.set(rel.openingLocalId, openingEntityId);
 
     writeRelVoidsElement(w, rel.guid, ownerHistoryId, slabExpressId, openingEntityId);
+  }
+
+  for (const edge of relationships) {
+    if (edge.kind !== 'VOIDS' || edge.hostCategory !== 'ROOF') continue;
+    const opening = elements.find((el) => el.localId === edge.openingLocalId);
+    const host = idMap.get(edge.hostLocalId);
+    if (
+      host === undefined ||
+      opening?.category !== 'OPENING' ||
+      opening.spec.kind !== 'ROOF_OPENING'
+    )
+      return err(ifcError('UNSUPPORTED_OPENING_DEFINITION', 'Invalid roof Opening endpoints'));
+    referenceContextId ??= writeGeometricSubContext(w, geomContextId, 'Reference');
+    const { openingEntityId } = writeRectangularOpening(
+      w,
+      opening.guid,
+      opening.spec,
+      opening.spec.depth,
+      placementOf(opening.localId),
+      referenceContextId,
+      ownerHistoryId,
+      'Reference'
+    );
+    idMap.set(opening.localId, openingEntityId);
+    writeRelVoidsElement(w, edge.guid, ownerHistoryId, host, openingEntityId);
   }
 
   for (const fillers of [doors, windows]) {
@@ -1087,20 +963,7 @@ async function serializeIfc(
         );
       const width = filler.spec ? toIfcLengthM(filler.spec.width) : null;
       const height = filler.spec ? toIfcLengthM(filler.spec.height) : null;
-      const geometry =
-        width !== null && height !== null && model.isRecipeQuantityEligible(filler.localId)
-          ? ok({
-              localPlacementId: placementId,
-              productDefinitionShapeId: writePanelBody(
-                w,
-                width,
-                height,
-                toIfcLengthM(100),
-                geomSubContextId
-              ),
-            })
-          : writeRetainedBody(w, filler, geomSubContextId, placementId);
-      if (!geometry.ok) return geometry;
+      const geometry = writeBody(w, filler, geomSubContextId, placementId);
       const writeEntity = filler.category === 'DOOR' ? writeDoorEntity : writeWindowEntity;
       const label = filler.category === 'DOOR' ? 'Door' : 'Window';
       const id = writeEntity(
@@ -1108,10 +971,11 @@ async function serializeIfc(
         filler.guid,
         `${label} ${index + 1}`,
         ownerHistoryId,
-        geometry.value.localPlacementId,
-        geometry.value.productDefinitionShapeId,
+        geometry.localPlacementId,
+        geometry.productDefinitionShapeId,
         width,
-        height
+        height,
+        occurrenceFields(w, filler)
       );
       idMap.set(filler.localId, id);
       if (fill?.kind === 'FILLS_OPENING') {
@@ -1130,304 +994,44 @@ async function serializeIfc(
     }
   }
 
-  for (const rel of relationships) {
-    if (rel.kind !== 'AGGREGATES') continue;
-    const parentExpressId = idMap.get(rel.relatingObject);
-    const childExpressIds = rel.relatedObjects
-      .map((id) => idMap.get(id))
-      .filter((id): id is number => id !== undefined);
-    if (parentExpressId === undefined || childExpressIds.length === 0) continue;
-    writeRelAggregates(w, rel.guid, ownerHistoryId, parentExpressId, childExpressIds);
-  }
-
-  for (const rel of relationships) {
-    if (rel.kind !== 'CONTAINED_IN') continue;
-    const structureExpressId = idMap.get(rel.relatingStructure);
-    const elementExpressIds = rel.relatedElements
-      .map((id) => idMap.get(id))
-      .filter((id): id is number => id !== undefined);
-    if (structureExpressId === undefined || elementExpressIds.length !== rel.relatedElements.length)
+  for (const element of elements) {
+    if (!idMap.has(element.localId))
       return err(
         ifcError(
-          'IFC_UNREPRESENTABLE_CONTAINER',
-          'Cannot emit authored spatial containment',
+          'IFC_PRODUCT_NOT_EMITTED',
+          'No IFC representation for authored record',
           undefined,
-          { relationship: rel.localId }
-        )
-      );
-    writeRelContainedInSpatialStructure(
-      w,
-      rel.guid,
-      ownerHistoryId,
-      structureExpressId,
-      elementExpressIds
-    );
-  }
-
-  for (const rel of relationships) {
-    if (rel.kind !== 'SPACE_BOUNDARY') continue;
-    const spaceExpressId = idMap.get(rel.spaceLocalId);
-    const elementExpressId = idMap.get(rel.elementLocalId);
-    if (spaceExpressId === undefined || elementExpressId === undefined) continue;
-    writeRelSpaceBoundary(
-      w,
-      rel.guid,
-      ownerHistoryId,
-      spaceExpressId,
-      elementExpressId,
-      rel.connectionType
-    );
-  }
-
-  for (const rel of relationships) {
-    if (rel.kind !== 'NESTS') continue;
-    const parentExpressId = idMap.get(rel.relatingObject);
-    const childExpressIds = rel.relatedObjects
-      .map((id) => idMap.get(id))
-      .filter((id): id is number => id !== undefined);
-    if (parentExpressId === undefined || childExpressIds.length === 0) continue;
-    writeRelNests(w, rel.guid, ownerHistoryId, parentExpressId, childExpressIds);
-  }
-
-  for (const rel of relationships) {
-    if (rel.kind !== 'COVERS_ELEMENT') continue;
-    const hostExpressId = idMap.get(rel.hostLocalId);
-    const coveringExpressId = idMap.get(rel.coveringLocalId);
-    if (hostExpressId === undefined || coveringExpressId === undefined) continue;
-    writeRelCoversBldgElements(w, rel.guid, ownerHistoryId, hostExpressId, [coveringExpressId]);
-  }
-
-  for (const rel of relationships) {
-    if (rel.kind !== 'ASSIGNS_TO_GROUP') continue;
-    const groupExpressId = idMap.get(rel.groupLocalId);
-    const memberExpressIds = rel.memberLocalIds
-      .map((id) => idMap.get(id))
-      .filter((id): id is number => id !== undefined);
-    if (groupExpressId === undefined || memberExpressIds.length === 0) continue;
-    writeRelAssignsToGroup(w, rel.guid, ownerHistoryId, groupExpressId, memberExpressIds);
-  }
-
-  for (const rel of relationships) {
-    if (rel.kind !== 'CONNECTS_ELEMENTS') continue;
-    const relatingExpressId = idMap.get(rel.relatingElementLocalId);
-    const relatedExpressId = idMap.get(rel.relatedElementLocalId);
-    if (relatingExpressId === undefined || relatedExpressId === undefined) continue;
-    writeRelConnectsElements(
-      w,
-      rel.guid,
-      ownerHistoryId,
-      relatingExpressId,
-      relatedExpressId,
-      rel.description ?? null
-    );
-  }
-
-  for (const rel of relationships) {
-    if (rel.kind !== 'CONNECTS_PATH_ELEMENTS') continue;
-    const relatingExpressId = idMap.get(rel.relatingElementLocalId);
-    const relatedExpressId = idMap.get(rel.relatedElementLocalId);
-    if (relatingExpressId === undefined || relatedExpressId === undefined) continue;
-    writeRelConnectsPathElements(
-      w,
-      rel.guid,
-      ownerHistoryId,
-      relatingExpressId,
-      relatedExpressId,
-      rel.relatingConnectionType,
-      rel.relatedConnectionType,
-      rel.description ?? null
-    );
-  }
-
-  // Bare (single-name) material associations are deduplicated by material name so
-  // every element sharing a material points at one IfcMaterial. Layered material
-  // associations cannot be deduplicated by name (each carries its own layer
-  // build-up) so each is written individually as an IfcMaterialLayerSet.
-  const bySimpleMaterial = new Map<string, { guid: IfcGuid; ids: number[] }>();
-  interface LayeredAssociation {
-    readonly guid: IfcGuid;
-    readonly layerSetName: string;
-    readonly layers: readonly MaterialLayer[];
-    readonly ids: number[];
-    readonly direction: 'AXIS2' | 'AXIS3';
-  }
-  const layeredAssociations: LayeredAssociation[] = [];
-  const categoryById = new Map<RecordRef, string>(elements.map((e) => [e.localId, e.category]));
-
-  for (const rel of relationships) {
-    if (rel.kind !== 'ASSOCIATES_MATERIAL') continue;
-    const objectExpressIds = rel.relatedObjects
-      .map((id) => idMap.get(id))
-      .filter((id): id is number => id !== undefined);
-    if (objectExpressIds.length === 0) continue;
-
-    if (rel.materialLayers !== undefined && rel.materialLayers.length > 0) {
-      const firstObj = rel.relatedObjects[0];
-      const hostCat = firstObj !== undefined ? categoryById.get(firstObj) : undefined;
-      // Walls layer across their thickness (AXIS2); slabs/roofs/coverings layer
-      // vertically (AXIS3). The wrong sense misrenders the build-up in viewers.
-      const direction: 'AXIS2' | 'AXIS3' =
-        hostCat === 'SLAB' || hostCat === 'ROOF' || hostCat === 'COVERING' ? 'AXIS3' : 'AXIS2';
-      layeredAssociations.push({
-        guid: rel.guid,
-        layerSetName: rel.layerSetName ?? rel.materialName,
-        layers: rel.materialLayers,
-        ids: objectExpressIds,
-        direction,
-      });
-      continue;
-    }
-
-    const existing = bySimpleMaterial.get(rel.materialName);
-    if (existing !== undefined) {
-      bySimpleMaterial.set(rel.materialName, {
-        guid: existing.guid,
-        ids: [...existing.ids, ...objectExpressIds],
-      });
-    } else {
-      bySimpleMaterial.set(rel.materialName, { guid: rel.guid, ids: objectExpressIds });
-    }
-  }
-
-  for (const [materialName, { guid, ids }] of bySimpleMaterial) {
-    if (ids.length === 0) continue;
-    writeMaterialSimple(w, guid, ownerHistoryId, materialName, ids);
-  }
-  for (const assoc of layeredAssociations) {
-    writeMaterialLayerSet(
-      w,
-      assoc.guid,
-      ownerHistoryId,
-      { kind: 'LAYER_SET', layerSetName: assoc.layerSetName, layers: assoc.layers },
-      assoc.ids,
-      assoc.direction
-    );
-  }
-
-  // Dedupe by system:code (not object identity) so two elements citing the same
-  // classification share one IfcClassificationReference instead of producing two
-  // entities with identical derived GlobalIds. Accumulate all referencing objects.
-  const classByKey = new Map<string, { ref: ClassificationRef; ids: number[] }>();
-  for (const rel of relationships) {
-    if (rel.kind !== 'ASSOCIATES_CLASSIFICATION') continue;
-    const objectExpressIds = rel.relatedObjects
-      .map((id) => idMap.get(id))
-      .filter((id): id is number => id !== undefined);
-    if (objectExpressIds.length === 0) continue;
-    const key = `${rel.ref.system}:${rel.ref.code}`;
-    const entry = classByKey.get(key);
-    if (entry === undefined) {
-      classByKey.set(key, { ref: rel.ref, ids: [...objectExpressIds] });
-    } else {
-      entry.ids.push(...objectExpressIds);
-    }
-  }
-  const byClassification = new Map<ClassificationRef, number[]>();
-  for (const { ref, ids } of classByKey.values()) byClassification.set(ref, ids);
-  if (byClassification.size > 0) {
-    writeClassificationRefs(w, ownerHistoryId, byClassification);
-  }
-
-  writeTypeLayer(w, ownerHistoryId, model, idMap);
-
-  for (const { record, parent } of schedule.value) {
-    if (parent !== undefined && (!idMap.has(record) || !idMap.has(parent)))
-      return err(
-        ifcError(
-          'IFC_UNREPRESENTABLE_PLACEMENT_PARENT',
-          'Placement edge requires both products in the delivered IFC',
-          undefined,
-          { record, parent }
+          { record: element.localId, category: element.category }
         )
       );
   }
+  const graph = writeDocumentRelationships(w, ownerHistoryId, relationships, idMap, elements);
+  if (!graph.ok) return graph;
+
+  const classifications: ClassificationAssignment[] = [];
+  for (const edge of relationships) {
+    if (edge.kind !== 'ASSOCIATES_CLASSIFICATION') continue;
+    const targets: number[] = [];
+    for (const record of edge.relatedObjects) {
+      const id = idMap.get(record);
+      if (id === undefined)
+        return err(
+          ifcError(
+            'IFC_RELATIONSHIP_ENDPOINT_MISSING',
+            'Classification target was not emitted',
+            undefined,
+            { record }
+          )
+        );
+      targets.push(id);
+    }
+    classifications.push({ ref: edge.ref, guid: edge.guid, targets });
+  }
+  writeTypeDefinitions(w, ownerHistoryId, model, idMap, classifications);
+  writeClassificationAssignments(w, ownerHistoryId, classifications, meta.ifcSchema);
+
   const saved = w.save();
   return saved.ok ? ok({ bytes: saved.value, issues }) : saved;
-}
-
-interface TypeOccurrence {
-  readonly localId: RecordRef;
-  readonly predefinedType: string;
-}
-
-/**
- * Auto-derives one IfcType per (category, predefinedType) group of occurrences
- * and one IfcRelDefinesByType linking the type to its occurrences. Type/rel
- * GUIDs are deterministic, keyed on the group, so re-serializing an identical
- * model yields identical type GlobalIds.
- */
-function writeTypeLayer(
-  w: IfcWriter,
-  ownerHistoryId: number,
-  model: BimDocument,
-  idMap: ReadonlyMap<RecordRef, number>
-): void {
-  const groups: ReadonlyArray<readonly [IfcTypeName, string, readonly TypeOccurrence[]]> = [
-    ['IFCWALLTYPE', 'WALL', toOccurrences(model.getWalls(), () => 'NOTDEFINED')],
-    ['IFCSLABTYPE', 'SLAB', toOccurrences(model.getSlabs(), (s) => s?.predefinedType)],
-    ['IFCBEAMTYPE', 'BEAM', toOccurrences(model.getBeams(), (s) => s?.predefinedType)],
-    ['IFCCOLUMNTYPE', 'COLUMN', toOccurrences(model.getColumns(), (s) => s?.predefinedType)],
-    ['IFCDOORTYPE', 'DOOR', toOccurrences(model.getDoors(), () => 'NOTDEFINED')],
-    ['IFCWINDOWTYPE', 'WINDOW', toOccurrences(model.getWindows(), () => 'NOTDEFINED')],
-    ['IFCSPACETYPE', 'SPACE', toOccurrences(model.getSpaces(), (s) => s?.predefinedType)],
-    ['IFCFOOTINGTYPE', 'FOOTING', toOccurrences(model.getFootings(), (s) => s?.predefinedType)],
-    ['IFCPILETYPE', 'PILE', toOccurrences(model.getPiles(), (s) => s?.predefinedType)],
-    ['IFCRAILINGTYPE', 'RAILING', toOccurrences(model.getRailings(), (s) => s?.predefinedType)],
-    ['IFCCOVERINGTYPE', 'COVERING', toOccurrences(model.getCoverings(), (s) => s?.predefinedType)],
-  ];
-
-  // Model-scope (project GlobalId) mixed into type/rel GUID keys so type objects
-  // from distinct models do not collide — mirrors element/rel GUID scoping.
-  const scope = model.getProject()?.guid ?? '';
-
-  for (const [typeName, category, occurrences] of groups) {
-    // Bucket occurrences by predefinedType so each distinct type gets one IfcType.
-    const byPredefined = new Map<string, number[]>();
-    for (const occ of occurrences) {
-      const expressId = idMap.get(occ.localId);
-      if (expressId === undefined) continue;
-      const list = byPredefined.get(occ.predefinedType) ?? [];
-      list.push(expressId);
-      byPredefined.set(occ.predefinedType, list);
-    }
-    for (const [pred, expressIds] of byPredefined) {
-      if (expressIds.length === 0) continue;
-      const typeGuid = deriveIfcGuidSync(`type:${scope}:${category}:${pred}`);
-      const relGuid = deriveIfcGuidSync(`rel-type:${scope}:${category}:${pred}`);
-      writeIfcType(w, ownerHistoryId, typeName, typeGuid, relGuid, pred, expressIds);
-    }
-  }
-
-  // Roof uses its own self-contained IfcRoofType writer (which carries the
-  // IfcRoofTypeEnum predefined-type), grouped by predefinedType like the others.
-  const roofByPredefined = new Map<RoofPredefinedType, number[]>();
-  for (const roof of model.getRoofs()) {
-    const expressId = idMap.get(roof.localId);
-    if (expressId === undefined) continue;
-    const pred = roof.spec?.predefinedType ?? 'NOTDEFINED';
-    const list = roofByPredefined.get(pred) ?? [];
-    list.push(expressId);
-    roofByPredefined.set(pred, list);
-  }
-  for (const [pred, expressIds] of roofByPredefined) {
-    if (expressIds.length === 0) continue;
-    const typeGuid = deriveIfcGuidSync(`type:${scope}:ROOF:${pred}`);
-    const relGuid = deriveIfcGuidSync(`rel-type:${scope}:ROOF:${pred}`);
-    writeRoofType(w, ownerHistoryId, typeGuid, relGuid, pred, expressIds);
-  }
-}
-
-function toOccurrences<S>(
-  elements: ReadonlyArray<{ localId: RecordRef; spec: S }>,
-  predefined: (spec: S) => string | undefined
-): TypeOccurrence[] {
-  return elements.map((el) => {
-    const pred = predefined(el.spec);
-    return {
-      localId: el.localId,
-      predefinedType: pred !== undefined && pred.length > 0 ? pred : 'NOTDEFINED',
-    };
-  });
 }
 
 export interface ValidatedIfcResult {
@@ -1448,17 +1052,6 @@ export async function toIfcValidated(
   meta: BimModelMeta
 ): Promise<Result<ValidatedIfcResult, BimError>> {
   const revision = model.revision;
-  const integrity = checkReferentialIntegrity(model);
-  if (hasErrors(integrity)) {
-    return err(
-      ifcError(
-        'INTEGRITY_FAILURE',
-        'Model failed referential integrity check',
-        integrity.issues.filter((i) => i.severity === 'error')
-      )
-    );
-  }
-
   const serialized = await serializeIfc(model, meta);
   if (!serialized.ok) return serialized;
   if (model.revision !== revision)
@@ -1467,31 +1060,46 @@ export async function toIfcValidated(
     );
   const { bytes } = serialized.value;
 
-  const geometry = collectGeometryIssues(model);
-  const schema = await checkSchema(bytes);
-  const roundTrip = await checkRoundTrip(bytes);
-  const gherkin = await checkGherkinRules(bytes);
+  try {
+    const geometry = collectGeometryIssues(model);
+    const schema = await checkSchema(bytes);
+    const roundTrip = await checkRoundTrip(bytes);
+    const gherkin = await checkGherkinRules(bytes);
 
-  // Integrity warnings (e.g. orphaned openings) are carried through alongside the
-  // geometry-validity and post-save diagnostics; integrity errors already
-  // short-circuited above.
-  const report: ValidationReport = {
-    issues: [
-      ...integrity.issues,
-      ...serialized.value.issues,
-      ...geometry.issues,
-      ...schema.issues,
-      ...roundTrip.issues,
-      ...gherkin,
-    ],
-  };
-  return ok({ bytes, report });
+    const report: ValidationReport = {
+      issues: [
+        ...serialized.value.issues,
+        ...geometry.issues,
+        ...schema.issues,
+        ...roundTrip.issues,
+        ...gherkin,
+      ],
+    };
+    if (model.revision !== revision)
+      return err(
+        ifcError('DOCUMENT_CHANGED_DURING_EXPORT', 'Document changed during IFC validation')
+      );
+    return hasErrors(report)
+      ? err(
+          ifcError(
+            'IFC_VALIDATION_FAILED',
+            `IFC validation failed: ${report.issues
+              .filter((i) => i.severity === 'error')
+              .map((i) => i.code + ' ' + i.message)
+              .join('; ')}`,
+            report.issues
+          )
+        )
+      : ok({ bytes, report });
+  } catch (cause) {
+    return err(
+      ifcError('IFC_VALIDATION_FAILED', 'Required IFC validation could not complete', cause)
+    );
+  }
 }
 
 /**
- * Runs the GEOMETRY-VALIDITY gate over every solid-bearing element (walls,
- * slabs, beams, columns, proxies) and merges the per-element reports. Used by
- * {@link toIfcValidated}; plain {@link toIfc} stays permissive and never runs it.
+ * Run the geometry gate for every retained Body item before returning bytes.
  */
 function collectGeometryIssues(model: BimDocument): ValidationReport {
   const issues: ValidationIssue[] = [];
@@ -1552,21 +1160,4 @@ function buildDensityMap(
     }
   }
   return map;
-}
-
-/**
- * Emits an IfcSurfaceStyle + IfcStyledItem for an element when the model has a
- * surface style assigned to it, linking the style to the element's body
- * representation item. No-op when no style is set.
- */
-function applySurfaceStyle(
-  w: IfcWriter,
-  model: BimDocument,
-  elementLocalId: RecordRef,
-  bodyItemId: number
-): void {
-  const style = model.getSurfaceStyle(elementLocalId);
-  if (style === null) return;
-  const styleId = writeSurfaceStyle(w, style);
-  writeStyledItem(w, bodyItemId, styleId);
 }

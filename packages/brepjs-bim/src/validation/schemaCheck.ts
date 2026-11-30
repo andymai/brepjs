@@ -1,6 +1,6 @@
 import * as WebIFC from 'web-ifc';
 import { isValidIfcGuid } from '../identity/ifcGuid.js';
-import { initIfcApi } from '../ifcRuntime.js';
+import { SpfReader } from '../import/spfReader.js';
 import {
   appendIssue,
   appendIssues,
@@ -30,32 +30,13 @@ export async function checkSchema(bytes: Uint8Array): Promise<ValidationReport> 
     );
   }
 
-  const api = new WebIFC.IfcAPI();
-  await initIfcApi(api);
-
-  let modelId: number | undefined;
+  const opened = await SpfReader.create(bytes);
+  if (!opened.ok)
+    return appendIssue(emptyReport(), issue('error', 'PARSE_FAILED', opened.error.message));
+  using reader = opened.value;
   try {
-    modelId = api.OpenModel(bytes);
-  } catch (e) {
-    return appendIssue(
-      emptyReport(),
-      issue('error', 'PARSE_FAILED', `web-ifc failed to open the model: ${describeError(e)}`)
-    );
-  }
-
-  try {
-    let lineIds: WebIFC.Vector<number>;
-    try {
-      lineIds = api.GetAllLines(modelId);
-    } catch (e) {
-      return appendIssue(
-        emptyReport(),
-        issue('error', 'PARSE_FAILED', `web-ifc failed to read model lines: ${describeError(e)}`)
-      );
-    }
-
-    const lineCount = lineIds.size();
-    if (lineCount === 0) {
+    const lines = reader.getAllLines();
+    if (lines.length === 0) {
       return appendIssue(
         emptyReport(),
         issue('error', 'EMPTY_MODEL', 'Parsed model contains no entities')
@@ -64,34 +45,30 @@ export async function checkSchema(bytes: Uint8Array): Promise<ValidationReport> 
 
     let report = emptyReport();
 
-    const projects = api.GetLineIDsWithType(modelId, WebIFC.IFCPROJECT);
-    if (projects.size() === 0) {
+    const projects = reader.getLinesOfType(WebIFC.IFCPROJECT);
+    if (projects.length === 0) {
       report = appendIssue(
         report,
         issue('error', 'MISSING_PROJECT', 'Model has no IfcProject root')
       );
     }
 
-    if (!hasSpatialStructure(api, modelId)) {
+    if (!hasSpatialStructure(reader)) {
       report = appendIssue(
         report,
-        issue(
-          'error',
-          'MISSING_SPATIAL_STRUCTURE',
-          'Model has no spatial structure (IfcSite, IfcBuilding, or IfcBuildingStorey)'
-        )
+        issue('warning', 'MISSING_SPATIAL_STRUCTURE', 'Project declares no spatial structure')
       );
     }
 
-    report = appendIssues(report, checkGlobalIds(api, modelId, lineIds, lineCount));
+    report = appendIssues(report, checkGlobalIds(reader, lines));
 
     return report;
-  } finally {
-    api.CloseModel(modelId);
+  } catch (cause) {
+    return appendIssue(emptyReport(), issue('error', 'PARSE_FAILED', describeError(cause)));
   }
 }
 
-function hasSpatialStructure(api: WebIFC.IfcAPI, modelId: number): boolean {
+function hasSpatialStructure(reader: SpfReader): boolean {
   const spatialTypes = [
     WebIFC.IFCSITE,
     WebIFC.IFCBUILDING,
@@ -99,26 +76,21 @@ function hasSpatialStructure(api: WebIFC.IfcAPI, modelId: number): boolean {
     WebIFC.IFCBRIDGE,
     WebIFC.IFCBRIDGEPART,
   ];
-  return spatialTypes.some((t) => api.GetLineIDsWithType(modelId, t).size() > 0);
+  return spatialTypes.some((t) => reader.getLinesOfType(t).length > 0);
 }
 
-function checkGlobalIds(
-  api: WebIFC.IfcAPI,
-  modelId: number,
-  lineIds: WebIFC.Vector<number>,
-  lineCount: number
-): ValidationIssue[] {
+function checkGlobalIds(reader: SpfReader, lines: readonly number[]): ValidationIssue[] {
   const issues: ValidationIssue[] = [];
   const seen = new Map<string, number>();
-
-  for (let i = 0; i < lineCount; i++) {
-    const expressId = lineIds.get(i);
-    if (expressId === undefined) continue;
-
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment -- web-ifc GetLine returns any
-    const line = api.GetLine(modelId, expressId);
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access -- web-ifc GetLine returns any
-    const guid = line?.GlobalId?.value as unknown;
+  for (const expressId of lines) {
+    const line = reader.getLine<{ GlobalId?: { value?: unknown } }>(expressId);
+    if (!line) {
+      issues.push(
+        issue('error', 'MISSING_LINE', 'web-ifc could not read a stored IFC line', expressId)
+      );
+      continue;
+    }
+    const guid = line.GlobalId?.value;
     // Only IfcRoot subtypes carry a GlobalId; skip everything else.
     if (typeof guid !== 'string') continue;
 

@@ -2,7 +2,7 @@ import { authoring } from '../src/model/authoring.js';
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { getKernel, unwrap, type ValidSolid } from 'brepjs';
 import { currentKernel, initKernel } from '../../../tests/setup.js';
-import { readPsets } from '../src/import/dataRead.js';
+import { readFixtureGraph } from './helpers/readFixtureGraph.js';
 import { SpfReader } from '../src/import/spfReader.js';
 import { setBodyTestHooksForTesting } from '../src/bodyTestHooks.js';
 import { copyBody } from '../src/types/body.js';
@@ -69,9 +69,11 @@ for (const authority of ['PARAMETRIC', 'AUTHORITATIVE'] as const) {
         using reader = unwrap(await SpfReader.create(exported.bytes));
         const body = emittedBody(reader, wall.guid);
         expect(body.items).toHaveLength(2);
-        expect(readPsets(reader, body.expressId).filter(({ isQuantity }) => isQuantity)).toEqual(
-          []
-        );
+        expect(
+          (readFixtureGraph(reader).psets.get(body.expressId) ?? []).filter(
+            ({ isQuantity }) => isQuantity
+          )
+        ).toEqual([]);
         expect(
           exported.report.issues.filter(({ code }) => code === 'WALL_QUANTITY_OMITTED')
         ).toMatchObject([
@@ -168,15 +170,14 @@ for (const primaryFailure of [false, true]) {
           using reader = unwrap(await SpfReader.create(exported.bytes));
           const body = emittedBody(reader, wall.guid);
           const laterBody = emittedBody(reader, laterWall.guid);
+          const { psets } = readFixtureGraph(reader);
           expect(body.items).toHaveLength(2);
           expect(laterBody.items).toHaveLength(2);
-          expect(readPsets(reader, body.expressId).filter(({ isQuantity }) => isQuantity)).toEqual(
+          expect((psets.get(body.expressId) ?? []).filter(({ isQuantity }) => isQuantity)).toEqual(
             []
           );
           expectWallQuantities(
-            readPsets(reader, laterBody.expressId).find(
-              ({ name }) => name === 'Qto_WallBaseQuantities'
-            ),
+            psets.get(laterBody.expressId)?.find(({ name }) => name === 'Qto_WallBaseQuantities'),
             {
               Length: 2,
               Width: 0.1,

@@ -1,5 +1,5 @@
 import * as WebIFC from 'web-ifc';
-import type { IfcWriter } from './ifcWriter.js';
+import type { IfcWriter, IfcOccurrenceFields } from './ifcWriter.js';
 import type { IfcGuid } from '../identity/ifcGuid.js';
 
 /**
@@ -38,7 +38,8 @@ export function writeElementAssemblyEntity(
   ownerHistoryId: number,
   localPlacementId: number | null,
   productDefinitionShapeId: number | null,
-  assemblyPlace: AssemblyPlaceIfc = 'NOTDEFINED'
+  assemblyPlace: AssemblyPlaceIfc = 'NOTDEFINED',
+  fields: IfcOccurrenceFields = {}
 ): number {
   const id = w.nextId();
   w.writeLine({
@@ -54,6 +55,7 @@ export function writeElementAssemblyEntity(
     Tag: null,
     AssemblyPlace: { type: 3, value: assemblyPlace },
     PredefinedType: { type: 3, value: predefinedType },
+    ...fields,
   });
   return id;
 }

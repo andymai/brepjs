@@ -14,7 +14,7 @@ import {
 } from '../src/index.js';
 import { SpfReader } from '../src/import/spfReader.js';
 import { identityPlacement } from '../src/types/placementDefinition.js';
-import { readPsets } from '../src/import/dataRead.js';
+import { readFixtureGraph } from './helpers/readFixtureGraph.js';
 import { openingHost, OPENING_WALL } from './helpers/openingFixture.js';
 
 beforeAll(() => initKernel(), 30000);
@@ -261,7 +261,9 @@ it.each(['Window', 'Slab'] as const)(
         expect(reader.expressIdFromGuid(unwrap(doc.record(second)).guid)).toBeDefined();
       const id = reader.expressIdFromGuid(guid);
       if (id === undefined) throw Error('Missing cut host');
-      const quantities = readPsets(reader, id).find((p) => p.name.startsWith('Qto_'))?.properties;
+      const quantities = readFixtureGraph(reader)
+        .psets.get(id)
+        ?.find((p) => p.name.startsWith('Qto_'))?.properties;
       expect(quantities?.['NetVolume']).toBeCloseTo(cutVolume / 1e9, 12);
       expect(quantities).not.toHaveProperty('NetSideArea');
       expect(quantities).not.toHaveProperty('GrossVolume');
