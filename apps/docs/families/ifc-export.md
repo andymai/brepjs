@@ -69,7 +69,7 @@ The repository carries this pipeline end to end: `packages/brepjs-bim/examples/s
 [1] Parsed OK — schema IFC4
 [2] Schema validation: PASS (no EXPRESS / where-rule violations)
 [3] Spatial structure: 1 project, 1 site, 1 building, 2 storey(s)
-[4] GlobalIds: 63 unique, 0 malformed
+[4] GlobalIds: 60 unique, 0 malformed
 [5] Geometry: 10/10 products generated a shape
 ```
 
