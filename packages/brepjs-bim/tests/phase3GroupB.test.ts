@@ -18,6 +18,7 @@ const XAXIS: [number, number, number] = [1, 0, 0];
 
 interface GroupBModel {
   readonly model: BimDocument;
+  readonly slabId: RecordRef;
   readonly stairId: RecordRef;
   readonly railingId: RecordRef;
   readonly coveringId: RecordRef;
@@ -66,6 +67,15 @@ function buildGroupBModel(): GroupBModel {
   });
   if (!stair.ok) throw new Error(stair.error.message);
   model.placeIn(stair.value, storeyId);
+  unwrap(
+    model.defineType({
+      definitionKey: 'fixture/stair',
+      category: 'STAIR',
+      name: 'Main stair',
+      role: 'STRAIGHT_RUN_STAIR',
+    })
+  );
+  unwrap(model.assignType(stair.value, 'fixture/stair'));
 
   const ramp = authoring(model).addRamp({
     name: 'Service Ramp',
@@ -86,6 +96,15 @@ function buildGroupBModel(): GroupBModel {
   });
   if (!ramp.ok) throw new Error(ramp.error.message);
   model.placeIn(ramp.value, storeyId);
+  unwrap(
+    model.defineType({
+      definitionKey: 'fixture/ramp',
+      category: 'RAMP',
+      name: 'Main ramp',
+      role: 'STRAIGHT_RUN_RAMP',
+    })
+  );
+  unwrap(model.assignType(ramp.value, 'fixture/ramp'));
 
   const slab = authoring(model).addSlab({
     predefinedType: 'FLOOR',
@@ -112,6 +131,15 @@ function buildGroupBModel(): GroupBModel {
   });
   if (!railing.ok) throw new Error(railing.error.message);
   model.placeIn(railing.value, storeyId);
+  unwrap(
+    model.defineType({
+      definitionKey: 'fixture/railing',
+      category: 'RAILING',
+      name: 'Steel guardrail',
+      role: 'GUARDRAIL',
+    })
+  );
+  unwrap(model.assignType(railing.value, 'fixture/railing'));
   model.setSurfaceStyle(railing.value, { name: 'Steel Grey', r: 0.5, g: 0.5, b: 0.55 });
 
   const covering = authoring(model).addCovering(
@@ -129,6 +157,15 @@ function buildGroupBModel(): GroupBModel {
   );
   if (!covering.ok) throw new Error(covering.error.message);
   model.placeIn(covering.value, storeyId);
+  unwrap(
+    model.defineType({
+      definitionKey: 'fixture/covering',
+      category: 'COVERING',
+      name: 'Tiled floor',
+      role: 'FLOORING',
+    })
+  );
+  unwrap(model.assignType(covering.value, 'fixture/covering'));
 
   // Element assembly nesting the railing (ordered nesting via IfcRelNests).
   const assemblyId = unwrap(
@@ -145,6 +182,7 @@ function buildGroupBModel(): GroupBModel {
 
   return {
     model,
+    slabId: slab.value,
     stairId: stair.value,
     railingId: railing.value,
     coveringId: covering.value,
@@ -275,30 +313,49 @@ describe('Phase 3 Group B integration', () => {
     api.CloseModel(mid);
   });
 
-  it('emits IfcRelCoversBldgElements tying the covering to its host slab', async () => {
-    const bytes = await serialize(buildGroupBModel().model);
+  it('aggregates the covering into its host slab with the authored relationship GUID', async () => {
+    const { model, slabId: slabRef, coveringId: coveringRef } = buildGroupBModel();
+    using doc = model;
+    expect(doc.getChildren(slabRef).map((record) => record.localId)).toContain(coveringRef);
+    expect(doc.nest(slabRef, coveringRef)).toMatchObject({
+      ok: false,
+      error: { code: 'MULTIPLE_DECOMPOSITION_PARENTS' },
+    });
+    expect(doc.delete(slabRef)).toMatchObject({
+      ok: false,
+      error: { code: 'RECORD_HAS_DEPENDANTS' },
+    });
+    const edge = doc.getAllRelationships().find((rel) => rel.kind === 'COVERS_ELEMENT');
+    const bytes = await serialize(doc);
     const api = new WebIFC.IfcAPI();
     await api.Init();
     const mid = api.OpenModel(bytes);
-
-    const coversIds = api.GetLineIDsWithType(mid, WebIFC.IFCRELCOVERSBLDGELEMENTS);
-    expect(coversIds.size()).toBe(1);
-    const covers = api.GetLine(mid, coversIds.get(0)) as Record<string, unknown>;
-    const slabId = api.GetLineIDsWithType(mid, WebIFC.IFCSLAB).get(0);
-    const coveringId = api.GetLineIDsWithType(mid, WebIFC.IFCCOVERING).get(0);
-    expect((covers['RelatingBuildingElement'] as { value?: number }).value).toBe(slabId);
-    const related = covers['RelatedCoverings'] as ReadonlyArray<{ value?: number }>;
-    expect(related.map((r) => r.value)).toContain(coveringId);
-
+    expect(countOf(api, mid, WebIFC.IFCRELCOVERSBLDGELEMENTS)).toBe(0);
+    const ids = api.GetLineIDsWithType(mid, WebIFC.IFCRELAGGREGATES);
+    const edges = Array.from(
+      { length: ids.size() },
+      (_, i) => api.GetLine(mid, ids.get(i)) as WebIFC.IFC4.IfcRelAggregates
+    );
+    const encoded = edges.find((rel) => rel.GlobalId.value === edge?.guid);
+    expect(encoded?.RelatingObject).toMatchObject({
+      value: api.GetLineIDsWithType(mid, WebIFC.IFCSLAB).get(0),
+    });
+    expect(encoded?.RelatedObjects).toMatchObject([
+      { value: api.GetLineIDsWithType(mid, WebIFC.IFCCOVERING).get(0) },
+    ]);
+    unwrap(doc.detachDecomposition(coveringRef));
+    expect(doc.getChildren(slabRef)).toHaveLength(0);
     api.CloseModel(mid);
   });
 
-  it('railing and covering carry IfcType objects', async () => {
+  it('retains the four explicitly assigned BIM types', async () => {
     const bytes = await serialize(buildGroupBModel().model);
     const api = new WebIFC.IfcAPI();
     await api.Init();
     const mid = api.OpenModel(bytes);
 
+    expect(countOf(api, mid, WebIFC.IFCSTAIRTYPE)).toBe(1);
+    expect(countOf(api, mid, WebIFC.IFCRAMPTYPE)).toBe(1);
     expect(countOf(api, mid, WebIFC.IFCRAILINGTYPE)).toBe(1);
     expect(countOf(api, mid, WebIFC.IFCCOVERINGTYPE)).toBe(1);
 

@@ -43,7 +43,7 @@ export { toIfc, toIfcValidated } from './serialize/toIfc.js';
 export type { ValidatedIfcResult } from './serialize/toIfc.js';
 export { setIfcWasmLocateFile } from './ifcRuntime.js';
 export { fromIfc } from './import/fromIfc.js';
-export { disposeImportedModel } from './import/importedModel.js';
+export { disposeImportedModel, effectiveImportedProperty } from './import/importedModel.js';
 export type { FromIfcOptions } from './import/fromIfc.js';
 export { SpfReader } from './import/spfReader.js';
 export type { SpfReaderSettings } from './import/spfReader.js';
@@ -223,7 +223,17 @@ export type {
   MaterialProfileSpec,
   MaterialSpec,
 } from './ifc-writer/materialWriter.js';
-export type { ClassificationRef } from './types/classificationTypes.js';
+export type {
+  ClassificationRef,
+  ClassificationReferenceNode,
+} from './types/classificationTypes.js';
+export type {
+  BimPropertySets,
+  ElementMetadata,
+  OccurrenceSemantics,
+  BimTypeSpec,
+  BimTypeDefinition,
+} from './types/elementSemantics.js';
 export type {
   PsetCategory,
   PsetMeasureType,
@@ -235,13 +245,24 @@ export type { BimError, BimErrorKind } from './errors/bimError.js';
 export type {
   ImportedModel,
   ImportedSchema,
+  ImportedSchemaRelease,
   ImportedElement,
   ImportedElementCategory,
   ImportedGeometry,
   ImportedBodyCompleteness,
+  ImportedBodyItem,
+  ImportedPlacement,
+  ImportedTypeDefinition,
+  ImportedClassificationAssociation,
+  ImportedClassificationReference,
+  ImportedRelationship,
+  ImportedStyleAssignment,
   GeometryFidelity,
   ImportedPset,
+  ImportedUnit,
+  ImportedPropertyValue,
   ImportedMaterial,
+  ImportedMaterialLayer,
   ImportedClassification,
   ImportedSpatialNode,
 } from './import/importedModel.js';

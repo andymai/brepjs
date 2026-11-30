@@ -57,6 +57,7 @@ export function writePropertySingleValueTyped(
     type: WebIFC.IFCPROPERTYSINGLEVALUE,
     Name: w.mkType(WebIFC.IFCIDENTIFIER, name),
     Description: null,
+    Specification: null,
     NominalValue: writePsetValueTyped(w, name, value),
     Unit: null,
   });
@@ -88,6 +89,7 @@ export function writePropertyEnumeratedValue(
     type: WebIFC.IFCPROPERTYENUMERATEDVALUE,
     Name: w.mkType(WebIFC.IFCIDENTIFIER, name),
     Description: null,
+    Specification: null,
     EnumerationValues: [w.mkType(WebIFC.IFCLABEL, value)],
     EnumerationReference: w.ref(enumerationId),
   });
@@ -156,6 +158,7 @@ function writeCommonPsetFromTemplate(
     }
   }
   if (propIds.length === 0) return;
+  w.claimOccurrencePropertySet(entityExpressId, template.psetName);
   const psetId = writePropertySet(w, ownerHistoryId, template.psetName, propIds);
   writeRelDefinesByProperties(w, ownerHistoryId, entityExpressId, psetId);
 }
@@ -213,6 +216,7 @@ export function writeManufacturerPset(
     props['ProductionYear'] = String(spec.manufacturerProductionYear);
   const propIds = Object.entries(props).map(([k, v]) => writePropertySingleValueTyped(w, k, v));
   if (propIds.length === 0) return;
+  w.claimOccurrencePropertySet(entityExpressId, 'Pset_ManufacturerTypeInformation');
   const psetId = writePropertySet(w, ownerHistoryId, 'Pset_ManufacturerTypeInformation', propIds);
   writeRelDefinesByProperties(w, ownerHistoryId, entityExpressId, psetId);
 }
@@ -223,12 +227,26 @@ export function writeCustomPsets(
   entityExpressId: number,
   customProperties: Readonly<Record<string, Readonly<Record<string, string | number | boolean>>>>
 ): void {
+  for (const [name, values] of Object.entries(customProperties)) {
+    if (Object.keys(values).length) w.claimOccurrencePropertySet(entityExpressId, name);
+  }
+  for (const id of writeCustomPropertySets(w, ownerHistoryId, customProperties))
+    writeRelDefinesByProperties(w, ownerHistoryId, entityExpressId, id);
+}
+
+export function writeCustomPropertySets(
+  w: IfcWriter,
+  ownerHistoryId: number,
+  customProperties: Readonly<Record<string, Readonly<Record<string, string | number | boolean>>>>
+): readonly number[] {
+  const ids: number[] = [];
   for (const [psetName, props] of Object.entries(customProperties)) {
     const propIds = Object.entries(props).map(([k, v]) => writePropertySingleValueTyped(w, k, v));
     if (propIds.length === 0) continue;
     const psetId = writePropertySet(w, ownerHistoryId, psetName, propIds);
-    writeRelDefinesByProperties(w, ownerHistoryId, entityExpressId, psetId);
+    ids.push(psetId);
   }
+  return ids;
 }
 
 // Openings whose floor offset is within this many metres of 0 are treated as

@@ -24,7 +24,7 @@ describe('fileSchemaString', () => {
   });
 
   it('returns the FILE_SCHEMA token for IFC4X3', () => {
-    expect(fileSchemaString('IFC4X3')).toBe('IFC4X3');
+    expect(fileSchemaString('IFC4X3')).toBe('IFC4X3_ADD2');
   });
 });
 
@@ -63,9 +63,9 @@ describe('schemaSupports', () => {
     expect(schemaSupports('IFC4X3', 'IfcWall')).toBe(true);
   });
 
-  it('treats unknown entity names as supported (open-world default)', () => {
-    expect(schemaSupports('IFC4', 'IfcSomethingNotTracked')).toBe(true);
-    expect(schemaSupports('IFC4X3', 'IfcSomethingNotTracked')).toBe(true);
+  it('rejects an unknown entity in both schemas', () => {
+    expect(schemaSupports('IFC4', 'IfcSomethingNotTracked')).toBe(false);
+    expect(schemaSupports('IFC4X3', 'IfcSomethingNotTracked')).toBe(false);
   });
 });
 

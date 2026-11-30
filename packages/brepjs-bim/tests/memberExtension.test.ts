@@ -1,12 +1,13 @@
 import { box, unwrap } from 'brepjs';
 import { expect, it } from 'vitest';
+import { authoring } from '../src/model/authoring.js';
 import { BimDocument } from '../src/model/bimDocument.js';
 import { toIfc } from '../src/serialize/toIfc.js';
 import { bodyRecordContract } from './helpers/bodyRecordContract.js';
 
 bodyRecordContract('MEMBER');
 
-it('reports unsupported standalone Member exchange before producing an artifact', async () => {
+it('exports a directly authored Member in IFC4', async () => {
   using model = new BimDocument();
   unwrap(model.init({ name: 'Standalone Member' }));
   const id = unwrap(
@@ -19,11 +20,7 @@ it('reports unsupported standalone Member exchange before producing an artifact'
       solids: [box(1, 2, 3)],
     })
   );
-  expect(await toIfc(model, { applicationName: 'test', applicationVersion: '1' })).toMatchObject({
-    ok: false,
-    error: {
-      code: 'IFC_UNSUPPORTED_CLASSIFICATION',
-      metadata: { localId: id, category: 'MEMBER' },
-    },
-  });
+  unwrap(model.placeIn(id, unwrap(authoring(model).addStorey({ name: 'Level', elevation: 0 }))));
+  const bytes = unwrap(await toIfc(model, { applicationName: 'test', applicationVersion: '1' }));
+  expect(new TextDecoder().decode(bytes)).toMatch(/=IFCMEMBER\(/);
 });

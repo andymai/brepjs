@@ -58,10 +58,13 @@ for (const primaryFailure of [false, true]) {
           )
         );
         try {
-          expect(imported.elements.filter(({ category }) => category === 'WALL').length).toBe(0);
+          expect(
+            imported.elements.find(({ category }) => category === 'WALL')?.geometry
+          ).toMatchObject({ completeness: 'NONE', solids: [], bounds: null, volumeMm3: null });
           expect(imported.elements.filter(({ category }) => category === 'OPENING').length).toBe(1);
           const diagnostic = imported.diagnostics.issues.find(
-            ({ code }) => code === 'ELEMENT_READ_FAILED'
+            ({ code, context }) =>
+              code === 'GEOMETRY_RECONSTRUCTION_FAILED' && context?.['cause'] !== undefined
           );
           expect(diagnostic?.context?.['cause']).toMatchObject({
             metadata: { cleanup: { kind: 'FAILED', diagnostics: [{ cause: cleanupCause }] } },
@@ -95,11 +98,11 @@ for (const primaryFailure of [false, true]) {
 it('cleans normalized hosts when a later opening cannot be read', async () => {
   const before = arena();
   const observed = observeCutResources();
-  const read = geometryRead.readBodyGeometry;
+  const read = geometryRead.readBodyItems;
   let reads = 0;
   const cause = new Error('later opening read failed');
-  vi.spyOn(geometryRead, 'readBodyGeometry').mockImplementation((...args) => {
-    if (++reads === 2) throw cause;
+  vi.spyOn(geometryRead, 'readBodyItems').mockImplementation((...args) => {
+    if (args[0].typeNameOf(args[1]) === 'IFCOPENINGELEMENT' && ++reads === 2) throw cause;
     return read(...args);
   });
   const imported = brepjs.unwrap(
@@ -112,10 +115,16 @@ it('cleans normalized hosts when a later opening cannot be read', async () => {
     )
   );
   try {
-    expect(imported.elements.filter(({ category }) => category === 'WALL').length).toBe(0);
+    expect(imported.elements.find(({ category }) => category === 'WALL')?.geometry).toMatchObject({
+      completeness: 'NONE',
+      solids: [],
+      bounds: null,
+      volumeMm3: null,
+    });
     expect(imported.elements.filter(({ category }) => category === 'OPENING').length).toBe(2);
     const diagnostic = imported.diagnostics.issues.find(
-      ({ code }) => code === 'ELEMENT_READ_FAILED'
+      ({ code, context }) =>
+        code === 'GEOMETRY_RECONSTRUCTION_FAILED' && context?.['cause'] !== undefined
     );
     expect(diagnostic?.context?.['cause']).toMatchObject({
       cause,
@@ -277,12 +286,12 @@ it.each(['copy-error', 'copy-throw', 'validation-error'] as const)(
     try {
       const wall = imported.elements.find(({ category }) => category === 'WALL');
       if (!wall) throw new Error('Missing host');
-      expect(wall.geometry.completeness).toBe('COMPLETE');
+      expect(wall.geometry.completeness).toBe('PARTIAL');
       expect(wall.geometry.solids).toHaveLength(2);
       const [first] = wall.geometry.solids;
       if (!first) throw new Error('Missing first host');
       expect(brepjs.getKernel().volume(first.wrapped)).toBeCloseTo(1_000_000, 2);
-      expect(wall.geometry.volumeMm3).toBeCloseTo(1_125_000, 2);
+      expect(wall.geometry.volumeMm3).toBeNull();
       expect(imported.diagnostics.issues).toEqual(
         expect.arrayContaining([
           expect.objectContaining({ code: 'VOID_SUBTRACTION_FAILED', severity: 'warning' }),
@@ -350,7 +359,7 @@ for (const primaryFailure of [false, true]) {
           const wall = imported.elements.find(({ category }) => category === 'WALL');
           if (!wall) throw new Error('Missing source host');
           expect(wall.geometry.solids).toHaveLength(2);
-          expect(wall.geometry.volumeMm3).toBeCloseTo(1_125_000, 2);
+          expect(wall.geometry.volumeMm3).toBeNull();
           const [first, second] = wall.geometry.solids;
           if (!first || !second) throw new Error('Missing retained siblings');
           expect(brepjs.getKernel().volume(first.wrapped)).toBeCloseTo(1_000_000, 2);

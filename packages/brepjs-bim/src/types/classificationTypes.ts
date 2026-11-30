@@ -1,16 +1,19 @@
-/**
- * A reference into an external classification system (e.g. Uniclass 2015 or
- * OmniClass). Pure data, no imports, so it is safe to import from any layer.
- */
-export interface ClassificationRef {
-  /** Classification system name, e.g. 'Uniclass2015'. */
-  readonly system: string;
-  /** Edition of the system, e.g. '2015'. */
-  readonly edition?: string | undefined;
-  /** URL locating the system or table. */
-  readonly location?: string | undefined;
-  /** The classification code, e.g. 'Ss_15_10_30_14'. */
+/** One reference within a system. A parent chain terminates at that same system. */
+export interface ClassificationReferenceNode {
   readonly code: string;
-  /** Human-readable label for the referenced code. */
+  /** The reference label (IfcClassificationReference.Name). */
   readonly description?: string | undefined;
+  readonly referenceDescription?: string | undefined;
+  readonly referenceLocation?: string | undefined;
+  readonly parent?: ClassificationReferenceNode | undefined;
+}
+
+export interface ClassificationRef extends ClassificationReferenceNode {
+  readonly system: string;
+  readonly source?: string | undefined;
+  readonly edition?: string | undefined;
+  readonly editionDate?: string | undefined;
+  /** Classification system URI, separate from an individual reference's URI. */
+  readonly location?: string | undefined;
+  readonly systemDescription?: string | undefined;
 }

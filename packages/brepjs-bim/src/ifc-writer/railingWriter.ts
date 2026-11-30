@@ -1,6 +1,6 @@
 import * as WebIFC from 'web-ifc';
 import type { ValidSolid } from 'brepjs';
-import type { IfcWriter } from './ifcWriter.js';
+import type { IfcWriter, IfcOccurrenceFields } from './ifcWriter.js';
 import type { IfcGuid } from '../identity/ifcGuid.js';
 import { writeAxis2Placement3D, writeDirection } from './headerWriter.js';
 import { writeTessellation } from './tessellationWriter.js';
@@ -137,7 +137,8 @@ export function writeRailingEntity(
   _predefinedType: RailingPredefinedType,
   ownerHistoryId: number,
   localPlacementId: number,
-  productDefinitionShapeId: number
+  productDefinitionShapeId: number,
+  fields: IfcOccurrenceFields = {}
 ): number {
   const id = w.nextId();
   w.writeLine({
@@ -151,8 +152,8 @@ export function writeRailingEntity(
     ObjectPlacement: w.ref(localPlacementId),
     Representation: w.ref(productDefinitionShapeId),
     Tag: null,
-    // Carried by the paired type object (OJT001): occurrence stays empty.
     PredefinedType: null,
+    ...fields,
   });
   return id;
 }

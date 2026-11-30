@@ -2,7 +2,6 @@ import { err, ok, type Result, type ValidSolid } from 'brepjs';
 import { specError, type BimError } from '../errors/bimError.js';
 import { frameFromPlacement, type FrameInput, type RigidFrame } from '../placementFrame.js';
 import { transformBody, type Body, type NonEmpty } from '../types/body.js';
-import { ordinalOf, type RecordRef } from '../identity/recordRef.js';
 
 interface FlightItem {
   readonly index: number;
@@ -10,12 +9,7 @@ interface FlightItem {
   readonly properties: FrameInput;
 }
 
-interface FlightBinding {
-  readonly key: string;
-  readonly item: FlightItem;
-}
-
-const bindings = new WeakMap<Body, readonly FlightBinding[]>();
+const bindings = new WeakMap<Body, readonly FlightItem[]>();
 
 /** During recipe authoring each flight contributes one item in assembly coordinates. */
 export function realizeFlights<T extends FrameInput>(
@@ -46,17 +40,8 @@ export function realizeFlights<T extends FrameInput>(
   return ok({ solids: [first, ...rest], items });
 }
 
-export function bindFlightItems(
-  body: Body,
-  localId: RecordRef,
-  items: readonly FlightItem[]
-): void {
-  bindings.set(
-    body,
-    Object.freeze(
-      items.map((item) => Object.freeze({ key: `${ordinalOf(localId)}:${item.index}`, item }))
-    )
-  );
+export function bindFlightItems(body: Body, items: readonly FlightItem[]): void {
+  bindings.set(body, Object.freeze([...items]));
 }
 
 export function flightItems(body: Body) {

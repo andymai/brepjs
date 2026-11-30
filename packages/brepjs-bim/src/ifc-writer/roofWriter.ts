@@ -1,5 +1,5 @@
 import * as WebIFC from 'web-ifc';
-import type { IfcWriter } from './ifcWriter.js';
+import type { IfcWriter, IfcOccurrenceFields } from './ifcWriter.js';
 import type { IfcGuid } from '../identity/ifcGuid.js';
 import type { RoofPredefinedType } from '../specs/roofSpec.js';
 
@@ -18,7 +18,8 @@ export function writeRoofEntity(
   _predefinedType: RoofTypeEnum,
   ownerHistoryId: number,
   localPlacementId: number | null,
-  productDefinitionShapeId: number | null
+  productDefinitionShapeId: number | null,
+  fields: IfcOccurrenceFields = {}
 ): number {
   const id = w.nextId();
   w.writeLine({
@@ -32,8 +33,8 @@ export function writeRoofEntity(
     ObjectPlacement: localPlacementId === null ? null : w.ref(localPlacementId),
     Representation: productDefinitionShapeId === null ? null : w.ref(productDefinitionShapeId),
     Tag: null,
-    // Carried by the paired type object (OJT001): occurrence stays empty.
     PredefinedType: null,
+    ...fields,
   });
   return id;
 }

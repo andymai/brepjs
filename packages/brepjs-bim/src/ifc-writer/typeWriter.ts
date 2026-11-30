@@ -3,6 +3,15 @@ import type { IfcWriter } from './ifcWriter.js';
 import type { IfcGuid } from '../identity/ifcGuid.js';
 
 export type IfcTypeName =
+  | 'IFCSIGNTYPE'
+  | 'IFCMEMBERTYPE'
+  | 'IFCPLATETYPE'
+  | 'IFCROOFTYPE'
+  | 'IFCRAMPTYPE'
+  | 'IFCSTAIRTYPE'
+  | 'IFCELEMENTASSEMBLYTYPE'
+  | 'IFCCURTAINWALLTYPE'
+  | 'IFCBUILDINGELEMENTPROXYTYPE'
   | 'IFCWALLTYPE'
   | 'IFCSLABTYPE'
   | 'IFCBEAMTYPE'
@@ -21,6 +30,15 @@ export interface TypeWriteResult {
 }
 
 const TYPE_CONSTANT: Record<IfcTypeName, number> = {
+  IFCSIGNTYPE: WebIFC.IFCSIGNTYPE,
+  IFCMEMBERTYPE: WebIFC.IFCMEMBERTYPE,
+  IFCPLATETYPE: WebIFC.IFCPLATETYPE,
+  IFCROOFTYPE: WebIFC.IFCROOFTYPE,
+  IFCRAMPTYPE: WebIFC.IFCRAMPTYPE,
+  IFCSTAIRTYPE: WebIFC.IFCSTAIRTYPE,
+  IFCELEMENTASSEMBLYTYPE: WebIFC.IFCELEMENTASSEMBLYTYPE,
+  IFCCURTAINWALLTYPE: WebIFC.IFCCURTAINWALLTYPE,
+  IFCBUILDINGELEMENTPROXYTYPE: WebIFC.IFCBUILDINGELEMENTPROXYTYPE,
   IFCWALLTYPE: WebIFC.IFCWALLTYPE,
   IFCSLABTYPE: WebIFC.IFCSLABTYPE,
   IFCBEAMTYPE: WebIFC.IFCBEAMTYPE,
@@ -52,12 +70,17 @@ function commonTypeFields(
   };
 }
 
-function writeTypeObject(
+export function writeTypeObject(
   w: IfcWriter,
   typeName: IfcTypeName,
   guid: IfcGuid,
   ownerHistoryId: number,
-  predefinedType: string
+  predefinedType: string,
+  authored?: {
+    readonly name: string;
+    readonly objectType?: string;
+    readonly propertyIds: readonly number[];
+  }
 ): number {
   const id = w.nextId();
   // IfcTypeObject.NameRequired: every type object must carry a Name.
@@ -66,7 +89,14 @@ function writeTypeObject(
     .replace('CURTAINWALL', 'CURTAIN WALL')
     .toLowerCase()
     .replace(/(^|\s)\S/g, (c) => c.toUpperCase());
-  const base = commonTypeFields(w, guid, ownerHistoryId, `${label} Type`);
+  const base = {
+    ...commonTypeFields(w, guid, ownerHistoryId, authored?.name ?? `${label} Type`),
+    HasPropertySets: authored?.propertyIds.length
+      ? authored.propertyIds.map((id) => w.ref(id))
+      : null,
+  };
+  const elementType =
+    authored?.objectType === undefined ? null : w.mkType(WebIFC.IFCLABEL, authored.objectType);
 
   // IfcDoorType carries door-specific required attributes and does not share the
   // ElementType/PredefinedType tail of the other IfcElementTypes.
@@ -75,7 +105,7 @@ function writeTypeObject(
       expressID: id,
       type: WebIFC.IFCDOORTYPE,
       ...base,
-      ElementType: null,
+      ElementType: elementType,
       PredefinedType: { type: 3, value: predefinedType },
       OperationType: { type: 3, value: 'NOTDEFINED' },
       ParameterTakesPrecedence: w.mkType(WebIFC.IFCBOOLEAN, false),
@@ -91,7 +121,7 @@ function writeTypeObject(
       expressID: id,
       type: WebIFC.IFCSPACETYPE,
       ...base,
-      ElementType: null,
+      ElementType: elementType,
       PredefinedType: { type: 3, value: predefinedType },
       LongName: null,
     });
@@ -106,7 +136,7 @@ function writeTypeObject(
       expressID: id,
       type: WebIFC.IFCWINDOWTYPE,
       ...base,
-      ElementType: null,
+      ElementType: elementType,
       PredefinedType: { type: 3, value: predefinedType },
       PartitioningType: { type: 3, value: 'NOTDEFINED' },
       ParameterTakesPrecedence: w.mkType(WebIFC.IFCBOOLEAN, false),
@@ -119,7 +149,7 @@ function writeTypeObject(
     expressID: id,
     type: TYPE_CONSTANT[typeName],
     ...base,
-    ElementType: null,
+    ElementType: elementType,
     PredefinedType: { type: 3, value: predefinedType },
   });
   return id;
@@ -140,7 +170,24 @@ export function writeIfcType(
   occurrenceExpressIds: readonly number[]
 ): TypeWriteResult {
   const typeExpressId = writeTypeObject(w, typeName, typeGuid, ownerHistoryId, predefinedType);
-  const relExpressId = w.writeLine({
+  const relExpressId = writeTypeMembership(
+    w,
+    ownerHistoryId,
+    relGuid,
+    typeExpressId,
+    occurrenceExpressIds
+  );
+  return { typeExpressId, relExpressId };
+}
+
+export function writeTypeMembership(
+  w: IfcWriter,
+  ownerHistoryId: number,
+  relGuid: IfcGuid,
+  typeExpressId: number,
+  occurrenceExpressIds: readonly number[]
+): number {
+  return w.writeLine({
     expressID: w.nextId(),
     type: WebIFC.IFCRELDEFINESBYTYPE,
     GlobalId: w.mkType(WebIFC.IFCGLOBALLYUNIQUEID, relGuid),
@@ -150,5 +197,4 @@ export function writeIfcType(
     RelatedObjects: occurrenceExpressIds.map((eid) => w.ref(eid)),
     RelatingType: w.ref(typeExpressId),
   });
-  return { typeExpressId, relExpressId };
 }

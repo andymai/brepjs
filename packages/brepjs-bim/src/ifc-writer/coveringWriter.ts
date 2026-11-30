@@ -1,5 +1,5 @@
 import * as WebIFC from 'web-ifc';
-import type { IfcWriter } from './ifcWriter.js';
+import type { IfcWriter, IfcOccurrenceFields } from './ifcWriter.js';
 import type { IfcGuid } from '../identity/ifcGuid.js';
 import { writeAxis2Placement3D, writeDirection } from './headerWriter.js';
 import { toIfcLengthM } from '../units/units.js';
@@ -8,8 +8,7 @@ import type { CoveringSpec, CoveringPredefinedType } from '../specs/coveringSpec
 export interface CoveringRepresentationIds {
   localPlacementId: number;
   productDefinitionShapeId: number;
-  /** Express ID of the body representation item (the extrusion), for styling. */
-  bodyItemId: number;
+  bodyItemIds: readonly number[];
 }
 
 // Emits IfcLocalPlacement + IfcRectangleProfileDef + IfcExtrudedAreaSolid +
@@ -87,7 +86,11 @@ export function writeCoveringGeometry(
     Representations: [w.ref(shapeRepId)],
   });
 
-  return { localPlacementId, productDefinitionShapeId, bodyItemId: extrusionId };
+  return {
+    localPlacementId,
+    productDefinitionShapeId,
+    bodyItemIds: [extrusionId],
+  };
 }
 
 export function writeCoveringEntity(
@@ -97,7 +100,8 @@ export function writeCoveringEntity(
   _predefinedType: CoveringPredefinedType,
   ownerHistoryId: number,
   localPlacementId: number,
-  productDefinitionShapeId: number
+  productDefinitionShapeId: number,
+  fields: IfcOccurrenceFields = {}
 ): number {
   const id = w.nextId();
   w.writeLine({
@@ -111,8 +115,8 @@ export function writeCoveringEntity(
     ObjectPlacement: w.ref(localPlacementId),
     Representation: w.ref(productDefinitionShapeId),
     Tag: null,
-    // Carried by the paired type object (OJT001): occurrence stays empty.
     PredefinedType: null,
+    ...fields,
   });
   return id;
 }

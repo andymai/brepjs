@@ -5,7 +5,7 @@ import type {
   BridgeSpec,
   EarthworksFillSpec,
 } from '../specs/infrastructureSpec.js';
-import type { IfcWriter } from './ifcWriter.js';
+import type { IfcWriter, IfcOccurrenceFields } from './ifcWriter.js';
 
 export function writeBridge(
   w: IfcWriter,
@@ -64,7 +64,8 @@ export function writeEarthworksFillEntity(
   spec: Pick<EarthworksFillSpec, 'name' | 'predefinedType'>,
   ownerHistoryId: number,
   localPlacementId: number,
-  productDefinitionShapeId: number
+  productDefinitionShapeId: number,
+  fields: IfcOccurrenceFields = {}
 ): number {
   const entityId = w.nextId();
   w.writeLine({
@@ -79,6 +80,7 @@ export function writeEarthworksFillEntity(
     Representation: w.ref(productDefinitionShapeId),
     Tag: null,
     PredefinedType: { type: 3, value: spec.predefinedType ?? 'NOTDEFINED' },
+    ...fields,
   });
   return entityId;
 }

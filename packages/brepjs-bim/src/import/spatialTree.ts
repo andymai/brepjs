@@ -13,7 +13,17 @@ export interface SpatialNode {
   readonly expressId: number;
   readonly guid: string;
   readonly name: string;
-  readonly category: 'PROJECT' | 'SITE' | 'BUILDING' | 'STOREY' | 'BRIDGE' | 'BRIDGE_PART';
+  readonly category:
+    | 'PROJECT'
+    | 'SITE'
+    | 'BUILDING'
+    | 'STOREY'
+    | 'BRIDGE'
+    | 'BRIDGE_PART'
+    | 'ROAD'
+    | 'ROAD_PART'
+    | 'RAILWAY'
+    | 'RAILWAY_PART';
   /** Storey elevation in mm; present on `STOREY` nodes only. */
   readonly elevation?: number | undefined;
   readonly children: readonly SpatialNode[];
@@ -36,6 +46,10 @@ const CATEGORY_BY_TYPE: ReadonlyMap<number, SpatialNode['category']> = new Map([
   [WebIFC.IFCSITE, 'SITE'],
   [WebIFC.IFCBUILDING, 'BUILDING'],
   [WebIFC.IFCBUILDINGSTOREY, 'STOREY'],
+  [WebIFC.IFCROAD, 'ROAD'],
+  [WebIFC.IFCROADPART, 'ROAD_PART'],
+  [WebIFC.IFCRAILWAY, 'RAILWAY'],
+  [WebIFC.IFCRAILWAYPART, 'RAILWAY_PART'],
   [WebIFC.IFCBRIDGE, 'BRIDGE'],
   [WebIFC.IFCBRIDGEPART, 'BRIDGE_PART'],
 ]);

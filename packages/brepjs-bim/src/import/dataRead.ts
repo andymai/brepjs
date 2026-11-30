@@ -1,35 +1,27 @@
 import * as WebIFC from 'web-ifc';
+import { issue, type ValidationIssue } from '../validation/severity.js';
+import type {
+  ImportedMaterial,
+  ImportedMaterialLayer,
+  ImportedPset,
+  ImportedUnit,
+} from './importedModel.js';
 import type { SpfReader } from './spfReader.js';
 
 /**
  * web-ifc `GetLine` (unflattened) returns scalar attributes as `{ type, value }`
  * wrappers: references carry the referenced express id in `value`, typed values
  * (labels, measures, enums, booleans) carry the primitive in `value`, and the
- * numeric `type` identifies the IFC measure/value type (e.g. IFCREAL, IFCLABEL).
+ * wrapper's `name` identifies the IFC measure/value type (e.g. IFCREAL, IFCLABEL).
  */
 interface TypedValue {
-  readonly type?: number;
   readonly value?: unknown;
+  readonly name?: string;
 }
 
 type Primitive = string | number | boolean;
 
-/** A read-back property set or element-quantity set keyed by property name. */
-export interface ImportedPset {
-  readonly name: string;
-  /** `true` when sourced from an IfcElementQuantity rather than an IfcPropertySet. */
-  readonly isQuantity: boolean;
-  readonly properties: Readonly<Record<string, Primitive>>;
-  /** IFC measure/value type code (web-ifc `type`) per property, where known. */
-  readonly measureTypes: Readonly<Record<string, number>>;
-}
-
-export interface ImportedMaterial {
-  readonly kind: 'SIMPLE' | 'LAYER_SET';
-  readonly name: string;
-  readonly layers?: readonly { readonly name: string; readonly thicknessMm: number }[] | undefined;
-}
-
+export type { ImportedMaterial, ImportedPset } from './importedModel.js';
 export interface ImportedClassification {
   readonly system: string;
   readonly code: string;
@@ -52,13 +44,15 @@ function asTyped(v: unknown): TypedValue | null {
 }
 
 /** Reads a referenced express id from a reference attribute, or undefined. */
-function refValue(v: unknown): number | undefined {
+export function refValue(v: unknown): number | undefined {
   const typed = asTyped(v);
-  return typeof typed?.value === 'number' ? typed.value : undefined;
+  return typeof typed?.value === 'number' && Number.isSafeInteger(typed.value) && typed.value > 0
+    ? typed.value
+    : undefined;
 }
 
 /** Reads a list of referenced express ids from a list-of-references attribute. */
-function refList(v: unknown): number[] {
+export function refList(v: unknown): number[] {
   if (!Array.isArray(v)) return [];
   const out: number[] = [];
   for (const entry of v) {
@@ -75,15 +69,17 @@ function coercePrimitive(reader: SpfReader, typed: TypedValue): Primitive | unde
   if (typeof raw === 'boolean') return raw;
   if (typeof raw === 'string') {
     // IFCBOOLEAN / IFCLOGICAL serialise as the STEP enum literals .T./.F./.U.
-    if (raw === '.T.' || raw === 'T') return true;
-    if (raw === '.F.' || raw === 'F') return false;
+    if (typed.name === 'IFCBOOLEAN' || typed.name === 'IFCLOGICAL') {
+      if (raw === '.T.' || raw === 'T') return true;
+      if (raw === '.F.' || raw === 'F') return false;
+    }
     return reader.decodeText(raw);
   }
   return undefined;
 }
 
 /** Reads and decodes a string attribute (Name/Identification/etc.), or undefined. */
-function stringValue(reader: SpfReader, v: unknown): string | undefined {
+export function stringValue(reader: SpfReader, v: unknown): string | undefined {
   const typed = asTyped(v);
   return typeof typed?.value === 'string' ? reader.decodeText(typed.value) : undefined;
 }
@@ -108,8 +104,8 @@ function readSingleValue(
   if (nominal === null) return null;
   const value = coercePrimitive(reader, nominal);
   if (value === undefined) return null;
-  return typeof nominal.type === 'number'
-    ? { name, value, measureType: nominal.type }
+  return typeof nominal.name === 'string'
+    ? { name, value, measureType: reader.typeCodeFor(nominal.name) }
     : { name, value };
 }
 
@@ -126,8 +122,8 @@ function readEnumeratedValue(
   if (first === null) return null;
   const value = coercePrimitive(reader, first);
   if (value === undefined) return null;
-  return typeof first.type === 'number'
-    ? { name, value, measureType: first.type }
+  return typeof first.name === 'string'
+    ? { name, value, measureType: reader.typeCodeFor(first.name) }
     : { name, value };
 }
 
@@ -143,51 +139,145 @@ function readQuantity(
     if (typed === null) continue;
     const value = coercePrimitive(reader, typed);
     if (value === undefined) continue;
-    return typeof typed.type === 'number'
-      ? { name, value, measureType: typed.type }
+    return typeof typed.name === 'string'
+      ? { name, value, measureType: reader.typeCodeFor(typed.name) }
       : { name, value };
   }
   return null;
 }
 
+export function readUnit(reader: SpfReader, id: number): ImportedUnit {
+  const line = reader.getLine<Record<string, unknown>>(id);
+  return {
+    expressId: id,
+    ifcClass: reader.typeNameOf(id),
+    name: stringValue(reader, line?.['Name']),
+    unitType: stringValue(reader, line?.['UnitType']),
+    prefix: stringValue(reader, line?.['Prefix']),
+  };
+}
+
 /** Reads an IfcPropertySet definition into an {@link ImportedPset}, or null. */
-function readPropertySet(reader: SpfReader, psetId: number): ImportedPset | null {
+function readPropertySet(
+  reader: SpfReader,
+  psetId: number,
+  diagnostics: ValidationIssue[]
+): ImportedPset | null {
   const line = reader.getLine<Record<string, unknown>>(psetId);
   if (line === null) return null;
   const name = stringValue(reader, line['Name']) ?? '';
-  const properties: Record<string, Primitive> = {};
-  const measureTypes: Record<string, number> = {};
+  const properties = Object.create(null) as Record<string, Primitive>;
+  const measureTypes = Object.create(null) as Record<string, number>;
+  const units = Object.create(null) as Record<string, ImportedUnit>;
   for (const propId of refList(line['HasProperties'])) {
     const propLine = reader.getLine<Record<string, unknown>>(propId);
-    if (propLine === null) continue;
+
     const type = reader.getLineType(propId);
     const read =
-      type === WebIFC.IFCPROPERTYENUMERATEDVALUE
-        ? readEnumeratedValue(reader, propLine)
-        : readSingleValue(reader, propLine);
-    if (read === null) continue;
+      propLine === null
+        ? null
+        : type === WebIFC.IFCPROPERTYENUMERATEDVALUE &&
+            Array.isArray(propLine['EnumerationValues']) &&
+            propLine['EnumerationValues'].length === 1
+          ? readEnumeratedValue(reader, propLine)
+          : type === WebIFC.IFCPROPERTYSINGLEVALUE
+            ? readSingleValue(reader, propLine)
+            : null;
+    if (read === null) {
+      diagnostics.push(
+        issue('warning', 'UNSUPPORTED_PROPERTY', 'Unsupported or unresolved IFC property', propId, {
+          psetId,
+        })
+      );
+      continue;
+    }
+    const unitId = refValue(propLine?.['Unit']);
+    if (unitId !== undefined) {
+      const unit = readUnit(reader, unitId);
+      units[read.name] = unit;
+      if (unit.ifcClass !== 'IFCSIUNIT')
+        diagnostics.push(
+          issue(
+            'warning',
+            'UNSUPPORTED_PROPERTY_UNIT',
+            'Custom property unit conversion is unavailable',
+            unitId,
+            { property: propId }
+          )
+        );
+    }
     properties[read.name] = read.value;
     if (read.measureType !== undefined) measureTypes[read.name] = read.measureType;
   }
-  return { name, isQuantity: false, properties, measureTypes };
+  return { expressId: psetId, name, isQuantity: false, properties, measureTypes, units };
 }
 
 /** Reads an IfcElementQuantity definition into an {@link ImportedPset}, or null. */
-function readElementQuantity(reader: SpfReader, qtoId: number): ImportedPset | null {
+function readElementQuantity(
+  reader: SpfReader,
+  qtoId: number,
+  diagnostics: ValidationIssue[]
+): ImportedPset | null {
   const line = reader.getLine<Record<string, unknown>>(qtoId);
   if (line === null) return null;
   const name = stringValue(reader, line['Name']) ?? '';
-  const properties: Record<string, Primitive> = {};
-  const measureTypes: Record<string, number> = {};
+  const properties = Object.create(null) as Record<string, Primitive>;
+  const measureTypes = Object.create(null) as Record<string, number>;
+  const units = Object.create(null) as Record<string, ImportedUnit>;
   for (const qtyId of refList(line['Quantities'])) {
     const qtyLine = reader.getLine<Record<string, unknown>>(qtyId);
-    if (qtyLine === null) continue;
-    const read = readQuantity(reader, qtyLine);
-    if (read === null) continue;
+    const read = qtyLine === null ? null : readQuantity(reader, qtyLine);
+    if (read === null) {
+      diagnostics.push(
+        issue('warning', 'UNSUPPORTED_QUANTITY', 'Unsupported or unresolved IFC quantity', qtyId, {
+          qtoId,
+        })
+      );
+      continue;
+    }
+    const unitId = refValue(qtyLine?.['Unit']);
+    if (unitId !== undefined) {
+      const unit = readUnit(reader, unitId);
+      units[read.name] = unit;
+      if (unit.ifcClass !== 'IFCSIUNIT')
+        diagnostics.push(
+          issue(
+            'warning',
+            'UNSUPPORTED_PROPERTY_UNIT',
+            'Custom property unit conversion is unavailable',
+            unitId,
+            { property: qtyId }
+          )
+        );
+    }
     properties[read.name] = read.value;
     if (read.measureType !== undefined) measureTypes[read.name] = read.measureType;
   }
-  return { name, isQuantity: true, properties, measureTypes };
+  return { expressId: qtoId, name, isQuantity: true, properties, measureTypes, units };
+}
+
+export function readPropertyDefinition(
+  reader: SpfReader,
+  id: number,
+  diagnostics: ValidationIssue[]
+): ImportedPset | null {
+  const type = reader.getLineType(id);
+  const result =
+    type === WebIFC.IFCELEMENTQUANTITY
+      ? readElementQuantity(reader, id, diagnostics)
+      : type === WebIFC.IFCPROPERTYSET
+        ? readPropertySet(reader, id, diagnostics)
+        : null;
+  if (result === null)
+    diagnostics.push(
+      issue(
+        'warning',
+        'UNSUPPORTED_PROPERTY_DEFINITION',
+        'Unsupported or unresolved IFC property definition',
+        id
+      )
+    );
+  return result;
 }
 
 /**
@@ -196,7 +286,11 @@ function readElementQuantity(reader: SpfReader, qtoId: number): ImportedPset | n
  * `isQuantity: false`; IfcElementQuantity definitions yield `isQuantity: true`.
  * Per-property measure-type codes are captured in {@link ImportedPset.measureTypes}.
  */
-export function readPsets(reader: SpfReader, elementExpressId: number): ImportedPset[] {
+export function readPsets(
+  reader: SpfReader,
+  elementExpressId: number,
+  diagnostics: ValidationIssue[] = []
+): ImportedPset[] {
   const out: ImportedPset[] = [];
   for (const relId of reader.getLinesOfType(WebIFC.IFCRELDEFINESBYPROPERTIES)) {
     const rel = reader.getLine<Record<string, unknown>>(relId);
@@ -204,11 +298,7 @@ export function readPsets(reader: SpfReader, elementExpressId: number): Imported
     if (!refList(rel['RelatedObjects']).includes(elementExpressId)) continue;
     const defId = refValue(rel['RelatingPropertyDefinition']);
     if (defId === undefined) continue;
-    const defType = reader.getLineType(defId);
-    const set =
-      defType === WebIFC.IFCELEMENTQUANTITY
-        ? readElementQuantity(reader, defId)
-        : readPropertySet(reader, defId);
+    const set = readPropertyDefinition(reader, defId, diagnostics);
     if (set !== null) out.push(set);
   }
   return out;
@@ -219,29 +309,41 @@ function readLayerSet(
   reader: SpfReader,
   layerSetId: number,
   scale: number
-): { name: string; layers: { name: string; thicknessMm: number }[] } | null {
+): { name: string; layers: ImportedMaterialLayer[] } | null {
   const line = reader.getLine<Record<string, unknown>>(layerSetId);
   if (line === null) return null;
   const name = stringValue(reader, line['LayerSetName']) ?? '';
-  const layers: { name: string; thicknessMm: number }[] = [];
+  const layers: ImportedMaterialLayer[] = [];
   for (const layerId of refList(line['MaterialLayers'])) {
     const layerLine = reader.getLine<Record<string, unknown>>(layerId);
-    if (layerLine === null) continue;
+    if (layerLine === null) return null;
     const materialId = refValue(layerLine['Material']);
     const materialName =
       materialId !== undefined
         ? stringValue(reader, reader.getLine<Record<string, unknown>>(materialId)?.['Name'])
         : stringValue(reader, layerLine['Name']);
     const thicknessTyped = asTyped(layerLine['LayerThickness']);
-    const thicknessM = typeof thicknessTyped?.value === 'number' ? thicknessTyped.value : 0;
+    const thicknessM = thicknessTyped?.value;
+    if (typeof thicknessM !== 'number' || !Number.isFinite(thicknessM)) return null;
     // scale is metres-per-file-unit; mm = value * scale * 1000 (matches storey elevation).
-    layers.push({ name: materialName ?? '', thicknessMm: thicknessM * scale * 1000 });
+    const ventilation = asTyped(layerLine['IsVentilated']);
+    const ventilated = ventilation ? coercePrimitive(reader, ventilation) : undefined;
+    const priority = asTyped(layerLine['Priority'])?.value;
+    layers.push({
+      expressId: layerId,
+      name: stringValue(reader, layerLine['Name']) ?? materialName ?? '',
+      materialExpressId: materialId,
+      materialName,
+      thicknessMm: thicknessM * scale * 1000,
+      priority: typeof priority === 'number' ? priority : undefined,
+      isVentilated: typeof ventilated === 'boolean' ? ventilated : undefined,
+    });
   }
   return { name, layers };
 }
 
 /** Resolves an IfcRelAssociatesMaterial RelatingMaterial into an ImportedMaterial. */
-function resolveMaterial(
+export function resolveMaterial(
   reader: SpfReader,
   materialId: number,
   scale: number
@@ -255,12 +357,37 @@ function resolveMaterial(
     return { kind: 'SIMPLE', name };
   }
 
+  if (type === WebIFC.IFCMATERIALPROFILESET) {
+    const profiles = [];
+    for (const id of refList(line['MaterialProfiles'])) {
+      const profile = reader.getLine<Record<string, unknown>>(id);
+      const materialId = refValue(profile?.['Material']);
+      const material =
+        materialId === undefined ? null : reader.getLine<Record<string, unknown>>(materialId);
+      if (!profile || !material) return null;
+      profiles.push({
+        expressId: id,
+        name: stringValue(reader, profile['Name']),
+        materialName: stringValue(reader, material['Name']),
+      });
+    }
+    return { kind: 'PROFILE_SET', name: stringValue(reader, line['Name']) ?? '', profiles };
+  }
+
   if (type === WebIFC.IFCMATERIALLAYERSETUSAGE) {
     const layerSetId = refValue(line['ForLayerSet']);
     if (layerSetId === undefined) return null;
     const set = readLayerSet(reader, layerSetId, scale);
     if (set === null) return null;
-    return { kind: 'LAYER_SET', name: set.name, layers: set.layers };
+    const offset = asTyped(line['OffsetFromReferenceLine'])?.value;
+    return {
+      kind: 'LAYER_SET',
+      name: set.name,
+      layers: set.layers,
+      layerSetDirection: stringValue(reader, line['LayerSetDirection']),
+      directionSense: stringValue(reader, line['DirectionSense']),
+      offsetFromReferenceLineMm: typeof offset === 'number' ? offset * scale * 1000 : undefined,
+    };
   }
 
   if (type === WebIFC.IFCMATERIALLAYERSET) {
@@ -281,7 +408,8 @@ function resolveMaterial(
 export function readMaterial(
   reader: SpfReader,
   elementExpressId: number,
-  scale: number
+  scale: number,
+  diagnostics: ValidationIssue[] = []
 ): ImportedMaterial | null {
   for (const relId of reader.getLinesOfType(WebIFC.IFCRELASSOCIATESMATERIAL)) {
     const rel = reader.getLine<Record<string, unknown>>(relId);
@@ -290,6 +418,12 @@ export function readMaterial(
     const materialId = refValue(rel['RelatingMaterial']);
     if (materialId === undefined) continue;
     const material = resolveMaterial(reader, materialId, scale);
+    if (!material)
+      diagnostics.push(
+        issue('warning', 'UNSUPPORTED_MATERIAL', 'Could not read associated material', materialId, {
+          elementExpressId,
+        })
+      );
     if (material !== null) return material;
   }
   return null;

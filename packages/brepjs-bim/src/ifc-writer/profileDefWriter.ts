@@ -13,13 +13,14 @@ const AREA_PROFILE: { type: number; value: string } = { type: 3, value: 'AREA' }
 export function writeExtendedProfileDef(w: IfcWriter, profile: ExtendedProfile): number {
   switch (profile.kind) {
     case 'L_SHAPE': {
+      const positionId = writeAxis2Placement2D(w);
       const id = w.nextId();
       w.writeLine({
         expressID: id,
         type: WebIFC.IFCLSHAPEPROFILEDEF,
         ProfileType: AREA_PROFILE,
         ProfileName: null,
-        Position: w.ref(writeAxis2Placement2D(w)),
+        Position: w.ref(positionId),
         Depth: len(w, profile.depth),
         Width: len(w, profile.width),
         Thickness: len(w, profile.legThickness),
@@ -32,13 +33,14 @@ export function writeExtendedProfileDef(w: IfcWriter, profile: ExtendedProfile):
       return id;
     }
     case 'T_SHAPE': {
+      const positionId = writeAxis2Placement2D(w);
       const id = w.nextId();
       w.writeLine({
         expressID: id,
         type: WebIFC.IFCTSHAPEPROFILEDEF,
         ProfileType: AREA_PROFILE,
         ProfileName: null,
-        Position: w.ref(writeAxis2Placement2D(w)),
+        Position: w.ref(positionId),
         Depth: len(w, profile.depth),
         FlangeWidth: len(w, profile.flangeWidth),
         WebThickness: len(w, profile.webThickness),
@@ -53,13 +55,14 @@ export function writeExtendedProfileDef(w: IfcWriter, profile: ExtendedProfile):
       return id;
     }
     case 'U_SHAPE': {
+      const positionId = writeAxis2Placement2D(w);
       const id = w.nextId();
       w.writeLine({
         expressID: id,
         type: WebIFC.IFCUSHAPEPROFILEDEF,
         ProfileType: AREA_PROFILE,
         ProfileName: null,
-        Position: w.ref(writeAxis2Placement2D(w)),
+        Position: w.ref(positionId),
         Depth: len(w, profile.depth),
         FlangeWidth: len(w, profile.flangeWidth),
         WebThickness: len(w, profile.webThickness),
@@ -72,13 +75,14 @@ export function writeExtendedProfileDef(w: IfcWriter, profile: ExtendedProfile):
       return id;
     }
     case 'Z_SHAPE': {
+      const positionId = writeAxis2Placement2D(w);
       const id = w.nextId();
       w.writeLine({
         expressID: id,
         type: WebIFC.IFCZSHAPEPROFILEDEF,
         ProfileType: AREA_PROFILE,
         ProfileName: null,
-        Position: w.ref(writeAxis2Placement2D(w)),
+        Position: w.ref(positionId),
         Depth: len(w, profile.depth),
         FlangeWidth: len(w, profile.flangeWidth),
         WebThickness: len(w, profile.webThickness),
@@ -89,13 +93,14 @@ export function writeExtendedProfileDef(w: IfcWriter, profile: ExtendedProfile):
       return id;
     }
     case 'C_SHAPE': {
+      const positionId = writeAxis2Placement2D(w);
       const id = w.nextId();
       w.writeLine({
         expressID: id,
         type: WebIFC.IFCCSHAPEPROFILEDEF,
         ProfileType: AREA_PROFILE,
         ProfileName: null,
-        Position: w.ref(writeAxis2Placement2D(w)),
+        Position: w.ref(positionId),
         Depth: len(w, profile.depth),
         Width: len(w, profile.width),
         WallThickness: len(w, profile.wallThickness),
@@ -106,13 +111,14 @@ export function writeExtendedProfileDef(w: IfcWriter, profile: ExtendedProfile):
       return id;
     }
     case 'ASYMMETRIC_I': {
+      const positionId = writeAxis2Placement2D(w);
       const id = w.nextId();
       w.writeLine({
         expressID: id,
         type: WebIFC.IFCASYMMETRICISHAPEPROFILEDEF,
         ProfileType: AREA_PROFILE,
         ProfileName: null,
-        Position: w.ref(writeAxis2Placement2D(w)),
+        Position: w.ref(positionId),
         BottomFlangeWidth: len(w, profile.bottomFlangeWidth),
         OverallDepth: len(w, profile.overallDepth),
         WebThickness: len(w, profile.webThickness),
@@ -129,26 +135,28 @@ export function writeExtendedProfileDef(w: IfcWriter, profile: ExtendedProfile):
       return id;
     }
     case 'ELLIPSE': {
+      const positionId = writeAxis2Placement2D(w);
       const id = w.nextId();
       w.writeLine({
         expressID: id,
         type: WebIFC.IFCELLIPSEPROFILEDEF,
         ProfileType: AREA_PROFILE,
         ProfileName: null,
-        Position: w.ref(writeAxis2Placement2D(w)),
+        Position: w.ref(positionId),
         SemiAxis1: len(w, profile.semiAxis1),
         SemiAxis2: len(w, profile.semiAxis2),
       });
       return id;
     }
     case 'TRAPEZIUM': {
+      const positionId = writeAxis2Placement2D(w);
       const id = w.nextId();
       w.writeLine({
         expressID: id,
         type: WebIFC.IFCTRAPEZIUMPROFILEDEF,
         ProfileType: AREA_PROFILE,
         ProfileName: null,
-        Position: w.ref(writeAxis2Placement2D(w)),
+        Position: w.ref(positionId),
         BottomXDim: len(w, profile.bottomXDim),
         TopXDim: len(w, profile.topXDim),
         YDim: len(w, profile.yDim),
@@ -157,13 +165,14 @@ export function writeExtendedProfileDef(w: IfcWriter, profile: ExtendedProfile):
       return id;
     }
     case 'RECTANGLE_HOLLOW': {
+      const positionId = writeAxis2Placement2D(w);
       const id = w.nextId();
       w.writeLine({
         expressID: id,
         type: WebIFC.IFCRECTANGLEHOLLOWPROFILEDEF,
         ProfileType: AREA_PROFILE,
         ProfileName: null,
-        Position: w.ref(writeAxis2Placement2D(w)),
+        Position: w.ref(positionId),
         XDim: len(w, profile.xDim),
         YDim: len(w, profile.yDim),
         WallThickness: len(w, profile.wallThickness),
@@ -173,13 +182,14 @@ export function writeExtendedProfileDef(w: IfcWriter, profile: ExtendedProfile):
       return id;
     }
     case 'CIRCLE_HOLLOW': {
+      const positionId = writeAxis2Placement2D(w);
       const id = w.nextId();
       w.writeLine({
         expressID: id,
         type: WebIFC.IFCCIRCLEHOLLOWPROFILEDEF,
         ProfileType: AREA_PROFILE,
         ProfileName: null,
-        Position: w.ref(writeAxis2Placement2D(w)),
+        Position: w.ref(positionId),
         Radius: len(w, profile.radius),
         WallThickness: len(w, profile.wallThickness),
       });

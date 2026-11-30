@@ -138,11 +138,20 @@ describe('IfcWriter cleanup', () => {
     expect(api.closeCalls).toBe(1);
   });
 
+  it('rejects an empty backend artifact and releases the model and API', () => {
+    const api = new FakeWriterApi({});
+    vi.spyOn(api, 'SaveModel').mockReturnValue(new Uint8Array(0));
+    using writer = IfcWriter.fromApiForTesting(api);
+    expect(writer.save()).toMatchObject({ ok: false, error: { code: 'IFC_SAVE_FAILED' } });
+    expect(api.closeCalls).toBe(1);
+    expect(api.disposeCalls).toBe(1);
+  });
+
   it('closes exactly once when a write throws before save', () => {
     const api = new FakeWriterApi({ failWrite: true });
     const writer = IfcWriter.fromApiForTesting(api);
     try {
-      expect(() => writer.writeLine({ expressID: 1 })).toThrow('injected write failure');
+      expect(() => writer.writeLine({ expressID: 1 })).toThrow('Failed to write IFC line #1');
     } finally {
       writer[Symbol.dispose]();
       writer[Symbol.dispose]();
@@ -153,6 +162,7 @@ describe('IfcWriter cleanup', () => {
 
 class FakeWriterApi implements IfcWriterApiForTesting {
   closeCalls = 0;
+  disposeCalls = 0;
   readonly #failSave: boolean;
   readonly #failWrite: boolean;
 
@@ -171,7 +181,11 @@ class FakeWriterApi implements IfcWriterApiForTesting {
 
   SaveModel(): Uint8Array {
     if (this.#failSave) throw new Error('injected save failure');
-    return new Uint8Array();
+    return new TextEncoder().encode('ISO-10303-21;\nEND-ISO-10303-21;');
+  }
+
+  Dispose(): void {
+    this.disposeCalls++;
   }
 
   CloseModel(): void {

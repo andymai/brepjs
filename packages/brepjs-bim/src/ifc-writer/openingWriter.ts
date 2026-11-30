@@ -1,10 +1,9 @@
 import * as WebIFC from 'web-ifc';
-import type { IfcWriter } from './ifcWriter.js';
+import type { IfcWriter, IfcOccurrenceFields } from './ifcWriter.js';
 import { writeAxis2Placement3D, writeDirection } from './headerWriter.js';
 import type { IfcGuid } from '../identity/ifcGuid.js';
 import type { WallSpec } from '../specs/wallSpec.js';
 import type { WallOpeningSpec, SlabOpeningSpec } from '../types/bimTypes.js';
-import type { SlabSpec } from '../specs/slabSpec.js';
 import { toIfcLengthM } from '../units/units.js';
 import { writeCommonPset } from './psetWriter.js';
 
@@ -56,13 +55,14 @@ export function writeOpeningGeometry(
   // Centred on the opening at the wall's outer face (y = thickness); the
   // extrusion runs along -Y through the full wall depth.
 
+  const positionId = writeAxis2Placement2D(w);
   const profileId = w.nextId();
   w.writeLine({
     expressID: profileId,
     type: WebIFC.IFCRECTANGLEPROFILEDEF,
     ProfileType: { type: 3, value: 'AREA' },
     ProfileName: null,
-    Position: w.ref(writeAxis2Placement2D(w)),
+    Position: w.ref(positionId),
     XDim: w.mkType(WebIFC.IFCPOSITIVELENGTHMEASURE, widthM),
     YDim: w.mkType(WebIFC.IFCPOSITIVELENGTHMEASURE, heightM),
   });
@@ -122,11 +122,11 @@ export function writeOpeningGeometry(
 // Opening placement is at (offsetX + sizeX/2, offsetY + sizeY/2, 0) so the
 // IfcRectangleProfileDef (centered on its position) covers the opening; the
 // extrusion goes along +Z by the slab thickness, spanning [0, thickness].
-export function writeSlabOpeningGeometry(
+export function writeRectangularOpening(
   w: IfcWriter,
   guid: IfcGuid,
-  openingSpec: SlabOpeningSpec,
-  slabSpec: SlabSpec,
+  openingSpec: Pick<SlabOpeningSpec, 'sizeX' | 'sizeY'>,
+  depthMm: number,
   openingPlacementId: number,
   geomSubContextId: number,
   ownerHistoryId: number,
@@ -134,15 +134,16 @@ export function writeSlabOpeningGeometry(
 ): OpeningIds {
   const sizeXM = toIfcLengthM(openingSpec.sizeX);
   const sizeYM = toIfcLengthM(openingSpec.sizeY);
-  const thicknessM = toIfcLengthM(slabSpec.thickness);
+  const thicknessM = toIfcLengthM(depthMm);
 
+  const positionId = writeAxis2Placement2D(w);
   const profileId = w.nextId();
   w.writeLine({
     expressID: profileId,
     type: WebIFC.IFCRECTANGLEPROFILEDEF,
     ProfileType: { type: 3, value: 'AREA' },
     ProfileName: null,
-    Position: w.ref(writeAxis2Placement2D(w)),
+    Position: w.ref(positionId),
     XDim: w.mkType(WebIFC.IFCPOSITIVELENGTHMEASURE, sizeXM),
     YDim: w.mkType(WebIFC.IFCPOSITIVELENGTHMEASURE, sizeYM),
   });
@@ -208,14 +209,15 @@ export function writePanelBody(
   heightM: number,
   depthM: number,
   geomSubContextId: number
-): number {
+) {
+  const positionId = writeAxis2Placement2D(w);
   const profileId = w.nextId();
   w.writeLine({
     expressID: profileId,
     type: WebIFC.IFCRECTANGLEPROFILEDEF,
     ProfileType: { type: 3, value: 'AREA' },
     ProfileName: null,
-    Position: w.ref(writeAxis2Placement2D(w)),
+    Position: w.ref(positionId),
     XDim: w.mkType(WebIFC.IFCPOSITIVELENGTHMEASURE, widthM),
     YDim: w.mkType(WebIFC.IFCPOSITIVELENGTHMEASURE, heightM),
   });
@@ -250,7 +252,7 @@ export function writePanelBody(
     Description: null,
     Representations: [w.ref(shapeRepId)],
   });
-  return productDefinitionShapeId;
+  return { productDefinitionShapeId, bodyItemIds: [extrusionId] };
 }
 
 export function writeDoorEntity(
@@ -261,7 +263,8 @@ export function writeDoorEntity(
   localPlacementId: number,
   productDefinitionShapeId: number,
   overallWidthM: number | null,
-  overallHeightM: number | null
+  overallHeightM: number | null,
+  fields: IfcOccurrenceFields = {}
 ): number {
   const id = w.nextId();
   w.writeLine({
@@ -282,6 +285,7 @@ export function writeDoorEntity(
     PredefinedType: null,
     OperationType: null,
     UserDefinedOperationType: null,
+    ...fields,
   });
   return id;
 }
@@ -294,7 +298,8 @@ export function writeWindowEntity(
   localPlacementId: number,
   productDefinitionShapeId: number,
   overallWidthM: number | null,
-  overallHeightM: number | null
+  overallHeightM: number | null,
+  fields: IfcOccurrenceFields = {}
 ): number {
   const id = w.nextId();
   w.writeLine({
@@ -315,6 +320,7 @@ export function writeWindowEntity(
     PredefinedType: null,
     PartitioningType: null,
     UserDefinedPartitioningType: null,
+    ...fields,
   });
   return id;
 }

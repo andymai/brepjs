@@ -324,7 +324,7 @@ describe('writeStairAssembly serialization + aggregation', () => {
     api.CloseModel(mid);
   });
 
-  it('emits an IfcStairType linked via IfcRelDefinesByType', async () => {
+  it('leaves the untyped stair and its generated flights untyped', async () => {
     const base = await buildBaseModel();
     using model = new BimDocument();
     const id = unwrap(authoring(model).addStair(stairSpec));
@@ -346,8 +346,8 @@ describe('writeStairAssembly serialization + aggregation', () => {
     if (!saved.ok) throw new Error(saved.error.message);
 
     const { api, mid } = await open(saved.value);
-    expect(api.GetLineIDsWithType(mid, WebIFC.IFCSTAIRTYPE).size()).toBe(1);
-    expect(api.GetLineIDsWithType(mid, WebIFC.IFCSTAIRFLIGHTTYPE).size()).toBe(1);
+    expect(api.GetLineIDsWithType(mid, WebIFC.IFCSTAIRTYPE).size()).toBe(0);
+    expect(api.GetLineIDsWithType(mid, WebIFC.IFCSTAIRFLIGHTTYPE).size()).toBe(0);
     api.CloseModel(mid);
   });
 

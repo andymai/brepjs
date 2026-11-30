@@ -57,6 +57,15 @@ function buildGroupAModel(): BimDocument {
   });
   if (!space.ok) throw new Error(space.error.message);
   model.placeIn(space.value, storeyId);
+  unwrap(
+    model.defineType({
+      definitionKey: 'fixture/space',
+      category: 'SPACE',
+      name: 'Office',
+      role: 'INTERNAL',
+    })
+  );
+  unwrap(model.assignType(space.value, 'fixture/space'));
   model.addSpaceBoundary(space.value, wall.value, 'PHYSICAL');
 
   const roof = authoring(model).addRoof({
@@ -72,6 +81,15 @@ function buildGroupAModel(): BimDocument {
   });
   if (!roof.ok) throw new Error(roof.error.message);
   model.placeIn(roof.value, storeyId);
+  unwrap(
+    model.defineType({
+      definitionKey: 'fixture/roof',
+      category: 'ROOF',
+      name: 'Flat roof',
+      role: 'FLAT_ROOF',
+    })
+  );
+  unwrap(model.assignType(roof.value, 'fixture/roof'));
 
   const curtainWall = authoring(model).addCurtainWall({
     width: 3000,
@@ -103,6 +121,15 @@ function buildGroupAModel(): BimDocument {
   });
   if (!footing.ok) throw new Error(footing.error.message);
   model.placeIn(footing.value, storeyId);
+  unwrap(
+    model.defineType({
+      definitionKey: 'fixture/footing',
+      category: 'FOOTING',
+      name: 'Pad footing',
+      role: 'PAD_FOOTING',
+    })
+  );
+  unwrap(model.assignType(footing.value, 'fixture/footing'));
 
   const pile = authoring(model).addPile({
     length: 8000,
@@ -117,6 +144,15 @@ function buildGroupAModel(): BimDocument {
   });
   if (!pile.ok) throw new Error(pile.error.message);
   model.placeIn(pile.value, storeyId);
+  unwrap(
+    model.defineType({
+      definitionKey: 'fixture/pile',
+      category: 'PILE',
+      name: 'Bored pile',
+      role: 'BORED',
+    })
+  );
+  unwrap(model.assignType(pile.value, 'fixture/pile'));
 
   return model;
 }
@@ -267,6 +303,15 @@ describe('Phase 3 Group A integration', () => {
     });
     if (!pile.ok) throw new Error(pile.error.message);
     model.placeIn(pile.value, storeyId);
+    unwrap(
+      model.defineType({
+        definitionKey: 'fixture/pile',
+        category: 'PILE',
+        name: 'Bored pile',
+        role: 'BORED',
+      })
+    );
+    unwrap(model.assignType(pile.value, 'fixture/pile'));
 
     const bytes = await serialize(model);
     const api = new WebIFC.IfcAPI();

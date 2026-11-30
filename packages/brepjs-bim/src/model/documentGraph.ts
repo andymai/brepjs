@@ -3,6 +3,15 @@ import { specError, type BimError } from '../errors/bimError.js';
 import type { AnyBimElement, BimCategory } from '../types/bimTypes.js';
 import type { BimRelationship } from '../types/relationships.js';
 
+/** A hosted covering is one part of its host, just as an aggregate or nested part is. */
+export function decompositionEndpoints(edge: BimRelationship) {
+  if (edge.kind === 'AGGREGATES' || edge.kind === 'NESTS')
+    return { parent: edge.relatingObject, children: edge.relatedObjects };
+  if (edge.kind === 'COVERS_ELEMENT')
+    return { parent: edge.hostLocalId, children: [edge.coveringLocalId] };
+  return undefined;
+}
+
 export function relationshipEnds(rel: BimRelationship): readonly RecordRef[] {
   switch (rel.kind) {
     case 'AGGREGATES':
@@ -91,6 +100,7 @@ export function validateDocumentGraph(
   const contained = new Map<RecordRef, RecordRef>();
   const hosts = new Set<RecordRef>();
   const filled = new Set<RecordRef>();
+  const assignedMaterial = new Set<RecordRef>();
   const fillers = new Set<RecordRef>();
   for (const { localId, placement } of records.values()) {
     if (placement?.kind === 'LOCAL_FRAME' && placement.relativeTo !== undefined) {
@@ -127,8 +137,31 @@ export function validateDocumentGraph(
     if (ends.length === 0 || new Set(ends).size !== ends.length)
       return graphError('INVALID_RELATIONSHIP', 'Empty or repeated relationship endpoint', ...ends);
     const category = (ref: RecordRef) => records.get(ref)?.category;
+    const physical = (ref: RecordRef) => {
+      const record = records.get(ref);
+      return (
+        record &&
+        (record.representation === 'BODY'
+          ? record.category !== 'SPACE'
+          : record.reason === 'ASSEMBLY')
+      );
+    };
     const badRole = () =>
       graphError('INVALID_RELATIONSHIP_ROLE', `Invalid endpoint role for ${edge.kind}`, ...ends);
+    const parts = decompositionEndpoints(edge);
+    if (parts) {
+      if (!parts.children.length) return badRole();
+      for (const child of parts.children) {
+        if (decomposition.has(child))
+          return graphError(
+            'MULTIPLE_DECOMPOSITION_PARENTS',
+            'Record already has a decomposition parent',
+            child
+          );
+        if (category(child) === 'PROJECT') return badRole();
+        decomposition.set(child, parts.parent);
+      }
+    }
     switch (edge.kind) {
       case 'CONTAINED_IN': {
         const parent = category(edge.relatingStructure);
@@ -147,20 +180,6 @@ export function validateDocumentGraph(
         }
         break;
       }
-      case 'AGGREGATES':
-      case 'NESTS':
-        if (!edge.relatedObjects.length) return badRole();
-        for (const child of edge.relatedObjects) {
-          if (decomposition.has(child))
-            return graphError(
-              'MULTIPLE_DECOMPOSITION_PARENTS',
-              'Record already has a decomposition parent',
-              child
-            );
-          if (category(child) === 'PROJECT') return badRole();
-          decomposition.set(child, edge.relatingObject);
-        }
-        break;
       case 'VOIDS':
         if (
           category(edge.openingLocalId) !== 'OPENING' ||
@@ -187,12 +206,47 @@ export function validateDocumentGraph(
           !['ZONE', 'SYSTEM'].includes(category(edge.groupLocalId) ?? '')
         )
           return badRole();
+        if (
+          category(edge.groupLocalId) === 'ZONE' &&
+          edge.memberLocalIds.some((ref) => category(ref) !== 'SPACE' && category(ref) !== 'ZONE')
+        )
+          return badRole();
+        break;
+      case 'ASSOCIATES_MATERIAL':
+        for (const ref of edge.relatedObjects) {
+          if (!physical(ref) && category(ref) !== 'SPACE') return badRole();
+          if (assignedMaterial.has(ref))
+            return graphError(
+              'MULTIPLE_MATERIALS',
+              'Occurrence already has a material assignment',
+              ref
+            );
+          assignedMaterial.add(ref);
+        }
+        break;
+      case 'CONNECTS_PATH_ELEMENTS':
+        if (
+          ![edge.relatingConnectionType, edge.relatedConnectionType].every((end) =>
+            ['ATSTART', 'ATEND', 'ATPATH', 'NOTDEFINED'].includes(end)
+          )
+        )
+          return badRole();
+        if (!ends.every(physical)) return badRole();
+        break;
+      case 'CONNECTS_ELEMENTS':
+        if (!ends.every(physical)) return badRole();
         break;
       case 'COVERS_ELEMENT':
-        if (category(edge.coveringLocalId) !== 'COVERING') return badRole();
+        if (category(edge.coveringLocalId) !== 'COVERING' || !physical(edge.hostLocalId))
+          return badRole();
         break;
       case 'SPACE_BOUNDARY':
-        if (category(edge.spaceLocalId) !== 'SPACE') return badRole();
+        if (
+          category(edge.spaceLocalId) !== 'SPACE' ||
+          !physical(edge.elementLocalId) ||
+          !['PHYSICAL', 'VIRTUAL', 'NOTDEFINED'].includes(edge.connectionType)
+        )
+          return badRole();
         break;
       default:
         break;

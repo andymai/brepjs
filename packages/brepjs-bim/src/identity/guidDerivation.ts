@@ -73,6 +73,17 @@ export function makeElementKey(modelScope: string, category: string, localId: nu
   return `elem:${modelScope}:${category}:${localId}`;
 }
 
+/**
+ * Preserve the established key-path GUID for unambiguous inputs. A colon in
+ * the scope can otherwise change where the scope ends, and a trailing ordinal
+ * in an authored key can duplicate a positional element's entire derivation.
+ */
+export function makeAuthoredElementKey(modelScope: string, stableKey: string): string {
+  return modelScope.includes(':') || /:\d+$/.test(stableKey)
+    ? 'keyed:' + JSON.stringify([modelScope, stableKey])
+    : `elem:${modelScope}:${stableKey}`;
+}
+
 /** `"rel:{modelScope}:{kind}:{localId}"` — model-scoped stable key for a relationship. */
 export function makeRelKey(modelScope: string, kind: string, localId: number): string {
   return `rel:${modelScope}:${kind}:${localId}`;

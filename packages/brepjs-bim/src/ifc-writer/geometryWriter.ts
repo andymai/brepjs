@@ -15,11 +15,13 @@ import { toIfcLengthM } from '../units/units.js';
 export interface SlabRepresentationIds {
   localPlacementId: number;
   productDefinitionShapeId: number;
+  bodyItemIds: readonly number[];
 }
 
 export interface LinearElementRepresentationIds {
   localPlacementId: number;
   productDefinitionShapeId: number;
+  bodyItemIds: readonly number[];
 }
 
 export function writeSlabGeometry(
@@ -94,7 +96,7 @@ export function writeSlabGeometry(
     Representations: [w.ref(shapeRepId)],
   });
 
-  return { localPlacementId, productDefinitionShapeId };
+  return { localPlacementId, productDefinitionShapeId, bodyItemIds: [extrusionId] };
 }
 
 // A flat roof (no `spec.pitch`) is a centred rectangle profile (length × width)
@@ -118,6 +120,7 @@ export function writeRoofGeometry(
       localPlacementId,
       productDefinitionShapeId: tess.productDefinitionShapeId,
       usedFallback: tess.usedFallback,
+      bodyItemIds: tess.bodyItemIds,
     };
   }
 
@@ -184,7 +187,12 @@ export function writeRoofGeometry(
     Representations: [w.ref(shapeRepId)],
   });
 
-  return { localPlacementId, productDefinitionShapeId, usedFallback: false };
+  return {
+    localPlacementId,
+    productDefinitionShapeId,
+    bodyItemIds: [extrusionId],
+    usedFallback: false,
+  };
 }
 
 function writeAxis2Placement2D(w: IfcWriter, location: readonly [number, number] = [0, 0]): number {
@@ -306,7 +314,7 @@ function writeLinearExtrusion(
     Representations: [w.ref(shapeRepId)],
   });
 
-  return { localPlacementId, productDefinitionShapeId };
+  return { localPlacementId, productDefinitionShapeId, bodyItemIds: [extrusionId] };
 }
 
 // Beam profiles occupy local Y/Z with length along local X.

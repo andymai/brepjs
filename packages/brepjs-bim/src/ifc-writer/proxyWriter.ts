@@ -1,5 +1,5 @@
 import * as WebIFC from 'web-ifc';
-import type { IfcWriter } from './ifcWriter.js';
+import type { IfcWriter, IfcOccurrenceFields } from './ifcWriter.js';
 import type { IfcGuid } from '../identity/ifcGuid.js';
 export function writeProxyEntity(
   w: IfcWriter,
@@ -8,7 +8,8 @@ export function writeProxyEntity(
   predefinedType: string,
   ownerHistoryId: number,
   localPlacementId: number,
-  productDefinitionShapeId: number
+  productDefinitionShapeId: number,
+  fields: IfcOccurrenceFields = {}
 ): number {
   const id = w.nextId();
   w.writeLine({
@@ -23,6 +24,7 @@ export function writeProxyEntity(
     Representation: w.ref(productDefinitionShapeId),
     Tag: null,
     PredefinedType: { type: 3, value: predefinedType },
+    ...fields,
   });
   return id;
 }
