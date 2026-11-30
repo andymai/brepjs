@@ -1,0 +1,54 @@
+packages/brepjs-bim/tests/familiesBodyPlacement.test.ts
+  s_b2bc9ba9791e49::t_23fb7f2f9a8f77 16,270
+packages/brepjs-bim/tests/importSourceGraph.test.ts
+  s_b2bc9ba9791e49::t_4142d9b0c1aab3 230-363,365-375
+  s_b2bc9ba9791e49::t_64e7957c33f8b0 364
+packages/brepjs-bim/src/import/geometryRead.ts
+  s_b2bc9ba9791e49::t_ff521c2fb296d5 598-611,619,625-626
+packages/brepjs-bim/tests/familiesCivil.test.ts
+  s_b2bc9ba9791e49::t_64e7957c33f8b0 280-282,502-507
+  s_b2bc9ba9791e49::t_23fb7f2f9a8f77 17,423
+packages/brepjs-bim/tests/familiesRoundTrip.test.ts
+  s_b2bc9ba9791e49::t_23fb7f2f9a8f77 16
+  s_b2bc9ba9791e49::t_64e7957c33f8b0 30-31
+packages/brepjs-bim/src/import/fromIfc.ts
+  s_b2bc9ba9791e49::t_d4ae86805e4202 170-171
+packages/brepjs-bim/tests/guidDerivation.test.ts
+  s_b2bc9ba9791e49::t_d8f6650e2e24c1 2-7,66-67,70-71,75
+  s_b2bc9ba9791e49::t_64e7957c33f8b0 68-69,72-74
+  s_b2bc9ba9791e49::t_f09f3a6e859649 76
+packages/brepjs-bim/tests/familiesSampleBuilding.test.ts
+  s_b2bc9ba9791e49::t_23fb7f2f9a8f77 19,66,73
+  s_b2bc9ba9791e49::t_64e7957c33f8b0 67-72
+packages/brepjs-bim/examples/sample-building-families.ifc
+  s_b2bc9ba9791e49::t_364b62db6066d9 106-107,112,134,156,178,207,233,260,273,286,303
+packages/brepjs-bim/tests/bimModel.test.ts
+  s_b2bc9ba9791e49::t_23fb7f2f9a8f77 6,40
+  s_b2bc9ba9791e49::t_64e7957c33f8b0 114-116
+packages/brepjs-bim/src/import/sourceGraph.ts
+  s_b2bc9ba9791e49::t_ff521c2fb296d5 35-40,133-140,367-369
+packages/brepjs-bim/tests/familiesCivilProfile.test.ts
+  s_b2bc9ba9791e49::t_23fb7f2f9a8f77 5,48
+  s_b2bc9ba9791e49::t_64e7957c33f8b0 133-136
+packages/brepjs-bim/tests/familiesAdapter.test.ts
+  s_b2bc9ba9791e49::t_64e7957c33f8b0 429-434,446-448
+  s_b2bc9ba9791e49::t_23fb7f2f9a8f77 23,89-90,111,176,220,281,319,810,860
+packages/brepjs-bim/src/identity/guidDerivation.ts
+  s_b2bc9ba9791e49::t_095f82682da7ec 77-79,82
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c20bde8f2d90358cbefdba65259673c91b90dd51",
+  "prompts": {},
+  "sessions": {
+    "s_b2bc9ba9791e49": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dfded9a1-ade0-432d-a3aa-5ca4b86521bf",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
