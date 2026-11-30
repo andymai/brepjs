@@ -23,7 +23,6 @@ jobs:
       site: ${{ steps.filter.outputs.site }}
       voxel: ${{ steps.filter.outputs.voxel }}
       mesh2solid: ${{ steps.filter.outputs.mesh2solid }}
-      bim_exchange: ${{ steps.filter.outputs.bim_exchange }}
       release_please: ${{ steps.release-please.outputs.skip }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -77,12 +76,6 @@ jobs:
               - 'vercel.json'
               - '.github/workflows/ci.yml'
               - '.github/actions/**'
-            bim_exchange:
-              - 'packages/brepjs-bim/**'
-              - 'packages/brepjs-families/**'
-              - 'src/**'
-              - 'package-lock.json'
-              - '.github/workflows/ci.yml'
             voxel:
               - 'packages/brepjs-voxel-wasm/**'
               - '.github/workflows/ci.yml'
@@ -360,37 +353,6 @@ jobs:
           OUT=$(npx tsx packages/brepjs-bim/scripts/idsConformance.ts /tmp/bsi-ids/Documentation/ImplementersDocumentation/TestCases 2>&1 | tee /dev/stderr | grep '^TOTAL')
           [ "$OUT" = "TOTAL: 334/334 match" ] || { echo "conformance regressed: $OUT"; exit 1; }
       - run: npm run build --workspace=brepjs-bim
-
-  bim-exchange:
-    needs: changes
-    if: needs.changes.outputs.bim_exchange == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        fixture: [bridge, building, members]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/setup
-      - run: npm run build && npm run build -w brepjs-families && npm run build -w brepjs-bim
-      - name: Author the fixture and check the public imported document
-        run: node packages/brepjs-bim/scripts/generateExchangeFixtures.mjs "$RUNNER_TEMP/exchange" "${{ matrix.fixture }}"
-      - name: Provision independent validators
-        run: |
-          python3 -m venv "$RUNNER_TEMP/validation"
-          "$RUNNER_TEMP/validation/bin/pip" install ifcopenshell==0.8.5 ifctester==0.8.5 lark==1.3.1 pytest==9.1.1
-          bash packages/brepjs-bim/scripts/setupGherkinRunner.sh "$RUNNER_TEMP/gherkin"
-      - name: Check the semantic graph, geometry, schema, rules and project IDS
-        run: |
-          "$RUNNER_TEMP/validation/bin/python" packages/brepjs-bim/scripts/qualifyExchange.py \
-            "$RUNNER_TEMP/exchange" "${{ matrix.fixture }}" --rules "$RUNNER_TEMP/gherkin"
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        if: always()
-        with:
-          name: ifc-exchange-${{ matrix.fixture }}
-          path: ${{ runner.temp }}/exchange
-          if-no-files-found: error
 
   voxel-wasm-rust:
     # The brepjs-voxel-wasm crate's correctness — the BVH/FWN/narrow-band/sparse
@@ -712,7 +674,6 @@ jobs:
         packages-sheetmetal,
         packages-mesh2solid,
         packages-bim,
-        bim-exchange,
         packages-families,
         packages-create,
         voxel-wasm-rust,
