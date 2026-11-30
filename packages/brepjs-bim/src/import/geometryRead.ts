@@ -595,6 +595,20 @@ interface MeshAccumulator {
   readonly indices: number[];
 }
 
+/** web-ifc reports a face-based surface model's meshes under its connected face set IDs. */
+function meshOwners(
+  reader: SpfReader,
+  itemExpressIds: ReadonlySet<number>
+): ReadonlyMap<number, number> {
+  const owners = new Map<number, number>();
+  for (const itemId of itemExpressIds) {
+    owners.set(itemId, itemId);
+    const item = reader.getLine<Record<string, unknown>>(itemId);
+    for (const faceSet of asRefArray(item?.['FbsmFaces']) ?? []) owners.set(faceSet.value, itemId);
+  }
+  return owners;
+}
+
 /** Streams a product once, then separates web-ifc geometry by Body item express ID. */
 function collectItemMeshes(
   reader: SpfReader,
@@ -602,13 +616,14 @@ function collectItemMeshes(
   itemExpressIds: ReadonlySet<number>
 ): ReadonlyMap<number, MeshData> {
   const byItem = new Map<number, MeshAccumulator>();
+  const owners = meshOwners(reader, itemExpressIds);
   reader.streamMeshes([productExpressId], (flatMesh) => {
     try {
       const geometries = flatMesh.geometries;
       for (let geometryIndex = 0; geometryIndex < geometries.size(); geometryIndex++) {
         const placed = geometries.get(geometryIndex);
-        const itemExpressId = placed.geometryExpressID;
-        if (!itemExpressIds.has(itemExpressId)) continue;
+        const itemExpressId = owners.get(placed.geometryExpressID);
+        if (itemExpressId === undefined) continue;
         const accumulator = byItem.get(itemExpressId) ?? { vertices: [], indices: [] };
         byItem.set(itemExpressId, accumulator);
         const geometry = reader.getGeometry(placed.geometryExpressID);

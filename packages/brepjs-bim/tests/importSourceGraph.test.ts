@@ -227,3 +227,149 @@ it('preserves representation and item order across two Body representations and 
     disposeImportedModel(model);
   }
 });
+
+const MILLIMETRE_PROJECT = [
+  '#1=IFCSIUNIT(*,.LENGTHUNIT.,.MILLI.,.METRE.);',
+  '#2=IFCUNITASSIGNMENT((#1));',
+  `#3=IFCPROJECT('${guid(3)}',$,'Project',$,$,$,$,$,#2);`,
+];
+
+it('imports a file with more semantic diagnostics than one call can take as arguments', async () => {
+  const count = 200_000;
+  const source = file([
+    ...MILLIMETRE_PROJECT,
+    ...Array.from({ length: count }, (_, i) => `#${i + 10}=IFCSTYLEDITEM($,(),$);`),
+  ]);
+  const model = unwrap(await fromIfc(source, { skipGeometry: true }));
+  try {
+    expect(model.diagnostics.issues.filter((d) => d.code === 'UNRESOLVED_STYLE')).toHaveLength(
+      count
+    );
+  } finally {
+    disposeImportedModel(model);
+  }
+});
+
+it('reads a surface colour through an IFC2X3 presentation style assignment', async () => {
+  const source = file(
+    [
+      ...MILLIMETRE_PROJECT,
+      '#10=IFCCOLOURRGB($,1.,0.4,0.);',
+      '#11=IFCSURFACESTYLERENDERING(#10,0.1,$,$,$,$,$,$,.NOTDEFINED.);',
+      "#12=IFCSURFACESTYLE('Safety orange',.BOTH.,(#11));",
+      '#13=IFCCURVESTYLE($,$,$,$);',
+      '#14=IFCPRESENTATIONSTYLEASSIGNMENT((#12));',
+      '#15=IFCPRESENTATIONSTYLEASSIGNMENT((#13));',
+      '#16=IFCCARTESIANPOINT((0.,0.,0.));',
+      '#17=IFCSTYLEDITEM(#16,(#14),$);',
+      '#18=IFCSTYLEDITEM(#16,(#15),$);',
+    ],
+    'IFC2X3'
+  );
+  const model = unwrap(await fromIfc(source, { skipGeometry: true }));
+  try {
+    expect(model.styles.map((style) => style.styleExpressIds)).toEqual([[14], [15]]);
+    expect(model.styles[0]?.surfaces).toEqual([
+      expect.objectContaining({ expressId: 12, name: 'Safety orange', r: 1, g: 0.4, b: 0 }),
+    ]);
+    expect(model.styles[1]?.surfaces).toEqual([]);
+    expect(model.diagnostics.issues.filter((d) => d.code.endsWith('_STYLE'))).toEqual([]);
+  } finally {
+    disposeImportedModel(model);
+  }
+});
+
+function cubeFaces(): string[] {
+  const corners = [
+    [0, 0, 0],
+    [1000, 0, 0],
+    [1000, 1000, 0],
+    [0, 1000, 0],
+    [0, 0, 1000],
+    [1000, 0, 1000],
+    [1000, 1000, 1000],
+    [0, 1000, 1000],
+  ];
+  const loops = [
+    [0, 3, 2, 1],
+    [4, 5, 6, 7],
+    [0, 1, 5, 4],
+    [1, 2, 6, 5],
+    [2, 3, 7, 6],
+    [3, 0, 4, 7],
+  ];
+  return [
+    ...corners.map(
+      (c, i) => `#${100 + i}=IFCCARTESIANPOINT((${c.map((v) => `${v}.`).join(',')}));`
+    ),
+    ...loops.flatMap((loop, i) => [
+      `#${110 + i}=IFCPOLYLOOP((${loop.map((k) => '#' + (100 + k)).join(',')}));`,
+      `#${120 + i}=IFCFACEOUTERBOUND(#${110 + i},.T.);`,
+      `#${130 + i}=IFCFACE((#${120 + i}));`,
+    ]),
+  ];
+}
+
+function surfaceModelProxy(faceSets: readonly number[][]): Uint8Array {
+  return file([
+    ...MILLIMETRE_PROJECT,
+    '#10=IFCCARTESIANPOINT((0.,0.,0.));',
+    '#11=IFCAXIS2PLACEMENT3D(#10,$,$);',
+    '#12=IFCLOCALPLACEMENT($,#11);',
+    "#13=IFCGEOMETRICREPRESENTATIONCONTEXT($,'Model',3,1.E-05,#11,$);",
+    ...cubeFaces(),
+    ...faceSets.map(
+      (faces, i) =>
+        `#${140 + i}=IFCCONNECTEDFACESET((${faces.map((f) => '#' + (130 + f)).join(',')}));`
+    ),
+    `#150=IFCFACEBASEDSURFACEMODEL((${faceSets.map((_, i) => '#' + (140 + i)).join(',')}));`,
+    "#151=IFCSHAPEREPRESENTATION(#13,'Body','SurfaceModel',(#150));",
+    '#152=IFCPRODUCTDEFINITIONSHAPE($,$,(#151));',
+    `#153=IFCBUILDINGELEMENTPROXY('${guid(153)}',$,'Proxy',$,$,#12,#152,$,$);`,
+  ]);
+}
+
+it('reconstructs a closed face-based surface model as one solid', async () => {
+  const model = unwrap(await fromIfc(surfaceModelProxy([[0, 1, 2, 3, 4, 5]])));
+  try {
+    const geometry = model.elements[0]?.geometry;
+    expect([geometry?.completeness, geometry?.fidelity]).toEqual([
+      'COMPLETE',
+      'TESSELLATED_MANIFOLD',
+    ]);
+    expect((geometry?.volumeMm3 ?? 0) / 1e9).toBeCloseTo(1, 3);
+  } finally {
+    disposeImportedModel(model);
+  }
+});
+
+it('keeps every connected face set of an open surface model as triangles', async () => {
+  const model = unwrap(await fromIfc(surfaceModelProxy([[0], [1]])));
+  try {
+    const geometry = model.elements[0]?.geometry;
+    expect(geometry?.fidelity).toBe('TESSELLATED_LOSSY');
+    expect(geometry?.meshIndices).toHaveLength(4 * 3);
+  } finally {
+    disposeImportedModel(model);
+  }
+});
+
+it('keeps a spatial node whose placement chain is too deep to compose', async () => {
+  const depth = 20_000;
+  const source = file([
+    ...MILLIMETRE_PROJECT,
+    '#10=IFCCARTESIANPOINT((0.,0.,0.));',
+    '#11=IFCAXIS2PLACEMENT3D(#10,$,$);',
+    '#100=IFCLOCALPLACEMENT($,#11);',
+    ...Array.from({ length: depth }, (_, i) => `#${101 + i}=IFCLOCALPLACEMENT(#${100 + i},#11);`),
+    `#90000=IFCBUILDINGSTOREY('${guid(4)}',$,'Deep',$,$,#${100 + depth},$,$,.ELEMENT.,0.);`,
+    `#90001=IFCRELAGGREGATES('${guid(5)}',$,$,$,#3,(#90000));`,
+  ]);
+  const model = unwrap(await fromIfc(source, { skipGeometry: true }));
+  try {
+    expect(model.spatialTree?.children.map((node) => node.name)).toEqual(['Deep']);
+    expect(model.diagnostics.issues.map((d) => d.code)).toContain('UNRESOLVED_PLACEMENT');
+  } finally {
+    disposeImportedModel(model);
+  }
+});

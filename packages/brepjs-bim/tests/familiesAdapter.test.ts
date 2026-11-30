@@ -20,7 +20,7 @@ import {
 } from 'brepjs-families';
 import { familiesToBim } from '../src/familiesAdapter.js';
 import { toIfc } from '../src/serialize/toIfc.js';
-import { deriveIfcGuidSync } from '../src/identity/guidDerivation.js';
+import { deriveIfcGuidSync, makeAuthoredElementKey } from '../src/identity/guidDerivation.js';
 import { checkReferentialIntegrity } from '../src/validation/referentialIntegrity.js';
 import { bodySolids } from '../src/types/body.js';
 import { BimDocument } from '../src/model/bimDocument.js';
@@ -86,8 +86,8 @@ describe('familiesToBim', () => {
     const ids = unwrap(projected).idByKeyPath;
     expect(ids.has('storey-1/w1') && ids.has('storey-1/w2')).toBe(true);
 
-    const g1 = deriveIfcGuidSync('elem:gate-project:storey-1/w1');
-    const g2 = deriveIfcGuidSync('elem:gate-project:storey-1/w2');
+    const g1 = deriveIfcGuidSync(makeAuthoredElementKey('gate-project', 'storey-1/w1'));
+    const g2 = deriveIfcGuidSync(makeAuthoredElementKey('gate-project', 'storey-1/w2'));
     expect(g1).not.toBe(g2);
 
     const ifc = await ifcText(model);
@@ -108,7 +108,7 @@ describe('familiesToBim', () => {
     const b = familiesToBim(buildStorey(true), { project: PROJECT });
     using modelA = unwrap(a).model;
     using modelB = unwrap(b).model;
-    const g1 = deriveIfcGuidSync('elem:gate-project:storey-1/w1');
+    const g1 = deriveIfcGuidSync(makeAuthoredElementKey('gate-project', 'storey-1/w1'));
     const ifcA = await ifcText(modelA);
     const ifcB = await ifcText(modelB);
     // The same wall keeps the same GlobalId regardless of insertion order.
@@ -173,7 +173,7 @@ describe('familiesToBim', () => {
     const ifc = await ifcText(model);
     expect(ifc).toContain('IFCCOLUMN');
     expect(ifc).toContain('IFCCIRCLEPROFILEDEF');
-    expect(ifc).toContain(deriveIfcGuidSync('elem:gate-project:s/c1'));
+    expect(ifc).toContain(deriveIfcGuidSync(makeAuthoredElementKey('gate-project', 's/c1')));
     expect(ifc).toContain('(0.5,0.25,0.)');
   });
 
@@ -217,7 +217,7 @@ describe('familiesToBim', () => {
     const ifc = await ifcText(model);
     expect(ifc).toContain('IFCBEAM');
     expect(ifc).toContain('IFCISHAPEPROFILEDEF');
-    expect(ifc).toContain(deriveIfcGuidSync('elem:gate-project:s/b1'));
+    expect(ifc).toContain(deriveIfcGuidSync(makeAuthoredElementKey('gate-project', 's/b1')));
     expect(ifc).toContain('(0.,0.,2.7)');
   });
 
@@ -278,7 +278,7 @@ describe('familiesToBim', () => {
     );
     const ifc = await ifcText(model);
     expect(ifc).toContain('IFCROOF');
-    expect(ifc).toContain(deriveIfcGuidSync('elem:gate-project:s/r1'));
+    expect(ifc).toContain(deriveIfcGuidSync(makeAuthoredElementKey('gate-project', 's/r1')));
   });
 
   it('maps a stair onto IfcStair and folds the element translate into flight origins', async () => {
@@ -316,7 +316,7 @@ describe('familiesToBim', () => {
     );
     const ifc = await ifcText(model);
     expect(ifc).toContain('IFCSTAIR');
-    expect(ifc).toContain(deriveIfcGuidSync('elem:gate-project:s/st1'));
+    expect(ifc).toContain(deriveIfcGuidSync(makeAuthoredElementKey('gate-project', 's/st1')));
     // The element-level translate lands on the flight placement (metres).
     expect(ifc).toContain('(1.,0.,0.)');
   });
@@ -426,8 +426,12 @@ describe('familiesToBim openings', () => {
     expect(ifc).toContain('IFCRELVOIDSELEMENT');
     expect(ifc).toContain('IFCRELFILLSELEMENT');
     // Opening and filler GlobalIds derive from families key paths.
-    expect(ifc).toContain(deriveIfcGuidSync('elem:gate-project:storey-1/w1/voids:d1'));
-    expect(ifc).toContain(deriveIfcGuidSync('elem:gate-project:storey-1/w1/voids:d1/fill'));
+    expect(ifc).toContain(
+      deriveIfcGuidSync(makeAuthoredElementKey('gate-project', 'storey-1/w1/voids:d1'))
+    );
+    expect(ifc).toContain(
+      deriveIfcGuidSync(makeAuthoredElementKey('gate-project', 'storey-1/w1/voids:d1/fill'))
+    );
   });
 
   it('maps a window fill onto IfcWindow', async () => {
@@ -439,7 +443,9 @@ describe('familiesToBim openings', () => {
     using model = unwrap(projected).model;
     const ifc = await ifcText(model);
     expect(ifc).toContain('IFCWINDOW');
-    expect(ifc).toContain(deriveIfcGuidSync('elem:gate-project:storey-1/w1/voids:n1'));
+    expect(ifc).toContain(
+      deriveIfcGuidSync(makeAuthoredElementKey('gate-project', 'storey-1/w1/voids:n1'))
+    );
   });
 
   it('derives wall-relative offsets from the void geometry (bounds probes)', () => {
@@ -801,7 +807,7 @@ describe('familiesToBim route breadth', () => {
     expect(ids.has('s/f1')).toBe(true);
     expect(ifc).toContain('IFCFOOTING');
     expect(ifc).toContain('Qto_FootingBaseQuantities');
-    expect(ifc).toContain(deriveIfcGuidSync('elem:gate-project:s/f1'));
+    expect(ifc).toContain(deriveIfcGuidSync(makeAuthoredElementKey('gate-project', 's/f1')));
     // 1234 mm folds to a 1.234 m placement point — a value no axis tuple can emit.
     expect(ifc).toContain('(1.234,0.,0.)');
   });
@@ -851,7 +857,7 @@ describe('familiesToBim route breadth', () => {
     expect(ids.has('s/ra1')).toBe(true);
     expect(ifc).toContain('IFCRAMP');
     expect(ifc).toContain('IFCRAMPFLIGHT');
-    expect(ifc).toContain(deriveIfcGuidSync('elem:gate-project:s/ra1'));
+    expect(ifc).toContain(deriveIfcGuidSync(makeAuthoredElementKey('gate-project', 's/ra1')));
     // 1234 mm folds onto the flight origin as 1.234 m — unambiguous vs axis tuples.
     expect(ifc).toContain('(1.234,0.,0.)');
   });

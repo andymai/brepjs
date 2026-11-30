@@ -13,7 +13,7 @@ import { resolve, evaluateModel } from 'brepjs-families';
 import { familiesToBim } from '../src/familiesAdapter.js';
 import { toIfc } from '../src/serialize/toIfc.js';
 import { fromIfc } from '../src/import/fromIfc.js';
-import { deriveIfcGuidSync } from '../src/identity/guidDerivation.js';
+import { deriveIfcGuidSync, makeAuthoredElementKey } from '../src/identity/guidDerivation.js';
 import type { ImportedElement, ImportedModel } from '../src/import/importedModel.js';
 import {
   buildSampleBuilding,
@@ -27,7 +27,8 @@ beforeAll(async () => {
 }, 30000);
 
 const SCOPE = SAMPLE_PROJECT.projectId;
-const guidOf = (keyPath: string): string => deriveIfcGuidSync(`elem:${SCOPE}:${keyPath}`);
+const guidOf = (keyPath: string): string =>
+  deriveIfcGuidSync(makeAuthoredElementKey(SCOPE, keyPath));
 
 const KEY_PATHS = {
   storeys: ['office/ground', 'office/first'],

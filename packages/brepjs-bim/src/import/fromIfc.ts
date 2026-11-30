@@ -167,7 +167,8 @@ export async function fromIfc(
     }
     const mappedSpatialRoot =
       spatialRoot === null ? null : mapSpatialNode(spatialRoot, reader, scale, semanticDiagnostics);
-    diagnostics.push(...semanticDiagnostics);
+    // A spread push passes each issue as an argument, and a large file overflows the stack.
+    for (const diagnostic of semanticDiagnostics) diagnostics.push(diagnostic);
     const report: ValidationReport = appendIssues(emptyReport(), diagnostics);
     const applicationName = readApplicationName(reader);
 

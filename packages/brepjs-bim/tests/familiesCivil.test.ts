@@ -14,7 +14,7 @@ import {
 import { initKernel } from '../../../tests/setup.js';
 import { familiesToBim } from '../src/familiesAdapter.js';
 import { toIfc, toIfcValidated } from '../src/serialize/toIfc.js';
-import { deriveIfcGuidSync } from '../src/identity/guidDerivation.js';
+import { deriveIfcGuidSync, makeAuthoredElementKey } from '../src/identity/guidDerivation.js';
 import { checkSchema } from '../src/validation/schemaCheck.js';
 import { checkRoundTrip } from '../src/validation/roundTrip.js';
 
@@ -277,7 +277,9 @@ describe('civil Families Projection', () => {
       'BEAM',
     ]);
     for (const [keyPath, localId] of projected.idByKeyPath) {
-      expect(model.getElement(localId)?.guid).toBe(deriveIfcGuidSync(`elem:civil-gate:${keyPath}`));
+      expect(model.getElement(localId)?.guid).toBe(
+        deriveIfcGuidSync(makeAuthoredElementKey('civil-gate', keyPath))
+      );
     }
 
     const [projectId, siteId, bridgeId, partId, beamId] = [
@@ -418,7 +420,7 @@ describe('civil Families Projection', () => {
       'BRIDGE_PART',
     ]);
     const site = model.getAllElements().find(({ category }) => category === 'SITE');
-    expect(site?.guid).toBe(deriveIfcGuidSync('elem:civil-gate:lone-site'));
+    expect(site?.guid).toBe(deriveIfcGuidSync(makeAuthoredElementKey('civil-gate', 'lone-site')));
     expect(projected.idByKeyPath.get('lone-site')).toBe(site?.localId);
   });
 
@@ -497,7 +499,12 @@ describe('civil Families Projection', () => {
       const fill = required(model.getEarthworksFills()[0], 'projected Earthworks Fill');
       ownedBody = fill.geometry.solids[0];
       expect(fill.guid).toBe(
-        deriveIfcGuidSync('elem:civil-gate:civil-model/north-site/river-bridge/deck/embankment')
+        deriveIfcGuidSync(
+          makeAuthoredElementKey(
+            'civil-gate',
+            'civil-model/north-site/river-bridge/deck/embankment'
+          )
+        )
       );
       expect(fill.spec).toMatchObject({
         name: 'Approach embankment',

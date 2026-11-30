@@ -74,14 +74,12 @@ export function makeElementKey(modelScope: string, category: string, localId: nu
 }
 
 /**
- * Preserve the established key-path GUID for unambiguous inputs. A colon in
- * the scope can otherwise change where the scope ends, and a trailing ordinal
- * in an authored key can duplicate a positional element's entire derivation.
+ * Encodes the scope and the authored key as one JSON pair. No two pairs share a
+ * derivation, and none repeats a positional `elem:` key. A change to this string
+ * changes every keyed GlobalId.
  */
 export function makeAuthoredElementKey(modelScope: string, stableKey: string): string {
-  return modelScope.includes(':') || /:\d+$/.test(stableKey)
-    ? 'keyed:' + JSON.stringify([modelScope, stableKey])
-    : `elem:${modelScope}:${stableKey}`;
+  return 'keyed:' + JSON.stringify([modelScope, stableKey]);
 }
 
 /** `"rel:{modelScope}:{kind}:{localId}"` — model-scoped stable key for a relationship. */

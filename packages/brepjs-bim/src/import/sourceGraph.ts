@@ -32,7 +32,12 @@ export function sourcePlacement(
   if (id === undefined) return null;
   const line = reader.getLine<Line>(id);
   const ifcClass = reader.typeNameOf(id);
-  const matrix = ifcClass === 'IFCLOCALPLACEMENT' ? composeWorldMatrix(reader, id, scale) : null;
+  let matrix: ReturnType<typeof composeWorldMatrix> = null;
+  try {
+    if (ifcClass === 'IFCLOCALPLACEMENT') matrix = composeWorldMatrix(reader, id, scale);
+  } catch {
+    // The recursive composer can overflow the stack on a very deep PlacementRelTo chain.
+  }
   if (!matrix)
     diagnostics.push(
       issue('warning', 'UNRESOLVED_PLACEMENT', 'Cannot resolve the source placement to World', id, {
@@ -123,6 +128,14 @@ const ENDPOINTS: ReadonlyMap<number, readonly [string, string]> = new Map([
 function numeric(value: unknown): number | undefined {
   if (typeof value !== 'object' || !value || !('value' in value)) return undefined;
   return typeof value.value === 'number' && Number.isFinite(value.value) ? value.value : undefined;
+}
+
+/** Unwraps IfcPresentationStyleAssignment, which every IFC2X3 styled item uses. */
+function surfaceStyleIds(reader: SpfReader, targetId: number): number[] {
+  if (reader.getLineType(targetId) !== WebIFC.IFCPRESENTATIONSTYLEASSIGNMENT) return [targetId];
+  return refList(reader.getLine<Line>(targetId)?.['Styles']).filter(
+    (id) => reader.getLineType(id) === WebIFC.IFCSURFACESTYLE
+  );
 }
 
 function surfaceAppearance(
@@ -351,7 +364,9 @@ function readStyles(reader: SpfReader, diagnostics: ValidationIssue[]) {
         expressId: id,
         itemExpressId: item,
         styleExpressIds: targets,
-        surfaces: targets.flatMap((id) => surfaceAppearance(reader, id, diagnostics)),
+        surfaces: targets
+          .flatMap((target) => surfaceStyleIds(reader, target))
+          .flatMap((styleId) => surfaceAppearance(reader, styleId, diagnostics)),
       });
     else
       diagnostics.push(
