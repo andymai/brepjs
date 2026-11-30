@@ -16,8 +16,15 @@ const HEAVY_EXAMPLE_TIMEOUT = 300_000;
 
 // A test timeout cannot stop a synchronous kernel call that never returns, so
 // an example that hangs on a kernel must be skipped before it starts.
-const hangs = (id: string): boolean =>
-  id === 'bench-vise' && shouldSkipSuite('playgroundExamples.benchVise');
+const HANGING_EXAMPLES = new Map<string, Parameters<typeof shouldSkipSuite>[0]>([
+  ['bench-vise', 'playgroundExamples.benchVise'],
+  ['cube-truss-frame', 'playgroundExamples.cubeTrussFrame'],
+]);
+
+const hangs = (id: string): boolean => {
+  const divergence = HANGING_EXAMPLES.get(id);
+  return divergence !== undefined && shouldSkipSuite(divergence);
+};
 
 /** Every example of the test file at `path` must evaluate and mesh against the kernel under test. */
 export function describeExamplesOfFile(path: string): void {

@@ -324,6 +324,13 @@ export const divergences: DivergenceMap = {
       since: '4.6.20',
       tracking: 'andymai/brepkit#2372',
     },
+    'playgroundExamples.cubeTrussFrame': {
+      kind: 'skip',
+      reason:
+        'The cube-truss-frame example does not return on brepkit 4.11.35. A test timeout does not stop it.',
+      since: '4.11.35',
+      tracking: 'andymai/brepkit#2959',
+    },
 
     // -----------------------------------------------------------------------
     // brepkitExtended.test.ts
