@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.30.0](https://github.com/andymai/brepjs/compare/brepjs-bim-v0.29.0...brepjs-bim-v0.30.0) (2026-11-30)
+
+
+### Features
+
+* **bim:** preserve IFC semantics and geometry through exchange ([#2754](https://github.com/andymai/brepjs/issues/2754)) ([c2f181b](https://github.com/andymai/brepjs/commit/c2f181bae1b7c77567539716ce45290ae724c7a1))
+
 ## [0.29.0](https://github.com/andymai/brepjs/compare/brepjs-bim-v0.28.0...brepjs-bim-v0.29.0) (2026-11-28)
 
 
