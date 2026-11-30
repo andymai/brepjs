@@ -6,7 +6,7 @@
 
 This note defines one PR per migration step against `andymai/brepjs`, as requested in [upstream discussion #2303](https://github.com/andymai/brepjs/discussions/2303#discussioncomment-18406826). The [BIM glossary](../CONTEXT.md) governs vocabulary. Each ADR's Context explains the limitation visible in pinned upstream source and the reason for its proposed change.
 
-ADR-0001 through ADR-0004 form the initial scope. ADR-0005 through ADR-0008 remain in the series as Deferred and need another review when their steps open. References to those records preserve the later integration requirements without making their new type, Families, or IFC models prerequisites for steps 1 through 3. Preserve existing metadata and relationships throughout those steps.
+ADR-0001 through ADR-0004 form the initial scope. The series originally deferred ADR-0005 through ADR-0008 to their respective steps. ADR-0006 through ADR-0008 are now proposed for step-4 review, and ADR-0005 remains Deferred. References to those records preserve the later integration requirements without making their new type, Families, or IFC models prerequisites for steps 1 through 3. Preserve existing metadata and relationships throughout those steps.
 
 Documentation step 0 landed in [PR #2313](https://github.com/andymai/brepjs/pull/2313). The maintainer [confirmed the staged acceptance split](https://github.com/andymai/brepjs/pull/2313#issuecomment-5670327868). The step-1 implementation spec proposes the concrete interfaces, ownership outcomes, consumer changes, and acceptance checks for the next PR. It records no runtime implementation or test results.
 
@@ -28,7 +28,7 @@ Every material-bearing class must accept direct solids. Test the own-only querie
 
 ### Integration scenarios
 
-The stages below identify when the checks apply. Later exchange and Families requirements remain review drafts under their Deferred ADRs.
+The stages below identify when the checks apply. Step-4 exchange requirements are under review with the implementation. The Families contract remains Deferred under ADR-0005.
 
 | Scenario                                                                           | Required observable outcome                                                                                                                                                                                                                                                                                                                                                                            |
 | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -103,13 +103,13 @@ Geometry and cleanup checks run against supported native backends. For occt-wasm
 
 ## Review still outstanding
 
-ADR-0001 through ADR-0004 retain their Proposed status labels. The maintainer approved documentation step 0 and its staged acceptance checks in PR #2313, with each implementation step to be reviewed as it lands. Their package, Placement, glossary, and explicit authored-authority contracts define the initial scope. Preserve the existing root identity decision. ADR-0005 through ADR-0008 remain Deferred, with re-review at their migration steps.
+ADR-0001 through ADR-0004 retain their Proposed status labels. The maintainer approved documentation step 0 and its staged acceptance checks in PR #2313, with each implementation step to be reviewed as it lands. Their package, Placement, glossary, and explicit authored-authority contracts define the initial scope. Preserve the existing root identity decision. ADR-0005 remains Deferred. ADR-0006 through ADR-0008 are under review in step 4.
 
-The IFC preservation amendments remain deferred review drafts for step 4. They propose explicit type fallback policy, external classification retention, semantic import outcomes, and independent qualification. Existing gates continue meanwhile. Retaining these drafts does not mark their policies accepted or implemented.
+The IFC preservation amendments are proposed for review with the step-4 implementation. They propose explicit type fallback policy, external classification retention, semantic import outcomes, and independent qualification. The [qualification matrix](exchange-qualification.md#step-4-matrix) identifies the implemented probes and the checks required for each candidate commit.
 
 The split between the step-2 extension check and later document/exchange acceptance is confirmed by the maintainer's [PR #2313 comment](https://github.com/andymai/brepjs/pull/2313#issuecomment-5670327868). Exact peer-dependency packaging, nested-Site legality and root identity behavior, detailed role-to-schema tables, and imported-document normalization remain separately scoped decisions. They do not change the initial scope. Exact interface names and optimization choices may change while preserving the contracts.
 
-The acceptance scenarios are future implementation gates. This documentation revision establishes no runtime results.
+The scenarios define the acceptance gates. A step-4 result applies to the commit, file digest and profile in its qualification receipt.
 
 ## Engineering costs and risks
 
