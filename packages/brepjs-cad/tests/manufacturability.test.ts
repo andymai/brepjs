@@ -12,27 +12,38 @@ beforeAll(async () => {
 }, 30000);
 
 describe('manufacturability metrics (runChecks --metrics)', () => {
-  it('classifies interfering vs separate body pairs in a compound', () => {
+  it('classifies interfering vs separate body pairs and measures the overlap', () => {
     const a = box(10, 10, 10); // spans [0,10]^3
-    const b = box(10, 10, 10, { at: [5, 5, 5] }); // centered at (5,5,5) → overlaps a
+    const b = box(10, 10, 10, { at: [8, 5, 5] }); // x [3,13] → shares a 7×10×10 block with a
     const c = box(10, 10, 10, { at: [40, 0, 0] }); // far from both
     const r = runChecks(brep, compound([a, b, c]), { metrics: true });
 
     expect(r.bodies?.length).toBe(3);
     expect(r.bodies?.every((bd) => bd.valid && bd.volume > 0)).toBe(true);
-    const rel = (i: number, j: number) =>
-      r.bodyRelations?.find((x) => x.a === i && x.b === j)?.relation;
-    expect(rel(0, 1)).toBe('interfering');
-    expect(rel(0, 2)).toBe('separate');
-    expect(rel(1, 2)).toBe('separate');
+    const find = (i: number, j: number) => r.bodyRelations?.find((x) => x.a === i && x.b === j);
+    expect(find(0, 1)?.relation).toBe('interfering');
+    expect(find(0, 1)?.interferenceVolume).toBeCloseTo(700, 3);
+    expect(find(0, 2)?.relation).toBe('separate');
+    expect(find(1, 2)?.relation).toBe('separate');
     expect(r.manufacturability?.violations).toEqual([]);
   });
 
-  it('treats coplanar-touching bodies as interfering (the loose-compound signal)', () => {
+  it('tells coplanar-touching bodies apart from overlapping ones (the loose-compound signal)', () => {
     const a = box(10, 10, 10); // x [0,10]
     const b = box(10, 10, 10, { at: [15, 5, 5] }); // x [10,20] — shares the x=10 face
     const r = runChecks(brep, compound([a, b]), { metrics: true });
-    expect(r.bodyRelations?.find((x) => x.a === 0 && x.b === 1)?.relation).toBe('interfering');
+    const rel = r.bodyRelations?.find((x) => x.a === 0 && x.b === 1);
+    expect(rel?.relation).toBe('touching');
+    expect(rel?.interferenceVolume).toBeUndefined();
+  });
+
+  it('marks a body that lies wholly inside another as nested', () => {
+    const outer = box(20, 20, 20); // [0,20]^3
+    const inner = box(4, 4, 4, { at: [10, 10, 10] }); // [8,12]^3, inside outer
+    const r = runChecks(brep, compound([outer, inner]), { metrics: true });
+    const rel = r.bodyRelations?.find((x) => x.a === 0 && x.b === 1);
+    expect(rel?.relation).toBe('nested');
+    expect(rel?.interferenceVolume).toBeCloseTo(64, 3);
   });
 
   it('omits all metric fields when not requested (author --check hot path)', () => {
@@ -132,6 +143,36 @@ describe('digestMetrics (pure)', () => {
     expect(block).toContain('bodies 0&1: interfering');
     expect(block).toContain('2 other body pair(s) sit apart');
     expect(block).not.toContain('bodies 0&2'); // separate pairs are summarized, not listed
+  });
+
+  it('reports overlap volume and lists bodies that touch nothing', () => {
+    const report = emptyReport();
+    report.bodies = [0, 1, 2, 3].map((index) => ({ index, volume: 1000, valid: true }));
+    report.bodyRelations = [
+      { a: 0, b: 1, relation: 'interfering', clearance: 0, interferenceVolume: 12.5 },
+      { a: 0, b: 2, relation: 'touching', clearance: 0 },
+      { a: 0, b: 3, relation: 'separate', clearance: 4 },
+      { a: 1, b: 2, relation: 'separate' },
+      { a: 1, b: 3, relation: 'separate' },
+      { a: 2, b: 3, relation: 'separate' },
+    ];
+    report.manufacturability = { violations: [] };
+    const d = digestMetrics(report);
+    if (!d) throw new Error('expected a digest');
+    expect(d.interferences).toEqual([
+      'bodies 0&1: interfering (overlap 12.50mm³)',
+      'bodies 0&2: touching (clearance 0.00mm)',
+    ]);
+    expect(d.isolatedBodies).toEqual([3]);
+    expect(formatDigest(d)).toContain('bodies touching no other body (floating): 3');
+  });
+
+  it('does not call a body floating when the relation matrix was truncated', () => {
+    const report = emptyReport();
+    report.bodies = [0, 1].map((index) => ({ index, volume: 1000, valid: true }));
+    report.bodyRelations = [];
+    report.manufacturability = { violations: [], relationsTruncated: true };
+    expect(digestMetrics(report)?.isolatedBodies).toBeUndefined();
   });
 
   it('surfaces bore count + smallest radius in the digest', () => {

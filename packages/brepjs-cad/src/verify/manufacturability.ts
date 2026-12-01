@@ -5,7 +5,7 @@ import type { BodyInfo, BodyRelation, BoreInfo, VerifyManufacturability } from '
 // Deterministic, render-free metrics that inform the design judge (see bench/blind-judge.md). Computed
 // only on demand (CLI `--metrics`) so the author's hot `--check` loop is untouched. The headline signal
 // is the per-body interference matrix: it tells the judge how many distinct bodies a part has and which
-// touch/overlap vs sit apart — the assembly-relationship read that an exterior render is blind to. The
+// touch, overlap, nest or sit apart — the assembly-relationship read that an exterior render is blind to. The
 // kernel's contact primitive (`checkInterference`, which already does AABB pre-rejection) is reused; we
 // drive the pair loop ourselves only to enforce a wall-clock budget (BRepExtrema distance is slow on
 // high-face parts like gears, and the report must never hang).
@@ -81,11 +81,41 @@ function computeBodies(brep: BrepNs, solids: readonly Solid[]): BodyInfo[] {
   });
 }
 
+// Overlap below this fraction of the smaller body counts as contact, not interference: the
+// boolean of two coplanar-touching solids leaves a numerical sliver, never real volume.
+const TOUCH_FRACTION = 1e-6;
+// Overlap above this fraction of the smaller body means it sits wholly inside the other.
+const NESTED_FRACTION = 1 - 1e-4;
+
+/**
+ * Split a contact pair (clearance within eps) by the volume they share: `touching` when they meet
+ * without shared volume, `interfering` when they overlap, `nested` when the smaller body lies inside
+ * the larger one. A failed boolean leaves the pair `interfering` with no volume, the conservative read.
+ */
+function contactRelation(
+  brep: BrepNs,
+  a: Solid,
+  b: Solid,
+  smallerVolume: number
+): Pick<BodyRelation, 'relation' | 'interferenceVolume'> {
+  const { intersect, measureVolume, isOk } = brep;
+  const common = intersect(a, b);
+  if (!isOk(common)) return { relation: 'interfering' };
+  using shared = common.value;
+  const v = measureVolume(shared);
+  const volume = isOk(v) ? v.value : 0;
+  if (volume <= Math.max(VOL_EPS, TOUCH_FRACTION * smallerVolume)) return { relation: 'touching' };
+  return {
+    relation: volume >= NESTED_FRACTION * smallerVolume ? 'nested' : 'interfering',
+    interferenceVolume: volume,
+  };
+}
+
 /**
  * Pairwise body relationships. `separate` when the bodies are apart (AABB-disjoint, or measured
- * clearance above eps); `interfering` when they touch or overlap (clearance within eps). `touching`/
- * `nested` (which need a boolean-volume tier) are reserved for a later phase. eps scales to the
- * assembly diagonal so it is meaningful from millimetre parts to metre-scale BIM.
+ * clearance above eps); a pair within eps is classified by `contactRelation` as `touching`,
+ * `interfering` or `nested`. eps scales to the assembly diagonal so it is meaningful from
+ * millimetre parts to metre-scale BIM.
  */
 function computeBodyRelations(
   brep: BrepNs,
@@ -113,10 +143,13 @@ function computeBodyRelations(
       if (!si || !sj) continue;
       const res = checkInterference(si, sj, eps);
       if (!isOk(res)) continue;
+      const smaller = Math.min(bodies[i]?.volume ?? 0, bodies[j]?.volume ?? 0);
       relations.push({
         a: i,
         b: j,
-        relation: res.value.hasInterference ? 'interfering' : 'separate',
+        ...(res.value.hasInterference
+          ? contactRelation(brep, si, sj, smaller)
+          : { relation: 'separate' as const }),
         clearance: res.value.minDistance,
       });
     }
