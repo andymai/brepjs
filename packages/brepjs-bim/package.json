@@ -63,6 +63,6 @@
     "zod": "4.6.7"
   },
   "dependencies": {
-    "brepjs-families": ">=0.1.0 <1.0.0"
+    "brepjs-families": ">=0.16.0 <1.0.0"
   }
 }
