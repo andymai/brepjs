@@ -1,0 +1,31 @@
+.release-please-manifest.json
+  s_01f0bc20d90f6b::t_5b11d555ec3d6e 5,8,10
+packages/brepjs-cad/CHANGELOG.md
+  s_01f0bc20d90f6b::t_cb219a0bcc801d 3-9
+packages/brepjs-cad/package.json
+  s_01f0bc20d90f6b::t_b60c38dcf838cd 3
+packages/brepjs-families/CHANGELOG.md
+  s_01f0bc20d90f6b::t_2a2f189d02641e 3-9
+packages/brepjs-families/package.json
+  s_01f0bc20d90f6b::t_c095842534ab14 3
+packages/create-brepjs/CHANGELOG.md
+  s_01f0bc20d90f6b::t_943d6e276a6474 3-9
+packages/create-brepjs/package.json
+  s_01f0bc20d90f6b::t_c4a8c0971ceb84 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "442192d5a680faffd39e3f53fca966833a262ef5",
+  "prompts": {},
+  "sessions": {
+    "s_01f0bc20d90f6b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2d37dd52-8bac-46fd-993b-afaa3c89028b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
