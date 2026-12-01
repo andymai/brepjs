@@ -1,0 +1,25 @@
+packages/brepjs-bim/package.json
+  s_01f0bc20d90f6b::t_a672e616a940cb 66
+packages/create-brepjs/templates/CLAUDE.md
+  s_01f0bc20d90f6b::t_a672e616a940cb 18
+packages/create-brepjs/templates/AGENTS.md
+  s_01f0bc20d90f6b::t_a672e616a940cb 18
+apps/docs/reference/errors.md
+  s_01f0bc20d90f6b::t_a672e616a940cb 305,307
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b7b1126379e39cdc783216e032e68fc6516582c0",
+  "prompts": {},
+  "sessions": {
+    "s_01f0bc20d90f6b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2d37dd52-8bac-46fd-993b-afaa3c89028b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
