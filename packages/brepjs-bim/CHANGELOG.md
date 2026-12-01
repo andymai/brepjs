@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.31.1](https://github.com/andymai/brepjs/compare/brepjs-bim-v0.31.0...brepjs-bim-v0.31.1) (2026-12-01)
+
+
+### Bug Fixes
+
+* **bim:** accept Status in any case and fix three IFC import gaps ([#2767](https://github.com/andymai/brepjs/issues/2767)) ([fd0869a](https://github.com/andymai/brepjs/commit/fd0869af2e4b6e1b484c438d08bbf305f5687b31))
+
 ## [0.31.0](https://github.com/andymai/brepjs/compare/brepjs-bim-v0.30.0...brepjs-bim-v0.31.0) (2026-12-01)
 
 
