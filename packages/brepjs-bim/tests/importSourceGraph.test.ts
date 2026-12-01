@@ -441,7 +441,7 @@ it('keeps the first of several enumerated values and reports the others', async 
         ...MILLIMETRE_PROJECT,
         `#24=IFCWALL('${guid(24)}',$,'Wall',$,$,$,$,$,.STANDARD.);`,
         "#50=IFCPROPERTYENUMERATION('PEnum_ElementStatus',(IFCLABEL('NEW'),IFCLABEL('EXISTING'),IFCLABEL('DEMOLISH')),$);",
-        "#51=IFCPROPERTYENUMERATEDVALUE('Status',$,(IFCLABEL('NEW'),IFCLABEL('EXISTING')),#50);",
+        "#51=IFCPROPERTYENUMERATEDVALUE('Status',$,(IFCLABEL('NEW'),IFCLABEL('EXISTING'),$),#50);",
         `#52=IFCPROPERTYSET('${guid(52)}',$,'Pset_WallCommon',$,(#51));`,
         `#53=IFCRELDEFINESBYPROPERTIES('${guid(53)}',$,$,$,(#24),#52);`,
       ]),
@@ -455,7 +455,8 @@ it('keeps the first of several enumerated values and reports the others', async 
         severity: 'warning',
         code: 'PARTIAL_PROPERTY_VALUE',
         entity: 51,
-        context: { psetId: 52, kept: 'NEW', omitted: ['EXISTING'] },
+        message: 'Kept the first of 3 enumerated values',
+        context: { psetId: 52, kept: 'NEW', omitted: ['EXISTING', null] },
       })
     );
     expect(model.diagnostics.issues.map((d) => d.code)).not.toContain('UNSUPPORTED_PROPERTY');

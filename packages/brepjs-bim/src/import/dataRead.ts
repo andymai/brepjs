@@ -98,11 +98,16 @@ function readSingleValue(
     : { name, value };
 }
 
-/** Reads an IfcPropertyEnumeratedValue's first listed value and the values after it. */
+/** Reads an IfcPropertyEnumeratedValue's first listed value and the values after it (null if unreadable). */
 function readEnumeratedValue(
   reader: SpfReader,
   propLine: Record<string, unknown>
-): { name: string; value: Primitive; measureType?: number; omitted: Primitive[] } | null {
+): {
+  name: string;
+  value: Primitive;
+  measureType?: number;
+  omitted: (Primitive | null)[];
+} | null {
   const name = stringValue(reader, propLine['Name']);
   if (name === undefined) return null;
   const listed = propLine['EnumerationValues'];
@@ -112,7 +117,7 @@ function readEnumeratedValue(
   const [first] = typed;
   const [value, ...rest] = values;
   if (!first || value === undefined) return null;
-  const omitted = rest.filter((item): item is Primitive => item !== undefined);
+  const omitted = rest.map((item) => item ?? null);
   return typeof first.name === 'string'
     ? { name, value, measureType: reader.typeCodeFor(first.name), omitted }
     : { name, value, omitted };
@@ -168,7 +173,7 @@ function readPropertySet(
       name: string;
       value: Primitive;
       measureType?: number;
-      omitted?: readonly Primitive[];
+      omitted?: readonly (Primitive | null)[];
     } | null =
       propLine === null
         ? null
