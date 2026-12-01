@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.197.0](https://github.com/andymai/brepjs/compare/brepjs-cad-v0.196.0...brepjs-cad-v0.197.0) (2026-12-01)
+
+
+### Features
+
+* **brepjs-cad:** split body contacts into touching, interfering and nested ([#2760](https://github.com/andymai/brepjs/issues/2760)) ([5db74db](https://github.com/andymai/brepjs/commit/5db74db32df3df5feaefabca977c9188cb70c069))
+
 ## [0.196.0](https://github.com/andymai/brepjs/compare/brepjs-cad-v0.195.1...brepjs-cad-v0.196.0) (2026-11-30)
 
 
