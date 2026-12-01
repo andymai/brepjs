@@ -4,7 +4,15 @@ import type { csg } from 'brepjs';
 const name = z.string().trim().min(1);
 const vec = z.tuple([z.number(), z.number(), z.number()]);
 const frame = z.strictObject({ origin: vec, axisX: vec, axisZ: vec });
-const sets = z.record(name, z.record(name, z.union([z.string(), z.number(), z.boolean()])));
+const sets = z.record(
+  name,
+  z
+    .record(name, z.union([z.string(), z.number(), z.boolean()]))
+    .refine(
+      (set) => Object.keys(set).length > 0,
+      'A property set must contain at least one property'
+    )
+);
 const reference = z.strictObject({
   code: name,
   description: z.string().optional(),
@@ -18,7 +26,7 @@ const classification = reference.extend({
   system: name,
   source: name.optional(),
   edition: name.optional(),
-  editionDate: name.optional(),
+  editionDate: z.iso.date().optional(),
   location: name.optional(),
   systemDescription: name.optional(),
 });
@@ -54,7 +62,7 @@ export const occurrenceIntent = z.strictObject({
     .strictObject({ frame: z.enum(['LOCAL', 'WORLD']), items: z.array(node).min(1) })
     .optional(),
   placementParent: name.optional(),
-  container: name.optional(),
+  container: name.nullish(),
   decomposition: z.strictObject({ kind: z.enum(['aggregate', 'nest']), parent: name }).optional(),
   opening: z
     .strictObject({
@@ -111,7 +119,8 @@ export interface OccurrenceIntent {
   };
   /** Targets are stable invocation key paths within this projection. */
   readonly placementParent?: string;
-  readonly container?: string;
+  /** Omit to inherit the spatial ancestor. Use null for no direct containment. */
+  readonly container?: string | null;
   readonly decomposition?: { readonly kind: 'aggregate' | 'nest'; readonly parent: string };
   /** The rendered Roof already contains this rectangular through-opening. */
   readonly opening?: {

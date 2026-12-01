@@ -176,7 +176,14 @@ describe('focused civil BIM Capability Profile', () => {
       familiesToBim(root, { project: { name: 'Profile' }, bodyEvaluator: evaluator })
     );
     using model = projected.model;
-    for (const category of ['MEMBER', 'SIGN']) {
+    for (const [key, category] of [
+      ['member', 'MEMBER'],
+      ['sign', 'SIGN'],
+    ] as const) {
+      const path = 'migrated-profile/site/bridge/superstructure/deck/' + key;
+      expect(model.getElement(required(projected.idByKeyPath.get(path), path)).category).toBe(
+        category
+      );
       expect(model.getAllElements().filter((el) => el.category === category)).toHaveLength(1);
     }
     expect(model.getProxies()).toHaveLength(0);

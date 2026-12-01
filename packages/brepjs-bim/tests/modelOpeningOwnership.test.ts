@@ -25,6 +25,16 @@ function expectArena(count: number | null, uncertain = 0) {
   if (count !== null) expect(nativeShapeCount()).toBe(count + uncertain);
 }
 
+it('identifies retained Wall fill failures by the operation the caller invoked', () => {
+  using model = new BimDocument();
+  const a = authoring(model);
+  const wallLocalId = brepjs.unwrap(a.addWall(OPENING_WALL));
+  expect(a.fillRetainedWall('DOOR', { ...DOOR, wallLocalId })).toMatchObject({
+    ok: false,
+    error: { code: 'BODY_OPENING_REQUIRES_RECIPE', metadata: { operation: 'fillRetainedWall' } },
+  });
+});
+
 for (const kind of ['Door', 'Window', 'Slab'] as const) {
   it.each(['before', 'after'] as const)(
     `${kind} stays committed when superseded cleanup throws %s release and rejects reentry`,

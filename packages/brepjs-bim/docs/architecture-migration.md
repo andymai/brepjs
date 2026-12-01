@@ -6,7 +6,7 @@
 
 This note defines one PR per migration step against `andymai/brepjs`, as requested in [upstream discussion #2303](https://github.com/andymai/brepjs/discussions/2303#discussioncomment-18406826). The [BIM glossary](../CONTEXT.md) governs vocabulary. Each ADR's Context explains the limitation visible in pinned upstream source and the reason for its proposed change.
 
-ADR-0001 through ADR-0004 form the initial scope. The series originally deferred ADR-0005 through ADR-0008 to their respective steps. ADR-0006 through ADR-0008 are now proposed for step-4 review, and ADR-0005 remains Deferred. References to those records preserve the later integration requirements without making their new type, Families, or IFC models prerequisites for steps 1 through 3. Preserve existing metadata and relationships throughout those steps.
+ADR-0001 through ADR-0004 form the initial scope. The series originally deferred ADR-0005 through ADR-0008 to their respective steps. ADR-0006 through ADR-0008 are now proposed for step-4 review, and ADR-0005 is Proposed for step-5 review. References to those records preserve the later integration requirements without making their new type, Families, or IFC models prerequisites for steps 1 through 3. Preserve existing metadata and relationships throughout those steps.
 
 Documentation step 0 landed in [PR #2313](https://github.com/andymai/brepjs/pull/2313). The maintainer [confirmed the staged acceptance split](https://github.com/andymai/brepjs/pull/2313#issuecomment-5670327868). The step-1 implementation spec proposes the concrete interfaces, ownership outcomes, consumer changes, and acceptance checks for the next PR. It records no runtime implementation or test results.
 
@@ -28,7 +28,7 @@ Every material-bearing class must accept direct solids. Test the own-only querie
 
 ### Integration scenarios
 
-The stages below identify when the checks apply. Step-4 exchange requirements are under review with the implementation. The Families contract remains Deferred under ADR-0005.
+The stages below identify when the checks apply. Step-4 exchange requirements are under review with the implementation. ADR-0005 proposes the Families contract for step 5.
 
 | Scenario                                                                           | Required observable outcome                                                                                                                                                                                                                                                                                                                                                                            |
 | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -97,17 +97,17 @@ Geometry and cleanup checks run against supported native backends. For occt-wasm
 - Full grid/linear resolution, Road/Railway authoring, imported-to-authored normalization, per-item appearances, and configurable IFC units require separate scope. Preserve their intent/support states without claiming implementation.
 - Additional schema aliases require a focused reader/capability check against upstream source and a repository-owned fixture. Alias recognition does not expand implemented exchange support. Configurable IFC output units remain a separate feature.
 - Individual authoring, tessellation, and foreign-resource defects need reduced upstream reproductions and focused fixes. The architecture proposal does not establish those defects or justify replacing the writer backend.
-- Exact nested-Site legality and root identity behavior require a focused hierarchy decision. Role-to-schema mapping needs its own review and must stay separate from physical element metadata and reusable type identity. The ADRs assign the owning modules without approving every proposed enum or hierarchy rule.
+- Step 5 projects each authored Families Site directly under the Project and rejects a nested Site. Other Site hierarchies and changes to root identity require a separate decision. Role-to-schema mapping needs its own review and must stay separate from physical element metadata and reusable type identity. The ADRs assign the owning modules without approving every proposed enum or hierarchy rule.
 - Project-specific set-out, Family definition packaging, grading tools, and source-data corrections are outside this architecture migration.
 - Optional versus mandatory `web-ifc` and Families dependency declarations remain deferred until packed consumers establish the release constraints. The focused entrypoint direction is retained; exact export names and peer packaging do not block the document/Body design.
 
 ## Review still outstanding
 
-ADR-0001 through ADR-0004 retain their Proposed status labels. The maintainer approved documentation step 0 and its staged acceptance checks in PR #2313, with each implementation step to be reviewed as it lands. Their package, Placement, glossary, and explicit authored-authority contracts define the initial scope. Preserve the existing root identity decision. ADR-0005 remains Deferred. ADR-0006 through ADR-0008 are under review in step 4.
+ADR-0001 through ADR-0004 retain their Proposed status labels. The maintainer approved documentation step 0 and its staged acceptance checks in PR #2313, with each implementation step to be reviewed as it lands. Their package, Placement, glossary, and explicit authored-authority contracts define the initial scope. Preserve the existing root identity decision. ADR-0005 is Proposed for review with step 5. ADR-0006 through ADR-0008 are under review in step 4.
 
 The IFC preservation amendments are proposed for review with the step-4 implementation. They propose explicit type fallback policy, external classification retention, semantic import outcomes, and independent qualification. The [qualification matrix](exchange-qualification.md#step-4-matrix) identifies the implemented probes and the checks required for each candidate commit.
 
-The split between the step-2 extension check and later document/exchange acceptance is confirmed by the maintainer's [PR #2313 comment](https://github.com/andymai/brepjs/pull/2313#issuecomment-5670327868). Exact peer-dependency packaging, nested-Site legality and root identity behavior, detailed role-to-schema tables, and imported-document normalization remain separately scoped decisions. They do not change the initial scope. Exact interface names and optimization choices may change while preserving the contracts.
+The split between the step-2 extension check and later document/exchange acceptance is confirmed by the maintainer's [PR #2313 comment](https://github.com/andymai/brepjs/pull/2313#issuecomment-5670327868). Exact peer-dependency packaging, broader Site hierarchies and changes to root identity, detailed role-to-schema tables, and imported-document normalization remain separately scoped decisions. They do not change the initial scope. Exact interface names and optimization choices may change while preserving the contracts.
 
 The scenarios define the acceptance gates. A step-4 result applies to the commit, file digest and profile in its qualification receipt.
 

@@ -73,10 +73,12 @@ const bytes = unwrap(await toIfc(bim, { applicationName: 'agent', applicationVer
 - **Routed archetypes:** `wall`, `slab`, `column`, `beam`, `roof`, `stair`, `storey`, `footing`,
   `pile`, `railing`, `ramp`, `covering`, `curtainWall`, `space`, plus `door`/`window` as fills. The
   family's **archetype** routes it (`family('Wall', …, { archetype: 'wall' })`), so a renamed family
-  keeps its mapping; declare none and it falls back to matching the family name. Anything else with
-  geometry → `FAMILIES_UNSUPPORTED_TYPE` (or an `IfcBuildingElementProxy` when a proxy evaluator is
-  passed). For pure grouping objects, call the imperative adders on `authoring(projected.model)`
-  (`addZone`, `addSystem`, `addElementAssembly`, …). The `covering` route is host-less: an
+  keeps its mapping. For authored geometry, declare an occurrence such as
+  `semantics: { kind: 'occurrence', category: 'MEMBER' }` and pass `bodyEvaluator` to
+  `familiesToBim`. Use `category: 'PROXY'` for an intentional proxy. Undeclared helpers
+  contribute geometry without creating records. A bodyless `ELEMENT_ASSEMBLY` can group
+  occurrences through their declared decomposition. Use `authoring(projected.model)` for
+  imperative groups such as Zones and Systems. The `covering` route is host-less: an
   `IfcRelCoversBldgElements` link needs `authoring(projected.model).addCovering(spec, hostRef)`,
   with `hostRef` from `projected.idByKeyPath`.
 - **Placement frame:** an element's thickness extrudes along `axisZ × axisX`, so a wall running +Y

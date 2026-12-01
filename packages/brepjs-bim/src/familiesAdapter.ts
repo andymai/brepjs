@@ -1439,7 +1439,11 @@ function projectFamiliesToBim(
               ? spatial
               : idByKeyPath.get(intent.placementParent);
           const container =
-            intent.container === undefined ? spatial : idByKeyPath.get(intent.container);
+            typeof intent.container === 'string'
+              ? idByKeyPath.get(intent.container)
+              : intent.container === null
+                ? null
+                : spatial;
           const assembly = intent.decomposition && idByKeyPath.get(intent.decomposition.parent);
           if (
             parent === undefined ||
@@ -1460,8 +1464,7 @@ function projectFamiliesToBim(
                 : model.aggregate(assembly, ref);
             if (!relation.ok) return relation;
           }
-          if (container && (!assembly || intent.container))
-            return model.assignContainer(ref, container);
+          if (container) return model.assignContainer(ref, container);
           return ok(undefined);
         },
       });

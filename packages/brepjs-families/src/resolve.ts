@@ -108,7 +108,10 @@ function renderToIntrinsic(
   while (isFamily(cur.type)) {
     const declared = cur.type.resolveSemanticsErased?.(cur.props);
     if (declared || cur.type.archetype) {
-      if (owner && (declared || semantics))
+      if (
+        (owner && (declared || semantics)) ||
+        (declared?.kind === 'occurrence' && cur.type.archetype)
+      )
         throw new Error('Conflicting Family declarations at ' + path);
       owner ??= cur;
     }

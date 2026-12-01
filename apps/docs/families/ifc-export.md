@@ -29,7 +29,7 @@ The adapter returns a `Result`; the model it produces owns kernel geometry, so h
 
 ## Declare an occurrence
 
-A physical Family can declare `semantics: { kind: 'occurrence', category: 'MEMBER' }`. Pass a `bodyEvaluator` to copy its evaluated geometry into the document. Use `body.items` for ordered multi-item geometry and `body.frame` to distinguish Local and World inputs. An explicit recipe archetype uses its parametrized geometry. Civil Wall and Railing retain their evaluated Bodies and register authored openings without cutting twice. Geometry helpers contribute no physical record. For a proxy, declare category `PROXY`.
+A physical Family can declare `semantics: { kind: 'occurrence', category: 'MEMBER' }`. Pass a `bodyEvaluator` to copy its evaluated geometry into the document. Use `body.items` for ordered multi-item geometry and `body.frame` to distinguish Local and World inputs. An explicit recipe archetype uses its parametrized geometry. Civil Wall and Railing retain their evaluated Bodies. The Wall route registers authored openings without cutting the Body again. Geometry helpers contribute no physical record. For a proxy, declare category `PROXY`.
 
 ```typescript
 const Brace = family('Diagonal', renderBrace, {
@@ -43,11 +43,11 @@ const Brace = family('Diagonal', renderBrace, {
 });
 ```
 
-A geometry-only wrapper may render this Family under another display name. Its keyed invocation still identifies the Member. Combining a recipe wrapper and a separately declared occurrence fails at the invocation path in either order. A reused definition key assigns the same BIM type. Omitting the type leaves the occurrence untyped.
+A geometry-only wrapper may render this Family under another display name. Its keyed invocation still identifies the Member. Declaring a recipe archetype and an occurrence on the same Family, or on wrappers in either order, fails at the invocation path. A reused definition key assigns the same BIM type. Omitting the type leaves the occurrence untyped.
 
 ## Placement and openings
 
-The resolved transform sequence places the occurrence. `placementParent`, `container` and `decomposition.parent` address keyed invocations independently. Ordered nesting follows declaration order. A Storey creates its default Site and Building on demand. A civil Site must sit directly under the Project.
+The resolved transform sequence places the occurrence. `placementParent`, `container` and `decomposition.parent` address keyed invocations independently. An omitted container inherits the spatial ancestor, including for assembly children. Set `container: null` to omit direct containment. Ordered nesting follows declaration order. A Storey creates its default Site and Building on demand. A civil Site must sit directly under the Project.
 
 Declare a Roof's already-cut geometry and its rectangular opening together using `opening: { slot, frame, sizeX, sizeY, depth }`. The frame is relative to the host. A fill-role Door or Window in a recipe Wall's voids creates the opening and its filler. A retained Wall already contains the cut.
 

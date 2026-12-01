@@ -104,7 +104,8 @@ function prepareItems(
         copied.error.itemIndex
       )
     );
-  if (input.local) return ok({ kind: 'AUTHORITATIVE', solids: bodySolids(copied.value) });
+  if (input.local)
+    return ok(Object.freeze({ kind: 'AUTHORITATIVE', solids: bodySolids(copied.value) }));
   const localized = transformBody(copied.value, inverse.value);
   // Shared operations own their outputs on failure. Only these successful copies
   // remain ours; failed releases are reported and never retried.

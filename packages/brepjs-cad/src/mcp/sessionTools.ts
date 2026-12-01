@@ -604,7 +604,7 @@ export function sessionTools(sessions: SessionManager, host: SessionToolHost): T
       name: 'export_ifc',
       title: 'Export IFC',
       description:
-        "Write a families session's current build to an .ifc file through brepjs-bim's validated export (referential integrity, schema, and a write-read-write round trip). Returns the validation report with each issue mapped to a key path, the elements exported as IfcBuildingElementProxy because no IFC type matched, and the GlobalId of every exported key path (the first 500 here; after an export, get_elements reports each element's GlobalId and accepts GlobalIds as ids). GlobalIds are scoped by the project id, which defaults to the nearest package.json name, so keep it the same across exports. If outPath exists you are asked before it is replaced; clients that cannot ask need overwrite: true. IFC sessions cannot be exported.",
+        "Write a families session's current build to an .ifc file through brepjs-bim's validated export (referential integrity, schema, and a write-read-write round trip). Declare category 'PROXY' to export an IfcBuildingElementProxy. Returns the validation report with each issue mapped to a key path and the GlobalId of every exported key path (the first 500 here; after an export, get_elements reports each element's GlobalId and accepts GlobalIds as ids). GlobalIds are scoped by the project id, which defaults to the nearest package.json name, so keep it the same across exports. If outPath exists you are asked before it is replaced; clients that cannot ask need overwrite: true. IFC sessions cannot be exported.",
       inputSchema: {
         type: 'object',
         properties: {

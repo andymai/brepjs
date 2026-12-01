@@ -1084,7 +1084,11 @@ export class BimAuthoring {
     retained = false
   ): Result<RecordRef, BimError> {
     return this.#access.create(
-      category === 'DOOR' ? 'addDoorAndCutWall' : 'addWindowAndCutWall',
+      retained
+        ? 'fillRetainedWall'
+        : category === 'DOOR'
+          ? 'addDoorAndCutWall'
+          : 'addWindowAndCutWall',
       (command) => {
         const snapshot = captureRecipe(spec);
         const identity = options === undefined ? undefined : Object.freeze({ ...options });
