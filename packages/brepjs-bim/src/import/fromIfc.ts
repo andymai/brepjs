@@ -338,9 +338,10 @@ function readElement(
 
 /**
  * Reconstructs a host element's body geometry and, per IFC `IfcRelVoidsElement`
- * semantics, subtracts each opening's Body representation from a parametric host —
- * so a wall with a door hole comes back as the cut solid, matching the source
- * model. Falls back to the uncut solid (with a diagnostic) if a cut fails.
+ * semantics, subtracts each opening's Body representation from a host whose Body
+ * reconstructed completely, parametric or tessellated, so a wall with a door hole
+ * comes back as the cut solid, matching the source model. Falls back to the uncut
+ * solid (with a diagnostic) if a cut fails.
  */
 function reconstructGeometry(
   reader: SpfReader,
@@ -350,7 +351,7 @@ function reconstructGeometry(
   diagnostics: ValidationIssue[]
 ): ImportedGeometry {
   const base = toImportedGeometry(reader, expressId, scale, diagnostics);
-  if (base.fidelity !== 'PARAMETRIC' || base.completeness !== 'COMPLETE' || voidedBy.length === 0) {
+  if (base.completeness !== 'COMPLETE' || voidedBy.length === 0) {
     return base;
   }
 

@@ -5,6 +5,7 @@ import type { BimDocument } from '../model/bimDocument.js';
 import type { BimModelMeta } from '../ifc-writer/headerWriter.js';
 import type { IfcWriter } from '../ifc-writer/ifcWriter.js';
 import type { IfcSchema } from '../ifc-writer/schemaVersion.js';
+import { enumerationLabel, STATUS_ENUM_VALUES } from '../psets/psetTemplates.js';
 import type { AnyBimElement } from '../types/bimTypes.js';
 import { declaredRole, type BimTypeDefinition } from '../types/elementSemantics.js';
 
@@ -35,6 +36,11 @@ const classNames = {
 function supportsRole(schema: IfcSchema, category: BimTypeDefinition['category'], role: string) {
   const release = schema === 'IFC4' ? WebIFC.IFC4 : WebIFC.IFC4X3;
   return validEnum(release, `Ifc${classNames[category]}TypeEnum`, role);
+}
+
+function specStatus(element: AnyBimElement): unknown {
+  const spec: unknown = element.spec;
+  return typeof spec === 'object' && spec !== null && 'status' in spec ? spec.status : undefined;
 }
 
 function validEnum(release: typeof WebIFC.IFC4 | typeof WebIFC.IFC4X3, name: string, role: string) {
@@ -126,6 +132,21 @@ export function checkExchangeSemantics(
         ifcError('IFC_UNSUPPORTED_ROLE', 'Invalid pile construction type', undefined, {
           record: element.localId,
         })
+      );
+    const status = specStatus(element);
+    if (typeof status === 'string' && enumerationLabel(STATUS_ENUM_VALUES, status) === undefined)
+      return err(
+        ifcError(
+          'IFC_INVALID_PROPERTY_VALUE',
+          `Status '${status}' is not a Pset Status enumeration value`,
+          undefined,
+          {
+            record: element.localId,
+            property: 'Status',
+            value: status,
+            allowed: STATUS_ENUM_VALUES,
+          }
+        )
       );
     if (meta.requireStableKeys && element.category === 'OPENING' && !element.stableKey)
       return err(

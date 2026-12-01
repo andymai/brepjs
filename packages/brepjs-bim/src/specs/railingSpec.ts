@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { StatusSchema } from './statusSpec.js';
 import type { BimError } from '../errors/bimError.js';
 import { specError } from '../errors/bimError.js';
 import type { Result } from 'brepjs';
@@ -69,7 +70,7 @@ const RailingSpecSchema = z
 
     isExternal: z.boolean().optional(),
     fireRating: z.string().optional(),
-    status: z.string().optional(),
+    status: StatusSchema.optional(),
 
     materialLayers: z.array(MaterialLayerSchema).optional(),
     layerSetName: z.string().optional(),

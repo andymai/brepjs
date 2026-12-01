@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { StatusSchema } from './statusSpec.js';
 import type { BimError } from '../errors/bimError.js';
 import { specError } from '../errors/bimError.js';
 import type { Result } from 'brepjs';
@@ -128,7 +129,7 @@ const FootingSpecSchema = z
     isExternal: z.boolean().optional(),
     loadBearing: z.boolean().optional(),
     fireRating: z.string().optional(),
-    status: z.string().optional(),
+    status: StatusSchema.optional(),
 
     materialLayers: z.array(MaterialLayerSchema).optional(),
     layerSetName: z.string().optional(),
@@ -152,7 +153,7 @@ const PileSpecSchema = z
     materialName: z.string().min(1),
 
     loadBearing: z.boolean().optional(),
-    status: z.string().optional(),
+    status: StatusSchema.optional(),
 
     materialLayers: z.array(MaterialLayerSchema).optional(),
     layerSetName: z.string().optional(),

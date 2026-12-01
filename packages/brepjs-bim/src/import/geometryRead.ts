@@ -533,10 +533,18 @@ const MESH_SEW_TOLERANCE_MM = 1e-3;
 
 /**
  * Brands a fresh kernel result and releases its pre-downcast arena slot when
- * the cast moved to a new one. In-place kernels share the slot.
+ * the cast moved to a new one. In-place kernels share the slot. A result whose
+ * reported type fails the downcast (an open mesh sewn into a "solid") is released
+ * before the error propagates.
  */
 function castFreshResult(raw: unknown): ReturnType<typeof castShape> {
-  const cast = castShape(raw);
+  let cast: ReturnType<typeof castShape>;
+  try {
+    cast = castShape(raw);
+  } catch (cause) {
+    getKernel().dispose(raw as KernelHandle);
+    throw cause;
+  }
   const rawId = (raw as { id?: unknown }).id;
   const castId = (cast.wrapped as { id?: unknown }).id;
   const sameSlot =

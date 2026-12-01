@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { StatusSchema } from './statusSpec.js';
 import type { BimError } from '../errors/bimError.js';
 import { specError } from '../errors/bimError.js';
 import type { Result } from 'brepjs';
@@ -106,7 +107,7 @@ const RoofSpecSchema = z
     isExternal: z.boolean().optional(),
     fireRating: z.string().optional(),
     thermalTransmittance: z.number().positive().optional(),
-    status: z.string().optional(),
+    status: StatusSchema.optional(),
     pitch: z.number().positive().max(89).optional(),
 
     materialLayers: z.array(MaterialLayerSchema).optional(),

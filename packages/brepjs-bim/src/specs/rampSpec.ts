@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { StatusSchema } from './statusSpec.js';
 import type { BimError } from '../errors/bimError.js';
 import { specError } from '../errors/bimError.js';
 import type { Result } from 'brepjs';
@@ -95,7 +96,7 @@ const RampSpecSchema = z.object({
     .optional(),
   flights: z.array(RampFlightSpecSchema).min(1),
   materialName: z.string().min(1),
-  status: z.string().optional(),
+  status: StatusSchema.optional(),
   classification: ClassificationRefSchema.optional(),
 });
 

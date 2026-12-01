@@ -98,22 +98,29 @@ function readSingleValue(
     : { name, value };
 }
 
-/** Reads a single IfcPropertyEnumeratedValue (first listed value), or null. */
+/** Reads an IfcPropertyEnumeratedValue's first listed value and the values after it (null if unreadable). */
 function readEnumeratedValue(
   reader: SpfReader,
   propLine: Record<string, unknown>
-): { name: string; value: Primitive; measureType?: number } | null {
+): {
+  name: string;
+  value: Primitive;
+  measureType?: number;
+  omitted: (Primitive | null)[];
+} | null {
   const name = stringValue(reader, propLine['Name']);
   if (name === undefined) return null;
-  const values = propLine['EnumerationValues'];
-  if (!Array.isArray(values) || values.length === 0) return null;
-  const first = asTyped(values[0]);
-  if (first === null) return null;
-  const value = coercePrimitive(reader, first);
-  if (value === undefined) return null;
+  const listed = propLine['EnumerationValues'];
+  if (!Array.isArray(listed)) return null;
+  const typed = listed.map(asTyped);
+  const values = typed.map((item) => (item === null ? undefined : coercePrimitive(reader, item)));
+  const [first] = typed;
+  const [value, ...rest] = values;
+  if (!first || value === undefined) return null;
+  const omitted = rest.map((item) => item ?? null);
   return typeof first.name === 'string'
-    ? { name, value, measureType: reader.typeCodeFor(first.name) }
-    : { name, value };
+    ? { name, value, measureType: reader.typeCodeFor(first.name), omitted }
+    : { name, value, omitted };
 }
 
 /** Reads a single IfcPhysicalSimpleQuantity into a [name, value, measureType]. */
@@ -162,12 +169,15 @@ function readPropertySet(
     const propLine = reader.getLine<Record<string, unknown>>(propId);
 
     const type = reader.getLineType(propId);
-    const read =
+    const read: {
+      name: string;
+      value: Primitive;
+      measureType?: number;
+      omitted?: readonly (Primitive | null)[];
+    } | null =
       propLine === null
         ? null
-        : type === WebIFC.IFCPROPERTYENUMERATEDVALUE &&
-            Array.isArray(propLine['EnumerationValues']) &&
-            propLine['EnumerationValues'].length === 1
+        : type === WebIFC.IFCPROPERTYENUMERATEDVALUE
           ? readEnumeratedValue(reader, propLine)
           : type === WebIFC.IFCPROPERTYSINGLEVALUE
             ? readSingleValue(reader, propLine)
@@ -180,6 +190,16 @@ function readPropertySet(
       );
       continue;
     }
+    if (read.omitted !== undefined && read.omitted.length > 0)
+      diagnostics.push(
+        issue(
+          'warning',
+          'PARTIAL_PROPERTY_VALUE',
+          `Kept the first of ${read.omitted.length + 1} enumerated values`,
+          propId,
+          { psetId, kept: read.value, omitted: read.omitted }
+        )
+      );
     const unitId = refValue(propLine?.['Unit']);
     if (unitId !== undefined) {
       const unit = readUnit(reader, unitId);

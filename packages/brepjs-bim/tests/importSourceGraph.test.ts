@@ -1,9 +1,10 @@
 import { unwrap } from 'brepjs';
 import * as W from 'web-ifc';
 import { beforeAll, expect, it } from 'vitest';
-import { initKernel } from '../../../tests/setup.js';
+import { currentKernel, initKernel } from '../../../tests/setup.js';
 import { fromIfc, disposeImportedModel, effectiveImportedProperty } from '../src/index.js';
 import { bodyFixture } from './helpers/importedBodyFixture.js';
+import { nativeShapeCount } from './helpers/nativeArena.js';
 
 beforeAll(() => initKernel(), 30000);
 
@@ -347,6 +348,118 @@ it.each([
       'TESSELLATED_MANIFOLD',
     ]);
     expect((geometry?.volumeMm3 ?? 0) / 1e9).toBeCloseTo(1, 3);
+  } finally {
+    disposeImportedModel(model);
+  }
+});
+
+it.runIf(currentKernel === 'occt-wasm')(
+  'releases every kernel shape when an open surface model stays a mesh',
+  async () => {
+    const source = surfaceModelProxy([[0, 1, 2, 3, 4]]);
+    const before = nativeShapeCount();
+    for (let cycle = 0; cycle < 3; cycle++) {
+      const model = unwrap(await fromIfc(source));
+      try {
+        expect(model.elements[0]?.geometry.fidelity).toBe('TESSELLATED_LOSSY');
+      } finally {
+        disposeImportedModel(model);
+      }
+    }
+    expect(nativeShapeCount()).toBe(before);
+  }
+);
+
+it('subtracts a Body opening from a triangulated host', async () => {
+  const corners = [
+    [0, 0, 0],
+    [4000, 0, 0],
+    [4000, 200, 0],
+    [0, 200, 0],
+    [0, 0, 3000],
+    [4000, 0, 3000],
+    [4000, 200, 3000],
+    [0, 200, 3000],
+  ];
+  const triangles = [
+    [1, 3, 2],
+    [1, 4, 3],
+    [5, 6, 7],
+    [5, 7, 8],
+    [1, 2, 6],
+    [1, 6, 5],
+    [2, 3, 7],
+    [2, 7, 6],
+    [3, 4, 8],
+    [3, 8, 7],
+    [4, 1, 5],
+    [4, 5, 8],
+  ];
+  const tuple = (values: readonly (number | string)[]) => `(${values.join(',')})`;
+  const model = unwrap(
+    await fromIfc(
+      file([
+        ...MILLIMETRE_PROJECT,
+        '#10=IFCCARTESIANPOINT((0.,0.,0.));',
+        '#11=IFCAXIS2PLACEMENT3D(#10,$,$);',
+        '#12=IFCLOCALPLACEMENT($,#11);',
+        "#13=IFCGEOMETRICREPRESENTATIONCONTEXT($,'Model',3,1.E-05,#11,$);",
+        `#20=IFCCARTESIANPOINTLIST3D((${corners.map((c) => tuple(c.map((v) => `${v}.`))).join(',')}));`,
+        `#21=IFCTRIANGULATEDFACESET(#20,$,.T.,(${triangles.map(tuple).join(',')}),$);`,
+        "#22=IFCSHAPEREPRESENTATION(#13,'Body','Tessellation',(#21));",
+        '#23=IFCPRODUCTDEFINITIONSHAPE($,$,(#22));',
+        `#24=IFCWALL('${guid(24)}',$,'Wall',$,$,#12,#23,$,.STANDARD.);`,
+        '#30=IFCCARTESIANPOINT((1500.,100.,500.));',
+        '#31=IFCAXIS2PLACEMENT3D(#30,$,$);',
+        '#32=IFCLOCALPLACEMENT(#12,#31);',
+        '#33=IFCRECTANGLEPROFILEDEF(.AREA.,$,$,1000.,400.);',
+        '#34=IFCDIRECTION((0.,0.,1.));',
+        '#35=IFCEXTRUDEDAREASOLID(#33,#11,#34,2000.);',
+        "#36=IFCSHAPEREPRESENTATION(#13,'Body','SweptSolid',(#35));",
+        '#37=IFCPRODUCTDEFINITIONSHAPE($,$,(#36));',
+        `#38=IFCOPENINGELEMENT('${guid(38)}',$,'Opening',$,$,#32,#37,$,.OPENING.);`,
+        `#39=IFCRELVOIDSELEMENT('${guid(39)}',$,$,$,#24,#38);`,
+      ])
+    )
+  );
+  try {
+    const geometry = model.elements.find((element) => element.ifcClass === 'IFCWALL')?.geometry;
+    expect([geometry?.completeness, geometry?.fidelity]).toEqual([
+      'COMPLETE',
+      'TESSELLATED_MANIFOLD',
+    ]);
+    expect((geometry?.volumeMm3 ?? 0) / 1e9).toBeCloseTo(2.4 - 0.4, 3);
+  } finally {
+    disposeImportedModel(model);
+  }
+});
+
+it('keeps the first of several enumerated values and reports the others', async () => {
+  const model = unwrap(
+    await fromIfc(
+      file([
+        ...MILLIMETRE_PROJECT,
+        `#24=IFCWALL('${guid(24)}',$,'Wall',$,$,$,$,$,.STANDARD.);`,
+        "#50=IFCPROPERTYENUMERATION('PEnum_ElementStatus',(IFCLABEL('NEW'),IFCLABEL('EXISTING'),IFCLABEL('DEMOLISH')),$);",
+        "#51=IFCPROPERTYENUMERATEDVALUE('Status',$,(IFCLABEL('NEW'),IFCLABEL('EXISTING'),$),#50);",
+        `#52=IFCPROPERTYSET('${guid(52)}',$,'Pset_WallCommon',$,(#51));`,
+        `#53=IFCRELDEFINESBYPROPERTIES('${guid(53)}',$,$,$,(#24),#52);`,
+      ]),
+      { skipGeometry: true }
+    )
+  );
+  try {
+    expect(model.elements[0]?.psets[0]?.properties).toEqual({ Status: 'NEW' });
+    expect(model.diagnostics.issues).toContainEqual(
+      expect.objectContaining({
+        severity: 'warning',
+        code: 'PARTIAL_PROPERTY_VALUE',
+        entity: 51,
+        message: 'Kept the first of 3 enumerated values',
+        context: { psetId: 52, kept: 'NEW', omitted: ['EXISTING', null] },
+      })
+    );
+    expect(model.diagnostics.issues.map((d) => d.code)).not.toContain('UNSUPPORTED_PROPERTY');
   } finally {
     disposeImportedModel(model);
   }

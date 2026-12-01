@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { StatusSchema } from './statusSpec.js';
 import type { BimError } from '../errors/bimError.js';
 import { specError } from '../errors/bimError.js';
 import type { Result } from 'brepjs';
@@ -61,7 +62,7 @@ const SpaceSpecSchema = z
     longName: z.string().optional(),
 
     isExternal: z.boolean().optional(),
-    status: z.string().optional(),
+    status: StatusSchema.optional(),
     finishCeiling: z.string().optional(),
     finishFloor: z.string().optional(),
 

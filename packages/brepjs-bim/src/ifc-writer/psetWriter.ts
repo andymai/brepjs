@@ -21,7 +21,12 @@ import type {
   PsetPropertyTemplate,
   PsetTemplate,
 } from '../psets/psetTemplates.js';
-import { PSET_TEMPLATES, webIfcConstantFor, templateFor } from '../psets/psetTemplates.js';
+import {
+  enumerationLabel,
+  PSET_TEMPLATES,
+  webIfcConstantFor,
+  templateFor,
+} from '../psets/psetTemplates.js';
 import { densityFor, writeWeightQuantity } from '../psets/qtoWeights.js';
 
 type PsetValue = string | number | boolean;
@@ -127,9 +132,10 @@ export function writeRelDefinesByProperties(
 
 function writeTemplateProperty(w: IfcWriter, prop: PsetPropertyTemplate, value: PsetValue): number {
   if (prop.kind === 'enumerated') {
-    if (typeof value !== 'string' || !prop.enumValues.includes(value))
-      throw new Error(`Invalid enumeration value for ${prop.name}`);
-    return writePropertyEnumeratedValue(w, prop.name, value, prop.enumValues);
+    const label = typeof value === 'string' ? enumerationLabel(prop.enumValues, value) : undefined;
+    if (label === undefined)
+      throw new Error(`Invalid enumeration value '${String(value)}' for ${prop.name}`);
+    return writePropertyEnumeratedValue(w, prop.name, label, prop.enumValues);
   }
   const measure = prop.measureType;
   const expected =
