@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.1](https://github.com/andymai/brepjs/compare/create-brepjs-v0.5.0...create-brepjs-v0.5.1) (2026-12-01)
+
+
+### Bug Fixes
+
+* **bim:** require brepjs-families 0.16.0 and correct the export docs ([#2768](https://github.com/andymai/brepjs/issues/2768)) ([df61300](https://github.com/andymai/brepjs/commit/df61300993d3c4997e5efe0d39b919ff21c58da7))
+
 ## [0.5.0](https://github.com/andymai/brepjs/compare/create-brepjs-v0.4.3...create-brepjs-v0.5.0) (2026-12-01)
 
 
