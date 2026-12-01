@@ -1345,9 +1345,6 @@ function projectFamiliesToBim(
               category: effectiveArchetype.toUpperCase(),
               role: String(civilProductSpecInput(el)['predefinedType']),
               metadata: { objectType: el.semantics.role },
-              ...(el.semantics.properties && {
-                propertySets: { FamilyProperties: el.semantics.properties },
-              }),
             }
           : undefined;
     if (civilKind !== undefined) {
@@ -1556,7 +1553,7 @@ function projectFamiliesToBim(
       // (non-fill) void cuts only the IR/viewport geometry, so exporting it
       // silently would diverge the IFC body from what the user sees.
       const voids = el.props['voids'];
-      if (Array.isArray(voids)) {
+      if (!bodyCategory && Array.isArray(voids)) {
         const openings = el.children.filter((c) => c.archetype === 'opening').length;
         if (voids.length > openings) {
           return err(

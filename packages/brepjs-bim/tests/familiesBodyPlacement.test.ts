@@ -278,3 +278,34 @@ describe('retained Families Body placement and openings', () => {
     if (baseline !== null) expect(nativeShapeCount()).toBe(baseline);
   });
 });
+
+it.each(['wall', 'railing'] as const)(
+  'retains ordinary construction voids on an authored civil %s',
+  (category) => {
+    const hole = el('Box', { size: [2, 2, 2] });
+    const product = family<{ voids: Element[] }>(
+      'Cut',
+      (p) => el('Box', { size: [8, 4, 2], voids: p.voids }),
+      {
+        semantics: civilSemantics({
+          kind: 'product',
+          category,
+          role: category === 'wall' ? 'wall' : 'guardrail',
+          material: 'Steel',
+          dimensionsMm: { length: 8, width: 4, height: 2 },
+        }),
+      }
+    );
+    using ev = new csg.Evaluator();
+    using doc = unwrap(
+      familiesToBim(bodyTree(product({ key: 'piece', voids: [hole] })), {
+        project: BODY_PROJECT,
+        bodyEvaluator: ev,
+      })
+    ).model;
+    const ref = unwrap(doc.lookupKey('level/piece'));
+    expect(doc.getElement(ref)).toMatchObject({ geometry: { kind: 'AUTHORITATIVE' } });
+    expect(unwrap(doc.materialVolume(ref))).toBeCloseTo(56);
+    expect(doc.getAllElements().filter((e) => e.category === 'OPENING')).toHaveLength(0);
+  }
+);

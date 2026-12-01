@@ -6,8 +6,36 @@ import type { RecordRef } from './identity/recordRef.js';
 import { authoring } from './model/authoring.js';
 import type { BimDocument } from './model/bimDocument.js';
 import { decomposeFrame, type RigidFrame } from './placementFrame.js';
+import { propertySetsSchema } from './model/documentSemantics.js';
+import type { BimPropertySets } from './types/elementSemantics.js';
 import { bodyClassifications } from './types/bimTypes.js';
 import { disposeBody } from './types/body.js';
+
+function occurrenceProperties(
+  element: ResolvedElement,
+  intent: OccurrenceIntent
+): Result<BimPropertySets | undefined, BimError> {
+  const fail = (detail: string) =>
+    err(specError('FAMILIES_INVALID_PROPERTIES', detail + ' at ' + element.keyPath));
+  const invocation = propertySetsSchema.optional().safeParse(element.attributes['psets']);
+  if (!invocation.success) return fail(invocation.error.message);
+  const sets = new Map(Object.entries(invocation.data ?? {}));
+  for (const [name, incoming] of Object.entries(intent.propertySets ?? {})) {
+    const existing = sets.get(name);
+    for (const [key, value] of Object.entries(incoming)) {
+      if (existing && Object.hasOwn(existing, key) && existing[key] !== value)
+        return fail('Conflicting values for ' + name + '.' + key);
+    }
+    sets.set(name, { ...existing, ...incoming });
+  }
+  if (element.semantics?.kind === 'product') {
+    for (const [key, value] of Object.entries(element.semantics.properties ?? {})) {
+      if (![...sets.values()].some((set) => Object.hasOwn(set, key) && set[key] === value))
+        return fail('Civil property ' + key + ' requires a named property set');
+    }
+  }
+  return ok(sets.size ? Object.fromEntries(sets) : undefined);
+}
 
 export function projectOccurrence(
   model: BimDocument,
@@ -41,6 +69,17 @@ export function projectOccurrence(
     });
     if (!declared.ok) return declared;
   }
+  const metadata = {
+    ...(typeof element.attributes['name'] === 'string' ? { name: element.attributes['name'] } : {}),
+    ...intent.metadata,
+  };
+  const properties = occurrenceProperties(element, intent);
+  if (!properties.ok) return properties;
+  const fields = {
+    metadata,
+    ...(intent.role && { role: intent.role }),
+    ...(properties.value && { properties: properties.value }),
+  };
   const pose = decomposeFrame(frame);
   let ref: RecordRef;
   if (category === 'ELEMENT_ASSEMBLY') {
@@ -52,6 +91,8 @@ export function projectOccurrence(
     );
     if (!assembly.ok) return assembly;
     ref = assembly.value;
+    const assigned = model.setOccurrence(ref, fields);
+    if (!assigned.ok) return assigned;
     const moved = model.move(ref, pose);
     if (!moved.ok) return moved;
   } else {
@@ -67,6 +108,7 @@ export function projectOccurrence(
     });
     if (!body.ok) return body;
     const input = {
+      ...fields,
       category,
       stableKey: element.keyPath,
       placement: { kind: 'LOCAL_FRAME' as const, frame: pose },
@@ -97,10 +139,6 @@ export function projectOccurrence(
     }
     ref = 'roof' in added.value ? added.value.roof : added.value;
   }
-  const metadata = {
-    ...(typeof element.attributes['name'] === 'string' ? { name: element.attributes['name'] } : {}),
-    ...intent.metadata,
-  };
   const material =
     element.attributes['material'] ??
     element.props['materialName'] ??
@@ -109,13 +147,6 @@ export function projectOccurrence(
     const associated = model.addMaterial({ materialName: material }, [ref]);
     if (!associated.ok) return associated;
   }
-
-  const fields = model.setOccurrence(ref, {
-    ...(intent.role && { role: intent.role }),
-    ...(intent.propertySets && { properties: intent.propertySets }),
-    metadata,
-  });
-  if (!fields.ok) return fields;
 
   for (const classification of intent.classifications ?? []) {
     const edge = model.addClassification(classification, [ref]);

@@ -1272,7 +1272,9 @@ function frame({ bays = 2, roofed = 1 }: FrameParams = {}) {
     if (element.category === 'MEMBER' && element.role === 'PURLIN') {
       tone = 'JOIST';
       kernelKg += solids.reduce((sum, s) => sum + unwrap(measureVolume(s)), 0) * STEEL;
-      catalogueKg += KG_PER_M[IPE200.overallDepth]! * (DEPTH + 150) / 1000;
+      const kg = KG_PER_M[IPE200.overallDepth];
+      if (kg === undefined) throw new Error('Missing IPE200 catalogue mass');
+      catalogueKg += kg * (DEPTH + 150) / 1000;
     }
     if (solids.length > 0) groups.set(tone, [...(groups.get(tone) ?? []), ...solids]);
   }

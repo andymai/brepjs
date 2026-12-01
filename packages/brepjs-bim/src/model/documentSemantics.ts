@@ -11,7 +11,7 @@ import type {
 import { snapshotData } from './documentGraph.js';
 
 const name = z.string().refine((value) => value.trim().length > 0, 'Expected a nonempty name');
-const properties = z.record(
+export const propertySetsSchema = z.record(
   name,
   z
     .record(name, z.union([z.string(), z.number(), z.boolean()]))
@@ -32,7 +32,7 @@ const occurrence = z
       .strict()
       .optional(),
     role: name.optional(),
-    properties: properties.optional(),
+    properties: propertySetsSchema.optional(),
   })
   .strict();
 const definition = z
@@ -42,7 +42,7 @@ const definition = z
     name,
     role: name.optional(),
     objectType: name.optional(),
-    properties: properties.optional(),
+    properties: propertySetsSchema.optional(),
     classifications: z.array(ClassificationRefSchema).optional(),
   })
   .strict();

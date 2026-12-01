@@ -1,4 +1,4 @@
-import { csg, unwrap } from 'brepjs';
+import { csg, measureVolume, unwrap } from 'brepjs';
 import {
   el,
   family,
@@ -152,7 +152,10 @@ it('retains ordered Local and World items at equivalent bounds after the evaluat
     const rec = doc.getElement(ref);
     expect(rec).toMatchObject({ category: 'SIGN', geometry: { kind: 'AUTHORITATIVE' } });
     if (rec.representation !== 'BODY') throw Error('missing Body');
-    expect(rec.geometry.solids).toHaveLength(2);
+    expect(rec.geometry.solids.map((item) => unwrap(measureVolume(item)))).toEqual([
+      expect.closeTo(6),
+      expect.closeTo(2),
+    ]);
     const { bounds } = unwrap(doc.bounds(ref, 'WORLD'));
     expect(bounds?.xMin).toBeCloseTo(10);
     expect(bounds?.xMax).toBeCloseTo(16);
@@ -218,5 +221,64 @@ it('preserves keyed occurrences, forward type references and untyped siblings be
   expect(project('Types', [missing])).toMatchObject({
     ok: false,
     error: { metadata: { keyPath: 'root/floor/orphan' } },
+  });
+});
+
+it('merges authored Member properties by set and rejects a conflicting value at the invocation', () => {
+  const build = (mark: string) => {
+    using ev = new csg.Evaluator();
+    const child = member({
+      key: 'm',
+      psets: { Marks: { Mark: 'A', Origin: 'TSX' } },
+      intent: {
+        kind: 'occurrence',
+        category: 'MEMBER',
+        propertySets: { Marks: { Mark: mark, Finish: 'Paint' }, Other: { Code: 7 } },
+      },
+    });
+    return familiesToBim(resolve(storey({ key: 'level', children: [child] })), {
+      project: { name: 'Properties' },
+      bodyEvaluator: ev,
+    });
+  };
+  using model = unwrap(build('A')).model;
+  expect(model.getElement(unwrap(model.lookupKey('level/m'))).properties).toEqual({
+    Marks: { Mark: 'A', Origin: 'TSX', Finish: 'Paint' },
+    Other: { Code: 7 },
+  });
+  expect(build('B')).toMatchObject({
+    ok: false,
+    error: { code: 'FAMILIES_INVALID_PROPERTIES', metadata: { keyPath: 'level/m' } },
+  });
+});
+
+it('requires an authored set name for flat civil product properties and preserves the civil role', () => {
+  const girder = family('Girder', () => el('Box', { size: [8, 4, 2] }), {
+    semantics: {
+      kind: 'product',
+      category: 'beam',
+      role: 'cross-girder',
+      material: 'Steel',
+      dimensionsMm: { length: 8, width: 4, height: 2 },
+      properties: { Mark: 'A' },
+    },
+  });
+  using ev = new csg.Evaluator();
+  const project = (child: Element) =>
+    familiesToBim(resolve(storey({ key: 'floor', children: [child] })), {
+      project: { name: 'Civil' },
+      bodyEvaluator: ev,
+    });
+  expect(project(girder({ key: 'g' }))).toMatchObject({
+    ok: false,
+    error: { code: 'FAMILIES_INVALID_PROPERTIES', metadata: { keyPath: 'floor/g' } },
+  });
+  using doc = unwrap(project(girder({ key: 'g', psets: { Marks: { Mark: 'A' } } }))).model;
+  expect(doc.getElement(unwrap(doc.lookupKey('floor/g')))).toMatchObject({
+    category: 'BEAM',
+    metadata: { objectType: 'cross-girder' },
+  });
+  expect(doc.getElement(unwrap(doc.lookupKey('floor/g'))).properties).toEqual({
+    Marks: { Mark: 'A' },
   });
 });

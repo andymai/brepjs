@@ -43,7 +43,7 @@ const Brace = family('Diagonal', renderBrace, {
 });
 ```
 
-A geometry-only wrapper may render this Family under another display name. Its keyed invocation still identifies the Member. A reused definition key assigns the same BIM type. Omitting the type leaves the occurrence untyped.
+A geometry-only wrapper may render this Family under another display name. Its keyed invocation still identifies the Member. Combining a recipe wrapper and a separately declared occurrence fails at the invocation path in either order. A reused definition key assigns the same BIM type. Omitting the type leaves the occurrence untyped.
 
 ## Placement and openings
 
@@ -52,6 +52,8 @@ The resolved transform sequence places the occurrence. `placementParent`, `conta
 Declare a Roof's already-cut geometry and its rectangular opening together using `opening: { slot, frame, sizeX, sizeY, depth }`. The frame is relative to the host. A fill-role Door or Window in a recipe Wall's voids creates the opening and its filler. A retained Wall already contains the cut.
 
 ## Property sets
+
+For a direct occurrence, `psets` on the invocation and `semantics.propertySets` contribute to the same named sets. Both may supply the same property if the values agree. A conflict fails projection and identifies the invocation. To export a flat civil product property through this path, include its name and value in an explicitly named set.
 
 Identity-side attributes flow into IFC property sets. A wall carrying `psets: { Pset_WallCommon: { FireRating: 'REI 120', IsExternal: true } }` emits those into `Pset_WallCommon`; spec-level fields (`materialName`, `loadBearing`, `thermalTransmittance` on windows) travel as props. Two walls sharing one cached solid still emit distinct psets, because attributes never touched the geometry path.
 

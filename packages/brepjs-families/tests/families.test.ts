@@ -590,3 +590,19 @@ describe('archetype', () => {
     expect(opening?.children[0]?.archetype).toBe('door');
   });
 });
+
+it('reports mixed recipe and occurrence ownership in either wrapper order', () => {
+  const box = () => el('Box', { size: [1, 1, 1] });
+  const occurrence = { semantics: { kind: 'occurrence', category: 'SIGN' } } as const;
+  const recipe = { archetype: 'beam' };
+  const beam = family('Beam', box, recipe);
+  const sign = family('Sign', box, occurrence);
+  for (const wrapper of [
+    family('OuterSign', () => beam({}), occurrence),
+    family('OuterBeam', () => sign({}), recipe),
+  ]) {
+    expect(() => resolve(el('Group', { key: 'root' }, [wrapper({ key: 'item' })]))).toThrow(
+      'Conflicting Family declarations at root/item'
+    );
+  }
+});

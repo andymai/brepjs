@@ -188,7 +188,3 @@ export function isFamily(t: Element['type']): t is FamilyComponent<never> {
 export function typeNameOf(e: Element): string {
   return isFamily(e.type) ? e.type.familyName : e.type;
 }
-
-export function archetypeOf(e: Element): string | undefined {
-  return isFamily(e.type) ? e.type.archetype : undefined;
-}
