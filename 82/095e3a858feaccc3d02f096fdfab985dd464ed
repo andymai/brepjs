@@ -1,0 +1,70 @@
+packages/brepjs-bim/src/specs/statusSpec.ts
+  s_01f0bc20d90f6b::t_76e60197f7cee2 1-10
+packages/brepjs-bim/src/specs/roofSpec.ts
+  s_01f0bc20d90f6b::t_4d264f0e5a25ac 2,110
+packages/brepjs-bim/src/specs/spaceSpec.ts
+  s_01f0bc20d90f6b::t_4d264f0e5a25ac 2,65
+packages/brepjs-bim/src/import/geometryRead.ts
+  s_01f0bc20d90f6b::t_a499c49a47d2b9 536-538,541-547
+packages/brepjs-bim/src/specs/slabSpec.ts
+  s_01f0bc20d90f6b::t_4d264f0e5a25ac 2,78
+packages/brepjs-bim/src/psets/psetTemplates.ts
+  s_01f0bc20d90f6b::t_f6322fb23c61ec 63,80-84
+  s_01f0bc20d90f6b::t_35c3aef4cc5447 85
+packages/brepjs-bim/src/specs/columnSpec.ts
+  s_01f0bc20d90f6b::t_4d264f0e5a25ac 2,73
+packages/brepjs-bim/src/import/fromIfc.ts
+  s_01f0bc20d90f6b::t_e76a9814962a7e 341-344,354
+packages/brepjs-bim/src/specs/wallSpec.ts
+  s_01f0bc20d90f6b::t_4d264f0e5a25ac 2,67
+packages/brepjs-bim/src/ifc-writer/psetWriter.ts
+  s_01f0bc20d90f6b::t_2926c9a6e53343 24-29
+  s_01f0bc20d90f6b::t_fe6ee2b1f892e7 135-138
+packages/brepjs-bim/tests/exchangeProducts.test.ts
+  s_01f0bc20d90f6b::t_107dae952ad98b 188-220
+packages/brepjs-bim/src/import/dataRead.ts
+  s_01f0bc20d90f6b::t_7ce2eea6919544 167-172,188
+  s_01f0bc20d90f6b::t_e76a9814962a7e 114
+  s_01f0bc20d90f6b::t_0dd7042c04c4c7 101,108-113,115,117-118
+  s_01f0bc20d90f6b::t_dd217a948d2f09 105,175,189-197
+packages/brepjs-bim/src/specs/beamSpec.ts
+  s_01f0bc20d90f6b::t_4d264f0e5a25ac 2,95
+packages/brepjs-bim/src/specs/stairSpec.ts
+  s_01f0bc20d90f6b::t_4d264f0e5a25ac 2,111
+packages/brepjs-bim/tests/importSourceGraph.test.ts
+  s_01f0bc20d90f6b::t_4aaac77b72a1ba 356-397,399-466
+  s_01f0bc20d90f6b::t_de34ff52fc9fc6 4,7
+  s_01f0bc20d90f6b::t_57391845842fa9 398
+packages/brepjs-bim/src/specs/coveringSpec.ts
+  s_01f0bc20d90f6b::t_4d264f0e5a25ac 2,92
+packages/brepjs-bim/src/serialize/occurrenceSemantics.ts
+  s_01f0bc20d90f6b::t_c819b3dcee9fa7 41-45
+  s_01f0bc20d90f6b::t_5cfd78f443b047 136-150
+  s_01f0bc20d90f6b::t_486e179de95cbf 8
+packages/brepjs-bim/tests/wallFns.test.ts
+  s_01f0bc20d90f6b::t_8bae613291f1f6 98-108
+packages/brepjs-bim/src/specs/rampSpec.ts
+  s_01f0bc20d90f6b::t_4d264f0e5a25ac 2,99
+packages/brepjs-bim/src/specs/curtainWallSpec.ts
+  s_01f0bc20d90f6b::t_4d264f0e5a25ac 2,82
+packages/brepjs-bim/src/specs/railingSpec.ts
+  s_01f0bc20d90f6b::t_4d264f0e5a25ac 2,73
+packages/brepjs-bim/src/specs/foundationSpec.ts
+  s_01f0bc20d90f6b::t_4d264f0e5a25ac 2,132,156
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "82095e3a858feaccc3d02f096fdfab985dd464ed",
+  "prompts": {},
+  "sessions": {
+    "s_01f0bc20d90f6b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2d37dd52-8bac-46fd-993b-afaa3c89028b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
