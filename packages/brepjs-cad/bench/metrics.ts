@@ -13,8 +13,9 @@ export interface MetricsDigest {
   interferences: string[];
   /** How many body pairs sit apart (the separate pairs, counted not listed). */
   separatePairCount: number;
-  /** Bodies that touch no other body (floating parts). Derived from the relations, and only when
-   * the matrix is exhaustive: a truncated matrix can't prove a body is alone. */
+  /** Bodies that touch no other body (floating parts). Derived from the relations: a body counts
+   * only when every one of its pairs was measured and is separate, since a missing pair (truncated
+   * matrix, failed check) can't prove it is alone. */
   isolatedBodies?: number[];
   /** Count of internal cylindrical bores detected (a "has internal features" signal). */
   internalBores?: number;
@@ -45,9 +46,13 @@ export function digestMetrics(report: VerifyReport): MetricsDigest | undefined {
   const bores = m?.bores ?? [];
   const bodyCount = report.bodies?.length ?? 1;
   const linked = new Set(rels.filter((r) => r.relation !== 'separate').flatMap((r) => [r.a, r.b]));
+  const measured = new Map<number, number>();
+  for (const r of rels) for (const i of [r.a, r.b]) measured.set(i, (measured.get(i) ?? 0) + 1);
   const isolated =
-    bodyCount > 1 && report.bodyRelations && !m?.relationsTruncated
-      ? Array.from({ length: bodyCount }, (_, i) => i).filter((i) => !linked.has(i))
+    bodyCount > 1 && !m?.relationsTruncated
+      ? Array.from({ length: bodyCount }, (_, i) => i).filter(
+          (i) => !linked.has(i) && measured.get(i) === bodyCount - 1
+        )
       : [];
   return {
     bodyCount,

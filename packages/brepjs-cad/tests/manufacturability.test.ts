@@ -13,10 +13,11 @@ beforeAll(async () => {
 
 describe('manufacturability metrics (runChecks --metrics)', () => {
   it('classifies interfering vs separate body pairs and measures the overlap', () => {
-    const a = box(10, 10, 10); // spans [0,10]^3
-    const b = box(10, 10, 10, { at: [8, 5, 5] }); // x [3,13] → shares a 7×10×10 block with a
-    const c = box(10, 10, 10, { at: [40, 0, 0] }); // far from both
-    const r = runChecks(brep, compound([a, b, c]), { metrics: true });
+    using a = box(10, 10, 10); // spans [0,10]^3
+    using b = box(10, 10, 10, { at: [8, 5, 5] }); // x [3,13] → shares a 7×10×10 block with a
+    using c = box(10, 10, 10, { at: [40, 0, 0] }); // far from both
+    using assembly = compound([a, b, c]);
+    const r = runChecks(brep, assembly, { metrics: true });
 
     expect(r.bodies?.length).toBe(3);
     expect(r.bodies?.every((bd) => bd.valid && bd.volume > 0)).toBe(true);
@@ -29,18 +30,20 @@ describe('manufacturability metrics (runChecks --metrics)', () => {
   });
 
   it('tells coplanar-touching bodies apart from overlapping ones (the loose-compound signal)', () => {
-    const a = box(10, 10, 10); // x [0,10]
-    const b = box(10, 10, 10, { at: [15, 5, 5] }); // x [10,20] — shares the x=10 face
-    const r = runChecks(brep, compound([a, b]), { metrics: true });
+    using a = box(10, 10, 10); // x [0,10]
+    using b = box(10, 10, 10, { at: [15, 5, 5] }); // x [10,20] — shares the x=10 face
+    using assembly = compound([a, b]);
+    const r = runChecks(brep, assembly, { metrics: true });
     const rel = r.bodyRelations?.find((x) => x.a === 0 && x.b === 1);
     expect(rel?.relation).toBe('touching');
     expect(rel?.interferenceVolume).toBeUndefined();
   });
 
   it('marks a body that lies wholly inside another as nested', () => {
-    const outer = box(20, 20, 20); // [0,20]^3
-    const inner = box(4, 4, 4, { at: [10, 10, 10] }); // [8,12]^3, inside outer
-    const r = runChecks(brep, compound([outer, inner]), { metrics: true });
+    using outer = box(20, 20, 20); // [0,20]^3
+    using inner = box(4, 4, 4, { at: [10, 10, 10] }); // [8,12]^3, inside outer
+    using assembly = compound([outer, inner]);
+    const r = runChecks(brep, assembly, { metrics: true });
     const rel = r.bodyRelations?.find((x) => x.a === 0 && x.b === 1);
     expect(rel?.relation).toBe('nested');
     expect(rel?.interferenceVolume).toBeCloseTo(64, 3);
@@ -165,6 +168,18 @@ describe('digestMetrics (pure)', () => {
     ]);
     expect(d.isolatedBodies).toEqual([3]);
     expect(formatDigest(d)).toContain('bodies touching no other body (floating): 3');
+  });
+
+  it('does not call a body floating when one of its pairs was not measured', () => {
+    const report = emptyReport();
+    report.bodies = [0, 1, 2].map((index) => ({ index, volume: 1000, valid: true }));
+    // body 2 sits apart from body 1, and its pair with body 0 is missing (a failed check)
+    report.bodyRelations = [
+      { a: 0, b: 1, relation: 'touching', clearance: 0 },
+      { a: 1, b: 2, relation: 'separate', clearance: 3 },
+    ];
+    report.manufacturability = { violations: [] };
+    expect(digestMetrics(report)?.isolatedBodies).toBeUndefined();
   });
 
   it('does not call a body floating when the relation matrix was truncated', () => {

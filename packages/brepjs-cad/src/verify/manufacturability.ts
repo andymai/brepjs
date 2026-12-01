@@ -90,7 +90,8 @@ const NESTED_FRACTION = 1 - 1e-4;
 /**
  * Split a contact pair (clearance within eps) by the volume they share: `touching` when they meet
  * without shared volume, `interfering` when they overlap, `nested` when the smaller body lies inside
- * the larger one. A failed boolean leaves the pair `interfering` with no volume, the conservative read.
+ * the other one. A failed boolean or volume measurement leaves the pair `interfering` with no
+ * volume, the conservative read.
  */
 function contactRelation(
   brep: BrepNs,
@@ -99,16 +100,17 @@ function contactRelation(
   smallerVolume: number
 ): Pick<BodyRelation, 'relation' | 'interferenceVolume'> {
   const { intersect, measureVolume, isOk } = brep;
+  // Face or edge contact intersects to an empty compound of volume 0, so an Err is a kernel failure.
   const common = intersect(a, b);
   if (!isOk(common)) return { relation: 'interfering' };
   using shared = common.value;
   const v = measureVolume(shared);
-  const volume = isOk(v) ? v.value : 0;
+  if (!isOk(v)) return { relation: 'interfering' };
+  const volume = v.value;
   if (volume <= Math.max(VOL_EPS, TOUCH_FRACTION * smallerVolume)) return { relation: 'touching' };
-  return {
-    relation: volume >= NESTED_FRACTION * smallerVolume ? 'nested' : 'interfering',
-    interferenceVolume: volume,
-  };
+  // vol(A ∩ B) = vol(A) puts A inside B up to a sliver; a coincident duplicate body reads as nested.
+  const nested = smallerVolume > 0 && volume >= NESTED_FRACTION * smallerVolume;
+  return { relation: nested ? 'nested' : 'interfering', interferenceVolume: volume };
 }
 
 /**
