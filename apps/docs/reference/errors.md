@@ -302,9 +302,9 @@ A wall or slab has no `Storey` ancestor. IFC requires spatial containment for bu
 
 ### `FAMILIES_UNSUPPORTED_TYPE`
 
-An element's archetype has no spec mapping in the adapter. Nothing is silently dropped from the file. The message reports the archetype it resolved, which is `none` when the family declares one neither directly nor by display-name fallback.
+An element declares an `archetype` or `semantics` that the adapter cannot project, for example an archetype with no spec route. A family that declares neither is a geometry helper: it adds no record to the file and raises no error.
 
-**Fix**: Declare a mapped `archetype` (`storey`, `wall`, `slab`, `column`, `beam`, `roof`, `stair`) or use a fill-role `Door`/`Window`, add a spec route, or keep the element out of the projected subtree.
+**Fix**: Declare a mapped `archetype` (`storey`, `wall`, `slab`, `column`, `beam`, `roof`, `stair`) or use a fill-role `Door`/`Window`. For other physical geometry, declare an occurrence such as `semantics: { kind: 'occurrence', category: 'MEMBER' }` and pass `bodyEvaluator` to `familiesToBim`. Use `category: 'PROXY'` for an `IfcBuildingElementProxy`.
 
 ### `FAMILIES_UNSUPPORTED_FILL` / `FAMILIES_OPENING_OUTSIDE_WALL`
 
