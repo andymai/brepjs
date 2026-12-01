@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.198.0](https://github.com/andymai/brepjs/compare/brepjs-cad-v0.197.0...brepjs-cad-v0.198.0) (2026-12-01)
+
+
+### Features
+
+* **bim:** project explicit Family occurrences into documents ([#2759](https://github.com/andymai/brepjs/issues/2759)) ([a59a0b4](https://github.com/andymai/brepjs/commit/a59a0b4cf99646c178763a7f7fd263465dd31952))
+
 ## [0.197.0](https://github.com/andymai/brepjs/compare/brepjs-cad-v0.196.0...brepjs-cad-v0.197.0) (2026-12-01)
 
 
