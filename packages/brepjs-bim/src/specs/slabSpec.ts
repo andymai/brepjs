@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { StatusSchema } from './statusSpec.js';
 import type { BimError } from '../errors/bimError.js';
 import { specError } from '../errors/bimError.js';
 import type { Result } from 'brepjs';
@@ -74,7 +75,7 @@ const SlabSpecSchema = z
     loadBearing: z.boolean().optional(),
     combustible: z.boolean().optional(),
     compartmentation: z.boolean().optional(),
-    status: z.string().optional(),
+    status: StatusSchema.optional(),
 
     materialLayers: z.array(MaterialLayerSchema).optional(),
     layerSetName: z.string().optional(),

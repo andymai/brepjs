@@ -95,6 +95,17 @@ describe('parseWallSpec', () => {
     expect(parseWallSpec({ ...valid, height: -1 }).ok).toBe(false);
   });
 
+  it('stores Status as its Pset enumeration label and rejects other values', () => {
+    expect(parseWallSpec({ ...valid, status: 'Existing' })).toMatchObject({
+      ok: true,
+      value: { status: 'EXISTING' },
+    });
+    expect(parseWallSpec({ ...valid, status: 'Planned' })).toMatchObject({
+      ok: false,
+      error: { code: 'INVALID_WALL_SPEC' },
+    });
+  });
+
   it('rejects missing required fields', () => {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { materialName: _, ...noMaterial } = valid;

@@ -185,6 +185,39 @@ it('rejects an invalid enum even when the runtime accepts arbitrary STEP enumera
   });
 });
 
+const statusWall = (status: string) => ({
+  length: 4000,
+  height: 3000,
+  thickness: 200,
+  origin: [0, 0, 0] as [number, number, number],
+  axisX: [1, 0, 0] as [number, number, number],
+  axisZ: [0, 0, 1] as [number, number, number],
+  materialName: 'Concrete',
+  status,
+});
+
+it('writes a Status that differs only in letter case as its enumeration label', async () => {
+  using doc = new BimDocument();
+  unwrap(doc.init({ name: 'Status' }));
+  addDeliveryStorey(doc, unwrap(authoring(doc).addWall(statusWall('Existing'))));
+  const step = new TextDecoder().decode(unwrap(await toIfc(doc, meta)));
+  expect(step).toMatch(/IFCPROPERTYENUMERATEDVALUE\('Status',\$,\(IFCLABEL\('EXISTING'\)\)/);
+});
+
+it('names the record whose Status is outside the Pset enumeration', async () => {
+  using doc = new BimDocument();
+  unwrap(doc.init({ name: 'Status' }));
+  const wall = unwrap(authoring(doc).addWall(statusWall('Planned')));
+  addDeliveryStorey(doc, wall);
+  expect(await toIfc(doc, meta)).toMatchObject({
+    ok: false,
+    error: {
+      code: 'IFC_INVALID_PROPERTY_VALUE',
+      metadata: { record: wall, property: 'Status', value: 'Planned' },
+    },
+  });
+});
+
 it('rejects an unassigned Sign type in IFC4', async () => {
   using doc = new BimDocument();
   unwrap(doc.init({ name: 'Invalid' }));

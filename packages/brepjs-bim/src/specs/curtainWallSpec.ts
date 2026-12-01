@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { StatusSchema } from './statusSpec.js';
 import type { BimError } from '../errors/bimError.js';
 import { specError } from '../errors/bimError.js';
 import type { Result } from 'brepjs';
@@ -78,7 +79,7 @@ const CurtainWallSpecSchema = z
     isExternal: z.boolean().optional(),
     fireRating: z.string().optional(),
     thermalTransmittance: z.number().positive().optional(),
-    status: z.string().optional(),
+    status: StatusSchema.optional(),
 
     classification: ClassificationRefSchema.optional(),
 

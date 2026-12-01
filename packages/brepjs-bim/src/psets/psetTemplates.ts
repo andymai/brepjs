@@ -60,7 +60,7 @@ export interface PsetTemplate {
 }
 
 // The bSI-standard Status enumeration shared by every Pset_*Common set.
-const STATUS_ENUM_VALUES = [
+export const STATUS_ENUM_VALUES = [
   'NEW',
   'EXISTING',
   'DEMOLISH',
@@ -76,6 +76,12 @@ const STATUS_PROPERTY: EnumeratedValueTemplate = {
   kind: 'enumerated',
   enumValues: STATUS_ENUM_VALUES,
 };
+
+/** The enumeration label a value names. Labels are uppercase, so letter case does not select one. */
+export function enumerationLabel(labels: readonly string[], value: string): string | undefined {
+  const upper = value.toUpperCase();
+  return labels.find((label) => label === upper);
+}
 
 function single(name: string, measureType: PsetMeasureType): SingleValueTemplate {
   return { name, measureType, kind: 'single' };
