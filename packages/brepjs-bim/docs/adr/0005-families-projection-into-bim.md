@@ -1,10 +1,10 @@
 # ADR-0005: Project explicit Families meaning into BIM
 
-**Status**: Deferred
+**Status**: Proposed
 **Date**: 2026-09-10
 **Authors**: viktar-b
 
-Re-review in migration step 5 after ADR-0001 through ADR-0004 land. Coordinate the Families adapter, create-brepjs template, and playground examples at that step. This Deferred draft is not a prerequisite for the initial scope.
+Proposed for review with the migration step 5 implementation.
 
 ## Context
 
@@ -26,13 +26,13 @@ The Families adapter translates explicit resolved Classification, Placement, rel
 
 Resolved meaning includes optional authored BIM type definitions and references, shared and occurrence-specific properties, and external classification associations. Projection preserves their declared scope under [ADR-0008](0008-explicit-bim-type-identity.md), using target-independent data rather than IFC runtime types. Unsupported required semantic data produces a capability error instead of being silently stripped.
 
-Physical assembly meaning distinguishes aggregation from ordered nesting. Assemblies have no synthetic Body, and their decomposition does not imply child Placement. Nested-Site legality requires a separate hierarchy decision before implementation.
+Physical assembly meaning distinguishes aggregation from ordered nesting. Assemblies have no synthetic Body, and their decomposition does not imply child Placement. A Site must be a direct spatial child of the Project. A nested Site fails projection. A Storey under the Project creates the default Site and Building on demand, independently of civil siblings. A keyed composition root supplies the Project key. A root with its own declaration keeps its key for its own record and reserves the same path with a `#project` suffix for the Project.
 
 Geometry and Placement cross the adapter independently. Local input identifies its frame; tagged World input can be copied and inverse-localized once. Evaluator results are borrowed and must be independently copied before retention. The document's adoption operation decides ownership transfer, including failure.
 
 The adapter preserves explicitly authored Body items and authority. It can create a typed physical element directly without first creating a disposable parametric candidate. Parametric authoring never authorizes automatic conversion to a BIM recipe. Unsupported typed intent returns an explicit capability error rather than silently selecting Proxy.
 
-Delete display-name routing, whole-tree civil switching, and wrapper recovery at the coordinated cutover. Families remains independent of BIM/IFC runtime types. A viewer mesh is not a mandatory intermediate in IFC export.
+The projector uses the resolved transform sequence and the Local geometry captured before placement. An explicit recipe archetype selects parametric authoring. A direct occurrence can name an existing type by definition key or supply a definition. Placement, containment, typing and decomposition references may point to later declarations. A declared Proxy requests an actual Proxy record. Families remains independent of BIM/IFC runtime types. A viewer mesh is not a mandatory intermediate in IFC export.
 
 Preservation covers evaluated physical elements and their declared semantics. IFC exchange does not promise recovery of editable Family generators, parameter constraints, or render functions. Retaining and packaging native Family definitions remains separate work.
 

@@ -51,12 +51,13 @@ const DatumSlab = family<PadProps>(
   'DatumSlab',
   ({ length, width, thickness, transform }) =>
     el('Geometry', {
-      node: csg.translate(csg.box(length, width, thickness), [-length, 0, -thickness]),
-      transform: transform ?? [],
+      node: csg.box(length, width, thickness),
+      transform: [tTranslate([-length, 0, -thickness]), ...(transform ?? [])],
     }),
   {
     semantics: civilSemantics({
       kind: 'product',
+      authority: 'recipe',
       category: 'slab',
       role: 'deck',
       material: 'Concrete',
@@ -381,6 +382,7 @@ const CivilFooting = family('DeckFooting', () => el('Box', { size: [1_000, 800, 
   archetype: 'footing',
   semantics: civilSemantics({
     kind: 'product',
+    authority: 'recipe',
     category: 'footing',
     role: 'pad',
     material: 'Concrete',

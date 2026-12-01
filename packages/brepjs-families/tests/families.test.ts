@@ -590,3 +590,44 @@ describe('archetype', () => {
     expect(opening?.children[0]?.archetype).toBe('door');
   });
 });
+
+it('reports mixed recipe and occurrence ownership on the same Family or in either wrapper order', () => {
+  const box = () => el('Box', { size: [1, 1, 1] });
+  const occurrence = { semantics: { kind: 'occurrence', category: 'SIGN' } } as const;
+  const recipe = { archetype: 'beam' };
+  const beam = family('Beam', box, recipe);
+  const sign = family('Sign', box, occurrence);
+  for (const wrapper of [
+    family('Both', box, { ...occurrence, ...recipe }),
+    family('OuterSign', () => beam({}), occurrence),
+    family('OuterBeam', () => sign({}), recipe),
+  ]) {
+    expect(() => resolve(el('Group', { key: 'root' }, [wrapper({ key: 'item' })]))).toThrow(
+      'Conflicting Family declarations at root/item'
+    );
+  }
+});
+
+it('validates classification dates and named property sets on occurrences and definitions', () => {
+  const render = () => el('Box', { size: [1, 1, 1] });
+  for (const scope of ['occurrence', 'definition']) {
+    const declare = (editionDate: string, properties: Record<string, number>) => {
+      const fields = {
+        classifications: [{ system: 'Catalog', code: 'A', editionDate }],
+        propertySets: { Measures: properties },
+      };
+      return family('Detail', render, {
+        semantics: {
+          kind: 'occurrence',
+          category: 'MEMBER',
+          ...(scope === 'occurrence'
+            ? fields
+            : { definition: { key: 'type', name: 'Type', ...fields } }),
+        },
+      });
+    };
+    expect(() => declare('2023-02-29', { Width: 1 })).toThrow(/date/i);
+    expect(() => declare('2024-02-29', {})).toThrow(/at least one property/);
+    expect(() => declare('2024-02-29', { Width: 1 })).not.toThrow();
+  }
+});

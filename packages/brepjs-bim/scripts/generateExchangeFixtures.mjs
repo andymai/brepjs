@@ -19,8 +19,16 @@ import {
   translate,
   unwrap,
 } from 'brepjs';
-import { el, family, resolve } from 'brepjs-families';
-import { BimDocument, authoring, toIfcValidated, fromIfc, disposeImportedModel } from 'brepjs-bim';
+import { el, family, resolve, tTranslate } from 'brepjs-families';
+import {
+  BimDocument,
+  deriveIfcGuidSync,
+  familiesToBim,
+  authoring,
+  toIfcValidated,
+  fromIfc,
+  disposeImportedModel,
+} from 'brepjs-bim';
 
 const output = process.argv[2];
 if (!output) throw Error('Pass an output directory for the IFC, expectations, and receipt.');
@@ -56,20 +64,22 @@ const eta = (a, b, tolerance) =>
   assert.ok(Number.isFinite(a) && Math.abs(a - b) <= tolerance, a + ' vs ' + b);
 const bbox = (b) => [b.xMin, b.yMin, b.zMin, b.xMax, b.yMax, b.zMax];
 
+const fixtureCrs = {
+  name: 'EPSG:25832',
+  eastings: 401200,
+  northings: 5701500,
+  geodeticDatum: 'ETRS89',
+  mapProjection: 'UTM',
+  mapZone: '32N',
+};
+
 function hierarchy(doc, kind) {
   const a = authoring(doc);
   const project = unwrap(
     doc.init({
       name: 'Exchange ' + kind,
       projectId: 'exchange-' + kind,
-      crs: {
-        name: 'EPSG:25832',
-        eastings: 401200,
-        northings: 5701500,
-        geodeticDatum: 'ETRS89',
-        mapProjection: 'UTM',
-        mapZone: '32N',
-      },
+      crs: fixtureCrs,
     })
   );
   const site = unwrap(
@@ -251,36 +261,73 @@ function roofAndBeam(doc, part) {
   ];
 }
 
-const Member = family('QualificationMember', () => el('Box', { size: [20, 30, 40] }));
-function repeatedFamily(doc, part) {
-  using evaluator = new csg.Evaluator();
-  const types = ['Type A', 'Type B'].map((name) => define(doc, name, 'MEMBER', 'BRACE'));
-  return Array.from({ length: 100 }, (_, i) => {
-    const tag = 'M-' + i;
-    const node = resolve(Member({ key: tag }));
-    const solid = unwrap(clone(unwrap(evaluator.evaluate(node.geometry))));
-    const type = types[i % 2];
-    const ref = unwrap(
-      doc.addAuthoredBody({
+const Member = family(
+  'QualificationMember',
+  ({ index }) => el('Box', { size: [20, 30, 40], transform: [tTranslate([100 * index, 0, 0])] }),
+  {
+    semantics: ({ index }) => {
+      const tag = 'M-' + index;
+      const name = index % 2 === 0 ? 'Type A' : 'Type B';
+      return {
+        kind: 'occurrence',
         category: 'MEMBER',
-        solids: [solid],
-        placement: placement(part, { origin: [100 * i, 0, 0] }),
-        stableKey: node.keyPath,
-        definitionKey: type.definitionKey,
-        properties: { [group]: { Finish: tag } },
-        metadata: { name: tag, tag },
-      })
-    );
-    unwrap(doc.assignContainer(ref, part));
-    return remember(doc, ref, part, part, {
-      category: 'MEMBER',
-      count: 1,
-      role: type.role,
-      type: type.guid,
-      tag,
-      finish: tag,
-    });
+        role: 'BRACE',
+        metadata: { name: tag, tag, ...(index === 0 && { description: 'Delivery sample' }) },
+        definition: {
+          key: name,
+          name,
+          role: 'BRACE',
+          propertySets: { [group]: { Finish: 'Factory finish' } },
+          classifications: editions.map(reference),
+        },
+        ...(index === 0 && { classifications: [reference(editions[0])] }),
+        propertySets: { [group]: { Finish: tag } },
+      };
+    },
+  }
+);
+function repeatedFamily() {
+  using evaluator = new csg.Evaluator();
+  const storey = family('Ground', ({ children }) => el('Group', {}, children), {
+    archetype: 'storey',
   });
+  const children = Array.from({ length: 100 }, (_, index) => Member({ index, key: 'M-' + index }));
+  const { model, idByKeyPath } = unwrap(
+    familiesToBim(resolve(storey({ key: 'ground', children })), {
+      project: { name: 'Exchange Building', projectId: 'exchange-Building', crs: fixtureCrs },
+      bodyEvaluator: evaluator,
+    })
+  );
+  try {
+    const guid = (domain, key) =>
+      deriveIfcGuidSync(domain + ':' + JSON.stringify(['exchange-Building', key]));
+    const part = guid('keyed', 'ground');
+    const rows = children.map((_, index) => {
+      const tag = 'M-' + index,
+        x = 100 * index;
+      const identity = guid('keyed', 'ground/' + tag);
+      assert.equal(key(model, idByKeyPath.get('ground/' + tag)), identity);
+      return {
+        guid: identity,
+        placementParent: part,
+        container: part,
+        category: 'MEMBER',
+        count: 1,
+        role: 'BRACE',
+        type: guid('definition', index % 2 === 0 ? 'Type A' : 'Type B'),
+        tag,
+        finish: tag,
+        editions: index === 0 ? [editions[0]] : [],
+        volume: 24000,
+        bounds: [x, 0, 0, x + 20, 30, 40],
+        matrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, 0, 1],
+      };
+    });
+    return { model, rows };
+  } catch (error) {
+    model[Symbol.dispose]();
+    throw error;
+  }
 }
 
 function checkFinish(product, value) {
@@ -414,12 +461,14 @@ for (const [name, kind, schema] of [
   if (process.argv[3] && name !== process.argv[3]) continue;
   const readReceipt = join(output, name + '.read.json');
   await rm(readReceipt, { force: true });
-  using document = new BimDocument();
-  const { facility, part } = hierarchy(document, kind);
+  const repeated = name === 'members' ? repeatedFamily() : undefined;
+  using document = repeated?.model ?? new BimDocument();
   const rows =
-    name === 'members'
-      ? repeatedFamily(document, part)
-      : [...probes(document, facility, part), ...roofAndBeam(document, part)];
+    repeated?.rows ??
+    (() => {
+      const { facility, part } = hierarchy(document, kind);
+      return [...probes(document, facility, part), ...roofAndBeam(document, part)];
+    })();
   const { bytes, report } = unwrap(
     await toIfcValidated(document, {
       applicationName: 'Exchange qualification',

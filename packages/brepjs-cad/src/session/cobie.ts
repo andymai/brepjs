@@ -33,7 +33,7 @@ export function familiesCobie(
 ): CobieOutcome {
   const projected = bim.familiesToBim(resolved, {
     project: args.project,
-    proxyEvaluator: evaluator,
+    bodyEvaluator: evaluator,
   });
   if (!projected.ok) {
     return {

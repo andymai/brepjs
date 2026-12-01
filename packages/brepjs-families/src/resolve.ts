@@ -10,7 +10,7 @@
  */
 
 import { csg } from 'brepjs';
-import { archetypeOf, IDENTITY_PROPS, isFamily, typeNameOf, type Element } from './element.js';
+import { IDENTITY_PROPS, isFamily, typeNameOf, type Element } from './element.js';
 import type { EngineeringSemantics } from './engineeringSemantics.js';
 import { linkOrigin } from './sourceLocation.js';
 
@@ -47,6 +47,9 @@ export interface Relationship {
 }
 
 export interface ResolvedElement {
+  /** Geometry before authored and inherited placement operations. */
+  readonly localGeometry?: csg.IRNode;
+  readonly worldTransforms?: readonly TransformOp[];
   readonly type: string;
   /** The family's declared `archetype`, or undefined for intrinsics. Adapters
    *  route on this so a renamed family keeps its mapping. */
@@ -87,24 +90,38 @@ function identityAttributes(elem: Element): Readonly<Record<string, unknown>> {
  *  outermost family supplies the resolved type name. An element's children
  *  reach the render function as `props.children` (the React contract), so a
  *  container family decides where they land in its intrinsic tree. */
-function renderToIntrinsic(elem: Element): {
+function renderToIntrinsic(
+  elem: Element,
+  path = typeNameOf(elem)
+): {
   intrinsic: Element;
+  owner: Element;
   typeName: string;
   archetype: string | undefined;
   semantics: EngineeringSemantics | undefined;
 } {
   const typeName = typeNameOf(elem);
-  const archetype = archetypeOf(elem);
-  const semantics = isFamily(elem.type)
-    ? elem.type.resolveSemanticsErased?.(elem.props)
-    : undefined;
+  let archetype: string | undefined;
+  let owner: Element | undefined;
+  let semantics: EngineeringSemantics | undefined;
   let cur = elem;
   while (isFamily(cur.type)) {
+    const declared = cur.type.resolveSemanticsErased?.(cur.props);
+    if (declared || cur.type.archetype) {
+      if (
+        (owner && (declared || semantics)) ||
+        (declared?.kind === 'occurrence' && cur.type.archetype)
+      )
+        throw new Error('Conflicting Family declarations at ' + path);
+      owner ??= cur;
+    }
+    semantics ??= declared;
+    archetype ??= cur.type.archetype;
     cur = cur.type.renderErased(
       cur.children.length > 0 ? { ...cur.props, children: cur.children } : cur.props
     );
   }
-  return { intrinsic: cur, typeName, archetype, semantics };
+  return { intrinsic: cur, owner: owner ?? elem, typeName, archetype, semantics };
 }
 
 /** Fragments inline: their children join the parent's child list and the
@@ -154,6 +171,7 @@ function project(elem: Element): csg.IRNode {
 }
 
 interface DesugarOut {
+  readonly localGeometry: csg.IRNode;
   readonly geometry: csg.IRNode;
   readonly openings: readonly ResolvedElement[];
   readonly hostRelationships: readonly Relationship[];
@@ -186,6 +204,7 @@ function applyOps(geometry: csg.IRNode, ops: readonly TransformOp[]): csg.IRNode
 function transformResolved(node: ResolvedElement, ops: readonly TransformOp[]): ResolvedElement {
   const moved = {
     ...node,
+    worldTransforms: [...(node.worldTransforms ?? node.localTransforms), ...ops],
     geometry: applyOps(node.geometry, ops),
     children: node.children.map((c) => transformResolved(c, ops)),
   };
@@ -222,6 +241,8 @@ function desugar(intrinsic: Element, hostPath: string | null): DesugarOut {
         semantics: undefined,
         keyPath: openingPath,
         keyed: v.key !== undefined,
+        worldTransforms: fill.worldTransforms ?? fill.localTransforms,
+        localGeometry: fill.localGeometry ?? fill.geometry,
         geometry: fill.geometry,
         localTransforms: [],
         props: {},
@@ -242,6 +263,7 @@ function desugar(intrinsic: Element, hostPath: string | null): DesugarOut {
   const fuses = (intrinsic.props['fuse'] as readonly Element[] | undefined) ?? [];
   if (fuses.length > 0) geometry = csg.fuseAll([geometry, ...fuses.map(project)]);
 
+  const localGeometry = geometry;
   const ops = (intrinsic.props['transform'] as readonly TransformOp[] | undefined) ?? [];
   if (ops.length > 0) {
     // Empty container geometry stays Empty: wrapping it in a transform would
@@ -253,7 +275,7 @@ function desugar(intrinsic: Element, hostPath: string | null): DesugarOut {
     openings = openings.map((o) => transformResolved(o, ops));
   }
 
-  return { geometry, openings, hostRelationships };
+  return { geometry, localGeometry, openings, hostRelationships };
 }
 
 /** ':' is reserved for prop-embedded slot segments (`voids:d1`), which makes
@@ -272,7 +294,7 @@ function resolveAt(
   keyed: boolean,
   inherited: readonly TransformOp[]
 ): ResolvedElement {
-  const { intrinsic, typeName, archetype, semantics } = renderToIntrinsic(elem);
+  const { intrinsic, owner, typeName, archetype, semantics } = renderToIntrinsic(elem, path);
   const d = desugar(intrinsic, path);
   // The element's own transform is applied inside desugar (local frame, after
   // voids/fuse); ancestor transforms compose outside it, and thread down so
@@ -301,6 +323,8 @@ function resolveAt(
   });
   children.push(...openings);
   const resolved: ResolvedElement = {
+    worldTransforms: childInherited,
+    localGeometry: d.localGeometry,
     type: typeName,
     archetype,
     semantics,
@@ -308,8 +332,8 @@ function resolveAt(
     keyed,
     geometry,
     localTransforms: ownOps,
-    props: elem.props,
-    attributes: identityAttributes(elem),
+    props: owner.props,
+    attributes: { ...identityAttributes(owner), ...identityAttributes(elem) },
     relationships,
     children,
   };

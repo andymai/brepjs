@@ -255,7 +255,11 @@ declare class BimAuthoring {
     addStorey(spec: StoreySpec, options?: ElementIdentityOptions & {
         readonly placementParent?: RecordRef;
     }): Result<RecordRef, BimError>;
-    addWall(spec: WallSpec, options?: ElementIdentityOptions): Result<RecordRef, BimError>;
+    addWall(spec: WallSpec, options?: ElementIdentityOptions & {
+        readonly body?: Extract<Body, {
+            kind: 'AUTHORITATIVE';
+        }>;
+    }): Result<RecordRef, BimError>;
     addSlab(spec: SlabSpec, options?: ElementIdentityOptions): Result<RecordRef, BimError>;
     addBeam(spec: BeamSpec, options?: ElementIdentityOptions): Result<RecordRef, BimError>;
     addColumn(spec: ColumnSpec, options?: ElementIdentityOptions): Result<RecordRef, BimError>;
@@ -268,7 +272,11 @@ declare class BimAuthoring {
     addStair(spec: StairSpec, options?: ElementIdentityOptions): Result<RecordRef, BimError>;
     /** Realize each ramp flight once in assembly coordinates. */
     addRamp(spec: RampSpec, options?: ElementIdentityOptions): Result<RecordRef, BimError>;
-    addRailing(spec: RailingSpec, options?: ElementIdentityOptions): Result<RecordRef, BimError>;
+    addRailing(spec: RailingSpec, options?: ElementIdentityOptions & {
+        readonly body?: Extract<Body, {
+            kind: 'AUTHORITATIVE';
+        }>;
+    }): Result<RecordRef, BimError>;
     /**
      * Adds an IfcCovering. When `hostLocalId` is supplied, a
      * covering relationship linking the covering to its host (e.g. a slab it
@@ -312,6 +320,8 @@ declare class BimAuthoring {
     }): Result<RecordRef, BimError>;
     addDoorAndCutWall(spec: DoorSpec, options?: OpeningIdentityOptions): Result<RecordRef, BimError>;
     addWindowAndCutWall(spec: WindowSpec, options?: OpeningIdentityOptions): Result<RecordRef, BimError>;
+    /** Record a rectangular Opening and its filler in an already-cut authored Wall. */
+    fillRetainedWall(category: 'DOOR' | 'WINDOW', spec: DoorSpec | WindowSpec, options?: OpeningIdentityOptions): Result<RecordRef, BimError>;
     addSlabOpening(input: SlabOpeningInput, options?: ElementIdentityOptions): Result<RecordRef, BimError>;
 }
 
@@ -2776,50 +2786,14 @@ interface FamiliesToBimOptions {
     readonly project: ProjectSpec;
     readonly siteName?: string | undefined;
     readonly buildingName?: string | undefined;
-    /**
-     * Materializes exact evaluated Product Bodies for supported typed routes.
-     * Earthworks Fill always retains that Body. Civil-semantic walls and railings
-     * require this evaluator (or `proxyEvaluator`) before projection: absence
-     * returns FAMILIES_PRODUCT_BODY_EVALUATOR_REQUIRED with the element path and
-     * mapped category, and does not fall back to a parametric envelope.
-     * Conventional archetype walls and railings stay specification-authoritative
-     * and do not require an evaluator. Civil walls and railings always retain
-     * independent authored items as AUTHORITATIVE, including when coincident
-     * with the post-opening candidate. Supplying this option does not
-     * opt unsupported products into the proxy fallback.
-     */
+    /** Borrows evaluated geometry for declared authored Bodies. */
     readonly bodyEvaluator?: csg.Evaluator | undefined;
-    /**
-     * Enables the proxy route: an unrouted geometry-bearing element is
-     * materialized through this evaluator and exported as an
-     * IfcBuildingElementProxy (tessellated authoritative body). Without it,
-     * unrouted types stay a hard FAMILIES_UNSUPPORTED_TYPE error. The
-     * evaluator's handles stay borrowed; the adapter clones what it hands the
-     * model. For backward compatibility it also supplies the body evaluator when
-     * `bodyEvaluator` is absent.
-     */
-    readonly proxyEvaluator?: csg.Evaluator | undefined;
-}
-
-interface ProxiedElement {
-    readonly keyPath: string;
-    /** The family's display name, as resolved. */
-    readonly type: string;
-    readonly archetype: string | undefined;
 }
 
 interface FamiliesBimResult {
     readonly model: BimDocument;
     /** RecordRef per geometry-bearing families key path. */
     readonly idByKeyPath: ReadonlyMap<string, RecordRef>;
-    /**
-     * Elements exported as IfcBuildingElementProxy because no spec route
-     * matched, in walk order. Only ever non-empty when `proxyEvaluator` is set:
-     * without it an unrouted element is a hard error instead. A renamed family
-     * that has lost its routing lands here rather than in the file as the type
-     * you meant, so check this before trusting an export.
-     */
-    readonly proxied: readonly ProxiedElement[];
 }
 
 /**

@@ -19,9 +19,11 @@ import {
 } from './types/body.js';
 import { frameInverse, type RigidFrame } from './placementFrame.js';
 
-export interface CivilBodyInput {
+export interface FamilyBodyInput {
   readonly element: ResolvedElement;
-  readonly category: 'WALL' | 'RAILING';
+  readonly category: string;
+  readonly items?: readonly csg.IRNode[];
+  readonly local?: boolean;
   readonly evaluator: csg.Evaluator;
   readonly productWorldFrame: RigidFrame;
 }
@@ -30,12 +32,12 @@ export interface CivilBodyInput {
  * Borrow evaluator parents, then copy and inverse-localize in item order.
  * Every successful result is AUTHORITATIVE and caller-owned until COMMITTED.
  */
-export function prepareCivilBody(
-  input: CivilBodyInput
+export function prepareFamilyBody(
+  input: FamilyBodyInput
 ): Result<Extract<Body, { kind: 'AUTHORITATIVE' }>, BimError> {
   const extracted: OwnedBodyResource[] = [];
   const prepared = prepareItems(input, extracted);
-  const cleanup = cleanupOwnedResources(extracted, { operation: 'prepareCivilBody' });
+  const cleanup = cleanupOwnedResources(extracted, { operation: 'prepareFamilyBody' });
   if (cleanup.kind === 'COMPLETE') return prepared;
   if (!prepared.ok)
     return err({
@@ -43,7 +45,7 @@ export function prepareCivilBody(
       metadata: {
         ...prepared.error.metadata,
         cleanup: cleanupReport([
-          ...reportedGeometryCleanup(prepared.error, 'prepareCivilBody'),
+          ...reportedGeometryCleanup(prepared.error, 'prepareFamilyBody'),
           ...cleanup.diagnostics,
         ]),
       },
@@ -62,7 +64,7 @@ export function prepareCivilBody(
 }
 
 function prepareItems(
-  input: CivilBodyInput,
+  input: FamilyBodyInput,
   extracted: OwnedBodyResource[]
 ): Result<Extract<Body, { kind: 'AUTHORITATIVE' }>, BimError> {
   const inverse = frameInverse(input.productWorldFrame);
@@ -102,6 +104,8 @@ function prepareItems(
         copied.error.itemIndex
       )
     );
+  if (input.local)
+    return ok(Object.freeze({ kind: 'AUTHORITATIVE', solids: bodySolids(copied.value) }));
   const localized = transformBody(copied.value, inverse.value);
   // Shared operations own their outputs on failure. Only these successful copies
   // remain ours; failed releases are reported and never retried.
@@ -134,26 +138,43 @@ function prepareItems(
 }
 
 function evaluateBody(
-  input: CivilBodyInput,
+  input: FamilyBodyInput,
   extracted: OwnedBodyResource[]
 ): Result<readonly Solid[], BimError> {
   try {
-    const evaluated = input.evaluator.evaluate(input.element.geometry);
-    if (!evaluated.ok)
-      return err(
-        bodyError(
-          input,
-          'FAMILIES_PRODUCT_BODY_EVALUATION_FAILED',
-          `authored Body evaluation failed: ${evaluated.error.message}`,
-          evaluated.error
-        )
-      );
-    if (isSolid(evaluated.value)) return ok([evaluated.value]);
-    // The evaluator retains its parent. Every extracted child has a separate owner.
-    const children = ownSolidChildren(evaluated.value.wrapped, (resource, itemIndex) => {
-      extracted.push({ resource, itemIndex });
-    });
-    return ok(children);
+    const solids: Solid[] = [];
+    for (const item of input.items ?? [input.element.geometry]) {
+      const evaluated = input.evaluator.evaluate(item);
+      if (!evaluated.ok)
+        return err(
+          bodyError(
+            input,
+            'FAMILIES_PRODUCT_BODY_EVALUATION_FAILED',
+            `authored Body evaluation failed: ${evaluated.error.message}`,
+            evaluated.error
+          )
+        );
+      if (isSolid(evaluated.value)) {
+        solids.push(evaluated.value);
+        continue;
+      }
+      // The evaluator retains its parent. Every extracted child has a separate owner.
+      const children = ownSolidChildren(evaluated.value.wrapped, (resource, itemIndex) => {
+        extracted.push({ resource, itemIndex });
+      });
+      if (!children.length)
+        return err(
+          bodyError(
+            input,
+            'FAMILIES_PRODUCT_BODY_EMPTY',
+            'evaluated to no solid Body items',
+            undefined,
+            solids.length
+          )
+        );
+      solids.push(...children);
+    }
+    return ok(solids);
   } catch (cause) {
     return err(
       bodyError(
@@ -167,7 +188,7 @@ function evaluateBody(
 }
 
 function bodyError(
-  input: CivilBodyInput,
+  input: FamilyBodyInput,
   code: string,
   detail: string,
   cause?: unknown,
@@ -186,7 +207,7 @@ function bodyError(
       category: input.category,
       ...(itemIndex === undefined ? {} : { itemIndex }),
       cleanup: cleanupReport([
-        ...reportedGeometryCleanup(error, 'prepareCivilBody'),
+        ...reportedGeometryCleanup(error, 'prepareFamilyBody'),
         ...reports.flatMap((report) => (report.kind === 'FAILED' ? report.diagnostics : [])),
       ]),
     },

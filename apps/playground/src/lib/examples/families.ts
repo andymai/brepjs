@@ -273,7 +273,7 @@ export default house();`,
     id: 'families-ifc',
     label: 'Families to IFC',
     description:
-      'A block of flats on two storeys, authored as families and projected into a BimDocument with familiesToBim: spatial containment, wall openings as IfcOpeningElement relationships with IfcDoor and IfcWindow fillers, and GlobalIds derived from key paths. The console shows that every GlobalId is the same after the tree is reversed. Families with no IFC mapping, the door leaves and the glass panes, go out as proxies. The BIM panel shows the spatial tree and the IFC button downloads the file. The stair rise, going and landing are published figures. The plan and the sizes are a display model.',
+      'A block of flats on two storeys, authored as families and projected into a BimDocument with familiesToBim: spatial containment, wall openings as IfcOpeningElement relationships with IfcDoor and IfcWindow fillers, and GlobalIds derived from key paths. The console shows that every GlobalId is the same after the tree is reversed. Door leaves and glass panes explicitly declare proxy geometry. The BIM panel shows the spatial tree and the IFC button downloads the file. The stair rise, going and landing are published figures. The plan and the sizes are a display model.',
     code: `import { compound, csg, unwrap } from 'brepjs/quick';
 import { color, present } from 'brepjs/playground';
 import { family, el, resolve, tTranslate, type Element } from 'brepjs-families';
@@ -322,7 +322,7 @@ const Wall = family<{
   isExternal?: boolean;
   loadBearing?: boolean;
 }>('Wall', (p) =>
-  el('Geometry', { node: bar(p.axisX, p.length, p.thickness, p.height), voids: p.voids ?? [], transform: [tTranslate(p.at)] })
+  el('Geometry', { node: bar(p.axisX, p.length, p.thickness, p.height), voids: p.voids ?? [], transform: [tTranslate(p.at)] }), { archetype: 'wall' }
 );
 
 // role 'fill': in the voids of a wall, these become IfcOpeningElement with IfcDoor or IfcWindow as the filler.
@@ -333,17 +333,17 @@ const fillBox = (p: FillProps): Element =>
     node: bar(p.axisX, p.width, p.depth, p.height),
     transform: [tTranslate([p.at[0] * p.axisX[0], p.at[0] * p.axisX[1], p.at[1]])],
   });
-const Door = family<FillProps>('Door', fillBox, { role: 'fill' });
-const Window = family<FillProps>('Window', fillBox, { role: 'fill' });
+const Door = family<FillProps>('Door', fillBox, {archetype: 'door',  role: 'fill' });
+const Window = family<FillProps>('Window', fillBox, {archetype: 'window',  role: 'fill' });
 
 const Slab = family<{ length: number; width: number; thickness: number; at: Vec3; predefinedType: 'FLOOR' | 'LANDING' | 'BASESLAB'; materialName: string }>(
   'Slab',
-  (p) => el('Box', { size: [p.length, p.width, p.thickness], transform: [tTranslate(p.at)] })
+  (p) => el('Box', { size: [p.length, p.width, p.thickness], transform: [tTranslate(p.at)] }), { archetype: 'slab' }
 );
 
 // A Storey has an elevation. Its elements are authored from its own floor level: the IFC storey
 // placement lifts them, and placedSolids() gets the same lift as its parent frame.
-const Storey = family<{ elevation: number; items: readonly Element[] }>('Storey', (p) => el('Group', {}, p.items));
+const Storey = family<{ elevation: number; items: readonly Element[] }>('Storey', (p) => el('Group', {}, p.items), { archetype: 'storey' });
 const Building = family<{ storeys: readonly Element[] }>('Building', (p) => el('Group', {}, p.storeys));
 
 function tree(flats: number, pitch: number, reversed: boolean) {
@@ -386,17 +386,17 @@ function tree(flats: number, pitch: number, reversed: boolean) {
 
 function block({ flats = 2, pitch = 25 }: BlockParams = {}) {
   // Project the tree into a BimDocument: storeys, walls, slabs, openings, psets and materials.
-  // Leaf and Pane have no IFC mapping: proxyEvaluator sends them out as IfcBuildingElementProxy.
+  // Leaf and Pane explicitly declare proxy geometry.
   const ev = new csg.Evaluator();
   const options = {
     project: { name: 'Families playground demo', projectId: 'families-playground-demo' },
     siteName: 'Site',
     buildingName: 'Block A',
-    proxyEvaluator: ev,
+    bodyEvaluator: ev,
   };
   const projected = familiesToBim(tree(flats, pitch, false), options);
   if (!projected.ok) throw projected.error;
-  const { model, idByKeyPath, proxied } = projected.value;
+  const { model, idByKeyPath } = projected.value;
 
   // GlobalIds come from the key paths, so they stay the same when the tree is in another order.
   const again = familiesToBim(tree(flats, pitch, true), options);
@@ -407,19 +407,19 @@ function block({ flats = 2, pitch = 25 }: BlockParams = {}) {
   }).length;
   again.value.model[Symbol.dispose]();
   ev[Symbol.dispose]();
-  console.log(model.getWalls().length + ' walls, ' + model.getDoors().length + ' doors, ' + model.getWindows().length + ' windows, ' + model.getSlabs().length + ' slabs, ' + proxied.length + ' proxies');
+  console.log(model.getWalls().length + ' walls, ' + model.getDoors().length + ' doors, ' + model.getWindows().length + ' windows, ' + model.getSlabs().length + ' slabs, ' + model.getProxies().length + ' proxies');
   console.log('GlobalIds: ' + same + ' of ' + idByKeyPath.size + ' are the same after the tree is reversed');
 
   // The detailed leaf and pane proxies provide this view's filler geometry.
-  const kind = new Map(proxied.map((p) => [p.keyPath, p.type]));
+
   const groups = new Map<string, Shape[]>();
   const temp: Shape[] = [];
-  for (const [path, id] of idByKeyPath) {
+  for (const id of idByKeyPath.values()) {
     const element = model.getElement(id);
     if (!element || element.representation === 'NONE' || element.category === 'DOOR' || element.category === 'WINDOW') continue;
     const solids = unwrap(model.placedSolids(element.localId, 'WORLD'));
     temp.push(...solids);
-    const tone = kind.get(path) ?? element.category;
+    const tone = element.metadata?.objectType ?? element.category;
     if (solids.length > 0) groups.set(tone, [...(groups.get(tone) ?? []), ...solids]);
   }
   const bodies = [...groups.entries()].map(([tone, shapes]) => color(compound(shapes), COLORS[tone] ?? '#f5f2ea'));
@@ -443,8 +443,8 @@ const COLORS: Record<string, string> = {
 // A wall with its holes, and a leaf or a pane in each hole. The leaf and the pane are siblings of the
 // wall, not children of the fill, because the adapter maps a fill to one IfcDoor or IfcWindow.
 type Hole = { door?: boolean; along: number; width: number; height: number; sill: number };
-const Leaf = family<{ size: Vec3; at: Vec3; materialName: string }>('Leaf', (p) => el('Box', { size: p.size, transform: [tTranslate(p.at)] }));
-const Pane = family<{ size: Vec3; at: Vec3; materialName: string }>('Pane', (p) => el('Box', { size: p.size, transform: [tTranslate(p.at)] }));
+const Leaf = family<{ size: Vec3; at: Vec3; materialName: string }>('Leaf', (p) => el('Box', { size: p.size, transform: [tTranslate(p.at)] }), {semantics:{kind:'occurrence',category:'PROXY',metadata:{objectType:'Leaf'}}});
+const Pane = family<{ size: Vec3; at: Vec3; materialName: string }>('Pane', (p) => el('Box', { size: p.size, transform: [tTranslate(p.at)] }), {semantics:{kind:'occurrence',category:'PROXY',metadata:{objectType:'Pane'}}});
 const Facade = family<{ length: number; height: number; at: Vec3; axisX: Vec3; holes: readonly Hole[] }>('Facade', (p) => {
   const t = WALL.thickness;
   const alongY = p.axisX[1] !== 0;
@@ -500,17 +500,17 @@ const Column = family<{ height: number; profile: Profile; at: Vec3; materialName
   const d = p.profile.height / 2;
   // The section is centred on the placement point, the same as the IFC column.
   return el('Geometry', { node: csg.extrude(csg.polygon([[-w, -d, 0], [w, -d, 0], [w, d, 0], [-w, d, 0]]), [0, 0, p.height]), transform: [tTranslate(p.at)] });
-});
+}, { archetype: 'column' });
 
 const Roof = family<{ length: number; width: number; thickness: number; at: Vec3; predefinedType: 'GABLE_ROOF'; pitch: number; materialName: string }>('Roof', (p) => {
   const ridge = (p.width / 2) * Math.tan((p.pitch * Math.PI) / 180);
   const section = csg.polygon([[0, 0, 0], [0, p.width, 0], [0, p.width, p.thickness], [0, p.width / 2, p.thickness + ridge], [0, 0, p.thickness]]);
   return el('Geometry', { node: csg.extrude(section, [p.length, 0, 0]), transform: [tTranslate(p.at)] });
-});
+}, { archetype: 'roof' });
 
 const Railing = family<{ length: number; height: number; thickness: number; at: Vec3; axisX: Vec3; infill: 'POSTED'; predefinedType: 'GUARDRAIL'; materialName: string }>(
   'Railing',
-  (p) => el('Geometry', { node: bar(p.axisX, p.length, p.thickness, p.height), transform: [tTranslate(p.at)] })
+  (p) => el('Geometry', { node: bar(p.axisX, p.length, p.thickness, p.height), transform: [tTranslate(p.at)] }), { archetype: 'railing' }
 );
 
 // One stepped solid for each flight. A flight has its own placement: its width goes along axisZ x axisX.
@@ -528,7 +528,7 @@ const Stair = family<{ flights: readonly Flight[]; at: Vec3; predefinedType: 'TW
     return csg.extrude(csg.polygon(pts), [-f.axisX[1] * f.width, f.axisX[0] * f.width, 0]);
   };
   return el('Geometry', { node: csg.compound(p.flights.map(flight)), transform: [tTranslate(p.at)] });
-});
+}, { archetype: 'stair' });
 
 // The way up: two flights along the east wall, with a landing on a post between them.
 function access(length: number): Element[] {
@@ -1126,19 +1126,22 @@ const Column = family<{ height: number; profile: Profile; at: Vec3; materialName
   el('Geometry', {
     node: csg.extrude(csg.polygon(outline(p.profile).map(([u, v]): [number, number, number] => [u, v, 0])), [0, 0, p.height]),
     transform: [tTranslate(p.at)],
-  })
+  }), { archetype: 'column' }
 );
 
 // A beam runs from its origin along axisX. The width of its section goes along axisZ x axisX.
-const Beam = family<{ length: number; profile: Profile; at: Vec3; axisX: Vec3; predefinedType: 'BEAM' | 'JOIST' | 'PURLIN'; materialName: string }>('Beam', (p) => {
+type SteelSpan = { length: number; profile: Profile; at: Vec3; axisX: Vec3; materialName: string };
+function steelSpan(p: SteelSpan) {
   const a = p.axisX;
   const section = outline(p.profile).map(([u, v]): [number, number, number] => [-u * a[1], u * a[0], v]);
   return el('Geometry', { node: csg.extrude(csg.polygon(section), [a[0] * p.length, a[1] * p.length, 0]), transform: [tTranslate(p.at)] });
-});
+}
+const Beam = family<SteelSpan & { predefinedType: 'BEAM' | 'JOIST' }>('Beam', steelSpan, { archetype: 'beam' });
+const Purlin = family<SteelSpan>('Purlin', steelSpan, { semantics: { kind: 'occurrence', category: 'MEMBER', role: 'PURLIN' } });
 
 const Slab = family<{ length: number; width: number; thickness: number; at: Vec3; predefinedType: 'FLOOR' | 'LANDING' | 'BASESLAB'; materialName: string }>(
   'Slab',
-  (p) => el('Box', { size: [p.length, p.width, p.thickness], transform: [tTranslate(p.at)] })
+  (p) => el('Box', { size: [p.length, p.width, p.thickness], transform: [tTranslate(p.at)] }), { archetype: 'slab' }
 );
 
 // The pitch prop makes the IFC roof a gable: a house section in the local YZ plane, swept along X.
@@ -1146,7 +1149,7 @@ const Roof = family<{ length: number; width: number; thickness: number; at: Vec3
   const ridge = (p.width / 2) * Math.tan((p.pitch * Math.PI) / 180);
   const section = csg.polygon([[0, 0, 0], [0, p.width, 0], [0, p.width, p.thickness], [0, p.width / 2, p.thickness + ridge], [0, 0, p.thickness]]);
   return el('Geometry', { node: csg.extrude(section, [p.length, 0, 0]), transform: [tTranslate(p.at)] });
-});
+}, { archetype: 'roof' });
 
 // One stepped solid for each flight. A flight has its own placement, so a switchback is two flights
 // that look in opposite directions. The width of a flight goes along axisZ x axisX.
@@ -1160,9 +1163,9 @@ const Stair = family<{ flights: readonly Flight[]; at: Vec3; predefinedType: 'HA
     return csg.extrude(csg.polygon(pts), [-f.axisX[1] * f.width, f.axisX[0] * f.width, 0]);
   };
   return el('Geometry', { node: csg.compound(p.flights.map(flight)), transform: [tTranslate(p.at)] });
-});
+}, { archetype: 'stair' });
 
-const Storey = family<{ elevation: number; items: readonly Element[] }>('Storey', (p) => el('Group', {}, p.items));
+const Storey = family<{ elevation: number; items: readonly Element[] }>('Storey', (p) => el('Group', {}, p.items), { archetype: 'storey' });
 const Frame = family<{ storeys: readonly Element[] }>('Frame', (p) => el('Group', {}, p.storeys));
 
 function tree(bays: number, roofed: number) {
@@ -1220,7 +1223,7 @@ function tree(bays: number, roofed: number) {
           elevation: 2 * STOREY,
           items: [
             ...primaries(-200 - 150),
-            ...lines.map((x, k) => Beam({ key: 'purlin-' + k, length: DEPTH + 150, profile: IPE200, at: [x, -75, -100], axisX: Y, predefinedType: 'PURLIN', ...steel })),
+            ...lines.map((x, k) => Purlin({ key: 'purlin-' + k, length: DEPTH + 150, profile: IPE200, at: [x, -75, -100], axisX: Y, ...steel })),
             ...(roofed > 0
               ? [Roof({ key: 'roof', length: roofed * BAY + 400, width: DEPTH + 750, thickness: 80, at: [-350, -375, 0], predefinedType: 'GABLE_ROOF', pitch: 8, materialName: 'Insulated panel' })]
               : []),
@@ -1234,13 +1237,13 @@ function tree(bays: number, roofed: number) {
 function frame({ bays = 2, roofed = 1 }: FrameParams = {}) {
   const count = Math.max(1, Math.round(bays));
   // Project onto a BimDocument: storeys, footings, columns, beams, slabs, roof, stair and railings, each
-  // with a GlobalId derived from its key path. BasePlate has no IFC mapping and goes out as a proxy.
+  // with a GlobalId derived from its key path. BasePlate declares proxy geometry.
   const ev = new csg.Evaluator();
   const projected = familiesToBim(tree(count, Math.min(count, Math.max(0, Math.round(roofed)))), {
     project: { name: 'Declarative steel frame', projectId: 'families-structure' },
     siteName: 'Site',
     buildingName: 'Block A',
-    proxyEvaluator: ev,
+    bodyEvaluator: ev,
   });
   if (!projected.ok) throw projected.error;
   const { model, idByKeyPath } = projected.value;
@@ -1251,7 +1254,7 @@ function frame({ bays = 2, roofed = 1 }: FrameParams = {}) {
   const temp: Shape[] = [];
   let kernelKg = 0;
   let catalogueKg = 0;
-  for (const [path, id] of idByKeyPath) {
+  for (const id of idByKeyPath.values()) {
     const element = model.getElement(id);
     if (!element || element.representation === 'NONE') continue;
     const solids = unwrap(model.placedSolids(element.localId, 'WORLD'));
@@ -1266,12 +1269,19 @@ function frame({ bays = 2, roofed = 1 }: FrameParams = {}) {
       }
       if (element.category === 'BEAM' && element.spec.predefinedType !== 'BEAM') tone = 'JOIST';
     }
+    if (element.category === 'MEMBER' && element.role === 'PURLIN') {
+      tone = 'JOIST';
+      kernelKg += solids.reduce((sum, s) => sum + unwrap(measureVolume(s)), 0) * STEEL;
+      const kg = KG_PER_M[IPE200.overallDepth];
+      if (kg === undefined) throw new Error('Missing IPE200 catalogue mass');
+      catalogueKg += kg * (DEPTH + 150) / 1000;
+    }
     if (solids.length > 0) groups.set(tone, [...(groups.get(tone) ?? []), ...solids]);
   }
   const sample = 'frame/level-1/joist-1';
   const sampleId = idByKeyPath.get(sample);
   const guid = sampleId === undefined ? undefined : model.getElement(sampleId)?.guid;
-  console.log(model.getColumns().length + ' columns, ' + model.getBeams().length + ' beams, ' + model.getSlabs().length + ' slabs, ' + model.getRailings().length + ' railings, ' + model.getStairs().length + ' stair, ' + model.getRoofs().length + ' roof');
+  console.log(model.getColumns().length + ' columns, ' + model.getBeams().length + ' beams, ' + model.getAllElements().filter(e => e.category === 'MEMBER').length + ' purlins, ' + model.getSlabs().length + ' slabs, ' + model.getRailings().length + ' railings, ' + model.getStairs().length + ' stair, ' + model.getRoofs().length + ' roof');
   console.log(sample + ' has the GlobalId ' + guid + ': it comes from the key path, not from the order');
   console.log('Steel: ' + (kernelKg / 1000).toFixed(2) + ' t from the kernel volumes. The catalogue masses give ' + (catalogueKg / 1000).toFixed(2) + ' t: the model has no root radii.');
 
@@ -1295,9 +1305,9 @@ const COLORS: Record<string, string> = {
 // ---- the rest of the families
 
 const Footing = family<{ length: number; width: number; thickness: number; at: Vec3; predefinedType: 'PAD_FOOTING'; materialName: string }>('Footing', (p) =>
-  el('Box', { size: [p.length, p.width, p.thickness], transform: [tTranslate(p.at)] })
+  el('Box', { size: [p.length, p.width, p.thickness], transform: [tTranslate(p.at)] }), { archetype: 'footing' }
 );
-const BasePlate = family<{ size: Vec3; at: Vec3; materialName: string }>('BasePlate', (p) => el('Box', { size: p.size, transform: [tTranslate(p.at)] }));
+const BasePlate = family<{ size: Vec3; at: Vec3; materialName: string }>('BasePlate', (p) => el('Box', { size: p.size, transform: [tTranslate(p.at)] }), {semantics:{kind:'occurrence',category:'PROXY',metadata:{objectType:'BasePlate'}}});
 
 // A guard rail runs from its origin along axisX, with its thickness along axisZ x axisX.
 const Railing = family<{ length: number; height: number; thickness: number; at: Vec3; axisX: Vec3; infill: 'POSTED'; predefinedType: 'GUARDRAIL'; materialName: string }>('Railing', (p) => {
@@ -1305,7 +1315,7 @@ const Railing = family<{ length: number; height: number; thickness: number; at: 
   const pt = (u: number, v: number): [number, number, number] => [u * a[0] - v * a[1], u * a[1] + v * a[0], 0];
   const base = csg.polygon([pt(0, 0), pt(p.length, 0), pt(p.length, p.thickness), pt(0, p.thickness)]);
   return el('Geometry', { node: csg.extrude(base, [0, 0, p.height]), transform: [tTranslate(p.at)] });
-});
+}, { archetype: 'railing' });
 
 // Switchback stair between two joists: up to a landing on two posts, then back to the deck.
 function stair(x0: number, x1: number): Element[] {

@@ -96,9 +96,13 @@ describe('retained Families Body placement and openings', () => {
                   Deck({
                     key: 'deck',
                     children: [
-                      civilBody(csg.translate(disconnectedBody(), [-1, 0, -0.2]), {
+                      civilBody(disconnectedBody(), {
                         category,
-                        transform: [tRotate(90, { at: [1, 0, 0] }), tTranslate([10, 20, 30])],
+                        transform: [
+                          tTranslate([-1, 0, -0.2]),
+                          tRotate(90, { at: [1, 0, 0] }),
+                          tTranslate([10, 20, 30]),
+                        ],
                       }),
                     ],
                   }),
@@ -186,7 +190,7 @@ describe('retained Families Body placement and openings', () => {
             size: [DOOR.width, OPENING_WALL.thickness, DOOR.height],
             transform: [tTranslate([DOOR.offsetAlongWall, 0, DOOR.offsetFromFloor])],
           }),
-        { role: 'fill' }
+        { archetype: 'door', role: 'fill' }
       );
       const Window = family<{ readonly width: number; readonly height: number }>(
         'Window',
@@ -195,7 +199,7 @@ describe('retained Families Body placement and openings', () => {
             size: [WINDOW.width, OPENING_WALL.thickness, WINDOW.height],
             transform: [tTranslate([WINDOW.offsetAlongWall, 0, WINDOW.offsetFromFloor])],
           }),
-        { role: 'fill' }
+        { archetype: 'window', role: 'fill' }
       );
       const Wall = family(
         'OpeningBodyWall',
@@ -231,21 +235,12 @@ describe('retained Families Body placement and openings', () => {
       if (expected?.category !== 'WALL') throw new Error('Missing reference wall');
       expect(getKernel().volume(bodySolids(expected.geometry)[0].wrapped)).toBeCloseTo(53, 8);
       const inputs = currentKernel === 'occt-wasm' ? nativeShapeCount() : null;
-      // eslint-disable-next-line @typescript-eslint/unbound-method -- Invoked below with the explicit model receiver via .call().
-      const replace = BimDocument.prototype.replaceBody;
-      const replacement = vi
-        .spyOn(BimDocument.prototype, 'replaceBody')
-        .mockImplementation(function (this: BimDocument, input) {
-          const candidate = this.getElement(input.localId);
-          if (candidate?.category !== 'WALL') throw new Error('Missing post-opening candidate');
-          expect(getKernel().volume(bodySolids(candidate.geometry)[0].wrapped)).toBeCloseTo(53, 8);
-          return replace.call(this, input);
-        });
+      const replacements = vi.spyOn(BimDocument.prototype, 'replaceBody');
       const { model, idByKeyPath } = unwrap(
         familiesToBim(root, { project: BODY_PROJECT, bodyEvaluator: evaluator })
       );
       try {
-        expect(replacement).toHaveBeenCalledTimes(1);
+        expect(replacements).not.toHaveBeenCalled();
         const id = idByKeyPath.get('level/product');
         if (id === undefined) throw new Error('Missing wall');
         const wall = model.getElement(id);
@@ -283,3 +278,34 @@ describe('retained Families Body placement and openings', () => {
     if (baseline !== null) expect(nativeShapeCount()).toBe(baseline);
   });
 });
+
+it.each(['wall', 'railing'] as const)(
+  'retains ordinary construction voids on an authored civil %s',
+  (category) => {
+    const hole = el('Box', { size: [2, 2, 2] });
+    const product = family<{ voids: Element[] }>(
+      'Cut',
+      (p) => el('Box', { size: [8, 4, 2], voids: p.voids }),
+      {
+        semantics: civilSemantics({
+          kind: 'product',
+          category,
+          role: category === 'wall' ? 'wall' : 'guardrail',
+          material: 'Steel',
+          dimensionsMm: { length: 8, width: 4, height: 2 },
+        }),
+      }
+    );
+    using ev = new csg.Evaluator();
+    using doc = unwrap(
+      familiesToBim(bodyTree(product({ key: 'piece', voids: [hole] })), {
+        project: BODY_PROJECT,
+        bodyEvaluator: ev,
+      })
+    ).model;
+    const ref = unwrap(doc.lookupKey('level/piece'));
+    expect(doc.getElement(ref)).toMatchObject({ geometry: { kind: 'AUTHORITATIVE' } });
+    expect(unwrap(doc.materialVolume(ref))).toBeCloseTo(56);
+    expect(doc.getAllElements().filter((e) => e.category === 'OPENING')).toHaveLength(0);
+  }
+);

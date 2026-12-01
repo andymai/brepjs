@@ -1,0 +1,133 @@
+import { z } from 'zod';
+import type { csg } from 'brepjs';
+
+const name = z.string().trim().min(1);
+const vec = z.tuple([z.number(), z.number(), z.number()]);
+const frame = z.strictObject({ origin: vec, axisX: vec, axisZ: vec });
+const sets = z.record(
+  name,
+  z
+    .record(name, z.union([z.string(), z.number(), z.boolean()]))
+    .refine(
+      (set) => Object.keys(set).length > 0,
+      'A property set must contain at least one property'
+    )
+);
+const reference = z.strictObject({
+  code: name,
+  description: z.string().optional(),
+  referenceDescription: z.string().optional(),
+  referenceLocation: z.string().optional(),
+  get parent(): z.ZodOptional<typeof reference> {
+    return reference.optional();
+  },
+});
+const classification = reference.extend({
+  system: name,
+  source: name.optional(),
+  edition: name.optional(),
+  editionDate: z.iso.date().optional(),
+  location: name.optional(),
+  systemDescription: name.optional(),
+});
+const node = z.custom<csg.IRNode>(
+  (v) => typeof v === 'object' && v !== null && 'structuralHash' in v && 'kind' in v
+);
+export const occurrenceIntent = z.strictObject({
+  kind: z.literal('occurrence'),
+  category: name,
+  role: name.optional(),
+  metadata: z
+    .strictObject({
+      name: name.optional(),
+      tag: name.optional(),
+      description: name.optional(),
+      objectType: name.optional(),
+    })
+    .optional(),
+  propertySets: sets.optional(),
+  classifications: z.array(classification).optional(),
+  definitionKey: name.optional(),
+  definition: z
+    .strictObject({
+      key: name,
+      name,
+      role: name.optional(),
+      objectType: name.optional(),
+      propertySets: sets.optional(),
+      classifications: z.array(classification).optional(),
+    })
+    .optional(),
+  body: z
+    .strictObject({ frame: z.enum(['LOCAL', 'WORLD']), items: z.array(node).min(1) })
+    .optional(),
+  placementParent: name.optional(),
+  container: name.nullish(),
+  decomposition: z.strictObject({ kind: z.enum(['aggregate', 'nest']), parent: name }).optional(),
+  opening: z
+    .strictObject({
+      slot: name,
+      frame,
+      sizeX: z.number().positive(),
+      sizeY: z.number().positive(),
+      depth: z.number().positive(),
+    })
+    .optional(),
+});
+type PropertySets = Readonly<Record<string, Readonly<Record<string, string | number | boolean>>>>;
+interface ReferenceNode {
+  readonly code: string;
+  readonly description?: string | undefined;
+  readonly referenceDescription?: string | undefined;
+  readonly referenceLocation?: string | undefined;
+  readonly parent?: ReferenceNode | undefined;
+}
+interface Classification extends ReferenceNode {
+  readonly system: string;
+  readonly edition?: string | undefined;
+  readonly source?: string | undefined;
+  readonly editionDate?: string | undefined;
+  readonly location?: string | undefined;
+  readonly systemDescription?: string | undefined;
+}
+type Vector3 = readonly [number, number, number];
+export interface OccurrenceIntent {
+  readonly kind: 'occurrence';
+  readonly category: string;
+  readonly role?: string;
+  readonly metadata?: {
+    readonly name?: string;
+    readonly tag?: string;
+    readonly objectType?: string;
+    readonly description?: string;
+  };
+  readonly propertySets?: PropertySets;
+  readonly classifications?: readonly Classification[];
+  readonly definitionKey?: string;
+  readonly definition?: {
+    readonly key: string;
+    readonly name: string;
+    readonly role?: string;
+    readonly objectType?: string;
+    readonly propertySets?: PropertySets;
+    readonly classifications?: readonly Classification[];
+  };
+  /** Omit to retain this invocation's rendered, placement-local geometry. */
+  readonly body?: {
+    readonly frame: 'WORLD' | 'LOCAL';
+    readonly items: readonly [csg.IRNode, ...csg.IRNode[]];
+  };
+  /** Targets are stable invocation key paths within this projection. */
+  readonly placementParent?: string;
+  /** Omit to inherit the spatial ancestor. Use null for no direct containment. */
+  readonly container?: string | null;
+  readonly decomposition?: { readonly kind: 'aggregate' | 'nest'; readonly parent: string };
+  /** The rendered Roof already contains this rectangular through-opening. */
+  readonly opening?: {
+    readonly slot: string;
+    readonly frame: { readonly origin: Vector3; readonly axisX: Vector3; readonly axisZ: Vector3 };
+    readonly sizeX: number;
+    readonly sizeY: number;
+    readonly depth: number;
+  };
+}

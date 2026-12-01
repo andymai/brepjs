@@ -47,3 +47,5 @@ export {
   type SpatialPartEngineeringSemantics,
   type SpatialSubdivision,
 } from './engineeringSemantics.js';
+
+export type { OccurrenceIntent } from './occurrenceIntent.js';

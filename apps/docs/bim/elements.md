@@ -59,7 +59,7 @@ A cut-in Door or Window uses its Opening as its placement parent. The Opening ca
 
 Retained Wall apertures export as IFC `Reference` geometry with void and fill relationships. IfcOpenShell 0.8.5 still subtracts Reference openings by default, even with a separate Reference context. If a replacement Body adds material inside a retained opening, readers using that engine can remove the added material.
 
-`familiesToBim()` performs that sequence for civil-semantic walls and railings using `bodyEvaluator` (or `proxyEvaluator`). Those routes require an evaluator: missing it returns `FAMILIES_PRODUCT_BODY_EVALUATOR_REQUIRED`. The adapter copies every authored item into Product-local coordinates and always retains `AUTHORITATIVE` authority, even when the authored Body coincides with a recipe. Conventional archetype routes retain their existing recipe authoring behavior.
+`familiesToBim()` takes a `bodyEvaluator` for civil Wall and Railing geometry. It copies each authored item into Product-local coordinates and adopts it directly. Wall opening relationships describe the cuts already present in the retained Body. Declared recipe archetypes keep their parametric authoring behavior.
 
 `model.placedSolids(ref, 'WORLD')` returns fresh, caller-owned solids in World coordinates. Use another placeable record’s reference for a relative query. Each Body returns one copy per retained item. Curtain walls have no Body. Traverse their Plate/Member records with `model.getChildren(id)` and query each child in the intended space. Own-geometry queries on a NONE record return `ELEMENT_HAS_NO_BODY`. Dispose every returned solid.
 

@@ -1,3 +1,4 @@
+import { occurrenceIntent, type OccurrenceIntent } from './occurrenceIntent.js';
 export type EngineeringProperty = string | number | boolean;
 
 export type EngineeringProperties = Readonly<Record<string, EngineeringProperty>>;
@@ -27,6 +28,7 @@ export interface SpatialPartEngineeringSemantics extends CivilSemanticsBase<'spa
 }
 
 export interface ProductEngineeringSemantics extends CivilSemanticsBase<'product'> {
+  readonly authority?: 'recipe';
   readonly material: string;
   readonly dimensionsMm: Readonly<Record<string, number>>;
 }
@@ -37,7 +39,14 @@ export type CivilEngineeringSemantics =
   | SpatialPartEngineeringSemantics
   | ProductEngineeringSemantics;
 
-export type EngineeringSemantics = CivilEngineeringSemantics;
+export type EngineeringSemantics = CivilEngineeringSemantics | OccurrenceIntent;
+
+export function validateEngineeringSemantics(
+  value: unknown
+): asserts value is EngineeringSemantics {
+  if (isRecord(value) && value['kind'] === 'occurrence') occurrenceIntent.parse(value);
+  else validateCivilSemantics(value);
+}
 
 function invalid(path: string, expectation: string): never {
   throw new Error(
@@ -63,7 +72,7 @@ export function validateCivilSemantics(value: unknown): asserts value is CivilEn
   }
   const allowedKeys = new Set(
     kind === 'product'
-      ? ['kind', 'category', 'role', 'material', 'dimensionsMm', 'properties']
+      ? ['kind', 'category', 'role', 'material', 'dimensionsMm', 'properties', 'authority']
       : kind === 'spatial-part'
         ? ['kind', 'category', 'role', 'composition', 'subdivision', 'properties']
         : ['kind', 'category', 'role', 'composition', 'properties']
@@ -103,6 +112,8 @@ export function validateCivilSemantics(value: unknown): asserts value is CivilEn
     return;
   }
 
+  if (value['authority'] !== undefined && value['authority'] !== 'recipe')
+    invalid('authority', 'expected recipe');
   requireNonEmptyString(value['material'], 'material');
   const dimensions = value['dimensionsMm'];
   if (!isRecord(dimensions) || Object.keys(dimensions).length === 0) {

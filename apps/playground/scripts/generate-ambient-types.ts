@@ -69,6 +69,7 @@ const PACKAGES: PackageConfig[] = [
   {
     name: 'brepjs-families',
     out: resolve(TYPES_DIR, 'brepjs-families-ambient.d.ts'),
+    includeLocalTypeDependencies: true,
     crossImport: 'brepjs',
   },
 ];
@@ -432,8 +433,14 @@ function generatePackage(pkg: PackageConfig): void {
         }
         const visited = new Set<string>();
         function includeReferences(node: ts.Node): void {
-          if (ts.isTypeReferenceNode(node) || ts.isTypeQueryNode(node)) {
-            const ref = ts.isTypeQueryNode(node) ? node.exprName : node.typeName;
+          const ref = ts.isTypeReferenceNode(node)
+            ? node.typeName
+            : ts.isTypeQueryNode(node)
+              ? node.exprName
+              : ts.isExpressionWithTypeArguments(node)
+                ? node.expression
+                : undefined;
+          if (ref) {
             if (ts.isIdentifier(ref)) {
               const dependency = locals.get(ref.text);
               if (dependency && !visited.has(ref.text)) {

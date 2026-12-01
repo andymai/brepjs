@@ -373,7 +373,10 @@ export class BimAuthoring {
     return ok(undefined);
   }
 
-  addWall(spec: WallSpec, options?: ElementIdentityOptions): Result<RecordRef, BimError> {
+  addWall(
+    spec: WallSpec,
+    options?: ElementIdentityOptions & { readonly body?: Extract<Body, { kind: 'AUTHORITATIVE' }> }
+  ): Result<RecordRef, BimError> {
     return this.#access.create('addWall', (command) => {
       const snapshot = captureRecipe(spec);
       const identity = options === undefined ? undefined : Object.freeze({ ...options });
@@ -381,9 +384,15 @@ export class BimAuthoring {
       if (!keyCheck.ok) return keyCheck;
       const placement = capturePlacement({ kind: 'LOCAL_FRAME', frame: snapshot });
       if (!placement.ok) return placement;
-      const geomResult = wallToSolid(snapshot);
-      if (!geomResult.ok) return err(geomResult.error);
-      this.#access.ownGenerated(command, [geomResult.value]);
+      let geometry: Body;
+      if (options?.body) {
+        geometry = options.body;
+      } else {
+        const geomResult = wallToSolid(snapshot);
+        if (!geomResult.ok) return err(geomResult.error);
+        this.#access.ownGenerated(command, [geomResult.value]);
+        geometry = { kind: 'PARAMETRIC', solids: [geomResult.value] };
+      }
       const id = this.#access.makeElement(
         command,
         {
@@ -391,10 +400,11 @@ export class BimAuthoring {
           representation: 'BODY',
           placement: placement.value,
           spec: snapshot,
-          geometry: { kind: 'PARAMETRIC', solids: [geomResult.value] },
+          geometry,
         },
         identity?.stableKey
       );
+      if (options?.body) command.recipeEligibility.set(id, false);
       this.#associateMaterial(command, id, snapshot);
       this.#associateClassification(command, id, snapshot);
       return ok(id);
@@ -731,7 +741,10 @@ export class BimAuthoring {
     });
   }
 
-  addRailing(spec: RailingSpec, options?: ElementIdentityOptions): Result<RecordRef, BimError> {
+  addRailing(
+    spec: RailingSpec,
+    options?: ElementIdentityOptions & { readonly body?: Extract<Body, { kind: 'AUTHORITATIVE' }> }
+  ): Result<RecordRef, BimError> {
     return this.#access.create('addRailing', (command) => {
       const snapshot = captureRecipe(spec);
       const identity = options === undefined ? undefined : Object.freeze({ ...options });
@@ -739,9 +752,15 @@ export class BimAuthoring {
       if (!keyCheck.ok) return keyCheck;
       const placement = capturePlacement({ kind: 'LOCAL_FRAME', frame: snapshot });
       if (!placement.ok) return placement;
-      const geomResult = railingToSolid(snapshot);
-      if (!geomResult.ok) return err(geomResult.error);
-      this.#access.ownGenerated(command, [geomResult.value]);
+      let geometry: Body;
+      if (options?.body) {
+        geometry = options.body;
+      } else {
+        const geomResult = railingToSolid(snapshot);
+        if (!geomResult.ok) return err(geomResult.error);
+        this.#access.ownGenerated(command, [geomResult.value]);
+        geometry = { kind: 'PARAMETRIC', solids: [geomResult.value] };
+      }
       const id = this.#access.makeElement(
         command,
         {
@@ -749,10 +768,11 @@ export class BimAuthoring {
           representation: 'BODY',
           placement: placement.value,
           spec: snapshot,
-          geometry: { kind: 'PARAMETRIC', solids: [geomResult.value] },
+          geometry,
         },
         identity?.stableKey
       );
+      if (options?.body) command.recipeEligibility.set(id, false);
       this.#associateMaterial(command, id, snapshot);
       this.#associateClassification(command, id, snapshot);
       return ok(id);
@@ -1048,13 +1068,27 @@ export class BimAuthoring {
     return this.#cutWallForFiller('WINDOW', spec, options);
   }
 
-  #cutWallForFiller(
+  /** Record a rectangular Opening and its filler in an already-cut authored Wall. */
+  fillRetainedWall(
     category: 'DOOR' | 'WINDOW',
     spec: DoorSpec | WindowSpec,
     options?: OpeningIdentityOptions
+  ) {
+    return this.#cutWallForFiller(category, spec, options, true);
+  }
+
+  #cutWallForFiller(
+    category: 'DOOR' | 'WINDOW',
+    spec: DoorSpec | WindowSpec,
+    options?: OpeningIdentityOptions,
+    retained = false
   ): Result<RecordRef, BimError> {
     return this.#access.create(
-      category === 'DOOR' ? 'addDoorAndCutWall' : 'addWindowAndCutWall',
+      retained
+        ? 'fillRetainedWall'
+        : category === 'DOOR'
+          ? 'addDoorAndCutWall'
+          : 'addWindowAndCutWall',
       (command) => {
         const snapshot = captureRecipe(spec);
         const identity = options === undefined ? undefined : Object.freeze({ ...options });
@@ -1087,9 +1121,13 @@ export class BimAuthoring {
           return err(
             specError('BODY_OPENING_REQUIRES_RECIPE', 'Cutting an opening requires a recipe host')
           );
-        const host = wallOpeningSolid(wall.geometry);
-        if (!host.ok) return host;
-        if (!this.document.isRecipeQuantityEligible(wall.localId))
+        const host = retained ? undefined : wallOpeningSolid(wall.geometry);
+        if (host && !host.ok) return host;
+        if (
+          retained
+            ? wall.geometry.kind !== 'AUTHORITATIVE'
+            : !this.document.isRecipeQuantityEligible(wall.localId)
+        )
           return err(
             specError('BODY_OPENING_REQUIRES_RECIPE', 'Cutting this Wall needs its original recipe')
           );
@@ -1116,17 +1154,18 @@ export class BimAuthoring {
           relativeTo: wall.localId,
         });
         if (!openingPlacement.ok) return openingPlacement;
-        const cutResult = cutOpeningSolid({
-          host: host.value,
-          makeTool: () => openingToSolid(openingSpec, wallThickness),
-          hostKind: 'WALL',
-        });
-        if (!cutResult.ok) return err(cutResult.error);
-        this.#access.replaceGeneratedBody(command, wall, {
-          kind: 'PARAMETRIC',
-          solids: [cutResult.value],
-        });
-
+        if (host) {
+          const cutResult = cutOpeningSolid({
+            host: host.value,
+            makeTool: () => openingToSolid(openingSpec, wallThickness),
+            hostKind: 'WALL',
+          });
+          if (!cutResult.ok) return err(cutResult.error);
+          this.#access.replaceGeneratedBody(command, wall, {
+            kind: 'PARAMETRIC',
+            solids: [cutResult.value],
+          });
+        }
         const openingId = this.#access.makeElement(
           command,
           {

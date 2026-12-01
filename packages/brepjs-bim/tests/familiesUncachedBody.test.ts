@@ -1,7 +1,8 @@
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { csg, getKernel, unwrap } from 'brepjs';
 import * as brepjs from 'brepjs';
-import { prepareCivilBody } from '../src/familiesBody.js';
+import { disposeBody } from '../src/types/body.js';
+import { prepareFamilyBody } from '../src/familiesBody.js';
 import { IDENTITY_FRAME } from '../src/placementFrame.js';
 import { currentKernel, initKernel } from '../../../tests/setup.js';
 import { nativeShapeCount } from './helpers/nativeArena.js';
@@ -16,6 +17,29 @@ beforeAll(async () => {
   await initKernel();
 }, 30000);
 afterEach(() => vi.restoreAllMocks());
+
+it.each([true, false])(
+  'freezes the Body and its ordered items before adoption (local=%s)',
+  (local) => {
+    using evaluator = new csg.Evaluator();
+    const element = resolvedProduct(bodyTree(civilBody(disconnectedBody())));
+    const body = unwrap(
+      prepareFamilyBody({
+        element,
+        category: 'RAILING',
+        local,
+        evaluator,
+        productWorldFrame: IDENTITY_FRAME,
+      })
+    );
+    try {
+      expect(Object.isFrozen(body)).toBe(true);
+      expect(Object.isFrozen(body.solids)).toBe(true);
+    } finally {
+      disposeBody(body);
+    }
+  }
+);
 
 it('releases copied children when a later authored item copy cast fails', () => {
   using evaluator = new csg.Evaluator();
@@ -39,7 +63,7 @@ it('releases copied children when a later authored item copy cast fails', () => 
   });
   try {
     expect(
-      prepareCivilBody({
+      prepareFamilyBody({
         element,
         category: 'RAILING',
         evaluator,
@@ -92,7 +116,7 @@ it('releases wrapped and unwrapped children when later authored item wrapping fa
   });
   try {
     expect(
-      prepareCivilBody({
+      prepareFamilyBody({
         element,
         category: 'RAILING',
         evaluator,
@@ -148,7 +172,7 @@ it.each(['before', 'after'] as const)(
     });
     try {
       expect(
-        prepareCivilBody({
+        prepareFamilyBody({
           element,
           category: 'RAILING',
           evaluator,

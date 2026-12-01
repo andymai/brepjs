@@ -17,7 +17,7 @@
     "thumbs": "npx tsx scripts/shootExamples.ts --thumbs",
     "turntables": "npx tsx scripts/shootExamples.ts --turntable",
     "gallery:e2e": "npx tsx scripts/galleryE2e.ts",
-    "generate-types": "npx tsx scripts/generate-ambient-types.ts",
+    "generate-types": "npx tsx scripts/generate-ambient-types.ts && prettier --write src/types/brepjs-families-ambient.d.ts",
     "og": "npx tsx scripts/genOgExamples.ts"
   },
   "dependencies": {

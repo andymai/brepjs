@@ -60,6 +60,20 @@ if (heroProgram === undefined) {
 }
 snippets.push({ id: 'docs-hero:PLAYGROUND_PROGRAM', code: heroProgram });
 
+snippets.push({
+  id: 'typecheck:occurrence-intent',
+  code: `import type { OccurrenceIntent } from 'brepjs-families';
+declare function accept(intent: OccurrenceIntent): void;
+// @ts-expect-error Property sets must have names and contain scalar values.
+accept({kind:'occurrence',category:'MEMBER',propertySets:123});
+// @ts-expect-error Classifications require a system and reference.
+accept({kind:'occurrence',category:'MEMBER',classifications:[42]});
+accept({kind:'occurrence',category:'MEMBER',classifications:[{system:'Plan',code:'M',parent:{code:'A'}}]});
+// @ts-expect-error A classification must supply its reference code.
+accept({kind:'occurrence',category:'MEMBER',classifications:[{system:'Plan'}]});
+// @ts-expect-error Opening frame vectors must have three numeric components.
+accept({kind:'occurrence',category:'ROOF',opening:{slot:'s',sizeX:1,sizeY:1,depth:1,frame:{origin:'bad',axisX:[1,0,0],axisZ:[0,0,1]}}});`,
+});
 const virtual = new Map<string, string>();
 virtual.set(
   MODULE_FILE,
@@ -101,7 +115,7 @@ for (const diag of ts.getPreEmitDiagnostics(program)) {
 
 if (failures.size === 0) {
   console.log(
-    `✓ All ${snippets.length} playground snippets (examples + docs hero) type-check cleanly.`
+    `✓ All ${snippets.length} playground snippets (examples, docs hero and declaration checks) type-check cleanly.`
   );
   process.exit(0);
 }

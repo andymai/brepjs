@@ -3,8 +3,6 @@ import { errorMessage, type BuildDiagnostic } from './records.js';
 
 export interface ExportIfcArgs {
   readonly project: IfcProjectSpec;
-  /** Export elements no IFC route matches as IfcBuildingElementProxy instead of failing. */
-  readonly proxies: boolean;
   readonly applicationVersion: string;
 }
 
@@ -13,7 +11,6 @@ export type ExportIfcOutcome =
       readonly ok: true;
       readonly bytes: Uint8Array;
       readonly issues: readonly BuildDiagnostic[];
-      readonly proxied: readonly string[];
       /** GlobalId per exported key path, as written into the file. */
       readonly globalIds: Readonly<Record<string, string>>;
     }
@@ -73,11 +70,11 @@ export async function exportFamiliesIfc(
 ): Promise<ExportIfcOutcome> {
   const projected = bim.familiesToBim(resolved, {
     project: args.project,
-    ...(args.proxies ? { proxyEvaluator: evaluator } : { bodyEvaluator: evaluator }),
+    bodyEvaluator: evaluator,
   });
   if (!projected.ok)
     return { ok: false, diagnostics: ifcErrorDiagnostics(projected.error, new Map()) };
-  const { model, idByKeyPath, proxied } = projected.value;
+  const { model, idByKeyPath } = projected.value;
   try {
     const keyOf = new Map([...idByKeyPath].map(([keyPath, id]) => [id, keyPath]));
     const written = await bim.toIfcValidated(model, {
@@ -94,7 +91,6 @@ export async function exportFamiliesIfc(
       ok: true,
       bytes: written.value.bytes,
       issues: written.value.report.issues.map((i) => issueDiagnostic(i, keyOf)),
-      proxied: proxied.map((p) => p.keyPath),
       globalIds,
     };
   } finally {

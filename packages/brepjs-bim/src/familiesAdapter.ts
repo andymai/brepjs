@@ -1,20 +1,4 @@
-/**
- * brepjs-families -> BimDocument adapter. Consumes a resolved element tree and
- * feeds each element's PRE-DESUGARED props into parametric specs. Civil wall
- * and railing Products retain the evaluated authored Body as AUTHORITATIVE
- * after generating the candidate and applying openings. GlobalIds derive
- * from families key paths (stable under reordering), not insertion order.
- *
- * Scope: building Storey containers; civil Site/Bridge/recursive Bridge Part
- * structure and Earthworks Fill bodies; Wall/Slab/Column/Beam/Roof/Stair,
- * Footing/Pile, Railing/Ramp, Covering/CurtainWall, and Space elements; and
- * wall openings — a fill-role void (Door/Window family) maps onto
- * addDoorAndCutWall/addWindowAndCutWall, which cut
- * the wall and wire IfcRelVoidsElement + IfcRelFillsElement; the opening and
- * filler GlobalIds derive from the synthesized key paths. Anonymous (non-fill)
- * voids are rejected: they cut only the IR/viewport geometry, and exporting
- * the uncut spec body would silently diverge from what the user sees.
- */
+/** Project declared Family intent using the document's Body and relationship commands. */
 
 import {
   applyMatrix,
@@ -29,8 +13,9 @@ import {
   type ValidSolid,
   type csg,
 } from 'brepjs';
+import { projectOccurrence } from './familiesOccurrence.js';
 import { authoring } from './model/authoring.js';
-import type { ResolvedElement, TransformOp } from 'brepjs-families';
+import type { OccurrenceIntent, ResolvedElement } from 'brepjs-families';
 import { frameFromOps, requireFrame, FrameProjectionError } from './familiesFrame.js';
 import {
   IDENTITY_FRAME,
@@ -69,7 +54,6 @@ import {
   type EarthworksFillPredefinedType,
   type FacilityUsageType,
 } from './specs/infrastructureSpec.js';
-import type { ProxySpec } from './specs/proxySpec.js';
 import {
   parseSiteSpec,
   type IfcElementCompositionType,
@@ -78,7 +62,7 @@ import {
 import { specError, type BimError } from './errors/bimError.js';
 import type { FillsOpeningRel } from './types/relationships.js';
 import { disposeBody } from './types/body.js';
-import { prepareCivilBody } from './familiesBody.js';
+import { prepareFamilyBody } from './familiesBody.js';
 import { reportedGeometryCleanup } from './geometryCleanupDiagnostics.js';
 import { cleanupReport } from './bodyCleanup.js';
 
@@ -86,50 +70,14 @@ export interface FamiliesToBimOptions {
   readonly project: ProjectSpec;
   readonly siteName?: string | undefined;
   readonly buildingName?: string | undefined;
-  /**
-   * Materializes exact evaluated Product Bodies for supported typed routes.
-   * Earthworks Fill always retains that Body. Civil-semantic walls and railings
-   * require this evaluator (or `proxyEvaluator`) before projection: absence
-   * returns FAMILIES_PRODUCT_BODY_EVALUATOR_REQUIRED with the element path and
-   * mapped category, and does not fall back to a parametric envelope.
-   * Conventional archetype walls and railings stay specification-authoritative
-   * and do not require an evaluator. Civil walls and railings always retain
-   * independent authored items as AUTHORITATIVE, including when coincident
-   * with the post-opening candidate. Supplying this option does not
-   * opt unsupported products into the proxy fallback.
-   */
+  /** Borrows evaluated geometry for declared authored Bodies. */
   readonly bodyEvaluator?: csg.Evaluator | undefined;
-  /**
-   * Enables the proxy route: an unrouted geometry-bearing element is
-   * materialized through this evaluator and exported as an
-   * IfcBuildingElementProxy (tessellated authoritative body). Without it,
-   * unrouted types stay a hard FAMILIES_UNSUPPORTED_TYPE error. The
-   * evaluator's handles stay borrowed; the adapter clones what it hands the
-   * model. For backward compatibility it also supplies the body evaluator when
-   * `bodyEvaluator` is absent.
-   */
-  readonly proxyEvaluator?: csg.Evaluator | undefined;
-}
-
-export interface ProxiedElement {
-  readonly keyPath: string;
-  /** The family's display name, as resolved. */
-  readonly type: string;
-  readonly archetype: string | undefined;
 }
 
 export interface FamiliesBimResult {
   readonly model: BimDocument;
   /** RecordRef per geometry-bearing families key path. */
   readonly idByKeyPath: ReadonlyMap<string, RecordRef>;
-  /**
-   * Elements exported as IfcBuildingElementProxy because no spec route
-   * matched, in walk order. Only ever non-empty when `proxyEvaluator` is set:
-   * without it an unrouted element is a hard error instead. A renamed family
-   * that has lost its routing lands here rather than in the file as the type
-   * you meant, so check this before trusting an export.
-   */
-  readonly proxied: readonly ProxiedElement[];
 }
 
 export interface FamiliesAdapterTestHooks {
@@ -257,35 +205,6 @@ function flightsSpecInput(el: ResolvedElement): Record<string, unknown> {
       return { ...f, origin: [fo[0] + fold[0], fo[1] + fold[1], fo[2] + fold[2]] };
     }),
   };
-}
-
-/**
- * Families predating `archetype` are routed by their display name. Keeping
- * this fallback makes the declaration purely additive, at the cost of the
- * original trap surviving for undeclared families: rename one and it stops
- * routing.
- */
-const NAME_ARCHETYPES: Readonly<Record<string, string>> = {
-  Storey: 'storey',
-  Wall: 'wall',
-  Slab: 'slab',
-  Column: 'column',
-  Beam: 'beam',
-  Roof: 'roof',
-  Stair: 'stair',
-  Door: 'door',
-  Window: 'window',
-  Footing: 'footing',
-  Pile: 'pile',
-  Railing: 'railing',
-  Ramp: 'ramp',
-  Covering: 'covering',
-  CurtainWall: 'curtainWall',
-  Space: 'space',
-};
-
-function archetypeFor(el: ResolvedElement): string | undefined {
-  return el.archetype ?? lookup(NAME_ARCHETYPES, el.type);
 }
 
 function specRoute(
@@ -442,37 +361,6 @@ function civilProductSpecInput(el: ResolvedElement): Record<string, unknown> {
   }
 }
 
-/** Total of the resolved geometry's OUTER literal translate chain. The
- *  transform vocabulary is translate-only, so frame differences are exact
- *  subtractions. Parameter-driven translations stop the peel. */
-function peelTranslates(
-  node: csg.IRNode,
-  keyPath?: string
-): {
-  readonly total: readonly [number, number, number];
-  readonly moved: boolean;
-} {
-  const total: [number, number, number] = [0, 0, 0];
-  let moved = false;
-  let cur = node;
-  while (cur.kind === 'Translate') {
-    const v = cur.vector;
-    if (v.kind !== 'Vec3Lit') {
-      if (keyPath !== undefined)
-        throw new FrameProjectionError(
-          specError('FAMILIES_INVALID_PLACEMENT', `Unresolved Body translation at '${keyPath}'`)
-        );
-      break;
-    }
-    total[0] += v.value[0];
-    total[1] += v.value[1];
-    total[2] += v.value[2];
-    moved = true;
-    cur = cur.target;
-  }
-  return { total, moved };
-}
-
 /** True when the element's rendered local transform carries a rotation, which
  *  switches the walk to the rigid-frame placement path (the composed rotation
  *  folds into origin + axisX + axisZ). Only authored `transform` rotations
@@ -488,9 +376,10 @@ function hasRotateOp(el: ResolvedElement): boolean {
  *  transform came from (family-internal or prop-level). */
 function composedOrigin(el: ResolvedElement): [number, number, number] | undefined {
   const base = (el.props['origin'] as [number, number, number] | undefined) ?? [0, 0, 0];
-  const { total, moved } = peelTranslates(el.geometry);
-  if (!moved && el.props['origin'] === undefined) return undefined;
-  return [base[0] + total[0], base[1] + total[1], base[2] + total[2]];
+  const ops = el.worldTransforms ?? el.localTransforms;
+  if (!ops.length && el.props['origin'] === undefined) return undefined;
+  const offset = frameOrigin(requireFrame(frameFromOps(ops)));
+  return [base[0] + offset[0], base[1] + offset[1], base[2] + offset[2]];
 }
 
 function stripGeometryProps(props: Readonly<Record<string, unknown>>): Record<string, unknown> {
@@ -538,7 +427,9 @@ function collectSpecProps(el: ResolvedElement): Record<string, unknown> {
     // Only the element's OWN common pset maps onto spec fields — a foreign
     // Common pset (e.g. Pset_DoorCommon on a Wall) must not be relabeled onto
     // this element's common pset, so it flows through as a custom pset.
-    const ownCommonPset = `Pset_${el.type}Common`;
+    const archetype = civilProductArchetype(el) ?? el.archetype;
+    const ownCommonPset =
+      archetype && `Pset_${archetype[0]?.toUpperCase()}${archetype.slice(1)}Common`;
     for (const [psetName, fields] of Object.entries(psets as Record<string, unknown>)) {
       if (!fields || typeof fields !== 'object') continue;
       const record = fields as Record<string, unknown>;
@@ -590,16 +481,20 @@ function addFill(
   input: Record<string, unknown>,
   identity: OpeningIdentityOptions
 ): Result<RecordRef, BimError> {
-  const archetype = archetypeFor(fill);
+  const archetype = fill.archetype;
   if (archetype === 'door') {
     const parsed = parseDoorSpec(input);
     if (!parsed.ok) return parsed;
-    return authoring(model).addDoorAndCutWall(parsed.value, identity);
+    return model.getElement(parsed.value.wallLocalId)?.geometry?.kind === 'AUTHORITATIVE'
+      ? authoring(model).fillRetainedWall('DOOR', parsed.value, identity)
+      : authoring(model).addDoorAndCutWall(parsed.value, identity);
   }
   if (archetype === 'window') {
     const parsed = parseWindowSpec(input);
     if (!parsed.ok) return parsed;
-    return authoring(model).addWindowAndCutWall(parsed.value, identity);
+    return model.getElement(parsed.value.wallLocalId)?.geometry?.kind === 'AUTHORITATIVE'
+      ? authoring(model).fillRetainedWall('WINDOW', parsed.value, identity)
+      : authoring(model).addWindowAndCutWall(parsed.value, identity);
   }
   return err(
     specError(
@@ -672,54 +567,6 @@ function materializeOwnedSolid(
   return ok(valid.value);
 }
 
-/** Materialize an unrouted element's IR and add it as a proxy. The body is
- *  authoritative for a proxy (no parametric spec to diverge from), so baked
- *  transforms — rotations included — are fine here. */
-function addProxyElement(
-  model: BimDocument,
-  el: ResolvedElement,
-  evaluator: csg.Evaluator,
-  spatialFrame: RigidFrame
-): Result<RecordRef, BimError> {
-  const inverseCheck = frameInverse(spatialFrame);
-  if (!inverseCheck.ok) return inverseCheck;
-  const body = materializeOwnedSolid(el, evaluator, {
-    evalCode: 'FAMILIES_PROXY_EVAL_FAILED',
-    notSolidCode: 'FAMILIES_PROXY_NOT_SOLID',
-    invalidCode: 'FAMILIES_PROXY_INVALID',
-    routeName: 'proxy',
-  });
-  if (!body.ok) return body;
-  const localized = localizeBodyToFrame(
-    el,
-    body.value,
-    spatialFrame,
-    'FAMILIES_PROXY_LOCALIZE_FAILED',
-    'spatial parent'
-  );
-  if (!localized.ok) return localized;
-  const nameAttr = el.attributes['name'];
-  const materialProp = el.props['materialName'];
-  const specProps = collectSpecProps(el);
-  const added = authoring(model).addProxy(
-    {
-      name: typeof nameAttr === 'string' ? nameAttr : el.type,
-      solid: localized.value,
-      materialName:
-        typeof materialProp === 'string'
-          ? materialProp
-          : (specProps['materialName'] as string | undefined),
-      customProperties: specProps['customProperties'] as ProxySpec['customProperties'],
-    },
-    { stableKey: el.keyPath }
-  );
-  if (!added.ok) localized.value[Symbol.dispose]();
-  return added;
-}
-
-/** Map a wall's synthesized Opening children onto addDoorAndCutWall/addWindowAndCutWall. The
- *  wall-relative offsets come from the void geometry's frame minus the host's:
- *  exact because both carry the same outer host transform. */
 function addOpenings(
   model: BimDocument,
   host: ResolvedElement,
@@ -727,9 +574,8 @@ function addOpenings(
   containerId: RecordRef,
   idByKeyPath: Map<string, RecordRef>
 ): Result<void, BimError> {
-  const hostT = peelTranslates(host.geometry).total;
   for (const opening of host.children) {
-    if (opening.type !== 'Opening') continue;
+    if (opening.archetype !== 'opening') continue;
     const fill = opening.children[0];
     if (fill === undefined) {
       return err(
@@ -741,14 +587,14 @@ function addOpenings(
     }
     const keyed = requireKeyed(opening);
     if (!keyed.ok) return keyed;
-    const fillT = peelTranslates(opening.geometry).total;
+    const delta = frameOrigin(requireFrame(frameFromOps(fill.localTransforms)));
     // Project the frame difference onto the wall's along axis so openings on
     // rotated walls (axisX from props) land at the right wall-relative offset;
     // the sill stays the world-Z difference (axisZ is up in v1).
     const axisX = (host.props['axisX'] as readonly [number, number, number] | undefined) ?? [
       1, 0, 0,
     ];
-    const delta = [fillT[0] - hostT[0], fillT[1] - hostT[1], fillT[2] - hostT[2]] as const;
+
     const input = {
       materialName: SPEC_DEFAULTS.materialName,
       ...stripGeometryProps(fill.props),
@@ -791,7 +637,7 @@ function requireKeyed(el: ResolvedElement): Result<void, BimError> {
 }
 
 type CivilSpatialKind = 'site' | 'bridge' | 'bridge-part';
-type CivilParentKind = 'project' | CivilSpatialKind;
+type CivilParentKind = 'project' | 'storey' | CivilSpatialKind;
 
 const BRIDGE_ROLE: Readonly<Record<string, BridgePredefinedType>> = {
   arched: 'ARCHED',
@@ -870,10 +716,6 @@ function isCivilSpatialIntent(el: ResolvedElement): boolean {
   );
 }
 
-function hasCivilSpatialIntent(el: ResolvedElement): boolean {
-  return isCivilSpatialIntent(el) || el.children.some(hasCivilSpatialIntent);
-}
-
 function isEarthworksFillOccurrence(el: ResolvedElement): boolean {
   return el.semantics?.kind === 'product' && el.semantics.category === 'earthworks-fill';
 }
@@ -881,7 +723,8 @@ function isEarthworksFillOccurrence(el: ResolvedElement): boolean {
 function semanticName(el: ResolvedElement): string {
   const name = el.attributes['name'];
   if (typeof name === 'string' && name.trim().length > 0) return name;
-  const semanticNameValue = el.semantics?.properties?.['name'];
+  const semanticNameValue =
+    el.semantics && 'properties' in el.semantics ? el.semantics.properties?.['name'] : undefined;
   return typeof semanticNameValue === 'string' && semanticNameValue.trim().length > 0
     ? semanticNameValue
     : el.keyPath;
@@ -993,27 +836,15 @@ function specLocalShift(el: ResolvedElement): Vec3 {
   return synthesizedProfile(el)?.shift ?? [0, 0, 0];
 }
 
-/** Skip the resolver occurrence wrappers already owned by `cumulativeFrame`,
- *  then recover only the Body's outer literal Datum translations. An unexpected
- *  wrapper shape fails instead of inventing a placement. */
-function bodyLocalTranslation(el: ResolvedElement, wrappers: readonly TransformOp[]): Translation {
-  const body = occurrenceBody(el, wrappers);
-  return peelTranslates(body, el.keyPath).total;
-}
-
 /** World frame of an element's own body: the walk's cumulative frame (all
  *  authored transforms, ancestors + own) composed with the body's authored axes
  *  (`axisX`/`axisZ` props) and its local origin (`origin` prop + literal Body
  *  Datum + centring shift). Under no rotation this reduces to `composedOrigin`
  *  + shift. */
-function elementBodyFrame(
-  el: ResolvedElement,
-  cumulativeFrame: RigidFrame,
-  wrappers: readonly TransformOp[]
-): RigidFrame {
+function elementBodyFrame(el: ResolvedElement, cumulativeFrame: RigidFrame): RigidFrame {
   const axes = requireFrame(
     frameFromPlacement({
-      origin: addTranslation(authoredSpecOrigin(el), bodyLocalTranslation(el, wrappers)),
+      origin: authoredSpecOrigin(el),
       axisX: authoredAxisX(el),
       axisZ: authoredAxisZ(el),
     })
@@ -1052,7 +883,6 @@ function rotatedRoutedInput(
   flatInput: Record<string, unknown>,
   el: ResolvedElement,
   cumulativeFrame: RigidFrame,
-  wrappers: readonly TransformOp[],
   spatialFrame: RigidFrame
 ): Record<string, unknown> {
   const toSpatial = requireFrame(frameInverse(spatialFrame));
@@ -1061,7 +891,7 @@ function rotatedRoutedInput(
     // composes under the element's full body frame — cumulative transforms plus
     // the element's own `origin`/`axisX`/`axisZ` props, matching what
     // flightsSpecInput folds into flight origins on the unrotated path.
-    const elementFrame = elementBodyFrame(el, cumulativeFrame, wrappers);
+    const elementFrame = elementBodyFrame(el, cumulativeFrame);
     const flights: readonly unknown[] = flatInput['flights'];
     return {
       ...flatInput,
@@ -1089,7 +919,7 @@ function rotatedRoutedInput(
     };
   }
   const placed = decomposeFrame(
-    requireFrame(frameMul(toSpatial, elementBodyFrame(el, cumulativeFrame, wrappers)))
+    requireFrame(frameMul(toSpatial, elementBodyFrame(el, cumulativeFrame)))
   );
   return { ...flatInput, origin: placed.origin, axisX: placed.axisX, axisZ: placed.axisZ };
 }
@@ -1313,43 +1143,37 @@ function addEarthworksFillElement(
   return added;
 }
 
-function installCivilBody(
+function addCivilBody(
   model: BimDocument,
   el: ResolvedElement,
-  localId: RecordRef,
+  data: Record<string, unknown>,
   category: 'WALL' | 'RAILING',
   evaluator: csg.Evaluator,
   productWorldFrame: RigidFrame
-): Result<void, BimError> {
-  const target = model.getElement(localId);
-  if (target === null || target.category !== category || target.geometry.kind !== 'PARAMETRIC') {
-    return err(
-      specError(
-        'FAMILIES_PRODUCT_BODY_TARGET_INVALID',
-        `familiesToBim: '${el.keyPath}' could not find its parametric ${category} Body after projection`
-      )
-    );
-  }
-  const prepared = prepareCivilBody({
-    element: el,
-    category,
-    evaluator,
-    productWorldFrame,
-  });
+): Result<RecordRef, BimError> {
+  const prepared = prepareFamilyBody({ element: el, category, evaluator, productWorldFrame });
   if (!prepared.ok) return prepared;
-  const adopted = model.replaceBody({ localId, body: prepared.value });
-  // COMMITTED transfers ownership even if retiring the old candidate failed.
-  // The model keeps that diagnostic and owns the new Body through later errors.
-  if (adopted.ok) return ok(undefined);
+  const options = { stableKey: el.keyPath, body: prepared.value };
+  const api = authoring(model);
+  function adopt() {
+    if (category === 'WALL') {
+      const parsed = parseWallSpec(data);
+      return parsed.ok ? api.addWall(parsed.value, options) : parsed;
+    }
+    const parsed = parseRailingSpec(data);
+    return parsed.ok ? api.addRailing(parsed.value, options) : parsed;
+  }
+  const added = adopt();
+  if (added.ok) return added;
   const cleanup = disposeBody(prepared.value);
   return err({
-    ...adopted.error,
+    ...added.error,
     metadata: {
-      ...adopted.error.metadata,
+      ...added.error.metadata,
       keyPath: el.keyPath,
       category,
       cleanup: cleanupReport([
-        ...reportedGeometryCleanup(adopted.error, 'installCivilBody'),
+        ...reportedGeometryCleanup(added.error, 'addCivilBody'),
         ...(cleanup.kind === 'FAILED' ? cleanup.diagnostics : []),
       ]),
     },
@@ -1362,8 +1186,6 @@ interface ProjectionWalkState {
   readonly rotated: boolean;
   readonly cumulativeTranslation: Translation;
   readonly projectedSpatialTranslation: Translation;
-  /** Resolver transform wrappers already represented by `cumulativeFrame`. */
-  readonly wrappers: readonly TransformOp[];
   /** World frame of the current element's parent: every authored transform
    *  (ancestors, composed) as a rigid motion. Drives the rotation-aware
    *  placement path; its translation column equals `cumulativeTranslation`. */
@@ -1386,7 +1208,7 @@ export function familiesToBim(
   const model = new BimDocument();
   let projected: Result<FamiliesBimResult, BimError>;
   try {
-    preflightFamilyFrames(root, IDENTITY_FRAME, IDENTITY_FRAME, []);
+    preflightFamilyFrames(root, IDENTITY_FRAME, IDENTITY_FRAME);
     projected = projectFamiliesToBim(root, options, model);
   } catch (cause) {
     projected = err(
@@ -1421,52 +1243,16 @@ export function familiesToBim(
 }
 
 /** Validate the existing Families placement tree before any eager recipe or evaluator work. */
-function occurrenceBody(el: ResolvedElement, operations: readonly TransformOp[]): csg.IRNode {
-  let node = el.geometry;
-  function sameVector(expr: csg.Expr | undefined, vector: Vec3 | undefined) {
-    return vector === undefined
-      ? expr === undefined
-      : expr?.kind === 'Vec3Lit' && vector.every((value, i) => value === expr.value[i]);
-  }
-  for (const op of operations) {
-    if (op.op === 'translate' && node.kind === 'Translate' && sameVector(node.vector, op.v))
-      node = node.target;
-    else if (
-      op.op === 'rotate' &&
-      node.kind === 'Rotate' &&
-      node.angle.kind === 'NumLit' &&
-      node.angle.value === op.angleDeg &&
-      sameVector(node.axis, op.axis) &&
-      sameVector(node.at, op.at)
-    )
-      node = node.target;
-    else
-      throw new FrameProjectionError(
-        specError(
-          'FAMILIES_INVALID_PLACEMENT',
-          `Unexpected occurrence wrapper at '${el.keyPath}' (${op.op})`
-        )
-      );
-  }
-  return node;
-}
-
-function preflightFamilyFrames(
-  el: ResolvedElement,
-  parent: RigidFrame,
-  spatial: RigidFrame,
-  inherited: readonly TransformOp[]
-): void {
+function preflightFamilyFrames(el: ResolvedElement, parent: RigidFrame, spatial: RigidFrame): void {
   authoredPlacement(el);
   const cumulative = requireFrame(frameMul(parent, requireFrame(frameFromOps(el.localTransforms))));
-  const wrappers = [...inherited, ...[...el.localTransforms].reverse()];
   const node = civilSpatialKind(el) === undefined ? cumulative : civilNodeFrame(el, cumulative);
   const nextSpatial = civilSpatialKind(el) === undefined ? spatial : node;
   requireFrame(frameInverse(node));
-  const archetype = el.semantics?.kind === 'product' ? civilProductArchetype(el) : archetypeFor(el);
+  const archetype = el.semantics?.kind === 'product' ? civilProductArchetype(el) : el.archetype;
   const route = specRoute(archetype);
   if (route !== undefined) {
-    const body = elementBodyFrame(el, cumulative, wrappers);
+    const body = elementBodyFrame(el, cumulative);
     requireFrame(frameInverse(body));
     const relative = requireFrame(frameMul(requireFrame(frameInverse(spatial)), body));
     const flights = el.props['flights'];
@@ -1476,7 +1262,7 @@ function preflightFamilyFrames(
         requireFrame(frameMul(relative, local));
       }
   }
-  for (const child of el.children) preflightFamilyFrames(child, node, nextSpatial, wrappers);
+  for (const child of el.children) preflightFamilyFrames(child, node, nextSpatial);
 }
 
 function projectFamiliesToBim(
@@ -1484,26 +1270,26 @@ function projectFamiliesToBim(
   options: FamiliesToBimOptions,
   model: BimDocument
 ): Result<FamiliesBimResult, BimError> {
-  const usesAuthoredCivilHierarchy = hasCivilSpatialIntent(root);
-  if (usesAuthoredCivilHierarchy) {
-    const keyed = requireKeyed(root);
-    if (!keyed.ok) return keyed;
-  }
+  const keyedRoot = root.keyed;
+
   // A root that is itself the civil Site would otherwise collide with the
   // Project's stableKey.
   const initResult = model.init(
     options.project,
-    usesAuthoredCivilHierarchy
+    keyedRoot
       ? {
           stableKey:
-            civilSpatialKind(root) !== undefined ? `${root.keyPath}#project` : root.keyPath,
+            root.semantics !== undefined || root.archetype !== undefined
+              ? `${root.keyPath}#project`
+              : root.keyPath,
         }
       : undefined
   );
   if (!initResult.ok) return initResult;
   const projectId = initResult.value;
   let buildingId: RecordRef | null = null;
-  if (!usesAuthoredCivilHierarchy) {
+  function ensureBuilding(): Result<RecordRef, BimError> {
+    if (buildingId !== null) return ok(buildingId);
     const siteResult = authoring(model).addSite({ name: options.siteName ?? 'Site' });
     if (!siteResult.ok) return siteResult;
     const buildingResult = authoring(model).addBuilding(
@@ -1516,12 +1302,11 @@ function projectFamiliesToBim(
     if (!siteEdge.ok) return siteEdge;
     const buildingEdge = model.aggregate(siteResult.value, buildingId);
     if (!buildingEdge.ok) return buildingEdge;
+    return ok(buildingId);
   }
 
-  const idByKeyPath = new Map<string, RecordRef>(
-    usesAuthoredCivilHierarchy ? [[root.keyPath, projectId]] : []
-  );
-  const proxied: ProxiedElement[] = [];
+  const idByKeyPath = new Map<string, RecordRef>(keyedRoot ? [[root.keyPath, projectId]] : []);
+  const links: Array<{ keyPath: string; apply: () => Result<unknown, BimError> }> = [];
   const walk = (el: ResolvedElement, state: ProjectionWalkState): Result<void, BimError> => {
     // A rotate op anywhere on the ancestor chain taints every routed
     // descendant: inherited transforms carry it into their geometry.
@@ -1531,30 +1316,39 @@ function projectFamiliesToBim(
       state.cumulativeTranslation,
       authoredTranslation(el)
     );
-    const wrappers = [...state.wrappers, ...[...el.localTransforms].reverse()];
     const cumulativeFrameHere = requireFrame(
       frameMul(state.cumulativeFrame, requireFrame(frameFromOps(el.localTransforms)))
     );
-    let proxiedHere = false;
     let nextRotated = rotatedHere;
     let nextSpatialStructureId = state.spatialStructureId;
     let nextCivilParent = state.civilParent;
     let nextProjectedSpatialTranslation = state.projectedSpatialTranslation;
     let nextCumulativeFrame = cumulativeFrameHere;
     let nextSpatialFrame = state.spatialFrame;
-    const archetype = archetypeFor(el);
+    const archetype = el.archetype;
     // An explicitly authored civil Product is routed by its semantic category.
     // Do not let a coincidental legacy archetype silently change its IFC class.
     const effectiveArchetype =
       el.semantics?.kind === 'product' ? civilProductArchetype(el) : archetype;
     const route = specRoute(effectiveArchetype);
     const civilKind = civilSpatialKind(el);
+    const civilBody = civilBodyCategory(el, effectiveArchetype);
+    const direct: OccurrenceIntent | undefined =
+      el.semantics?.kind === 'occurrence'
+        ? el.semantics
+        : el.semantics?.kind === 'product' &&
+            effectiveArchetype &&
+            !civilBody &&
+            el.semantics.authority !== 'recipe'
+          ? {
+              kind: 'occurrence',
+              category: effectiveArchetype.toUpperCase(),
+              role: String(civilProductSpecInput(el)['predefinedType']),
+              metadata: { objectType: el.semantics.role },
+            }
+          : undefined;
     if (civilKind !== undefined) {
-      if (
-        !usesAuthoredCivilHierarchy ||
-        !civilParentAccepts(civilKind, state.civilParent) ||
-        state.spatialStructureId === null
-      ) {
+      if (!civilParentAccepts(civilKind, state.civilParent) || state.spatialStructureId === null) {
         return err(
           specError(
             'FAMILIES_INVALID_CIVIL_HIERARCHY',
@@ -1611,6 +1405,69 @@ function projectFamiliesToBim(
         cumulativeTranslationHere,
         authoredSpecOrigin(el)
       );
+    } else if (direct) {
+      const intent = direct;
+      const keyed = requireKeyed(el);
+      if (!keyed.ok) return keyed;
+      const spatial = state.spatialStructureId === projectId ? null : state.spatialStructureId;
+      let world = cumulativeFrameHere;
+      if (spatial) {
+        // A Storey elevation belongs to the document placement, outside the Family transforms.
+        const parent = model.frame(spatial, 'WORLD');
+        if (!parent.ok) return parent;
+        const local = requireFrame(frameMul(requireFrame(frameInverse(state.spatialFrame)), world));
+        world = requireFrame(frameMul(parent.value.frame, local));
+      }
+      const projected = projectOccurrence(model, el, intent, world, options.bodyEvaluator);
+      if (!projected.ok)
+        return err({
+          ...projected.error,
+          metadata: { ...projected.error.metadata, keyPath: el.keyPath },
+        });
+      const ref = projected.value;
+      idByKeyPath.set(el.keyPath, ref);
+      links.push({
+        keyPath: el.keyPath,
+        apply: () => {
+          const definitionKey = intent.definitionKey ?? intent.definition?.key;
+          if (definitionKey) {
+            const assigned = model.assignType(ref, definitionKey);
+            if (!assigned.ok) return assigned;
+          }
+          const parent =
+            intent.placementParent === undefined
+              ? spatial
+              : idByKeyPath.get(intent.placementParent);
+          const container =
+            typeof intent.container === 'string'
+              ? idByKeyPath.get(intent.container)
+              : intent.container === null
+                ? null
+                : spatial;
+          const assembly = intent.decomposition && idByKeyPath.get(intent.decomposition.parent);
+          if (
+            parent === undefined ||
+            container === undefined ||
+            (intent.decomposition && !assembly)
+          )
+            return err(
+              specError('FAMILIES_MISSING_TARGET', 'Unknown relationship target at ' + el.keyPath)
+            );
+          if (parent) {
+            const placed = model.reparent(ref, parent, 'KEEP_WORLD');
+            if (!placed.ok) return placed;
+          }
+          if (assembly && intent.decomposition) {
+            const relation =
+              intent.decomposition.kind === 'nest'
+                ? model.nest(assembly, ref)
+                : model.aggregate(assembly, ref);
+            if (!relation.ok) return relation;
+          }
+          if (container) return model.assignContainer(ref, container);
+          return ok(undefined);
+        },
+      });
     } else if (isCivilSpatialIntent(el)) {
       return err(
         specError(
@@ -1619,14 +1476,12 @@ function projectFamiliesToBim(
         )
       );
     } else if (archetype === 'storey') {
-      if (buildingId === null) {
+      if (state.civilParent !== 'project')
         return err(
-          specError(
-            'FAMILIES_INVALID_CIVIL_HIERARCHY',
-            `familiesToBim: Storey '${el.keyPath}' is not part of the civil Bridge hierarchy`
-          )
+          specError('FAMILIES_INVALID_CIVIL_HIERARCHY', 'Storey under ' + state.civilParent)
         );
-      }
+      const building = ensureBuilding();
+      if (!building.ok) return building;
       const keyed = requireKeyed(el);
       if (!keyed.ok) return keyed;
       const elevation = (el.props['elevation'] as number | undefined) ?? 0;
@@ -1642,19 +1497,20 @@ function projectFamiliesToBim(
           axisX: [...axisX],
           axisZ: [...axisZ],
         },
-        { stableKey: el.keyPath, placementParent: buildingId }
+        { stableKey: el.keyPath, placementParent: building.value }
       );
       if (!storeyResult.ok) return storeyResult;
-      const edge = model.aggregate(buildingId, storeyResult.value);
+      const edge = model.aggregate(building.value, storeyResult.value);
       if (!edge.ok) return edge;
+      nextCivilParent = 'storey';
       nextSpatialFrame = cumulativeFrameHere;
       nextProjectedSpatialTranslation = cumulativeTranslationHere;
       idByKeyPath.set(el.keyPath, storeyResult.value);
       nextSpatialStructureId = storeyResult.value;
     } else if (isEarthworksFillOccurrence(el)) {
       if (
-        !usesAuthoredCivilHierarchy ||
         nextSpatialStructureId === null ||
+        nextSpatialStructureId === projectId ||
         state.civilParent !== 'bridge-part'
       ) {
         return err(
@@ -1664,7 +1520,7 @@ function projectFamiliesToBim(
           )
         );
       }
-      const bodyEvaluator = options.bodyEvaluator ?? options.proxyEvaluator;
+      const bodyEvaluator = options.bodyEvaluator;
       if (bodyEvaluator === undefined) {
         return err(
           specError(
@@ -1686,13 +1542,12 @@ function projectFamiliesToBim(
       const keyed = requireKeyed(el);
       if (!keyed.ok) return keyed;
       const bodyCategory = civilBodyCategory(el, effectiveArchetype);
-      const bodyEvaluator =
-        bodyCategory === null ? undefined : (options.bodyEvaluator ?? options.proxyEvaluator);
+      const bodyEvaluator = bodyCategory === null ? undefined : options.bodyEvaluator;
       if (bodyCategory !== null && bodyEvaluator === undefined) {
         return err({
           ...specError(
             'FAMILIES_PRODUCT_BODY_EVALUATOR_REQUIRED',
-            `familiesToBim: civil Product '${el.keyPath}' mapped to ${bodyCategory} needs bodyEvaluator or proxyEvaluator to verify its authoritative Body`
+            `familiesToBim: civil Product '${el.keyPath}' mapped to ${bodyCategory} needs bodyEvaluator to verify its authoritative Body`
           ),
           metadata: { keyPath: el.keyPath, category: bodyCategory },
         });
@@ -1701,8 +1556,8 @@ function projectFamiliesToBim(
       // (non-fill) void cuts only the IR/viewport geometry, so exporting it
       // silently would diverge the IFC body from what the user sees.
       const voids = el.props['voids'];
-      if (Array.isArray(voids)) {
-        const openings = el.children.filter((c) => c.type === 'Opening').length;
+      if (!bodyCategory && Array.isArray(voids)) {
+        const openings = el.children.filter((c) => c.archetype === 'opening').length;
         if (voids.length > openings) {
           return err(
             specError(
@@ -1723,23 +1578,32 @@ function projectFamiliesToBim(
       // adds the element origin to each flight, which the frame would double-count.
       const rotatedBase = Array.isArray(routedInput['flights']) ? specInput(el) : routedInput;
       const placedInput = rotatedHere
-        ? rotatedRoutedInput(rotatedBase, el, cumulativeFrameHere, wrappers, state.spatialFrame)
+        ? rotatedRoutedInput(rotatedBase, el, cumulativeFrameHere, state.spatialFrame)
         : relativeSpecInput(routedInput, state.projectedSpatialTranslation);
-      const productFrame = elementBodyFrame(el, cumulativeFrameHere, wrappers);
+      const productFrame = elementBodyFrame(el, cumulativeFrameHere);
       requireFrame(frameInverse(productFrame));
-      const parsed = route.parse(canonicalPlacementInput(placedInput));
-      if (!parsed.ok) return parsed;
-      const added = route.add(model, parsed.value, el.keyPath);
+      const input = canonicalPlacementInput(placedInput);
+      let added: Result<RecordRef, BimError>;
+      if (bodyCategory && bodyEvaluator) {
+        added = addCivilBody(model, el, input, bodyCategory, bodyEvaluator, productFrame);
+      } else {
+        const parsed = route.parse(input);
+        if (!parsed.ok) return parsed;
+        added = route.add(model, parsed.value, el.keyPath);
+      }
       if (!added.ok) return added;
       idByKeyPath.set(el.keyPath, added.value);
       if (
         nextSpatialStructureId === null ||
-        (usesAuthoredCivilHierarchy && state.civilParent !== 'bridge-part')
+        nextSpatialStructureId === projectId ||
+        (state.civilParent !== 'storey' && state.civilParent !== 'bridge-part')
       ) {
         return err(
           specError(
-            usesAuthoredCivilHierarchy ? 'FAMILIES_INVALID_CIVIL_HIERARCHY' : 'FAMILIES_NO_STOREY',
-            usesAuthoredCivilHierarchy
+            state.civilParent !== 'project'
+              ? 'FAMILIES_INVALID_CIVIL_HIERARCHY'
+              : 'FAMILIES_NO_STOREY',
+            state.civilParent !== 'project'
               ? `familiesToBim: physical product '${el.keyPath}' needs a Bridge Part ancestor`
               : `familiesToBim: '${el.keyPath}' has no Storey ancestor — IFC elements need spatial containment; a container family needs archetype: 'storey' to be recognised under any name`
           )
@@ -1754,70 +1618,36 @@ function projectFamiliesToBim(
         if (!opened.ok) return opened;
       }
       if (bodyCategory !== null && bodyEvaluator !== undefined) {
-        const installed = installCivilBody(
-          model,
-          el,
-          added.value,
-          bodyCategory,
-          bodyEvaluator,
-          productFrame
-        );
-        if (!installed.ok) return installed;
         testHooks?.afterCivilBody?.(model, added.value, el);
       }
-    } else if (el.type === 'Opening') {
+    } else if (el.archetype === 'opening') {
       return err(
         specError(
           'FAMILIES_OPENING_OUTSIDE_WALL',
           `familiesToBim: opening '${el.keyPath}' is not hosted by a Wall — only wall openings are mapped`
         )
       );
-    } else if (el.type !== 'Group' && el.geometry.kind !== 'Empty') {
-      if (options.proxyEvaluator === undefined) {
-        return err(
-          specError(
-            'FAMILIES_UNSUPPORTED_TYPE',
-            `familiesToBim: no supported spec mapping for element type '${el.type}' at '${el.keyPath}' (archetype: ${el.archetype ?? 'none'}) — declare a recognized archetype or civil Product category/role, add a spec route, or pass proxyEvaluator to export it as an IfcBuildingElementProxy`
-          )
-        );
-      }
-      const keyed = requireKeyed(el);
-      if (!keyed.ok) return keyed;
-      if (
-        nextSpatialStructureId === null ||
-        (usesAuthoredCivilHierarchy && state.civilParent !== 'bridge-part')
-      ) {
-        return err(
-          specError(
-            usesAuthoredCivilHierarchy ? 'FAMILIES_INVALID_CIVIL_HIERARCHY' : 'FAMILIES_NO_STOREY',
-            usesAuthoredCivilHierarchy
-              ? `familiesToBim: physical product '${el.keyPath}' needs a Bridge Part ancestor`
-              : `familiesToBim: '${el.keyPath}' has no Storey ancestor — IFC elements need spatial containment; a container family needs archetype: 'storey' to be recognised under any name`
-          )
-        );
-      }
-      const added = addProxyElement(model, el, options.proxyEvaluator, state.spatialFrame);
-      if (!added.ok) return added;
-      const contained = model.placeIn(added.value, nextSpatialStructureId);
-      if (!contained.ok) return contained;
-      const placed = model.reparent(added.value, nextSpatialStructureId, 'KEEP_LOCAL');
-      if (!placed.ok) return placed;
-      idByKeyPath.set(el.keyPath, added.value);
-      proxied.push({ keyPath: el.keyPath, type: el.type, archetype: el.archetype });
-      proxiedHere = true;
+    } else if (el.semantics || el.archetype) {
+      return err(
+        specError('FAMILIES_UNSUPPORTED_TYPE', 'Unsupported Family intent at ' + el.keyPath)
+      );
     }
     for (const child of el.children) {
       // A wall's openings were mapped by addOpenings; a proxy's are baked
       // into its authoritative tessellated body — neither wants the
       // outside-wall rejection on the synthesized Opening child.
-      if ((effectiveArchetype === 'wall' || proxiedHere) && child.type === 'Opening') continue;
+      if (
+        (effectiveArchetype === 'wall' ||
+          (el.semantics?.kind === 'occurrence' && el.semantics.category === 'PROXY')) &&
+        child.archetype === 'opening'
+      )
+        continue;
       const r = walk(child, {
         spatialStructureId: nextSpatialStructureId,
         civilParent: nextCivilParent,
         rotated: nextRotated,
         cumulativeTranslation: cumulativeTranslationHere,
         projectedSpatialTranslation: nextProjectedSpatialTranslation,
-        wrappers,
         cumulativeFrame: nextCumulativeFrame,
         spatialFrame: nextSpatialFrame,
       });
@@ -1827,17 +1657,24 @@ function projectFamiliesToBim(
   };
 
   const walked = walk(root, {
-    spatialStructureId: usesAuthoredCivilHierarchy ? projectId : null,
+    spatialStructureId: projectId,
     civilParent: 'project',
     rotated: false,
     cumulativeTranslation: ZERO_TRANSLATION,
     projectedSpatialTranslation: ZERO_TRANSLATION,
-    wrappers: [],
     cumulativeFrame: IDENTITY_FRAME,
     spatialFrame: IDENTITY_FRAME,
   });
   if (!walked.ok) {
     return walked;
   }
-  return ok({ model, idByKeyPath, proxied });
+  for (const link of links) {
+    const linked = link.apply();
+    if (!linked.ok)
+      return err({
+        ...linked.error,
+        metadata: { ...linked.error.metadata, keyPath: link.keyPath },
+      });
+  }
+  return ok({ model, idByKeyPath });
 }

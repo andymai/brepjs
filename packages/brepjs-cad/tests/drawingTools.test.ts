@@ -35,7 +35,7 @@ describe('plan_view, section_view, get_spaces and export_cobie', () => {
         "    el('Box', {",
         '      size: [p.length, p.width, p.height],',
         '      transform: [tTranslate([200, 200, 0])],',
-        '    } as never)',
+        "    } as never), { archetype: 'space' }",
         ');',
       ].join('\n')
     );

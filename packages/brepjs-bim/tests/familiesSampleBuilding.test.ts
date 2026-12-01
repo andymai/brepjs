@@ -90,7 +90,7 @@ describe('families sample building (Phase 6 gate)', () => {
           size: [200, p.width, p.height],
           transform: [tTranslate([0, p.along, 0])],
         }),
-      { role: 'fill' }
+      { archetype: 'door', role: 'fill' }
     );
     interface YWallProps {
       readonly length: number;
@@ -100,11 +100,15 @@ describe('families sample building (Phase 6 gate)', () => {
       readonly materialName: string;
       readonly voids: readonly Element[];
     }
-    const YWall = family<YWallProps>('Wall', (p) =>
-      el('Box', { size: [p.thickness, p.length, p.height], voids: p.voids })
+    const YWall = family<YWallProps>(
+      'Wall',
+      (p) => el('Box', { size: [p.thickness, p.length, p.height], voids: p.voids }),
+      { archetype: 'wall' }
     );
-    const YStorey = family<{ readonly walls: readonly Element[] }>('Storey', (p) =>
-      el('Group', {}, p.walls)
+    const YStorey = family<{ readonly walls: readonly Element[] }>(
+      'Storey',
+      (p) => el('Group', {}, p.walls),
+      { archetype: 'storey' }
     );
     const build = (along: number): Element =>
       YStorey({

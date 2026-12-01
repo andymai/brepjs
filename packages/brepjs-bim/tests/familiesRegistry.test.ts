@@ -85,7 +85,7 @@ describe('registry families through familiesToBim', () => {
     const BareSlab = family(
       'Slab',
       (p: z.output<typeof slabSchema>) => el('Box', { size: [p.length, p.width, p.thickness] }),
-      { props: slabSchema }
+      { archetype: 'slab', props: slabSchema }
     );
     const tree = resolve(
       Storey({
@@ -176,15 +176,19 @@ describe('registry families through familiesToBim', () => {
     expect(spec.origin[2]).toBeCloseTo(0, 5);
   });
 
-  it('routes unrouted geometry through the proxy escape hatch when enabled', async () => {
-    const Plinth = family<{ readonly radius: number; readonly height: number }>('Plinth', (p) => {
-      const pts: Array<[number, number, number]> = [];
-      for (let i = 0; i < 6; i++) {
-        const a = (2 * Math.PI * i) / 6;
-        pts.push([p.radius * Math.cos(a), p.radius * Math.sin(a), 0]);
-      }
-      return el('Geometry', { node: csg.extrude(csg.polygon(pts), [0, 0, p.height]) });
-    });
+  it('projects a declared Proxy with its authored name and material', async () => {
+    const Plinth = family<{ readonly radius: number; readonly height: number }>(
+      'Plinth',
+      (p) => {
+        const pts: Array<[number, number, number]> = [];
+        for (let i = 0; i < 6; i++) {
+          const a = (2 * Math.PI * i) / 6;
+          pts.push([p.radius * Math.cos(a), p.radius * Math.sin(a), 0]);
+        }
+        return el('Geometry', { node: csg.extrude(csg.polygon(pts), [0, 0, p.height]) });
+      },
+      { semantics: { kind: 'occurrence', category: 'PROXY' } }
+    );
     const tree = resolve(
       Storey({
         key: 'g',
@@ -202,10 +206,10 @@ describe('registry families through familiesToBim', () => {
 
     const withoutHatch = familiesToBim(tree, { project: PROJECT });
     expect(isOk(withoutHatch)).toBe(false);
-    if (!withoutHatch.ok) expect(withoutHatch.error.code).toBe('FAMILIES_UNSUPPORTED_TYPE');
+    if (!withoutHatch.ok) expect(withoutHatch.error.code).toBe('FAMILIES_UNSUPPORTED_INTENT');
 
     using ev = new csg.Evaluator();
-    const projected = unwrap(familiesToBim(tree, { project: PROJECT, proxyEvaluator: ev }));
+    const projected = unwrap(familiesToBim(tree, { project: PROJECT, bodyEvaluator: ev }));
     using model = projected.model;
     expect(projected.idByKeyPath.has('g/plinth')).toBe(true);
     expect(model.getProxies()).toHaveLength(1);
@@ -223,15 +227,18 @@ describe('registry families through familiesToBim', () => {
         role: 'fill',
       }
     );
-    const Cabin = family<{ readonly size: number }>('Cabin', (p) =>
-      el('Geometry', {
-        node: csg.box(p.size, p.size, p.size),
-        voids: [Slot({ key: 'hatch', w: 600 })],
-      })
+    const Cabin = family<{ readonly size: number }>(
+      'Cabin',
+      (p) =>
+        el('Geometry', {
+          node: csg.box(p.size, p.size, p.size),
+          voids: [Slot({ key: 'hatch', w: 600 })],
+        }),
+      { semantics: { kind: 'occurrence', category: 'PROXY' } }
     );
     const tree = resolve(Storey({ key: 'g', items: [Cabin({ key: 'cabin', size: 2000 })] }));
     using ev = new csg.Evaluator();
-    const projected = unwrap(familiesToBim(tree, { project: PROJECT, proxyEvaluator: ev }));
+    const projected = unwrap(familiesToBim(tree, { project: PROJECT, bodyEvaluator: ev }));
     using model = projected.model;
     // The body is authoritative: the hole is baked into the tessellated proxy,
     // and the synthesized Opening child must not trip the wall-only mapping.

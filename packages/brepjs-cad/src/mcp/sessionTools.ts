@@ -604,7 +604,7 @@ export function sessionTools(sessions: SessionManager, host: SessionToolHost): T
       name: 'export_ifc',
       title: 'Export IFC',
       description:
-        "Write a families session's current build to an .ifc file through brepjs-bim's validated export (referential integrity, schema, and a write-read-write round trip). Returns the validation report with each issue mapped to a key path, the elements exported as IfcBuildingElementProxy because no IFC type matched, and the GlobalId of every exported key path (the first 500 here; after an export, get_elements reports each element's GlobalId and accepts GlobalIds as ids). GlobalIds are scoped by the project id, which defaults to the nearest package.json name, so keep it the same across exports. If outPath exists you are asked before it is replaced; clients that cannot ask need overwrite: true. IFC sessions cannot be exported.",
+        "Write a families session's current build to an .ifc file through brepjs-bim's validated export (referential integrity, schema, and a write-read-write round trip). Declare category 'PROXY' to export an IfcBuildingElementProxy. Returns the validation report with each issue mapped to a key path and the GlobalId of every exported key path (the first 500 here; after an export, get_elements reports each element's GlobalId and accepts GlobalIds as ids). GlobalIds are scoped by the project id, which defaults to the nearest package.json name, so keep it the same across exports. If outPath exists you are asked before it is replaced; clients that cannot ask need overwrite: true. IFC sessions cannot be exported.",
       inputSchema: {
         type: 'object',
         properties: {
@@ -623,11 +623,6 @@ export function sessionTools(sessions: SessionManager, host: SessionToolHost): T
               projectId: { type: 'string' },
               description: { type: 'string' },
             },
-          },
-          proxies: {
-            type: 'boolean',
-            description:
-              'Export elements without an IFC route as IfcBuildingElementProxy (default true). false makes them fail the export.',
           },
           overwrite: { type: 'boolean', description: 'Replace an existing file without asking.' },
           timeoutMs: {
@@ -652,7 +647,6 @@ export function sessionTools(sessions: SessionManager, host: SessionToolHost): T
         const out = resolve(sessions.cwd, outArg);
         const s = sessions.get(sessionId);
         const project = parseProject(a['project'], defaultProject(s.path));
-        const proxies = optionalBoolean(a, 'proxies') ?? true;
         const timeoutMs = optionalPositive(a, 'timeoutMs', MAX_TIMEOUT_MS) ?? EXPORT_TIMEOUT_MS;
         let approved = optionalBoolean(a, 'overwrite') === true;
         const what = `an IFC export of ${basename(s.path)}`;
@@ -664,7 +658,7 @@ export function sessionTools(sessions: SessionManager, host: SessionToolHost): T
         }
         const { outcome, buildHash } = await sessions.exportIfc(
           sessionId,
-          { project, proxies, applicationVersion: host.version },
+          { project, applicationVersion: host.version },
           { timeoutMs, expectBuild }
         );
         if (!outcome.ok) {
@@ -688,7 +682,6 @@ export function sessionTools(sessions: SessionManager, host: SessionToolHost): T
             path: out,
             bytes: outcome.bytes.byteLength,
             project,
-            ...(outcome.proxied.length > 0 ? { proxied: outcome.proxied } : {}),
             validation: { errors, warnings, ...cap(outcome.issues, MAX_EXPORT_ISSUES, 'issues') },
             globalIds: Object.fromEntries(ids.slice(0, MAX_GLOBAL_IDS)),
             ...(ids.length > MAX_GLOBAL_IDS

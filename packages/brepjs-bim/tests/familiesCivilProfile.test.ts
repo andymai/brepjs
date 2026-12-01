@@ -42,7 +42,6 @@ describe('focused civil BIM Capability Profile', () => {
     );
     using model = projected.model;
 
-    expect(projected.proxied).toEqual([]);
     for (const [keyPath, localId] of projected.idByKeyPath) {
       expect(model.getElement(localId)?.guid).toBe(
         deriveIfcGuidSync(makeAuthoredElementKey('migrated-civil-profile', keyPath))
@@ -170,29 +169,23 @@ describe('focused civil BIM Capability Profile', () => {
     }
   });
 
-  it('keeps excluded Member and Sign semantics strict or explicitly reported as proxies', () => {
+  it('projects explicitly declared direct Member and Sign without proxies', () => {
     const root = profileModel([Member({ key: 'member' }), Sign({ key: 'sign' })]);
-    using bodyEvaluator = new csg.Evaluator();
-    expect(
-      familiesToBim(root, {
-        project: { name: 'Broader model', projectId: 'broader-model' },
-        bodyEvaluator,
-      })
-    ).toMatchObject({ ok: false, error: { code: 'FAMILIES_UNSUPPORTED_TYPE' } });
-
-    using proxyEvaluator = new csg.Evaluator();
+    using evaluator = new csg.Evaluator();
     const projected = unwrap(
-      familiesToBim(root, {
-        project: { name: 'Broader model', projectId: 'broader-model' },
-        bodyEvaluator,
-        proxyEvaluator,
-      })
+      familiesToBim(root, { project: { name: 'Profile' }, bodyEvaluator: evaluator })
     );
     using model = projected.model;
-    expect(projected.proxied.map(({ keyPath }) => keyPath)).toEqual([
-      'migrated-profile/site/bridge/superstructure/deck/member',
-      'migrated-profile/site/bridge/superstructure/deck/sign',
-    ]);
-    expect(model.getProxies()).toHaveLength(2);
+    for (const [key, category] of [
+      ['member', 'MEMBER'],
+      ['sign', 'SIGN'],
+    ] as const) {
+      const path = 'migrated-profile/site/bridge/superstructure/deck/' + key;
+      expect(model.getElement(required(projected.idByKeyPath.get(path), path)).category).toBe(
+        category
+      );
+      expect(model.getAllElements().filter((el) => el.category === category)).toHaveLength(1);
+    }
+    expect(model.getProxies()).toHaveLength(0);
   });
 });

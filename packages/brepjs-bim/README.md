@@ -133,20 +133,7 @@ otherwise supplied. Existing non-semantic Families archetypes continue to use th
 registry beneath Bridge Parts. Bridge, Bridge Part, and Earthworks Fill require IFC4X3; `fromIfc`
 reconstructs their civil spatial hierarchy, direct containment, and typed Earthworks inventory.
 
-Civil-semantic wall and railing routes require `bodyEvaluator` or the `proxyEvaluator` fallback
-to retain the authored Product Body. Missing the evaluator is
-`FAMILIES_PRODUCT_BODY_EVALUATOR_REQUIRED`, with the element path and mapped category.
-Conventional archetype walls and railings retain their existing recipe authoring behavior and do
-not need an evaluator. The adapter registers wall openings before installing the authored Body,
-copies every borrowed evaluator item into Product-local coordinates, and retains `AUTHORITATIVE`
-authority even when the geometry coincides with the nominal recipe. These products keep their
-typed Wall or Railing classification and export every Body item as tessellation. The evaluator's
-source handles remain borrowed. Other typed civil routes continue to use their semantic envelope
-dimensions.
-
-This is deliberately not a claim of complete IFC infrastructure coverage or unchanged parity with
-the full scratch prototype. Member and Sign remain outside the profile: without `proxyEvaluator`
-they are hard errors; with it they are reported `IfcBuildingElementProxy` occurrences.
+A physical Family can declare `semantics: { kind: 'occurrence', category: 'MEMBER' }`. Pass a `bodyEvaluator` to copy its evaluated geometry into the document. Use `body.items` for ordered multi-item geometry and `body.frame` to distinguish Local and World inputs. An explicit recipe archetype uses its parametrized geometry. Civil Wall and Railing retain their evaluated Bodies. The Wall route registers authored openings without cutting the Body again. Geometry helpers contribute no physical record. For a proxy, declare category `PROXY`.
 
 ### Independent validation
 

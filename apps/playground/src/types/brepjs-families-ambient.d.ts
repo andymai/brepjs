@@ -7,6 +7,14 @@
 
 import type { AnyShape, Dimension, MeshOptions, Result, ShapeMesh, csg } from 'brepjs';
 
+interface WithKey {
+  readonly key?: string | undefined;
+}
+
+interface WithChildren {
+  readonly children?: FamilyChildren;
+}
+
 interface Element {
   readonly type: string | FamilyComponent<never>;
   readonly key: string | undefined;
@@ -202,6 +210,9 @@ interface Relationship {
 }
 
 interface ResolvedElement {
+  /** Geometry before authored and inherited placement operations. */
+  readonly localGeometry?: csg.IRNode;
+  readonly worldTransforms?: readonly TransformOp[];
   readonly type: string;
   /** The family's declared `archetype`, or undefined for intrinsics. Adapters
    *  route on this so a renamed family keeps its mapping. */
@@ -286,7 +297,66 @@ type CivilEngineeringSemantics =
   | SpatialPartEngineeringSemantics
   | ProductEngineeringSemantics;
 
-type EngineeringSemantics = CivilEngineeringSemantics;
+type EngineeringSemantics = CivilEngineeringSemantics | OccurrenceIntent;
+
+type PropertySets = Readonly<Record<string, Readonly<Record<string, string | number | boolean>>>>;
+
+interface ReferenceNode {
+  readonly code: string;
+  readonly description?: string | undefined;
+  readonly referenceDescription?: string | undefined;
+  readonly referenceLocation?: string | undefined;
+  readonly parent?: ReferenceNode | undefined;
+}
+
+type Vector3 = readonly [number, number, number];
+
+interface OccurrenceIntent {
+  readonly kind: 'occurrence';
+  readonly category: string;
+  readonly role?: string;
+  readonly metadata?: {
+    readonly name?: string;
+    readonly tag?: string;
+    readonly objectType?: string;
+    readonly description?: string;
+  };
+  readonly propertySets?: PropertySets;
+  readonly classifications?: readonly Classification[];
+  readonly definitionKey?: string;
+  readonly definition?: {
+    readonly key: string;
+    readonly name: string;
+    readonly role?: string;
+    readonly objectType?: string;
+    readonly propertySets?: PropertySets;
+    readonly classifications?: readonly Classification[];
+  };
+  /** Omit to retain this invocation's rendered, placement-local geometry. */
+  readonly body?: {
+    readonly frame: 'WORLD' | 'LOCAL';
+    readonly items: readonly [csg.IRNode, ...csg.IRNode[]];
+  };
+  /** Targets are stable invocation key paths within this projection. */
+  readonly placementParent?: string;
+  readonly container?: string;
+  readonly decomposition?: {
+    readonly kind: 'aggregate' | 'nest';
+    readonly parent: string;
+  };
+  /** The rendered Roof already contains this rectangular through-opening. */
+  readonly opening?: {
+    readonly slot: string;
+    readonly frame: {
+      readonly origin: Vector3;
+      readonly axisX: Vector3;
+      readonly axisZ: Vector3;
+    };
+    readonly sizeX: number;
+    readonly sizeY: number;
+    readonly depth: number;
+  };
+}
 
 interface SiteEngineeringSemantics extends CivilSemanticsBase<'site'> {
   readonly composition: SpatialComposition;
@@ -302,9 +372,19 @@ interface SpatialPartEngineeringSemantics extends CivilSemanticsBase<'spatial-pa
 }
 
 interface ProductEngineeringSemantics extends CivilSemanticsBase<'product'> {
+  readonly authority?: 'recipe';
   readonly material: string;
   readonly dimensionsMm: Readonly<Record<string, number>>;
 }
 
 /** Retain target-independent civil meaning for a Family definition. */
 declare function civilSemantics<T extends CivilEngineeringSemantics>(semantics: T): T;
+
+interface Classification extends ReferenceNode {
+  readonly system: string;
+  readonly edition?: string | undefined;
+  readonly source?: string | undefined;
+  readonly editionDate?: string | undefined;
+  readonly location?: string | undefined;
+  readonly systemDescription?: string | undefined;
+}

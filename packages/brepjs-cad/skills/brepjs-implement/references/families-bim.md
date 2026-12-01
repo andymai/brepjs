@@ -73,10 +73,12 @@ const bytes = unwrap(await toIfc(bim, { applicationName: 'agent', applicationVer
 - **Routed archetypes:** `wall`, `slab`, `column`, `beam`, `roof`, `stair`, `storey`, `footing`,
   `pile`, `railing`, `ramp`, `covering`, `curtainWall`, `space`, plus `door`/`window` as fills. The
   family's **archetype** routes it (`family('Wall', …, { archetype: 'wall' })`), so a renamed family
-  keeps its mapping; declare none and it falls back to matching the family name. Anything else with
-  geometry → `FAMILIES_UNSUPPORTED_TYPE` (or an `IfcBuildingElementProxy` when a proxy evaluator is
-  passed). For pure grouping objects, call the imperative adders on `authoring(projected.model)`
-  (`addZone`, `addSystem`, `addElementAssembly`, …). The `covering` route is host-less: an
+  keeps its mapping. For authored geometry, declare an occurrence such as
+  `semantics: { kind: 'occurrence', category: 'MEMBER' }` and pass `bodyEvaluator` to
+  `familiesToBim`. Use `category: 'PROXY'` for an intentional proxy. Undeclared helpers
+  contribute geometry without creating records. A bodyless `ELEMENT_ASSEMBLY` can group
+  occurrences through their declared decomposition. Use `authoring(projected.model)` for
+  imperative groups such as Zones and Systems. The `covering` route is host-less: an
   `IfcRelCoversBldgElements` link needs `authoring(projected.model).addCovering(spec, hostRef)`,
   with `hostRef` from `projected.idByKeyPath`.
 - **Placement frame:** an element's thickness extrudes along `axisZ × axisX`, so a wall running +Y
@@ -97,8 +99,7 @@ own. `npx brepjs diff room` shows upstream drift. Registry props feed the IFC sp
 ## Arbitrary geometry under a families identity
 
 `el('Geometry', { node })` accepts any `csg` IR node (profile→extrude, revolve, loft, booleans), so
-a family can own real modeling while keeping key-path identity for the viewport. Only routed types
-reach IFC — a custom-geometry family is viewport-only until you add it imperatively.
+a family can own real modeling while keeping key-path identity for the viewport. Declare a physical occurrence with `semantics: { kind: 'occurrence', category: 'MEMBER' }` and supply a `bodyEvaluator` to project the geometry into BIM.
 
 ## Project workflow (scaffolded projects)
 
@@ -109,8 +110,7 @@ evaluation — never put top-level kernel work in the model module.
   reports its key path; failed elements are listed. Add `-- --watch` to re-evaluate on save (the
   kernel stays warm — edits to any project source or tsconfig re-render). `--write-only` +
   `--json`/`--glb` for CI.
-- `npm run export:ifc`: `resolve()` → `familiesToBim` → `toIfc` → `dist/model.ifc`. Check
-  `projected.proxied` — a key path there means the element lost its typed route.
+- `npm run export:ifc`: `resolve()` → `familiesToBim` → `toIfc` → `dist/model.ifc`. Projection errors identify unsupported declarations by key path.
 - `brep export src/main.tsx --3dm`: Rhino export, one named mesh object per element (name = key
   path), layered by archetype/key-path prefix. Needs the optional `rhino3dm` install.
 - The `brep` CLI transpiles TS/TSX itself (tsconfig-driven JSX) and maps `./x.js` specifiers onto

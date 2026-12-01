@@ -38,7 +38,6 @@ function fakeBim(): BimNs {
           ['ground/a', first],
           ['ground/b', second],
         ]),
-        proxied: [],
       },
     }),
     toIfc: () => Promise.resolve({ ok: true, value: new Uint8Array([1]) }),
@@ -89,7 +88,7 @@ describe('families validation', () => {
         ...bim,
         familiesToBim: () => ({
           ok: true as const,
-          value: { model, idByKeyPath: new Map([['ground/wall', wall]]), proxied: [] },
+          value: { model, idByKeyPath: new Map([['ground/wall', wall]]) },
         }),
       };
       const result = await validateFamilies(projected, {}, {}, new Map(), new Set(checks));
