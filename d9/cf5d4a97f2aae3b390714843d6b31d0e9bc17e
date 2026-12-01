@@ -1,0 +1,21 @@
+packages/brepjs-bim/tests/importSourceGraph.test.ts
+  s_01f0bc20d90f6b::t_a92536cac84f67 444,458-459
+packages/brepjs-bim/src/import/dataRead.ts
+  s_01f0bc20d90f6b::t_a92536cac84f67 101,105-110,120,176
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d9cf5d4a97f2aae3b390714843d6b31d0e9bc17e",
+  "prompts": {},
+  "sessions": {
+    "s_01f0bc20d90f6b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2d37dd52-8bac-46fd-993b-afaa3c89028b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
