@@ -1414,8 +1414,13 @@ function projectFamiliesToBim(
       const keyed = requireKeyed(el);
       if (!keyed.ok) return keyed;
       const spatial = state.spatialStructureId === projectId ? null : state.spatialStructureId;
-      // A decomposed part is contained through its whole; container: null opts out explicitly.
-      if (spatial === null && intent.container === undefined && !intent.decomposition)
+      // buildingSMART SPS007: an aggregated part is contained through its whole, but a nested
+      // part needs its own container. container: null opts out explicitly.
+      if (
+        spatial === null &&
+        intent.container === undefined &&
+        intent.decomposition?.kind !== 'aggregate'
+      )
         return err({
           ...specError(
             'FAMILIES_NO_STOREY',

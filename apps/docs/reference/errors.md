@@ -296,7 +296,7 @@ The `cause` field carries the underlying kernel error (often a string from the O
 
 ### `FAMILIES_NO_STOREY`
 
-A physical element has no `Storey` ancestor. This applies to an archetype element such as a wall or slab, and to a direct occurrence with no `container` and no `decomposition`. IFC requires spatial containment for building elements. A container family is recognised by `archetype: 'storey'`, not by being called `Storey`, so a renamed container that declares none reads as an ordinary group.
+A physical element has no `Storey` ancestor. This applies to an archetype element such as a wall or slab, and to a direct occurrence with no `container` that is not an aggregated part (`decomposition: { kind: 'aggregate' }`). IFC requires spatial containment for building elements. A container family is recognised by `archetype: 'storey'`, not by being called `Storey`, so a renamed container that declares none reads as an ordinary group.
 
 **Fix**: Nest geometry-bearing elements under a keyed storey container, and declare `archetype: 'storey'` on it. To export an occurrence without containment, set `container: null` in its semantics.
 

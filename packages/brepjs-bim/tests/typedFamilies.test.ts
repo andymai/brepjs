@@ -181,7 +181,7 @@ it('lets assembly children override or omit direct containment while keeping the
   }
 });
 
-it('rejects a direct occurrence outside a storey unless it opts out or belongs to an assembly', () => {
+it('rejects a direct occurrence outside a storey unless it opts out or is an aggregated part', () => {
   const assembly = family('Assembly', () => el('Group', {}), {
     semantics: { kind: 'occurrence', category: 'ELEMENT_ASSEMBLY' },
   });
@@ -193,15 +193,25 @@ it('rejects a direct occurrence outside a storey unless it opts out or belongs t
     });
   const level = (children: readonly Element[]) => storey({ key: 'level', children });
 
-  const rejected = project([
-    level([]),
-    member({ key: 'loose', intent: { kind: 'occurrence', category: 'PROXY' } }),
-  ]);
-  if (rejected.ok) rejected.value.model[Symbol.dispose]();
-  expect(rejected).toMatchObject({
-    ok: false,
-    error: { code: 'FAMILIES_NO_STOREY', metadata: { keyPath: 'root/loose' } },
-  });
+  const outside: readonly [string, OccurrenceIntent][] = [
+    ['loose', { kind: 'occurrence', category: 'PROXY' }],
+    [
+      'nested',
+      {
+        kind: 'occurrence',
+        category: 'MEMBER',
+        decomposition: { kind: 'nest', parent: 'root/level/assembly' },
+      },
+    ],
+  ];
+  for (const [key, intent] of outside) {
+    const rejected = project([level([assembly({ key: 'assembly' })]), member({ key, intent })]);
+    if (rejected.ok) rejected.value.model[Symbol.dispose]();
+    expect(rejected).toMatchObject({
+      ok: false,
+      error: { code: 'FAMILIES_NO_STOREY', metadata: { keyPath: 'root/' + key } },
+    });
+  }
 
   const { model, idByKeyPath } = unwrap(
     project([
