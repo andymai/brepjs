@@ -134,8 +134,19 @@ describe('curtainWallToGrid', () => {
 describe('writeCurtainWall serialization', () => {
   async function serialize(): Promise<{ api: WebIFC.IfcAPI; mid: number }> {
     using model = new BimDocument();
-    unwrap(model.init({ name: 'Curtain wall' }));
-    unwrap(authoring(model).addCurtainWall(SPEC, { stableKey: 'curtainwall:1' }));
+    const project = unwrap(model.init({ name: 'Curtain wall' }));
+    const recipes = authoring(model);
+    const site = unwrap(recipes.addSite({ name: 'Site' }));
+    const building = unwrap(recipes.addBuilding({ name: 'Building' }));
+    const level = unwrap(recipes.addStorey({ name: 'Level', elevation: 0 }));
+    for (const [above, below] of [
+      [project, site],
+      [site, building],
+      [building, level],
+    ] as const)
+      unwrap(model.aggregate(above, below));
+    const wall = unwrap(recipes.addCurtainWall(SPEC, { stableKey: 'curtainwall:1' }));
+    unwrap(model.placeIn(wall, level));
     const bytes = unwrap(await toIfc(model, { applicationName: 'test', applicationVersion: '0' }));
     const api = new WebIFC.IfcAPI();
     await api.Init();
@@ -186,16 +197,15 @@ describe('writeCurtainWall serialization', () => {
 
   it('aggregates every plate and member under the curtain wall via IfcRelAggregates', async () => {
     const { api, mid } = await serialize();
+    const cwId = api.GetLineIDsWithType(mid, WebIFC.IFCCURTAINWALL).get(0);
     const rels = api.GetLineIDsWithType(mid, WebIFC.IFCRELAGGREGATES);
-    expect(rels.size()).toBe(1);
+    const owned = Array.from(
+      { length: rels.size() },
+      (_, i) => api.GetLine(mid, rels.get(i)) as Record<string, unknown>
+    ).filter((line) => (line['RelatingObject'] as { value?: number } | undefined)?.value === cwId);
+    expect(owned).toHaveLength(1);
 
-    const cwIds = api.GetLineIDsWithType(mid, WebIFC.IFCCURTAINWALL);
-    const cwId = cwIds.get(0);
-    const rel = api.GetLine(mid, rels.get(0)) as Record<string, unknown>;
-    const relating = (rel['RelatingObject'] as { value?: number } | undefined)?.value;
-    expect(relating).toBe(cwId);
-
-    const related = (rel['RelatedObjects'] ?? []) as Array<{ value: number }>;
+    const related = (owned[0]?.['RelatedObjects'] ?? []) as Array<{ value: number }>;
     const relatedIds = new Set(related.map((r) => r.value));
     expect(relatedIds.size).toBe(10); // 4 plates + 6 members
 

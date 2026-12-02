@@ -339,6 +339,7 @@ interface OccurrenceIntent {
   };
   /** Targets are stable invocation key paths within this projection. */
   readonly placementParent?: string;
+  /** Omit to inherit the spatial ancestor. An aggregated part takes its containment from its whole. */
   readonly container?: string;
   readonly decomposition?: {
     readonly kind: 'aggregate' | 'nest';

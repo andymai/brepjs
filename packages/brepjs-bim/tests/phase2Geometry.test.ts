@@ -129,10 +129,12 @@ describe('Phase 2 door/window geometry', () => {
 
 describe('Phase 2 proxy geometry', () => {
   it('writes an IfcBuildingElementProxy with its own tessellated body', async () => {
-    using model = buildModelWithOpenings().model;
+    const built = buildModelWithOpenings();
+    using model = built.model;
     const proxyId = unwrap(
       authoring(model).addProxy({ name: 'Custom Block', solid: box(800, 600, 400) })
     );
+    unwrap(model.placeIn(proxyId, built.storeyId));
     const proxy = model.getElement(proxyId);
     if (proxy?.category !== 'PROXY') throw new Error('Missing proxy');
     const bytes = unwrap(await toIfc(model, META));
@@ -146,11 +148,12 @@ describe('Phase 2 proxy geometry', () => {
 
 describe('Phase 2 geometry-validity gate', () => {
   it('toIfcValidated flags a proxy built from a degenerate solid as ZERO_VOLUME', async () => {
-    const { model } = buildModelWithOpenings();
+    const { model, storeyId } = buildModelWithOpenings();
     // Uniform near-zero scale keeps topology valid but collapses the volume.
     const degenerate = scale(box(1000, 500, 300), 1e-7);
     const proxy = authoring(model).addProxy({ name: 'Degenerate', solid: degenerate });
     if (!proxy.ok) throw new Error(proxy.error.message);
+    unwrap(model.placeIn(proxy.value, storeyId));
 
     for (const deliver of [toIfc, toIfcValidated]) {
       const result = await deliver(model, META);
@@ -164,9 +167,10 @@ describe('Phase 2 geometry-validity gate', () => {
   });
 
   it('toIfcValidated reports no geometry errors for an all-valid model', async () => {
-    const { model } = buildModelWithOpenings();
+    const { model, storeyId } = buildModelWithOpenings();
     const proxy = authoring(model).addProxy({ name: 'Valid Block', solid: box(800, 600, 400) });
     if (!proxy.ok) throw new Error(proxy.error.message);
+    unwrap(model.placeIn(proxy.value, storeyId));
 
     const result = await toIfcValidated(model, META);
     if (!result.ok) throw new Error(result.error.message);

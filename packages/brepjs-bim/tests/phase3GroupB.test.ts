@@ -157,7 +157,7 @@ function buildGroupBModel(): GroupBModel {
     slab.value
   );
   if (!covering.ok) throw new Error(covering.error.message);
-  model.placeIn(covering.value, storeyId);
+  // SPS007: a hosted covering is an aggregated part of its host, so it has no container.
   unwrap(
     model.defineType({
       definitionKey: 'fixture/covering',
