@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.29.0](https://github.com/andymai/brepjs/compare/brepjs-v20.28.5...brepjs-v20.29.0) (2026-12-02)
+
+
+### Features
+
+* **core:** export castResultShape from brepjs and brepjs/core ([#2776](https://github.com/andymai/brepjs/issues/2776)) ([2e1dabc](https://github.com/andymai/brepjs/commit/2e1dabc6ff2413377c44ceda80a62cec99bd80ff))
+
 ## [20.28.5](https://github.com/andymai/brepjs/compare/brepjs-v20.28.4...brepjs-v20.28.5) (2026-11-25)
 
 
