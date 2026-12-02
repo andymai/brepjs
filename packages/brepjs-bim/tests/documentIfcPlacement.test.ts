@@ -6,7 +6,7 @@ import { IFCRELCONTAINEDINSPATIALSTRUCTURE } from 'web-ifc';
 import { BimDocument } from '../src/index.js';
 import { authoring } from '../src/authoring.js';
 import { toIfc, toIfcValidated, fromIfc, disposeImportedModel } from '../src/ifc.js';
-import { deriveCobieModel } from '../src/cobie.js';
+import { deriveCobieModel } from 'brepjs-bim/cobie';
 import { SpfReader } from '../src/import/spfReader.js';
 import { identityPlacement } from '../src/types/placementDefinition.js';
 import { readFixtureGraph } from './helpers/readFixtureGraph.js';

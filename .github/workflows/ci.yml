@@ -227,7 +227,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
@@ -250,6 +250,11 @@ jobs:
       - run: npm run lint --workspace=brepjs-cad
       - run: npm run build --workspace=brepjs-cad
       - run: npm run test --workspace=brepjs-cad
+      - name: Open the candidate starter's IFC with installed CAD and BIM packages
+        run: |
+          bim=$(npm pack --silent --ignore-scripts -w brepjs-bim --pack-destination "$RUNNER_TEMP")
+          cad=$(npm pack --silent --ignore-scripts -w brepjs-cad --pack-destination "$RUNNER_TEMP")
+          SCAFFOLD_BIM_TARBALL="$RUNNER_TEMP/$bim" SCAFFOLD_CAD_TARBALL="$RUNNER_TEMP/$cad" npm test -w create-brepjs
       # Deterministic eval: replay skills/brepjs-implement/examples through runPart, gate on volume/area/validity.
       - run: npm run eval --workspace=brepjs-cad
       # Smoke: run the BUILT cli under plain node on a .ts part — catches the bin/TS-load
@@ -381,11 +386,6 @@ jobs:
       - uses: ./.github/actions/setup
       - name: Build, pack and check the installed IFC producer and reader
         run: node packages/brepjs-bim/scripts/packedExchange.mjs "$RUNNER_TEMP/exchange" "${{ matrix.fixture }}"
-      - name: Run the candidate starter against the packed BIM
-        if: matrix.fixture == 'building'
-        run: |
-          export SCAFFOLD_BIM_TARBALL="$(find "$RUNNER_TEMP/exchange" -name 'brepjs-bim-*.tgz')"
-          npm test -w create-brepjs
       - name: Provision independent validators
         run: |
           python3 -m venv "$RUNNER_TEMP/validation"

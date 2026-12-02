@@ -119,13 +119,7 @@ describe('create-brepjs scaffold', () => {
     const deps: Record<string, string> = {
       brepjs: await workspaceVersion('.'),
       'brepjs-families': await workspaceVersion('packages/brepjs-families'),
-      'brepjs-bim': await workspaceVersion('packages/brepjs-bim'),
     };
-    // Release Please assigns the new BIM version after the entrypoints land.
-    const firstFocusedRelease = '0.32.0';
-    expect(rangeSatisfies('0.31.3', pkg.dependencies['brepjs-bim'] ?? '')).toBe(false);
-    if (compare(parseVersion(deps['brepjs-bim'] ?? ''), parseVersion(firstFocusedRelease)) < 0)
-      deps['brepjs-bim'] = firstFocusedRelease;
     for (const [dep, version] of Object.entries(deps)) {
       const range = pkg.dependencies[dep];
       expect(range, `template must depend on ${dep}`).toBeDefined();
@@ -134,13 +128,16 @@ describe('create-brepjs scaffold', () => {
         `template range ${dep}@${range} must match the workspace version ${version}`
       ).toBe(true);
     }
-    const cadRange = pkg.devDependencies?.['brepjs-cad'];
-    const cadVersion = await workspaceVersion('packages/brepjs-cad');
-    expect(cadRange, 'template must dev-depend on brepjs-cad').toBeDefined();
-    expect(
-      rangeSatisfies(cadVersion, cadRange ?? ''),
-      `template range brepjs-cad@${cadRange} must match the workspace version ${cadVersion}`
-    ).toBe(true);
+  });
+
+  it('requires the first BIM and CAD releases with focused entrypoints', async () => {
+    const pkg = await readJson<ScaffoldPkg>(join(target, 'package.json'));
+    const bim = pkg.dependencies['brepjs-bim'] ?? '';
+    const cad = pkg.devDependencies['brepjs-cad'] ?? '';
+    expect(rangeSatisfies('0.31.3', bim)).toBe(false);
+    expect(rangeSatisfies('0.32.0', bim)).toBe(true);
+    expect(rangeSatisfies('0.198.1', cad)).toBe(false);
+    expect(rangeSatisfies('0.199.0', cad)).toBe(true);
   });
 
   it('configures the libs and types the template code needs', async () => {
@@ -169,17 +166,17 @@ describe('create-brepjs scaffold', () => {
         Object.entries(process.env).filter(([k]) => !k.toLowerCase().startsWith('npm_config_'))
       );
       const project = candidate ? target : join(tmp, 'released');
-      const packages = candidate ? [candidate] : [];
-      if (!candidate) {
+      const packages: string[] = [];
+      if (candidate) {
+        const cad = process.env['SCAFFOLD_CAD_TARBALL'];
+        if (!cad) throw new Error('Candidate smoke requires SCAFFOLD_CAD_TARBALL');
+        packages.push(candidate, cad);
+      } else {
         await run(
           'npm',
           ['exec', '--yes', '--package=create-brepjs@latest', '--', 'create-brepjs', 'released'],
           { cwd: tmp, env }
         );
-        const pkg = await readJson<ScaffoldPkg>(join(project, 'package.json'));
-        // Older published starters import the former BIM root.
-        if (rangeSatisfies('0.31.3', pkg.dependencies['brepjs-bim'] ?? ''))
-          packages.push('brepjs-bim@0.31.3');
       }
       await run('npm', ['install', '--no-audit', '--no-fund', ...packages], { cwd: project, env });
       await run('npm', ['run', 'typecheck'], { cwd: project, env });
@@ -194,6 +191,15 @@ describe('create-brepjs scaffold', () => {
       await expect(readFile(join(project, 'dist', 'model.ifc'), 'utf8')).resolves.toContain(
         'IFCWALL'
       );
+      if (candidate)
+        await run(
+          process.execPath,
+          [join(repoRoot, 'packages/brepjs-cad/scripts/smokeStarterIfc.mjs')],
+          {
+            cwd: project,
+            env,
+          }
+        );
       await run('npm', ['test'], { cwd: project, env });
     },
     900_000

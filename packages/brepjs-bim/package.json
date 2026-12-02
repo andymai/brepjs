@@ -30,7 +30,7 @@
         "default": "./dist/brepjs-bim.js"
       },
       "require": {
-        "types": "./dist/index.d.cts",
+        "types": "./dist/index.d.ts",
         "default": "./dist/brepjs-bim.cjs"
       }
     },
@@ -40,7 +40,7 @@
         "default": "./dist/authoring.js"
       },
       "require": {
-        "types": "./dist/authoring.d.cts",
+        "types": "./dist/authoring.d.ts",
         "default": "./dist/authoring.cjs"
       }
     },
@@ -50,7 +50,7 @@
         "default": "./dist/ifc.js"
       },
       "require": {
-        "types": "./dist/ifc.d.cts",
+        "types": "./dist/ifc.d.ts",
         "default": "./dist/ifc.cjs"
       }
     },
@@ -60,37 +60,37 @@
         "default": "./dist/families.js"
       },
       "require": {
-        "types": "./dist/families.d.cts",
+        "types": "./dist/families.d.ts",
         "default": "./dist/families.cjs"
       }
     },
     "./ids": {
       "import": {
-        "types": "./dist/ids.d.ts",
+        "types": "./dist/ids/index.d.ts",
         "default": "./dist/ids.js"
       },
       "require": {
-        "types": "./dist/ids.d.cts",
+        "types": "./dist/ids/index.d.ts",
         "default": "./dist/ids.cjs"
       }
     },
     "./bcf": {
       "import": {
-        "types": "./dist/bcf.d.ts",
+        "types": "./dist/bcf/index.d.ts",
         "default": "./dist/bcf.js"
       },
       "require": {
-        "types": "./dist/bcf.d.cts",
+        "types": "./dist/bcf/index.d.ts",
         "default": "./dist/bcf.cjs"
       }
     },
     "./cobie": {
       "import": {
-        "types": "./dist/cobie.d.ts",
+        "types": "./dist/cobie/index.d.ts",
         "default": "./dist/cobie.js"
       },
       "require": {
-        "types": "./dist/cobie.d.cts",
+        "types": "./dist/cobie/index.d.ts",
         "default": "./dist/cobie.cjs"
       }
     }

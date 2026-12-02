@@ -56,9 +56,10 @@ try {
     '--no-audit',
     '--no-fund',
     ...files,
-    ...['occt-wasm', 'web-ifc', 'typescript', '@types/node'].map(
-      (name) => name + '@' + version(name)
-    ),
+    'typescript-floor@npm:typescript@5.8.3',
+    // Use Node 24 declarations compatible with both tested TypeScript versions.
+    '@types/node@24.10.0',
+    ...['occt-wasm', 'web-ifc', 'typescript'].map((name) => name + '@' + version(name)),
   ]);
   const tarball = basename(files[2]);
   const integrity =
@@ -77,20 +78,21 @@ try {
   for (const file of ['document.mjs', 'consumer.mts'])
     copyFileSync(join(scripts, 'packed', file), join(consumer, file));
   copyFileSync(join(consumer, 'consumer.mts'), join(consumer, 'consumer.cts'));
-  run(process.execPath, [
-    join(consumer, 'node_modules/typescript/bin/tsc'),
-    '--target',
-    'esnext',
-    '--module',
-    'NodeNext',
-    '--strict',
-    '--types',
-    'node',
-    '--skipLibCheck',
-    'false',
-    'consumer.mts',
-    'consumer.cts',
-  ]);
+  for (const compiler of ['typescript-floor', 'typescript'])
+    run(process.execPath, [
+      join(consumer, 'node_modules', compiler, 'bin/tsc'),
+      '--target',
+      'esnext',
+      '--module',
+      'NodeNext',
+      '--strict',
+      '--types',
+      'node',
+      '--skipLibCheck',
+      'false',
+      'consumer.mts',
+      'consumer.cts',
+    ]);
   for (const [format, file] of [
     ['esm', 'consumer.mjs'],
     ['cjs', 'consumer.cjs'],

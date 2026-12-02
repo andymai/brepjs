@@ -72,9 +72,9 @@ export default defineConfig({
       'brepjs-bim/authoring': resolve(import.meta.dirname, 'packages/brepjs-bim/src/authoring.ts'),
       'brepjs-bim/ifc': resolve(import.meta.dirname, 'packages/brepjs-bim/src/ifc.ts'),
       'brepjs-bim/families': resolve(import.meta.dirname, 'packages/brepjs-bim/src/families.ts'),
-      'brepjs-bim/ids': resolve(import.meta.dirname, 'packages/brepjs-bim/src/ids.ts'),
-      'brepjs-bim/bcf': resolve(import.meta.dirname, 'packages/brepjs-bim/src/bcf.ts'),
-      'brepjs-bim/cobie': resolve(import.meta.dirname, 'packages/brepjs-bim/src/cobie.ts'),
+      'brepjs-bim/ids': resolve(import.meta.dirname, 'packages/brepjs-bim/src/ids/index.ts'),
+      'brepjs-bim/bcf': resolve(import.meta.dirname, 'packages/brepjs-bim/src/bcf/index.ts'),
+      'brepjs-bim/cobie': resolve(import.meta.dirname, 'packages/brepjs-bim/src/cobie/index.ts'),
       'brepjs-bim': resolve(import.meta.dirname, 'packages/brepjs-bim/src/index.ts'),
       // Subpath entries first: object-form aliases are exact-match, so the
       // automatic-JSX runtime imports need their own rows (no dist in CI).

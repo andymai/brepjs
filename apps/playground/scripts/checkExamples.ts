@@ -74,6 +74,21 @@ accept({kind:'occurrence',category:'MEMBER',classifications:[{system:'Plan'}]});
 // @ts-expect-error Opening frame vectors must have three numeric components.
 accept({kind:'occurrence',category:'ROOF',opening:{slot:'s',sizeX:1,sizeY:1,depth:1,frame:{origin:'bad',axisX:[1,0,0],axisZ:[0,0,1]}}});`,
 });
+snippets.push({
+  id: 'typecheck:bim-entrypoints',
+  code: `import { RecordRef } from 'brepjs-bim';
+import { familiesToBim } from 'brepjs-bim/families';
+import type { ResolvedElement } from 'brepjs-families';
+// @ts-expect-error -- roofOpening is private to authoring.
+import { roofOpening } from 'brepjs-bim/authoring';
+// @ts-expect-error -- RecordRef is only exported as a type.
+void RecordRef;
+declare const tree: ResolvedElement;
+const options = { project: { name: 'Demo' } };
+familiesToBim(tree, options);
+// @ts-expect-error -- Families projection requires a resolved element.
+familiesToBim(42, options);`,
+});
 const virtual = new Map<string, string>();
 virtual.set(
   MODULE_FILE,

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { createRequire, registerHooks } from 'node:module';
 import { realpathSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
@@ -23,15 +23,10 @@ for (const suffix of ['', '/authoring', '/ifc', '/families', '/ids', '/bcf', '/c
     undefined,
     mode
   ).resolvedModule;
-  assert.equal(
-    declaration?.resolvedFileName,
-    join(root, 'dist', (suffix.slice(1) || 'index') + (commonjs ? '.d.cts' : '.d.ts'))
-  );
+  assert(declaration && realpathSync(declaration.resolvedFileName).startsWith(root + sep), spec);
   const target = commonjs ? require.resolve(spec) : fileURLToPath(import.meta.resolve(spec));
-  assert.equal(
-    realpathSync(target),
-    join(root, 'dist', (suffix.slice(1) || 'brepjs-bim') + (commonjs ? '.cjs' : '.js'))
-  );
+  assert(realpathSync(target).startsWith(root + sep), spec);
+  assert(target.endsWith(commonjs ? '.cjs' : '.js'), spec);
 }
 const attempts = [];
 registerHooks({

@@ -22,7 +22,7 @@
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
-    "brepjs-cad": ">=0.176.0 <1.0.0",
+    "brepjs-cad": ">=0.199.0 <1.0.0",
     "tsx": "^4.0.0",
     "typescript": "^5.2.0 || ^6.0.0",
     "vitest": "^4.0.0"

@@ -5,8 +5,8 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { initKernel } from '../../../tests/setup.js';
 import { BimDocument } from '../src/index.js';
 import { toIfc, type BimModelMeta } from '../src/ifc.js';
-import { exportCobie, serializeCobieToCsv } from '../src/cobie.js';
-import { checkIds, parseIdsXml } from '../src/ids.js';
+import { exportCobie, serializeCobieToCsv } from 'brepjs-bim/cobie';
+import { checkIds, parseIdsXml } from 'brepjs-bim/ids';
 
 beforeAll(async () => {
   await initKernel();

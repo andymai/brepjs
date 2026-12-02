@@ -9,15 +9,15 @@ declare module 'brepjs-bim' {
 import type { WallSpec, SlabSpec, BeamSpec, ColumnSpec, SpaceSpec, RoofSpec, CurtainWallSpec, FootingSpec, PileSpec, StairSpec, RampSpec, RailingSpec, CoveringSpec, ElementAssemblySpec, ZoneSpec, SystemSpec, DoorSpec, WindowSpec, ProxySpec, BridgeSpec, BridgePartSpec, EarthworksFillSpec, SiteSpec, BuildingSpec, StoreySpec } from 'brepjs-bim/authoring';
 import type { Bounds3D, BrepError, Result, ValidSolid } from 'brepjs';
 
-export type FrameSpace = 'WORLD' | 'LOCAL' | RecordRef;
+type FrameSpace = 'WORLD' | 'LOCAL' | RecordRef;
 
-export interface DocumentFrame {
+interface DocumentFrame {
     readonly source: RecordRef;
     readonly target: RecordRef | 'WORLD';
     readonly frame: RigidFrame;
 }
 
-export interface ProjectSpec {
+interface ProjectSpec {
     readonly name: string;
     readonly description?: string;
     /**
@@ -37,7 +37,7 @@ export interface ProjectSpec {
     readonly crs?: ProjectCrs;
 }
 
-export interface ProjectCrs {
+interface ProjectCrs {
     /** CRS name, conventionally an EPSG code (e.g. "EPSG:25832"). */
     readonly name: string;
     readonly description?: string | undefined;
@@ -55,7 +55,7 @@ export interface ProjectCrs {
     readonly scale?: number | undefined;
 }
 
-export interface SurfaceStyleSpec {
+interface SurfaceStyleSpec {
     readonly name: string;
     /** Red channel, 0–1. */
     readonly r: number;
@@ -68,7 +68,7 @@ export interface SurfaceStyleSpec {
 }
 
 /** Prepared writes for one synchronous command, discarded on rejection. */
-export interface ModelCommand {
+interface ModelCommand {
     readonly counter: ReturnType<typeof recordCounter>;
     modelScope: string;
     projectId: RecordRef | null;
@@ -87,7 +87,7 @@ export interface ModelCommand {
     readonly recipeEligibility: Map<RecordRef, boolean>;
 }
 
-export type GeometryOwner = {
+type GeometryOwner = {
     readonly resource: object | undefined;
 } & ({
     readonly state: 'RETIRING';
@@ -103,20 +103,20 @@ export type GeometryOwner = {
     readonly itemIndex: number;
 });
 
-export interface OwnedGeometry {
+interface OwnedGeometry {
     readonly solid: Disposable;
     readonly resource: object | undefined;
     readonly localId?: RecordRef;
     readonly itemIndex: number;
 }
 
-export type RelationshipFields = {
+type RelationshipFields = {
     [K in BimRelationship['kind']]: Omit<Extract<BimRelationship, {
         readonly kind: K;
     }>, 'guid' | 'localId'>;
 }[BimRelationship['kind']];
 
-export interface BodyCommitReceipt {
+interface BodyCommitReceipt {
     readonly kind: 'COMMITTED';
     readonly localId: RecordRef;
     readonly guid: IfcGuid;
@@ -125,11 +125,11 @@ export interface BodyCommitReceipt {
 
 /** Optional identity override for created elements: a stable key (e.g. a
  *  families key path) that replaces the positional GlobalId derivation. */
-export interface ElementIdentityOptions {
+interface ElementIdentityOptions {
     readonly stableKey?: string | undefined;
 }
 
-export class BimDocument {
+class BimDocument {
     #private;
     /** Monotonic revision for asynchronous consumers of borrowed geometry. */
     get revision(): number;
@@ -270,7 +270,7 @@ export class BimDocument {
  * A node in a {@link BimDocument}'s spatial/decomposition tree. Fully serializable
  * (plain numbers/strings) so it can be posted across a worker boundary.
  */
-export interface BimTreeNode {
+interface BimTreeNode {
     /** The element's GlobalId. */
     readonly id: string;
     /** Display label — the element's name, or its category when unnamed. */
@@ -281,14 +281,14 @@ export interface BimTreeNode {
 }
 
 /** A serializable summary of a model's structure, rooted at the project. */
-export interface BimTreeSummary {
+interface BimTreeSummary {
     /** The project node and its nested spatial structure + contained elements. */
     readonly root: BimTreeNode | null;
     /** Number of nodes in the tree (the project and everything reachable from it). */
     readonly elementCount: number;
 }
 
-export interface GeometryCleanupDiagnostic {
+interface GeometryCleanupDiagnostic {
     readonly operation: string;
     readonly itemIndex: number;
     readonly resourceKind: 'SHAPE' | 'TRANSFORM';
@@ -296,16 +296,16 @@ export interface GeometryCleanupDiagnostic {
     readonly cause: unknown;
 }
 
-export type CleanupReport = {
+type CleanupReport = {
     readonly kind: 'COMPLETE';
 } | {
     readonly kind: 'FAILED';
     readonly diagnostics: NonEmpty<GeometryCleanupDiagnostic>;
 };
 
-export type NonEmpty<T> = readonly [T, ...T[]];
+type NonEmpty<T> = readonly [T, ...T[]];
 
-export type Body = {
+type Body = {
     readonly kind: 'PARAMETRIC';
     readonly solids: NonEmpty<ValidSolid>;
 } | {
@@ -313,9 +313,9 @@ export type Body = {
     readonly solids: NonEmpty<ValidSolid>;
 };
 
-export type BodyOperation = 'validateBody' | 'copyBody' | 'transformBody' | 'bodyBounds' | 'measureBodyMaterial';
+type BodyOperation = 'validateBody' | 'copyBody' | 'transformBody' | 'bodyBounds' | 'measureBodyMaterial';
 
-export type BodySpace = {
+type BodySpace = {
     readonly kind: 'LOCAL';
 } | {
     readonly kind: 'RESOLVED';
@@ -323,7 +323,7 @@ export type BodySpace = {
     readonly frame: RigidFrame;
 };
 
-export interface BodyBounds {
+interface BodyBounds {
     readonly space: {
         readonly kind: 'LOCAL';
     } | {
@@ -338,31 +338,31 @@ export interface BodyBounds {
  * ownership precondition; rejection does not disable an alias's disposer/finalizer.
  * Freezing a descriptor/collection neither clones nor transfers native handles.
  */
-export function validateBody(input: unknown): Result<Body, BodyError>;
+function validateBody(input: unknown): Result<Body, BodyError>;
 
 /** Borrow protected Product-local items. Borrowers must not dispose the retained handles. */
-export function bodySolids(body: Body): NonEmpty<ValidSolid>;
+function bodySolids(body: Body): NonEmpty<ValidSolid>;
 
 /** Owner-only cleanup. COMPLETE means no failure was observable at the BIM boundary.
  * A FAILED release must not be retried: its native-release outcome can be unknown.
  */
-export function disposeBody(body: Body): CleanupReport;
+function disposeBody(body: Body): CleanupReport;
 
 /** Borrow a Body; return a fresh independently owned copy with unchanged authority/order. */
-export function copyBody(body: Body): Result<Body, BodyError>;
+function copyBody(body: Body): Result<Body, BodyError>;
 
 /** Borrow inputs; even identity placement returns fresh, independently disposable items. */
-export function transformBody(body: Body, frame: RigidFrame): Result<Body, BodyError>;
+function transformBody(body: Body, frame: RigidFrame): Result<Body, BodyError>;
 
 /** Occupied material in mm³. Borrowed imported items need no authored Body descriptor. */
-export function measureBodyMaterial(solids: NonEmpty<ValidSolid>): Result<number, BodyError>;
+function measureBodyMaterial(solids: NonEmpty<ValidSolid>): Result<number, BodyError>;
 
 /** All-item tight bounds. A resolved tag belongs to the caller, not a document identity. */
-export function bodyBounds(body: Body | NonEmpty<ValidSolid>, space?: BodySpace): Result<BodyBounds, BodyError>;
+function bodyBounds(body: Body | NonEmpty<ValidSolid>, space?: BodySpace): Result<BodyBounds, BodyError>;
 
-export type PlacementTarget = Readonly<z.infer<typeof referenceTarget>>;
+type PlacementTarget = Readonly<z.infer<typeof referenceTarget>>;
 
-export const referenceTarget: z.ZodDiscriminatedUnion<[z.ZodObject<{
+const referenceTarget: z.ZodDiscriminatedUnion<[z.ZodObject<{
     kind: z.ZodLiteral<"DOCUMENT">;
     record: z.ZodInstanceOf<RecordRef>;
 }, z.core.$strict>, z.ZodObject<{
@@ -370,7 +370,7 @@ export const referenceTarget: z.ZodDiscriminatedUnion<[z.ZodObject<{
     identifier: z.ZodString;
 }, z.core.$strict>], "kind">;
 
-export type PlacementDefinition = {
+type PlacementDefinition = {
     readonly kind: 'LOCAL_FRAME';
     readonly frame: FrameInput;
     readonly relativeTo?: RecordRef;
@@ -380,9 +380,9 @@ export type PlacementDefinition = {
     readonly parameters: Readonly<Record<string, number>>;
 };
 
-export type Vec3 = readonly [number, number, number];
+type Vec3 = readonly [number, number, number];
 
-export type Mat4x4 = readonly [
+type Mat4x4 = readonly [
     number,
     number,
     number,
@@ -401,44 +401,44 @@ export type Mat4x4 = readonly [
     number
 ];
 
-export interface FrameInput {
+interface FrameInput {
     readonly origin: Vec3;
     readonly axisX: Vec3;
     readonly axisZ: Vec3;
 }
 
 /** Construction is private; every exposed matrix is an immutable snapshot. */
-export class RigidFrame {
+class RigidFrame {
     #private;
     private constructor();
     get matrix(): Mat4x4;
     static fromMatrix(input: unknown): Result<RigidFrame, BimError>;
 }
 
-export function frameFromMatrix(input: unknown): Result<RigidFrame, BimError>;
+function frameFromMatrix(input: unknown): Result<RigidFrame, BimError>;
 
-export function frameFromPlacement(input: unknown): Result<RigidFrame, BimError>;
+function frameFromPlacement(input: unknown): Result<RigidFrame, BimError>;
 
-export function decomposeFrame(frame: RigidFrame): FrameInput;
+function decomposeFrame(frame: RigidFrame): FrameInput;
 
-export function rotationFrame(angleDeg: number, axis?: unknown, at?: unknown): Result<RigidFrame, BimError>;
+function rotationFrame(angleDeg: number, axis?: unknown, at?: unknown): Result<RigidFrame, BimError>;
 
-export const IDENTITY_FRAME: RigidFrame;
+const IDENTITY_FRAME: RigidFrame;
 
-export function translationFrame(v: unknown): Result<RigidFrame, BimError>;
+function translationFrame(v: unknown): Result<RigidFrame, BimError>;
 
 /** Right operand acts first. Revalidate the result, including translation overflow. */
-export function frameMul(a: RigidFrame, b: RigidFrame): Result<RigidFrame, BimError>;
+function frameMul(a: RigidFrame, b: RigidFrame): Result<RigidFrame, BimError>;
 
-export function frameInverse(frame: RigidFrame): Result<RigidFrame, BimError>;
+function frameInverse(frame: RigidFrame): Result<RigidFrame, BimError>;
 
-export type IfcGuid = string & {
+type IfcGuid = string & {
     readonly [__ifcGuidBrand]: true;
 };
 
-export function newIfcGuid(): IfcGuid;
+function newIfcGuid(): IfcGuid;
 
-export function isValidIfcGuid(s: string): s is IfcGuid;
+function isValidIfcGuid(s: string): s is IfcGuid;
 
 /**
  * Synchronously derives a stable IFC GlobalId from an arbitrary stable key.
@@ -446,27 +446,27 @@ export function isValidIfcGuid(s: string): s is IfcGuid;
  * identical model twice produces byte-for-byte identical GlobalIds. Distinct
  * keys yield distinct, format-valid (22-char) GlobalIds.
  */
-export function deriveIfcGuidSync(stableKey: string): IfcGuid;
+function deriveIfcGuidSync(stableKey: string): IfcGuid;
 
 /**
  * Async wrapper over {@link deriveIfcGuidSync} for callers that prefer a Promise
  * surface. The derivation itself is synchronous and deterministic.
  */
-export function deriveIfcGuid(stableKey: string): Promise<IfcGuid>;
+function deriveIfcGuid(stableKey: string): Promise<IfcGuid>;
 
-export type LengthUnit = 'mm' | 'm' | 'in' | 'ft';
+type LengthUnit = 'mm' | 'm' | 'in' | 'ft';
 
-export interface UnitSystem {
+interface UnitSystem {
     readonly length: LengthUnit;
 }
 
-export const DEFAULT_UNITS: UnitSystem;
+const DEFAULT_UNITS: UnitSystem;
 
-export function toLengthMm(value: number, unit: LengthUnit): number;
+function toLengthMm(value: number, unit: LengthUnit): number;
 
-export type BimErrorKind = 'BIM_SPEC' | 'BIM_IFC' | 'BIM_GEOMETRY' | 'BIM_IMPORT' | 'BIM_BCF' | 'BIM_IDS';
+type BimErrorKind = 'BIM_SPEC' | 'BIM_IFC' | 'BIM_GEOMETRY' | 'BIM_IMPORT' | 'BIM_BCF' | 'BIM_IDS';
 
-export interface BimError {
+interface BimError {
     readonly kind: BimErrorKind;
     readonly code: string;
     readonly message: string;
@@ -474,24 +474,24 @@ export interface BimError {
     readonly metadata?: Readonly<Record<string, unknown>>;
 }
 
-export function specError(code: string, message: string, cause?: unknown): BimError;
+function specError(code: string, message: string, cause?: unknown): BimError;
 
-export function geometryError(code: string, message: string, cause?: unknown): BimError;
+function geometryError(code: string, message: string, cause?: unknown): BimError;
 
-export function fromBrepError(inner: BrepError, code: string, message: string): BimError;
+function fromBrepError(inner: BrepError, code: string, message: string): BimError;
 
-export type BodyClassification = (typeof bodyClassifications)[number];
+type BodyClassification = (typeof bodyClassifications)[number];
 
-export const bodyClassifications: readonly ["WALL", "RAILING", "MEMBER", "PLATE", "SIGN", "DOOR", "WINDOW", "STAIR", "RAMP", "SLAB", "ROOF", "SPACE", "COVERING", "BEAM", "COLUMN", "FOOTING", "PILE", "PROXY", "EARTHWORKS_FILL"];
+const bodyClassifications: readonly ["WALL", "RAILING", "MEMBER", "PLATE", "SIGN", "DOOR", "WINDOW", "STAIR", "RAMP", "SLAB", "ROOF", "SPACE", "COVERING", "BEAM", "COLUMN", "FOOTING", "PILE", "PROXY", "EARTHWORKS_FILL"];
 
-export interface RoofOpeningSpec {
+interface RoofOpeningSpec {
     readonly kind: 'ROOF_OPENING';
     readonly sizeX: number;
     readonly sizeY: number;
     readonly depth: number;
 }
 
-export interface ClassificationSpecs {
+interface ClassificationSpecs {
     WALL: WallSpec;
     SLAB: SlabSpec;
     BEAM: BeamSpec;
@@ -524,14 +524,14 @@ export interface ClassificationSpecs {
     SIGN: never;
 }
 
-export interface CurtainComponentSpec {
+interface CurtainComponentSpec {
     readonly name: string;
     readonly size: readonly [number, number, number];
 }
 
-export type BimCategory = BodyClassification | 'OPENING' | 'CURTAIN_WALL' | 'ELEMENT_ASSEMBLY' | 'ZONE' | 'SYSTEM' | 'PROJECT' | 'SITE' | 'BRIDGE' | 'BRIDGE_PART' | 'BUILDING' | 'STOREY';
+type BimCategory = BodyClassification | 'OPENING' | 'CURTAIN_WALL' | 'ELEMENT_ASSEMBLY' | 'ZONE' | 'SYSTEM' | 'PROJECT' | 'SITE' | 'BRIDGE' | 'BRIDGE_PART' | 'BUILDING' | 'STOREY';
 
-export type WallOpeningSpec = {
+type WallOpeningSpec = {
     readonly kind: 'WALL_OPENING';
     readonly width: number;
     readonly height: number;
@@ -539,7 +539,7 @@ export type WallOpeningSpec = {
     readonly offsetFromFloor: number;
 };
 
-export type SlabOpeningSpec = {
+type SlabOpeningSpec = {
     readonly kind: 'SLAB_OPENING';
     readonly sizeX: number;
     readonly sizeY: number;
@@ -547,17 +547,17 @@ export type SlabOpeningSpec = {
     readonly offsetY: number;
 };
 
-export type OpeningSpec = WallOpeningSpec | SlabOpeningSpec | RoofOpeningSpec;
+type OpeningSpec = WallOpeningSpec | SlabOpeningSpec | RoofOpeningSpec;
 
-export function isWallOpening(spec: OpeningSpec): spec is WallOpeningSpec;
+function isWallOpening(spec: OpeningSpec): spec is WallOpeningSpec;
 
-export function isSlabOpening(spec: OpeningSpec): spec is SlabOpeningSpec;
+function isSlabOpening(spec: OpeningSpec): spec is SlabOpeningSpec;
 
-export type AnyBimElement = {
+type AnyBimElement = {
     [C in BimCategory]: BimElement<C>;
 }[BimCategory];
 
-export interface AggregatesRel {
+interface AggregatesRel {
     readonly kind: 'AGGREGATES';
     readonly guid: IfcGuid;
     readonly localId: RecordRef;
@@ -565,7 +565,7 @@ export interface AggregatesRel {
     readonly relatedObjects: readonly RecordRef[];
 }
 
-export interface ContainedInRel {
+interface ContainedInRel {
     readonly kind: 'CONTAINED_IN';
     readonly guid: IfcGuid;
     readonly localId: RecordRef;
@@ -573,7 +573,7 @@ export interface ContainedInRel {
     readonly relatedElements: readonly RecordRef[];
 }
 
-export interface AssociatesMaterialRel {
+interface AssociatesMaterialRel {
     readonly kind: 'ASSOCIATES_MATERIAL';
     readonly guid: IfcGuid;
     readonly localId: RecordRef;
@@ -587,7 +587,7 @@ export interface AssociatesMaterialRel {
     readonly layerSetName?: string | undefined;
 }
 
-export interface AssociatesClassificationRel {
+interface AssociatesClassificationRel {
     readonly kind: 'ASSOCIATES_CLASSIFICATION';
     readonly guid: IfcGuid;
     readonly localId: RecordRef;
@@ -595,7 +595,7 @@ export interface AssociatesClassificationRel {
     readonly relatedObjects: readonly RecordRef[];
 }
 
-export interface VoidsRel {
+interface VoidsRel {
     readonly kind: 'VOIDS';
     readonly guid: IfcGuid;
     readonly localId: RecordRef;
@@ -604,7 +604,7 @@ export interface VoidsRel {
     readonly openingLocalId: RecordRef;
 }
 
-export interface FillsOpeningRel {
+interface FillsOpeningRel {
     readonly kind: 'FILLS_OPENING';
     readonly guid: IfcGuid;
     readonly localId: RecordRef;
@@ -612,7 +612,7 @@ export interface FillsOpeningRel {
     readonly fillerLocalId: RecordRef;
 }
 
-export interface SpaceBoundaryRel {
+interface SpaceBoundaryRel {
     readonly kind: 'SPACE_BOUNDARY';
     readonly guid: IfcGuid;
     readonly localId: RecordRef;
@@ -622,7 +622,7 @@ export interface SpaceBoundaryRel {
 }
 
 /** Element-level decomposition of an IfcElementAssembly into its parts. */
-export interface NestsRel {
+interface NestsRel {
     readonly kind: 'NESTS';
     readonly guid: IfcGuid;
     readonly localId: RecordRef;
@@ -631,7 +631,7 @@ export interface NestsRel {
 }
 
 /** Logical connection between two elements (IfcRelConnectsElements). */
-export interface ConnectsElementsRel {
+interface ConnectsElementsRel {
     readonly kind: 'CONNECTS_ELEMENTS';
     readonly guid: IfcGuid;
     readonly localId: RecordRef;
@@ -641,7 +641,7 @@ export interface ConnectsElementsRel {
 }
 
 /** Connection between two path-based elements at specified ends (IfcRelConnectsPathElements). */
-export interface ConnectsPathElementsRel {
+interface ConnectsPathElementsRel {
     readonly kind: 'CONNECTS_PATH_ELEMENTS';
     readonly guid: IfcGuid;
     readonly localId: RecordRef;
@@ -653,7 +653,7 @@ export interface ConnectsPathElementsRel {
 }
 
 /** Links a covering to its host as a physical part (IfcRelAggregates in IFC4 and later). */
-export interface CoversElementRel {
+interface CoversElementRel {
     readonly kind: 'COVERS_ELEMENT';
     readonly guid: IfcGuid;
     readonly localId: RecordRef;
@@ -666,7 +666,7 @@ export interface CoversElementRel {
  * `groupLocalId` is the IfcZone/IfcSystem; `memberLocalIds` are the assigned
  * spaces or elements.
  */
-export interface AssignsToGroupRel {
+interface AssignsToGroupRel {
     readonly kind: 'ASSIGNS_TO_GROUP';
     readonly guid: IfcGuid;
     readonly localId: RecordRef;
@@ -674,7 +674,7 @@ export interface AssignsToGroupRel {
     readonly memberLocalIds: readonly RecordRef[];
 }
 
-export type BimRelationship = AggregatesRel | ContainedInRel | AssociatesMaterialRel | AssociatesClassificationRel | VoidsRel | FillsOpeningRel | SpaceBoundaryRel | NestsRel | ConnectsElementsRel | ConnectsPathElementsRel | CoversElementRel | AssignsToGroupRel;
+type BimRelationship = AggregatesRel | ContainedInRel | AssociatesMaterialRel | AssociatesClassificationRel | VoidsRel | FillsOpeningRel | SpaceBoundaryRel | NestsRel | ConnectsElementsRel | ConnectsPathElementsRel | CoversElementRel | AssignsToGroupRel;
 
 /**
  * Shared material-association value types. Pure data, no imports, so they are
@@ -682,7 +682,7 @@ export type BimRelationship = AggregatesRel | ContainedInRel | AssociatesMateria
  * ifc-writer layer without risking a circular import.
  */
 /** One physical layer in a layered material set (e.g. a wall build-up). */
-export interface MaterialLayer {
+interface MaterialLayer {
     readonly name: string;
     readonly thicknessMm: number;
     readonly isVentilated?: boolean | undefined;
@@ -692,7 +692,7 @@ export interface MaterialLayer {
 }
 
 /** One reference within a system. A parent chain terminates at that same system. */
-export interface ClassificationReferenceNode {
+interface ClassificationReferenceNode {
     readonly code: string;
     /** The reference label (IfcClassificationReference.Name). */
     readonly description?: string | undefined;
@@ -701,22 +701,22 @@ export interface ClassificationReferenceNode {
     readonly parent?: ClassificationReferenceNode | undefined;
 }
 
-export type BimPropertySets = Readonly<Record<string, Readonly<Record<string, string | number | boolean>>>>;
+type BimPropertySets = Readonly<Record<string, Readonly<Record<string, string | number | boolean>>>>;
 
-export interface ElementMetadata {
+interface ElementMetadata {
     readonly name?: string;
     readonly description?: string;
     readonly objectType?: string;
     readonly tag?: string;
 }
 
-export interface OccurrenceSemantics {
+interface OccurrenceSemantics {
     readonly metadata?: ElementMetadata;
     readonly role?: string;
     readonly properties?: BimPropertySets;
 }
 
-export interface BimTypeSpec {
+interface BimTypeSpec {
     readonly definitionKey: string;
     readonly category: BodyClassification | 'CURTAIN_WALL' | 'ELEMENT_ASSEMBLY';
     readonly name: string;
@@ -727,25 +727,25 @@ export interface BimTypeSpec {
     readonly classifications?: readonly ClassificationRef[];
 }
 
-export class RecordRef {
+class RecordRef {
     private readonly documentRecord;
     constructor(ordinal: number);
 }
 
 /** Identity options for adders that create TWO elements: `stableKey` names
  *  the filler (door/window), `openingStableKey` the synthesized opening. */
-export interface OpeningIdentityOptions extends ElementIdentityOptions {
+interface OpeningIdentityOptions extends ElementIdentityOptions {
     readonly openingStableKey?: string | undefined;
     readonly solids?: NonEmpty<ValidSolid>;
 }
 
-export interface BodyError extends BimError {
+interface BodyError extends BimError {
     readonly operation: BodyOperation;
     readonly itemIndex?: number;
     readonly cleanup: CleanupReport;
 }
 
-export type RecordGeometry<C extends BimCategory> = BimGeometryFor<C> extends Body ? {
+type RecordGeometry<C extends BimCategory> = BimGeometryFor<C> extends Body ? {
     readonly representation: 'BODY';
     readonly placement: PlacementDefinition;
     readonly geometry: BimGeometryFor<C>;
@@ -756,13 +756,13 @@ export type RecordGeometry<C extends BimCategory> = BimGeometryFor<C> extends Bo
     readonly placement: PlacementDefinition | null;
 };
 
-export type BimGeometryFor<C extends BimCategory> = C extends BodyClassification ? Body : null;
+type BimGeometryFor<C extends BimCategory> = C extends BodyClassification ? Body : null;
 
-export type BodySpec<C extends BimCategory> = BimGeometryFor<C> extends Body ? BimSpecFor<C> | null : BimSpecFor<C>;
+type BodySpec<C extends BimCategory> = BimGeometryFor<C> extends Body ? BimSpecFor<C> | null : BimSpecFor<C>;
 
-export type BimSpecFor<C extends BimCategory> = ClassificationSpecs[C];
+type BimSpecFor<C extends BimCategory> = ClassificationSpecs[C];
 
-export type BimElement<C extends BimCategory> = RecordGeometry<C> & OccurrenceSemantics & {
+type BimElement<C extends BimCategory> = RecordGeometry<C> & OccurrenceSemantics & {
     readonly stableKey?: string;
     readonly definitionKey?: string;
     readonly guid: IfcGuid;
@@ -771,7 +771,7 @@ export type BimElement<C extends BimCategory> = RecordGeometry<C> & OccurrenceSe
     readonly spec: BodySpec<C>;
 };
 
-export interface ClassificationRef extends ClassificationReferenceNode {
+interface ClassificationRef extends ClassificationReferenceNode {
     readonly system: string;
     readonly source?: string | undefined;
     readonly edition?: string | undefined;
@@ -781,7 +781,7 @@ export interface ClassificationRef extends ClassificationReferenceNode {
     readonly systemDescription?: string | undefined;
 }
 
-export interface AuthoredBodyInput extends OccurrenceSemantics {
+interface AuthoredBodyInput extends OccurrenceSemantics {
     readonly category: BodyClassification;
     readonly placement: PlacementDefinition;
     readonly solids: Extract<Body, {
@@ -792,22 +792,23 @@ export interface AuthoredBodyInput extends OccurrenceSemantics {
     readonly openingLocalId?: RecordRef;
 }
 
-export interface BimTypeDefinition extends BimTypeSpec {
+interface BimTypeDefinition extends BimTypeSpec {
     readonly guid: IfcGuid;
 }
+export { type FrameSpace, type DocumentFrame, type ProjectSpec, type ProjectCrs, type SurfaceStyleSpec, BimDocument, type AuthoredBodyInput, type BodyCommitReceipt, type ElementIdentityOptions, type OpeningIdentityOptions, type BimTreeNode, type BimTreeSummary, bodySolids, validateBody, copyBody, transformBody, bodyBounds, measureBodyMaterial, disposeBody, type NonEmpty, type Body, type BodyError, type BodyOperation, type BodyBounds, type BodySpace, type CleanupReport, type GeometryCleanupDiagnostic, type PlacementDefinition, type FrameInput, type RigidFrame, type Mat4x4, frameFromPlacement, frameFromMatrix, decomposeFrame, frameMul, frameInverse, translationFrame, rotationFrame, IDENTITY_FRAME, newIfcGuid, isValidIfcGuid, type IfcGuid, deriveIfcGuid, deriveIfcGuidSync, DEFAULT_UNITS, toLengthMm, type UnitSystem, type LengthUnit, specError, geometryError, fromBrepError, type BimError, type BimErrorKind, type BimCategory, type BimElement, type AnyBimElement, type OpeningSpec, type WallOpeningSpec, type SlabOpeningSpec, isWallOpening, isSlabOpening, type BimRelationship, type AssociatesMaterialRel, type AssociatesClassificationRel, type VoidsRel, type FillsOpeningRel, type SpaceBoundaryRel, type NestsRel, type ConnectsElementsRel, type ConnectsPathElementsRel, type CoversElementRel, type AssignsToGroupRel, type MaterialLayer, type ClassificationRef, type ClassificationReferenceNode, type BimPropertySets, type ElementMetadata, type OccurrenceSemantics, type BimTypeSpec, type BimTypeDefinition, type RecordRef };
 }
 declare module 'brepjs-bim/authoring' {
 import type { BimDocument, AuthoredBodyInput, ElementIdentityOptions, OpeningIdentityOptions, Body, PlacementDefinition, FrameInput, MaterialLayer, ClassificationRef, BimError, RecordRef } from 'brepjs-bim';
 import type { OrientedFace, PlanarFace, Result, ValidSolid } from 'brepjs';
 
-export const roofOpening: z.ZodObject<{
+const roofOpening: z.ZodObject<{
     kind: z.ZodLiteral<"ROOF_OPENING">;
     sizeX: z.ZodNumber;
     sizeY: z.ZodNumber;
     depth: z.ZodNumber;
 }, z.core.$strict>;
 
-export class BimAuthoring {
+class BimAuthoring {
     #private;
     private readonly document;
     /** The supplied solids already contain the void. Its definition records intent only. */
@@ -912,10 +913,10 @@ export class BimAuthoring {
 }
 
 /** Recipe commands operate on the supplied document's transaction. */
-export function authoring(document: BimDocument): BimAuthoring;
+function authoring(document: BimDocument): BimAuthoring;
 
 /** A straight wall aligned along an arbitrary axis in 3D. All dimensions in mm. */
-export interface WallSpec {
+interface WallSpec {
     readonly length: number;
     readonly height: number;
     readonly thickness: number;
@@ -943,11 +944,11 @@ export interface WallSpec {
     readonly customProperties?: Readonly<Record<string, Readonly<Record<string, string | number | boolean>>>> | undefined;
 }
 
-export function parseWallSpec(input: unknown): Result<WallSpec, BimError>;
+function parseWallSpec(input: unknown): Result<WallSpec, BimError>;
 
-export type SlabPredefinedType = 'FLOOR' | 'ROOF' | 'LANDING' | 'BASESLAB';
+type SlabPredefinedType = 'FLOOR' | 'ROOF' | 'LANDING' | 'BASESLAB';
 
-export interface SlabSpec {
+interface SlabSpec {
     readonly length: number;
     readonly width: number;
     readonly thickness: number;
@@ -978,11 +979,11 @@ export interface SlabSpec {
     readonly customProperties?: Readonly<Record<string, Readonly<Record<string, string | number | boolean>>>> | undefined;
 }
 
-export function parseSlabSpec(input: unknown): Result<SlabSpec, BimError>;
+function parseSlabSpec(input: unknown): Result<SlabSpec, BimError>;
 
-export type BeamPredefinedType = 'BEAM' | 'JOIST' | 'LINTEL' | 'HOLLOWCORE' | 'PURLIN' | 'RAFTER' | 'SPANDREL' | 'T_BEAM' | 'NOTDEFINED';
+type BeamPredefinedType = 'BEAM' | 'JOIST' | 'LINTEL' | 'HOLLOWCORE' | 'PURLIN' | 'RAFTER' | 'SPANDREL' | 'T_BEAM' | 'NOTDEFINED';
 
-export interface BeamSpec {
+interface BeamSpec {
     readonly length: number;
     readonly profile: Profile;
     readonly origin: [number, number, number];
@@ -1010,11 +1011,11 @@ export interface BeamSpec {
     readonly customProperties?: Readonly<Record<string, Readonly<Record<string, string | number | boolean>>>> | undefined;
 }
 
-export function parseBeamSpec(input: unknown): Result<BeamSpec, BimError>;
+function parseBeamSpec(input: unknown): Result<BeamSpec, BimError>;
 
-export type ColumnPredefinedType = 'COLUMN' | 'PILASTER' | 'NOTDEFINED';
+type ColumnPredefinedType = 'COLUMN' | 'PILASTER' | 'NOTDEFINED';
 
-export interface ColumnSpec {
+interface ColumnSpec {
     readonly height: number;
     readonly profile: Profile;
     readonly origin: [number, number, number];
@@ -1042,20 +1043,20 @@ export interface ColumnSpec {
     readonly customProperties?: Readonly<Record<string, Readonly<Record<string, string | number | boolean>>>> | undefined;
 }
 
-export function parseColumnSpec(input: unknown): Result<ColumnSpec, BimError>;
+function parseColumnSpec(input: unknown): Result<ColumnSpec, BimError>;
 
-export type RectangularProfile = {
+type RectangularProfile = {
     readonly kind: 'RECTANGULAR';
     readonly width: number;
     readonly height: number;
 };
 
-export type CircularProfile = {
+type CircularProfile = {
     readonly kind: 'CIRCULAR';
     readonly radius: number;
 };
 
-export type IShapeProfile = {
+type IShapeProfile = {
     readonly kind: 'I_BEAM';
     readonly overallWidth: number;
     readonly overallDepth: number;
@@ -1064,18 +1065,18 @@ export type IShapeProfile = {
     readonly filletRadius?: number | undefined;
 };
 
-export type CoreProfile = RectangularProfile | CircularProfile | IShapeProfile;
+type CoreProfile = RectangularProfile | CircularProfile | IShapeProfile;
 
-export type Profile = CoreProfile | ExtendedProfile;
+type Profile = CoreProfile | ExtendedProfile;
 
 /** Narrows a profile to the extended (non-core) variants. */
-export function isExtendedProfile(profile: Profile): profile is ExtendedProfile;
+function isExtendedProfile(profile: Profile): profile is ExtendedProfile;
 
-export function parseProfile(input: unknown): Result<Profile, BimError>;
+function parseProfile(input: unknown): Result<Profile, BimError>;
 
-export type Pt2 = readonly [number, number];
+type Pt2 = readonly [number, number];
 
-export interface LShapeProfile {
+interface LShapeProfile {
     readonly kind: 'L_SHAPE';
     readonly depth: number;
     readonly width: number;
@@ -1083,7 +1084,7 @@ export interface LShapeProfile {
     readonly filletRadius?: number | undefined;
 }
 
-export interface TShapeProfile {
+interface TShapeProfile {
     readonly kind: 'T_SHAPE';
     readonly depth: number;
     readonly flangeWidth: number;
@@ -1092,7 +1093,7 @@ export interface TShapeProfile {
     readonly filletRadius?: number | undefined;
 }
 
-export interface UShapeProfile {
+interface UShapeProfile {
     readonly kind: 'U_SHAPE';
     readonly depth: number;
     readonly flangeWidth: number;
@@ -1100,7 +1101,7 @@ export interface UShapeProfile {
     readonly flangeThickness: number;
 }
 
-export interface ZShapeProfile {
+interface ZShapeProfile {
     readonly kind: 'Z_SHAPE';
     readonly depth: number;
     readonly flangeWidth: number;
@@ -1108,7 +1109,7 @@ export interface ZShapeProfile {
     readonly flangeThickness: number;
 }
 
-export interface CShapeProfile {
+interface CShapeProfile {
     readonly kind: 'C_SHAPE';
     readonly depth: number;
     readonly width: number;
@@ -1117,7 +1118,7 @@ export interface CShapeProfile {
     readonly internalFilletRadius?: number | undefined;
 }
 
-export interface AsymmetricIShapeProfile {
+interface AsymmetricIShapeProfile {
     readonly kind: 'ASYMMETRIC_I';
     readonly overallDepth: number;
     readonly webThickness: number;
@@ -1127,13 +1128,13 @@ export interface AsymmetricIShapeProfile {
     readonly bottomFlangeThickness: number;
 }
 
-export interface EllipseProfile {
+interface EllipseProfile {
     readonly kind: 'ELLIPSE';
     readonly semiAxis1: number;
     readonly semiAxis2: number;
 }
 
-export interface TrapeziumProfile {
+interface TrapeziumProfile {
     readonly kind: 'TRAPEZIUM';
     readonly bottomXDim: number;
     readonly topXDim: number;
@@ -1141,7 +1142,7 @@ export interface TrapeziumProfile {
     readonly topXOffset: number;
 }
 
-export interface RectangleHollowProfile {
+interface RectangleHollowProfile {
     readonly kind: 'RECTANGLE_HOLLOW';
     readonly xDim: number;
     readonly yDim: number;
@@ -1150,32 +1151,32 @@ export interface RectangleHollowProfile {
     readonly outerFilletRadius?: number | undefined;
 }
 
-export interface CircleHollowProfile {
+interface CircleHollowProfile {
     readonly kind: 'CIRCLE_HOLLOW';
     readonly radius: number;
     readonly wallThickness: number;
 }
 
-export interface ArbitraryClosedProfile {
+interface ArbitraryClosedProfile {
     readonly kind: 'ARBITRARY_CLOSED';
     readonly points: ReadonlyArray<Pt2>;
 }
 
-export interface ArbitraryProfileWithVoids {
+interface ArbitraryProfileWithVoids {
     readonly kind: 'ARBITRARY_WITH_VOIDS';
     readonly outerPoints: ReadonlyArray<Pt2>;
     readonly voids: ReadonlyArray<ReadonlyArray<Pt2>>;
 }
 
-export type ExtendedProfile = LShapeProfile | TShapeProfile | UShapeProfile | ZShapeProfile | CShapeProfile | AsymmetricIShapeProfile | EllipseProfile | TrapeziumProfile | RectangleHollowProfile | CircleHollowProfile | ArbitraryClosedProfile | ArbitraryProfileWithVoids;
+type ExtendedProfile = LShapeProfile | TShapeProfile | UShapeProfile | ZShapeProfile | CShapeProfile | AsymmetricIShapeProfile | EllipseProfile | TrapeziumProfile | RectangleHollowProfile | CircleHollowProfile | ArbitraryClosedProfile | ArbitraryProfileWithVoids;
 
-export function extendedProfileArea(profile: ExtendedProfile): number;
+function extendedProfileArea(profile: ExtendedProfile): number;
 
-export function extendedProfileToFace(profile: ExtendedProfile): Result<OrientedFace & PlanarFace, BimError>;
+function extendedProfileToFace(profile: ExtendedProfile): Result<OrientedFace & PlanarFace, BimError>;
 
-export type SpacePredefinedType = 'SPACE' | 'PARKING' | 'GFA' | 'INTERNAL' | 'EXTERNAL' | 'NOTDEFINED';
+type SpacePredefinedType = 'SPACE' | 'PARKING' | 'GFA' | 'INTERNAL' | 'EXTERNAL' | 'NOTDEFINED';
 
-export interface SpaceSpec {
+interface SpaceSpec {
     readonly name: string;
     readonly length: number;
     readonly width: number;
@@ -1195,11 +1196,11 @@ export interface SpaceSpec {
     readonly customProperties?: Readonly<Record<string, Readonly<Record<string, string | number | boolean>>>> | undefined;
 }
 
-export function parseSpaceSpec(input: unknown): Result<SpaceSpec, BimError>;
+function parseSpaceSpec(input: unknown): Result<SpaceSpec, BimError>;
 
-export type RoofPredefinedType = 'FLAT_ROOF' | 'SHED_ROOF' | 'GABLE_ROOF' | 'HIP_ROOF' | 'HIPPED_GABLE_ROOF' | 'GAMBREL_ROOF' | 'MANSARD_ROOF' | 'BARREL_ROOF' | 'RAINBOW_ROOF' | 'BUTTERFLY_ROOF' | 'PAVILION_ROOF' | 'DOME_ROOF' | 'FREEFORM' | 'NOTDEFINED';
+type RoofPredefinedType = 'FLAT_ROOF' | 'SHED_ROOF' | 'GABLE_ROOF' | 'HIP_ROOF' | 'HIPPED_GABLE_ROOF' | 'GAMBREL_ROOF' | 'MANSARD_ROOF' | 'BARREL_ROOF' | 'RAINBOW_ROOF' | 'BUTTERFLY_ROOF' | 'PAVILION_ROOF' | 'DOME_ROOF' | 'FREEFORM' | 'NOTDEFINED';
 
-export interface RoofSpec {
+interface RoofSpec {
     readonly length: number;
     readonly width: number;
     readonly thickness: number;
@@ -1233,14 +1234,14 @@ export interface RoofSpec {
     readonly customProperties?: Readonly<Record<string, Readonly<Record<string, string | number | boolean>>>> | undefined;
 }
 
-export function parseRoofSpec(input: unknown): Result<RoofSpec, BimError>;
+function parseRoofSpec(input: unknown): Result<RoofSpec, BimError>;
 
 /**
  * Enumeration literals transcribed verbatim from `IfcCurtainWallTypeEnum` in
  * the buildingSMART IFC 4.3 ADD2 (`IFC4X3_ADD2`) EXPRESS schema:
  * https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/HTML/IFC4X3_ADD2.exp
  */
-export type CurtainWallPredefinedType = 'NOTDEFINED' | 'USERDEFINED';
+type CurtainWallPredefinedType = 'NOTDEFINED' | 'USERDEFINED';
 
 /**
  * A planar curtain wall, modelled as a rectangular grid of glazing panels
@@ -1252,7 +1253,7 @@ export type CurtainWallPredefinedType = 'NOTDEFINED' | 'USERDEFINED';
  * local XY/XZ plane; origin/axisX/axisZ place the assembly in world space via
  * IfcLocalPlacement.
  */
-export interface CurtainWallSpec {
+interface CurtainWallSpec {
     readonly width: number;
     readonly height: number;
     readonly columns: number;
@@ -1275,15 +1276,15 @@ export interface CurtainWallSpec {
     readonly customProperties?: Readonly<Record<string, Readonly<Record<string, string | number | boolean>>>> | undefined;
 }
 
-export function parseCurtainWallSpec(input: unknown): Result<CurtainWallSpec, BimError>;
+function parseCurtainWallSpec(input: unknown): Result<CurtainWallSpec, BimError>;
 
-export type FootingPredefinedType = 'CAISSON_FOUNDATION' | 'FOOTING_BEAM' | 'PAD_FOOTING' | 'PILE_CAP' | 'STRIP_FOOTING' | 'NOTDEFINED';
+type FootingPredefinedType = 'CAISSON_FOUNDATION' | 'FOOTING_BEAM' | 'PAD_FOOTING' | 'PILE_CAP' | 'STRIP_FOOTING' | 'NOTDEFINED';
 
-export type PilePredefinedType = 'BORED' | 'DRIVEN' | 'JETGROUTING' | 'NOTDEFINED';
+type PilePredefinedType = 'BORED' | 'DRIVEN' | 'JETGROUTING' | 'NOTDEFINED';
 
-export type PileConstructionType = 'CAST_IN_PLACE' | 'COMPOSITE' | 'PRECAST_CONCRETE' | 'PREFAB_STEEL';
+type PileConstructionType = 'CAST_IN_PLACE' | 'COMPOSITE' | 'PRECAST_CONCRETE' | 'PREFAB_STEEL';
 
-export interface FootingSpec {
+interface FootingSpec {
     readonly length: number;
     readonly width: number;
     readonly thickness: number;
@@ -1307,7 +1308,7 @@ export interface FootingSpec {
     readonly customProperties?: Readonly<Record<string, Readonly<Record<string, string | number | boolean>>>> | undefined;
 }
 
-export interface PileSpec {
+interface PileSpec {
     readonly length: number;
     readonly profile: Profile;
     readonly origin: [number, number, number];
@@ -1325,13 +1326,13 @@ export interface PileSpec {
     readonly customProperties?: Readonly<Record<string, Readonly<Record<string, string | number | boolean>>>> | undefined;
 }
 
-export function parseFootingSpec(input: unknown): Result<FootingSpec, BimError>;
+function parseFootingSpec(input: unknown): Result<FootingSpec, BimError>;
 
-export function parsePileSpec(input: unknown): Result<PileSpec, BimError>;
+function parsePileSpec(input: unknown): Result<PileSpec, BimError>;
 
-export type StairPredefinedType = 'STRAIGHT_RUN_STAIR' | 'TWO_STRAIGHT_RUN_STAIR' | 'QUARTER_WINDING_STAIR' | 'QUARTER_TURN_STAIR' | 'HALF_WINDING_STAIR' | 'HALF_TURN_STAIR' | 'TWO_QUARTER_WINDING_STAIR' | 'TWO_QUARTER_TURN_STAIR' | 'THREE_QUARTER_WINDING_STAIR' | 'THREE_QUARTER_TURN_STAIR' | 'SPIRAL_STAIR' | 'DOUBLE_RETURN_STAIR' | 'CURVED_RUN_STAIR' | 'TWO_CURVED_RUN_STAIR' | 'NOTDEFINED';
+type StairPredefinedType = 'STRAIGHT_RUN_STAIR' | 'TWO_STRAIGHT_RUN_STAIR' | 'QUARTER_WINDING_STAIR' | 'QUARTER_TURN_STAIR' | 'HALF_WINDING_STAIR' | 'HALF_TURN_STAIR' | 'TWO_QUARTER_WINDING_STAIR' | 'TWO_QUARTER_TURN_STAIR' | 'THREE_QUARTER_WINDING_STAIR' | 'THREE_QUARTER_TURN_STAIR' | 'SPIRAL_STAIR' | 'DOUBLE_RETURN_STAIR' | 'CURVED_RUN_STAIR' | 'TWO_CURVED_RUN_STAIR' | 'NOTDEFINED';
 
-export interface StairFlightSpec {
+interface StairFlightSpec {
     readonly width: number;
     readonly riserHeight: number;
     readonly treadLength: number;
@@ -1342,7 +1343,7 @@ export interface StairFlightSpec {
     readonly materialName: string;
 }
 
-export interface StairSpec {
+interface StairSpec {
     readonly name?: string | undefined;
     readonly predefinedType?: StairPredefinedType | undefined;
     readonly flights: readonly StairFlightSpec[];
@@ -1351,15 +1352,15 @@ export interface StairSpec {
     readonly classification?: ClassificationRef | undefined;
 }
 
-export function parseStairFlightSpec(input: unknown): Result<StairFlightSpec, BimError>;
+function parseStairFlightSpec(input: unknown): Result<StairFlightSpec, BimError>;
 
-export function parseStairSpec(input: unknown): Result<StairSpec, BimError>;
+function parseStairSpec(input: unknown): Result<StairSpec, BimError>;
 
-export type RampPredefinedType = 'STRAIGHT_RUN_RAMP' | 'TWO_STRAIGHT_RUN_RAMP' | 'QUARTER_TURN_RAMP' | 'TWO_QUARTER_TURN_RAMP' | 'HALF_TURN_RAMP' | 'SPIRAL_RAMP' | 'NOTDEFINED';
+type RampPredefinedType = 'STRAIGHT_RUN_RAMP' | 'TWO_STRAIGHT_RUN_RAMP' | 'QUARTER_TURN_RAMP' | 'TWO_QUARTER_TURN_RAMP' | 'HALF_TURN_RAMP' | 'SPIRAL_RAMP' | 'NOTDEFINED';
 
-export type RampFlightPredefinedType = 'STRAIGHT' | 'SPIRAL' | 'NOTDEFINED';
+type RampFlightPredefinedType = 'STRAIGHT' | 'SPIRAL' | 'NOTDEFINED';
 
-export interface RampFlightSpec {
+interface RampFlightSpec {
     readonly width: number;
     readonly length: number;
     readonly slope: number;
@@ -1371,7 +1372,7 @@ export interface RampFlightSpec {
     readonly predefinedType?: RampFlightPredefinedType | undefined;
 }
 
-export interface RampSpec {
+interface RampSpec {
     readonly name?: string | undefined;
     readonly predefinedType?: RampPredefinedType | undefined;
     readonly flights: readonly RampFlightSpec[];
@@ -1380,11 +1381,11 @@ export interface RampSpec {
     readonly classification?: ClassificationRef | undefined;
 }
 
-export function parseRampFlightSpec(input: unknown): Result<RampFlightSpec, BimError>;
+function parseRampFlightSpec(input: unknown): Result<RampFlightSpec, BimError>;
 
-export function parseRampSpec(input: unknown): Result<RampSpec, BimError>;
+function parseRampSpec(input: unknown): Result<RampSpec, BimError>;
 
-export type RailingPredefinedType = 'BALUSTRADE' | 'GUARDRAIL' | 'HANDRAIL' | 'NOTDEFINED';
+type RailingPredefinedType = 'BALUSTRADE' | 'GUARDRAIL' | 'HANDRAIL' | 'NOTDEFINED';
 
 /**
  * A straight railing run: a rail of rectangular cross-section (thickness × height)
@@ -1392,7 +1393,7 @@ export type RailingPredefinedType = 'BALUSTRADE' | 'GUARDRAIL' | 'HANDRAIL' | 'N
  * in the local YZ plane and is swept along local +X by `length`.
  * origin/axisX/axisZ position the railing in world space via IfcLocalPlacement.
  */
-export interface RailingSpec {
+interface RailingSpec {
     readonly length: number;
     readonly height: number;
     readonly thickness: number;
@@ -1419,9 +1420,9 @@ export interface RailingSpec {
     readonly customProperties?: Readonly<Record<string, Readonly<Record<string, string | number | boolean>>>> | undefined;
 }
 
-export function parseRailingSpec(input: unknown): Result<RailingSpec, BimError>;
+function parseRailingSpec(input: unknown): Result<RailingSpec, BimError>;
 
-export type CoveringPredefinedType = 'CEILING' | 'FLOORING' | 'CLADDING' | 'ROOFING' | 'MOLDING' | 'SKIRTINGBOARD' | 'INSULATION' | 'MEMBRANE' | 'SLEEVING' | 'WRAPPING' | 'NOTDEFINED';
+type CoveringPredefinedType = 'CEILING' | 'FLOORING' | 'CLADDING' | 'ROOFING' | 'MOLDING' | 'SKIRTINGBOARD' | 'INSULATION' | 'MEMBRANE' | 'SLEEVING' | 'WRAPPING' | 'NOTDEFINED';
 
 /**
  * A thin rectangular covering sheet (floor finish, ceiling, cladding panel).
@@ -1429,7 +1430,7 @@ export type CoveringPredefinedType = 'CEILING' | 'FLOORING' | 'CLADDING' | 'ROOF
  * local XY plane and extrudes along local +Z by `thickness`.
  * origin/axisX/axisZ position the covering in world space via IfcLocalPlacement.
  */
-export interface CoveringSpec {
+interface CoveringSpec {
     readonly length: number;
     readonly width: number;
     readonly thickness: number;
@@ -1451,29 +1452,29 @@ export interface CoveringSpec {
     readonly customProperties?: Readonly<Record<string, Readonly<Record<string, string | number | boolean>>>> | undefined;
 }
 
-export function parseCoveringSpec(input: unknown): Result<CoveringSpec, BimError>;
+function parseCoveringSpec(input: unknown): Result<CoveringSpec, BimError>;
 
-export type AssemblyPredefinedType = 'ACCESSORY_ASSEMBLY' | 'ARCH' | 'BEAM_GRID' | 'BRACED_FRAME' | 'GIRDER' | 'REINFORCEMENT_UNIT' | 'RIGID_FRAME' | 'SLAB_FIELD' | 'TRUSS' | 'USERDEFINED' | 'NOTDEFINED';
+type AssemblyPredefinedType = 'ACCESSORY_ASSEMBLY' | 'ARCH' | 'BEAM_GRID' | 'BRACED_FRAME' | 'GIRDER' | 'REINFORCEMENT_UNIT' | 'RIGID_FRAME' | 'SLAB_FIELD' | 'TRUSS' | 'USERDEFINED' | 'NOTDEFINED';
 
 /**
  * Enumeration literals transcribed verbatim from `IfcAssemblyPlaceEnum` in the
  * buildingSMART IFC 4.3 ADD2 (`IFC4X3_ADD2`) EXPRESS schema:
  * https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/HTML/IFC4X3_ADD2.exp
  */
-export type AssemblyPlace = 'SITE' | 'FACTORY' | 'NOTDEFINED';
+type AssemblyPlace = 'SITE' | 'FACTORY' | 'NOTDEFINED';
 
 /**
  * A grouping container (IfcElementAssembly). Carries no geometry of its own;
  * parts are attached via {@link BimDocument.aggregate} (IfcRelAggregates) or
  * {@link BimDocument.nest} (IfcRelNests, order-preserving).
  */
-export interface ElementAssemblySpec {
+interface ElementAssemblySpec {
     readonly name?: string | undefined;
     readonly predefinedType?: AssemblyPredefinedType | undefined;
     readonly assemblyPlace?: AssemblyPlace | undefined;
 }
 
-export function parseElementAssemblySpec(input: unknown): Result<ElementAssemblySpec, BimError>;
+function parseElementAssemblySpec(input: unknown): Result<ElementAssemblySpec, BimError>;
 
 /**
  * A spatial zone — an IfcZone grouping spaces (or other zones) that share a
@@ -1481,7 +1482,7 @@ export function parseElementAssemblySpec(input: unknown): Result<ElementAssembly
  * established separately via an ASSIGNS_TO_GROUP relationship referencing the
  * member localIds; the zone itself carries no geometry.
  */
-export interface ZoneSpec {
+interface ZoneSpec {
     readonly name: string;
     readonly longName?: string | undefined;
     readonly description?: string | undefined;
@@ -1493,18 +1494,18 @@ export interface ZoneSpec {
  * (HVAC supply, electrical circuit, plumbing run). Like a zone, the system is a
  * pure grouping object; members are linked via an ASSIGNS_TO_GROUP relationship.
  */
-export interface SystemSpec {
+interface SystemSpec {
     readonly name: string;
     readonly longName?: string | undefined;
     readonly description?: string | undefined;
     readonly objectType?: string | undefined;
 }
 
-export function parseZoneSpec(input: unknown): Result<ZoneSpec, BimError>;
+function parseZoneSpec(input: unknown): Result<ZoneSpec, BimError>;
 
-export function parseSystemSpec(input: unknown): Result<SystemSpec, BimError>;
+function parseSystemSpec(input: unknown): Result<SystemSpec, BimError>;
 
-export interface SurfaceStyleSpec {
+interface SurfaceStyleSpec {
     readonly name: string;
     /** Red channel, 0–1. */
     readonly r: number;
@@ -1516,10 +1517,10 @@ export interface SurfaceStyleSpec {
     readonly transparency?: number;
 }
 
-export function parseSurfaceStyleSpec(input: unknown): Result<SurfaceStyleSpec, BimError>;
+function parseSurfaceStyleSpec(input: unknown): Result<SurfaceStyleSpec, BimError>;
 
 /** A door opening in a wall. All dimensions in mm. */
-export interface DoorSpec {
+interface DoorSpec {
     readonly width: number;
     readonly height: number;
     readonly offsetAlongWall: number;
@@ -1532,7 +1533,7 @@ export interface DoorSpec {
 }
 
 /** A window opening in a wall. All dimensions in mm. */
-export interface WindowSpec {
+interface WindowSpec {
     readonly width: number;
     readonly height: number;
     readonly offsetAlongWall: number;
@@ -1545,15 +1546,15 @@ export interface WindowSpec {
     readonly thermalTransmittance?: number | undefined;
 }
 
-export function parseDoorSpec(input: unknown): Result<DoorSpec, BimError>;
+function parseDoorSpec(input: unknown): Result<DoorSpec, BimError>;
 
-export function parseWindowSpec(input: unknown): Result<WindowSpec, BimError>;
+function parseWindowSpec(input: unknown): Result<WindowSpec, BimError>;
 
 /**
  * Input for BimAuthoring.addSlabOpening — a vertical through-hole in a slab.
  * All dimensions in mm, offsets in the slab's local XY frame.
  */
-export interface SlabOpeningInput {
+interface SlabOpeningInput {
     readonly sizeX: number;
     readonly sizeY: number;
     readonly offsetX: number;
@@ -1561,7 +1562,7 @@ export interface SlabOpeningInput {
     readonly slabLocalId: RecordRef;
 }
 
-export function parseSlabOpeningInput(input: unknown): Result<SlabOpeningInput, BimError>;
+function parseSlabOpeningInput(input: unknown): Result<SlabOpeningInput, BimError>;
 
 /**
  * IFC enumeration literals in this module are transcribed verbatim from the
@@ -1573,17 +1574,17 @@ export function parseSlabOpeningInput(input: unknown): Result<SlabOpeningInput, 
  * The Families-facing civil vocabulary stays target-independent; projection
  * into these IFC-owned keywords occurs in `familiesAdapter.ts`.
  */
-export type BridgePredefinedType = 'ARCHED' | 'CABLE_STAYED' | 'CANTILEVER' | 'CULVERT' | 'FRAMEWORK' | 'GIRDER' | 'SUSPENSION' | 'TRUSS' | 'USERDEFINED' | 'NOTDEFINED';
+type BridgePredefinedType = 'ARCHED' | 'CABLE_STAYED' | 'CANTILEVER' | 'CULVERT' | 'FRAMEWORK' | 'GIRDER' | 'SUSPENSION' | 'TRUSS' | 'USERDEFINED' | 'NOTDEFINED';
 
-export type BridgePartPredefinedType = 'ABUTMENT' | 'DECK' | 'DECK_SEGMENT' | 'FOUNDATION' | 'PIER' | 'PIER_SEGMENT' | 'PYLON' | 'SUBSTRUCTURE' | 'SUPERSTRUCTURE' | 'SURFACESTRUCTURE' | 'USERDEFINED' | 'NOTDEFINED';
+type BridgePartPredefinedType = 'ABUTMENT' | 'DECK' | 'DECK_SEGMENT' | 'FOUNDATION' | 'PIER' | 'PIER_SEGMENT' | 'PYLON' | 'SUBSTRUCTURE' | 'SUPERSTRUCTURE' | 'SURFACESTRUCTURE' | 'USERDEFINED' | 'NOTDEFINED';
 
-export type FacilityUsageType = 'LATERAL' | 'LONGITUDINAL' | 'REGION' | 'VERTICAL' | 'USERDEFINED' | 'NOTDEFINED';
+type FacilityUsageType = 'LATERAL' | 'LONGITUDINAL' | 'REGION' | 'VERTICAL' | 'USERDEFINED' | 'NOTDEFINED';
 
-export type EarthworksFillPredefinedType = 'BACKFILL' | 'COUNTERWEIGHT' | 'EMBANKMENT' | 'SLOPEFILL' | 'SUBGRADE' | 'SUBGRADEBED' | 'TRANSITIONSECTION' | 'USERDEFINED' | 'NOTDEFINED';
+type EarthworksFillPredefinedType = 'BACKFILL' | 'COUNTERWEIGHT' | 'EMBANKMENT' | 'SLOPEFILL' | 'SUBGRADE' | 'SUBGRADEBED' | 'TRANSITIONSECTION' | 'USERDEFINED' | 'NOTDEFINED';
 
 /** Typed arbitrary body for IfcEarthworksFill. The model takes ownership of
  * `solid` on a successful add and disposes it with the model. */
-export interface EarthworksFillSpec {
+interface EarthworksFillSpec {
     readonly name: string;
     readonly solid: ValidSolid;
     readonly materialName: string;
@@ -1591,17 +1592,17 @@ export interface EarthworksFillSpec {
     readonly customProperties?: Readonly<Record<string, Readonly<Record<string, string | number | boolean>>>> | undefined;
 }
 
-export function parseBridgeSpec(input: unknown): Result<BridgeSpec, BimError>;
+function parseBridgeSpec(input: unknown): Result<BridgeSpec, BimError>;
 
-export function parseBridgePartSpec(input: unknown): Result<BridgePartSpec, BimError>;
+function parseBridgePartSpec(input: unknown): Result<BridgePartSpec, BimError>;
 
-export interface SingleValueTemplate {
+interface SingleValueTemplate {
     readonly name: string;
     readonly measureType: PsetMeasureType;
     readonly kind: 'single';
 }
 
-export interface EnumeratedValueTemplate {
+interface EnumeratedValueTemplate {
     readonly name: string;
     readonly measureType: PsetMeasureType;
     readonly kind: 'enumerated';
@@ -1613,14 +1614,14 @@ export interface EnumeratedValueTemplate {
  * IFC measure types used by the standard Pset_*Common property sets.
  * Each maps to a web-ifc defined-type constant via {@link webIfcConstantFor}.
  */
-export type PsetMeasureType = 'IFCBOOLEAN' | 'IFCIDENTIFIER' | 'IFCLABEL' | 'IFCTEXT' | 'IFCREAL' | 'IFCINTEGER' | 'IFCLENGTHMEASURE' | 'IFCPOSITIVELENGTHMEASURE' | 'IFCAREAMEASURE' | 'IFCVOLUMEMEASURE' | 'IFCRATIOMEASURE' | 'IFCPOSITIVERATIOMEASURE' | 'IFCPLANEANGLEMEASURE' | 'IFCTHERMALTRANSMITTANCEMEASURE';
+type PsetMeasureType = 'IFCBOOLEAN' | 'IFCIDENTIFIER' | 'IFCLABEL' | 'IFCTEXT' | 'IFCREAL' | 'IFCINTEGER' | 'IFCLENGTHMEASURE' | 'IFCPOSITIVELENGTHMEASURE' | 'IFCAREAMEASURE' | 'IFCVOLUMEMEASURE' | 'IFCRATIOMEASURE' | 'IFCPOSITIVERATIOMEASURE' | 'IFCPLANEANGLEMEASURE' | 'IFCTHERMALTRANSMITTANCEMEASURE';
 
 /** The element categories that carry a standard Pset_*Common set. */
-export type PsetCategory = 'WALL' | 'SLAB' | 'BEAM' | 'COLUMN' | 'DOOR' | 'WINDOW' | 'SPACE' | 'ROOF' | 'CURTAIN_WALL' | 'FOOTING' | 'PILE' | 'STAIR' | 'RAMP' | 'RAILING' | 'COVERING';
+type PsetCategory = 'WALL' | 'SLAB' | 'BEAM' | 'COLUMN' | 'DOOR' | 'WINDOW' | 'SPACE' | 'ROOF' | 'CURTAIN_WALL' | 'FOOTING' | 'PILE' | 'STAIR' | 'RAMP' | 'RAILING' | 'COVERING';
 
-export type PsetPropertyTemplate = SingleValueTemplate | EnumeratedValueTemplate;
+type PsetPropertyTemplate = SingleValueTemplate | EnumeratedValueTemplate;
 
-export interface PsetTemplate {
+interface PsetTemplate {
     readonly psetName: string;
     readonly properties: readonly PsetPropertyTemplate[];
 }
@@ -1632,16 +1633,16 @@ export interface PsetTemplate {
  * from this table have no standard measure type and the writer falls back to its
  * JS-type heuristic.
  */
-export const PSET_PROPERTY_TYPE_TABLE: Readonly<Record<string, PsetMeasureType>>;
+const PSET_PROPERTY_TYPE_TABLE: Readonly<Record<string, PsetMeasureType>>;
 
 /** Standard Pset_*Common template keyed by element category. */
-export const PSET_TEMPLATES: Readonly<Record<PsetCategory, PsetTemplate>>;
+const PSET_TEMPLATES: Readonly<Record<PsetCategory, PsetTemplate>>;
 
 /** Looks up the standard IFC measure type for a Pset property name. */
-export function measureTypeFor(propertyName: string): PsetMeasureType | undefined;
+function measureTypeFor(propertyName: string): PsetMeasureType | undefined;
 
 /** Returns the standard Pset_*Common template for an element category. */
-export function templateFor(category: PsetCategory): PsetTemplate;
+function templateFor(category: PsetCategory): PsetTemplate;
 
 /**
  * A placed box component of the curtain wall. `origin` is the corner of the box
@@ -1650,14 +1651,14 @@ export function templateFor(category: PsetCategory): PsetTemplate;
  * IfcMember placement carries `origin`; `solid` is the local-origin template
  * geometry (corner at 0,0,0).
  */
-export interface CurtainWallComponent {
+interface CurtainWallComponent {
     readonly origin: readonly [number, number, number];
     readonly size: readonly [number, number, number];
     readonly solid: ValidSolid;
 }
 
 /** A curtain wall decomposed into glazing panels (plates) and mullions (members). */
-export interface CurtainWallGrid {
+interface CurtainWallGrid {
     readonly panels: readonly CurtainWallComponent[];
     readonly mullions: readonly CurtainWallComponent[];
 }
@@ -1669,7 +1670,7 @@ export interface CurtainWallGrid {
  * grouped by pset name. The solid is a brepjs ValidSolid handle, so this spec is
  * not a plain serializable object and is validated structurally, not via Zod.
  */
-export interface ProxySpec {
+interface ProxySpec {
     readonly name: string;
     /**
      * The proxy body. Its coordinates are written as supplied under an identity
@@ -1689,15 +1690,15 @@ export interface ProxySpec {
  * in the buildingSMART IFC 4.3 ADD2 (`IFC4X3_ADD2`) EXPRESS schema:
  * https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/HTML/IFC4X3_ADD2.exp
  */
-export type IfcElementCompositionType = 'COMPLEX' | 'ELEMENT' | 'PARTIAL';
+type IfcElementCompositionType = 'COMPLEX' | 'ELEMENT' | 'PARTIAL';
 
-export interface SpatialPlacementSpec {
+interface SpatialPlacementSpec {
     readonly origin?: [number, number, number] | undefined;
     readonly axisX?: [number, number, number] | undefined;
     readonly axisZ?: [number, number, number] | undefined;
 }
 
-export interface MaterialLayerSetSpec {
+interface MaterialLayerSetSpec {
     readonly kind: 'LAYER_SET';
     readonly layerSetName: string;
     readonly layers: readonly MaterialLayer[];
@@ -1705,7 +1706,7 @@ export interface MaterialLayerSetSpec {
     readonly offsetFromReferenceLine?: number | undefined;
 }
 
-export interface MaterialProfileSpec {
+interface MaterialProfileSpec {
     readonly kind: 'PROFILE_SET';
     readonly profileSetName: string;
     /** Name of the profile; the profile geometry is referenced by name only. */
@@ -1713,47 +1714,48 @@ export interface MaterialProfileSpec {
     readonly materialName: string;
 }
 
-export type MaterialSpec = MaterialLayerSetSpec | MaterialProfileSpec;
+type MaterialSpec = MaterialLayerSetSpec | MaterialProfileSpec;
 
-export interface CivilSpatialSpec extends SpatialPlacementSpec {
+interface CivilSpatialSpec extends SpatialPlacementSpec {
     readonly name: string;
     readonly description?: string | undefined;
     readonly compositionType?: IfcElementCompositionType | undefined;
 }
 
-export interface SiteSpec extends SpatialPlacementSpec {
+interface SiteSpec extends SpatialPlacementSpec {
     readonly name: string;
     readonly description?: string;
     readonly compositionType?: IfcElementCompositionType | undefined;
 }
 
-export interface BuildingSpec extends SpatialPlacementSpec {
+interface BuildingSpec extends SpatialPlacementSpec {
     readonly name: string;
     readonly description?: string;
 }
 
-export interface StoreySpec extends SpatialPlacementSpec {
+interface StoreySpec extends SpatialPlacementSpec {
     readonly name: string;
     readonly elevation: number;
 }
 
-export interface BridgeSpec extends CivilSpatialSpec {
+interface BridgeSpec extends CivilSpatialSpec {
     readonly predefinedType?: BridgePredefinedType | undefined;
 }
 
-export interface BridgePartSpec extends CivilSpatialSpec {
+interface BridgePartSpec extends CivilSpatialSpec {
     readonly usageType: FacilityUsageType;
     readonly predefinedType?: BridgePartPredefinedType | undefined;
 }
+export { BimAuthoring, authoring, parseWallSpec, type WallSpec, parseSlabSpec, type SlabSpec, type SlabPredefinedType, parseBeamSpec, type BeamSpec, type BeamPredefinedType, parseColumnSpec, type ColumnSpec, type ColumnPredefinedType, parseProfile, isExtendedProfile, type Profile, type CoreProfile, type RectangularProfile, type CircularProfile, type IShapeProfile, extendedProfileToFace, extendedProfileArea, type ExtendedProfile, type LShapeProfile, type TShapeProfile, type UShapeProfile, type ZShapeProfile, type CShapeProfile, type AsymmetricIShapeProfile, type EllipseProfile, type TrapeziumProfile, type RectangleHollowProfile, type CircleHollowProfile, type ArbitraryClosedProfile, type ArbitraryProfileWithVoids, parseSpaceSpec, type SpaceSpec, type SpacePredefinedType, parseRoofSpec, type RoofSpec, type RoofPredefinedType, parseCurtainWallSpec, type CurtainWallSpec, type CurtainWallPredefinedType, parseFootingSpec, parsePileSpec, type FootingSpec, type PileSpec, type FootingPredefinedType, type PilePredefinedType, type PileConstructionType, parseStairSpec, parseStairFlightSpec, type StairSpec, type StairFlightSpec, type StairPredefinedType, parseRampSpec, parseRampFlightSpec, type RampSpec, type RampFlightSpec, type RampPredefinedType, type RampFlightPredefinedType, parseRailingSpec, type RailingSpec, type RailingPredefinedType, parseCoveringSpec, type CoveringSpec, type CoveringPredefinedType, parseElementAssemblySpec, type ElementAssemblySpec, type AssemblyPredefinedType, type AssemblyPlace, parseZoneSpec, parseSystemSpec, type ZoneSpec, type SystemSpec, parseSurfaceStyleSpec, parseDoorSpec, parseWindowSpec, parseSlabOpeningInput, type DoorSpec, type WindowSpec, type SlabOpeningInput, parseBridgeSpec, parseBridgePartSpec, type BridgeSpec, type BridgePartSpec, type CivilSpatialSpec, type BridgePredefinedType, type BridgePartPredefinedType, type EarthworksFillSpec, type EarthworksFillPredefinedType, type FacilityUsageType, PSET_TEMPLATES, PSET_PROPERTY_TYPE_TABLE, measureTypeFor, templateFor, type PsetCategory, type PsetMeasureType, type PsetTemplate, type PsetPropertyTemplate, type CurtainWallGrid, type CurtainWallComponent, type ProxySpec, type IfcElementCompositionType, type SpatialPlacementSpec, type SiteSpec, type BuildingSpec, type StoreySpec, type MaterialLayerSetSpec, type MaterialProfileSpec, type MaterialSpec };
 }
 declare module 'brepjs-bim/ifc' {
 import type { authoring } from 'brepjs-bim/authoring';
 import type { BimDocument, Body, Mat4x4, AnyBimElement, BimRelationship, IfcGuid, RecordRef } from 'brepjs-bim';
 import type { Bounds3D, Result, ValidSolid } from 'brepjs';
 
-export function toIfc(model: BimDocument, meta: BimModelMeta): Promise<Result<Uint8Array, BimError>>;
+function toIfc(model: BimDocument, meta: BimModelMeta): Promise<Result<Uint8Array, BimError>>;
 
-export interface ValidatedIfcResult {
+interface ValidatedIfcResult {
     readonly bytes: Uint8Array;
     readonly report: ValidationReport;
 }
@@ -1766,7 +1768,7 @@ export interface ValidatedIfcResult {
  * INTEGRITY_FAILURE before serialization. Both paths preserve the authored
  * containment and placement edges.
  */
-export function toIfcValidated(model: BimDocument, meta: BimModelMeta): Promise<Result<ValidatedIfcResult, BimError>>;
+function toIfcValidated(model: BimDocument, meta: BimModelMeta): Promise<Result<ValidatedIfcResult, BimError>>;
 
 /**
  * Override how web-ifc finds its `.wasm` file. Applied by every web-ifc entry
@@ -1774,9 +1776,9 @@ export function toIfcValidated(model: BimDocument, meta: BimModelMeta): Promise<
  * and validation. Required when brepjs-bim is bundled into a worker that serves
  * the wasm itself; not needed in Node.
  */
-export function setIfcWasmLocateFile(locate: ((path: string, prefix: string) => string) | undefined): void;
+function setIfcWasmLocateFile(locate: ((path: string, prefix: string) => string) | undefined): void;
 
-export interface FromIfcOptions {
+interface FromIfcOptions {
     /** Activate web-ifc's large-coordinate recentering on open. Default false. */
     readonly coordinateToOrigin?: boolean | undefined;
     /** Skip body-geometry reconstruction for fast metadata-only reads. Default false. */
@@ -1796,12 +1798,12 @@ export interface FromIfcOptions {
  *
  * The web-ifc model handle is closed before handing reconstructed owners to the caller.
  */
-export function fromIfc(bytes: Uint8Array, options?: FromIfcOptions): Promise<Result<ImportedModel, BimError>>;
+function fromIfc(bytes: Uint8Array, options?: FromIfcOptions): Promise<Result<ImportedModel, BimError>>;
 
 /** Schema strings web-ifc reports and this reader supports. */
-export type ImportedSchema = 'IFC2X3' | 'IFC4' | 'IFC4X3';
+type ImportedSchema = 'IFC2X3' | 'IFC4' | 'IFC4X3';
 
-export type ImportedSchemaRelease = ImportedSchema | 'IFC4X3_ADD2';
+type ImportedSchemaRelease = ImportedSchema | 'IFC4X3_ADD2';
 
 /**
  * How faithfully the least faithful retained Body item was reconstructed:
@@ -1812,12 +1814,12 @@ export type ImportedSchemaRelease = ImportedSchema | 'IFC4X3_ADD2';
  *   its mesh did not close into a solid. More faithful siblings may remain in `solids`.
  * - `NONE` — no recognised body representation was found.
  */
-export type GeometryFidelity = 'PARAMETRIC' | 'TESSELLATED_MANIFOLD' | 'TESSELLATED_LOSSY' | 'NONE';
+type GeometryFidelity = 'PARAMETRIC' | 'TESSELLATED_MANIFOLD' | 'TESSELLATED_LOSSY' | 'NONE';
 
-export type ImportedBodyCompleteness = 'COMPLETE' | 'PARTIAL' | 'NONE' | 'ABSENT' | 'SKIPPED';
+type ImportedBodyCompleteness = 'COMPLETE' | 'PARTIAL' | 'NONE' | 'ABSENT' | 'SKIPPED';
 
 /** Borrows any solids from the imported document, including split host material. */
-export type ImportedBodyItem = {
+type ImportedBodyItem = {
     /** Null only for a malformed source item without a reference. */
     readonly expressId: number | null;
     readonly representationExpressId: number;
@@ -1834,7 +1836,7 @@ export type ImportedBodyItem = {
     readonly kind: 'FAILED' | 'SKIPPED';
 });
 
-export interface ImportedGeometry {
+interface ImportedGeometry {
     readonly coordinateSpace: 'WORLD';
     readonly items: readonly ImportedBodyItem[];
     readonly fidelity: GeometryFidelity;
@@ -1857,7 +1859,7 @@ export interface ImportedGeometry {
     readonly meshIndices?: Uint32Array | undefined;
 }
 
-export interface ImportedUnit {
+interface ImportedUnit {
     readonly expressId: number;
     readonly ifcClass: string;
     readonly name?: string | undefined;
@@ -1865,7 +1867,7 @@ export interface ImportedUnit {
     readonly prefix?: string | undefined;
 }
 
-export interface ImportedPset {
+interface ImportedPset {
     readonly expressId: number;
     /** Source property values use these explicit unit overrides, otherwise project units. */
     readonly units: Readonly<Record<string, ImportedUnit>>;
@@ -1882,7 +1884,7 @@ export interface ImportedPset {
     readonly measureTypes: Readonly<Record<string, number>>;
 }
 
-export interface ImportedPropertyValue {
+interface ImportedPropertyValue {
     readonly scope: 'TYPE' | 'OCCURRENCE';
     readonly sourceExpressId: number;
     readonly unit?: ImportedUnit | undefined;
@@ -1891,9 +1893,9 @@ export interface ImportedPropertyValue {
 }
 
 /** Resolves occurrence overrides without flattening or modifying either source property set. */
-export function effectiveImportedProperty(model: ImportedModel, element: ImportedElement, setName: string, propertyName: string): ImportedPropertyValue | undefined;
+function effectiveImportedProperty(model: ImportedModel, element: ImportedElement, setName: string, propertyName: string): ImportedPropertyValue | undefined;
 
-export interface ImportedMaterialLayer {
+interface ImportedMaterialLayer {
     readonly expressId: number;
     readonly name: string;
     readonly materialExpressId?: number | undefined;
@@ -1903,7 +1905,7 @@ export interface ImportedMaterialLayer {
     readonly isVentilated?: boolean | undefined;
 }
 
-export interface ImportedMaterial {
+interface ImportedMaterial {
     readonly kind: 'SIMPLE' | 'LAYER_SET' | 'PROFILE_SET';
     readonly profiles?: readonly {
         readonly expressId: number;
@@ -1917,16 +1919,16 @@ export interface ImportedMaterial {
     readonly offsetFromReferenceLineMm?: number | undefined;
 }
 
-export interface ImportedClassification {
+interface ImportedClassification {
     readonly system: string;
     readonly code: string;
     readonly description?: string | undefined;
 }
 
-export type ImportedElementCategory = 'WALL' | 'SLAB' | 'BEAM' | 'COLUMN' | 'DOOR' | 'WINDOW' | 'OPENING' | 'SPACE' | 'ROOF' | 'CURTAIN_WALL' | 'FOOTING' | 'PILE' | 'STAIR' | 'RAMP' | 'RAILING' | 'COVERING' | 'ELEMENT_ASSEMBLY' | 'EARTHWORKS_FILL' | 'PLATE' | 'MEMBER' | 'SIGN' | 'UNSUPPORTED' | 'PROXY';
+type ImportedElementCategory = 'WALL' | 'SLAB' | 'BEAM' | 'COLUMN' | 'DOOR' | 'WINDOW' | 'OPENING' | 'SPACE' | 'ROOF' | 'CURTAIN_WALL' | 'FOOTING' | 'PILE' | 'STAIR' | 'RAMP' | 'RAILING' | 'COVERING' | 'ELEMENT_ASSEMBLY' | 'EARTHWORKS_FILL' | 'PLATE' | 'MEMBER' | 'SIGN' | 'UNSUPPORTED' | 'PROXY';
 
 /** Unresolved source placements remain identifiable even when no World frame is available. */
-export interface ImportedPlacement {
+interface ImportedPlacement {
     readonly ifcClass: string;
     readonly expressId: number;
     readonly parentPlacementExpressId?: number | undefined;
@@ -1935,7 +1937,7 @@ export interface ImportedPlacement {
     readonly worldMatrix: Mat4x4 | null;
 }
 
-export interface ImportedClassificationReference {
+interface ImportedClassificationReference {
     readonly expressId: number;
     readonly code?: string | undefined;
     readonly name?: string | undefined;
@@ -1943,7 +1945,7 @@ export interface ImportedClassificationReference {
     readonly location?: string | undefined;
 }
 
-export interface ImportedClassificationAssociation {
+interface ImportedClassificationAssociation {
     readonly expressId: number;
     readonly targetExpressId: number;
     /** Leaf first. A direct association to an IfcClassification has an empty chain. */
@@ -1959,7 +1961,7 @@ export interface ImportedClassificationAssociation {
     } | null;
 }
 
-export interface ImportedTypeDefinition {
+interface ImportedTypeDefinition {
     readonly expressId: number;
     readonly guid: IfcGuid;
     readonly ifcClass: string;
@@ -1971,7 +1973,7 @@ export interface ImportedTypeDefinition {
     readonly classifications: readonly ImportedClassificationAssociation[];
 }
 
-export interface ImportedRelationship {
+interface ImportedRelationship {
     readonly expressId: number;
     readonly guid: IfcGuid;
     readonly ifcClass: string;
@@ -1986,7 +1988,7 @@ export interface ImportedRelationship {
     readonly related: readonly number[];
 }
 
-export interface ImportedStyleAssignment {
+interface ImportedStyleAssignment {
     readonly expressId: number;
     readonly itemExpressId: number;
     readonly styleExpressIds: readonly number[];
@@ -2000,7 +2002,7 @@ export interface ImportedStyleAssignment {
     }[];
 }
 
-export interface ImportedElement {
+interface ImportedElement {
     readonly ifcClass: string;
     readonly description?: string | undefined;
     readonly objectType?: string | undefined;
@@ -2025,7 +2027,7 @@ export interface ImportedElement {
     readonly fills?: number | undefined;
 }
 
-export interface ImportedSpatialNode {
+interface ImportedSpatialNode {
     readonly placement: ImportedPlacement | null;
     readonly expressId: number;
     readonly guid: IfcGuid;
@@ -2041,13 +2043,13 @@ export interface ImportedSpatialNode {
  * geometry are live WASM handles, so callers MUST call this once they are done
  * with the model (it is not reclaimed automatically when the model is GC'd).
  */
-export function disposeImportedModel(model: ImportedModel): void;
+function disposeImportedModel(model: ImportedModel): void;
 
 /**
  * The reconstructed model. Holds live WASM solid handles in `elements[].geometry`;
  * call {@link disposeImportedModel} when finished to avoid leaking them.
  */
-export interface ImportedModel {
+interface ImportedModel {
     readonly lengthUnitToMm: number;
     readonly projectUnits: readonly ImportedUnit[];
     readonly materials: ReadonlyMap<number, ImportedMaterial>;
@@ -2069,7 +2071,7 @@ export interface ImportedModel {
     readonly applicationName?: string | undefined;
 }
 
-export interface SpfReaderSettings {
+interface SpfReaderSettings {
     /**
      * Activate web-ifc's built-in large-coordinate recentering on open. Defaults
      * to false; set true for georeferenced models with far-from-origin geometry.
@@ -2077,7 +2079,7 @@ export interface SpfReaderSettings {
     readonly coordinateToOrigin?: boolean;
 }
 
-export class SpfReader {
+class SpfReader {
     #private;
     readonly schema: ImportedSchema;
     readonly schemaRelease: ImportedSchemaRelease;
@@ -2126,17 +2128,17 @@ export class SpfReader {
     decodeText(s: string): string;
 }
 
-export interface ModelAccessor {
+interface ModelAccessor {
     getAllElements(): readonly AnyBimElement[];
     getAllRelationships(): readonly BimRelationship[];
 }
 
-export interface ModelGraph {
+interface ModelGraph {
     readonly elements: readonly AnyBimElement[];
     readonly relationships: readonly BimRelationship[];
 }
 
-export type IntegrityInput = ModelGraph | ModelAccessor;
+type IntegrityInput = ModelGraph | ModelAccessor;
 
 /**
  * Validates the in-memory model graph for referential integrity and spatial
@@ -2148,7 +2150,7 @@ export type IntegrityInput = ModelGraph | ModelAccessor;
  *    a fill referencing a missing opening or filler),
  *  - openings referenced by no void rel (warning).
  */
-export function checkReferentialIntegrity(input: IntegrityInput): ValidationReport;
+function checkReferentialIntegrity(input: IntegrityInput): ValidationReport;
 
 /**
  * EXPRESS/STEP self-validation gate.
@@ -2162,9 +2164,9 @@ export function checkReferentialIntegrity(input: IntegrityInput): ValidationRepo
  * The web-ifc model lifecycle is fully owned here: it is always closed before
  * returning, even when a check throws.
  */
-export function checkSchema(bytes: Uint8Array): Promise<ValidationReport>;
+function checkSchema(bytes: Uint8Array): Promise<ValidationReport>;
 
-export interface EntityCounts {
+interface EntityCounts {
     /** Total number of entity lines in the model. */
     readonly totalCount: number;
     /** Count per key entity, keyed by IFC entity name. */
@@ -2176,7 +2178,7 @@ export interface EntityCounts {
  * re-saves them, re-opens the re-saved bytes, and reports any count delta in the
  * total entity-line count or the key per-type counts (per the severity model).
  */
-export function checkRoundTrip(bytes: Uint8Array): Promise<RoundTripReport>;
+function checkRoundTrip(bytes: Uint8Array): Promise<RoundTripReport>;
 
 /**
  * GEOMETRY-VALIDITY gate.
@@ -2193,7 +2195,7 @@ export function checkRoundTrip(bytes: Uint8Array): Promise<RoundTripReport>;
  * `entity` is the human-readable identifier surfaced on each ValidationIssue.
  * When validating a list it is appended with the element index.
  */
-export function checkGeometryValidity(solids: ValidSolid | readonly ValidSolid[], entity?: string): ValidationReport;
+function checkGeometryValidity(solids: ValidSolid | readonly ValidSolid[], entity?: string): ValidationReport;
 
 /**
  * Local implementations of the buildingSMART Validation Service's gherkin
@@ -2211,11 +2213,11 @@ export function checkGeometryValidity(solids: ValidSolid | readonly ValidSolid[]
  * These run inside `toIfcValidated`, so the local gate covers the gherkin
  * layer before anything is uploaded.
  */
-export function checkGherkinRules(bytes: Uint8Array): Promise<readonly ValidationIssue[]>;
+function checkGherkinRules(bytes: Uint8Array): Promise<readonly ValidationIssue[]>;
 
-export type ValidationSeverity = 'error' | 'warning' | 'info';
+type ValidationSeverity = 'error' | 'warning' | 'info';
 
-export interface ValidationIssue {
+interface ValidationIssue {
     readonly code: string;
     readonly severity: ValidationSeverity;
     readonly message: string;
@@ -2223,19 +2225,19 @@ export interface ValidationIssue {
     readonly context?: Readonly<Record<string, unknown>>;
 }
 
-export interface ValidationReport {
+interface ValidationReport {
     readonly issues: readonly ValidationIssue[];
 }
 
-export function issue(severity: ValidationSeverity, code: string, message: string, entity?: string | number | RecordRef, context?: Readonly<Record<string, unknown>>): ValidationIssue;
+function issue(severity: ValidationSeverity, code: string, message: string, entity?: string | number | RecordRef, context?: Readonly<Record<string, unknown>>): ValidationIssue;
 
-export function emptyReport(): ValidationReport;
+function emptyReport(): ValidationReport;
 
-export function hasErrors(report: ValidationReport): boolean;
+function hasErrors(report: ValidationReport): boolean;
 
-export type SeverityCounts = Readonly<Record<ValidationSeverity, number>>;
+type SeverityCounts = Readonly<Record<ValidationSeverity, number>>;
 
-export function countBySeverity(report: ValidationReport): SeverityCounts;
+function countBySeverity(report: ValidationReport): SeverityCounts;
 
 /**
  * IFC schema-version abstraction for the writer.
@@ -2249,13 +2251,13 @@ export function countBySeverity(report: ValidationReport): SeverityCounts;
  * the default is {@link DEFAULT_IFC_SCHEMA}.
  */
 /** Writer-supported IFC schemas, in declared order. */
-export const IFC_SCHEMAS: readonly ["IFC4", "IFC4X3"];
+const IFC_SCHEMAS: readonly ["IFC4", "IFC4X3"];
 
 /** Union of writer-supported IFC schema identifiers. */
-export type IfcSchema = (typeof IFC_SCHEMAS)[number];
+type IfcSchema = (typeof IFC_SCHEMAS)[number];
 
 /** Schema used when none is specified in model meta. */
-export const DEFAULT_IFC_SCHEMA: IfcSchema;
+const DEFAULT_IFC_SCHEMA: IfcSchema;
 
 /**
  * The FILE_SCHEMA token for the STEP header and `CreateModel({ schema })`.
@@ -2263,15 +2265,15 @@ export const DEFAULT_IFC_SCHEMA: IfcSchema;
  * web-ifc 0.0.79 maps IFC4X3_ADD2 to its IFC4X3 implementation and preserves
  * the precise token in FILE_SCHEMA. Older release candidates are incompatible aliases.
  */
-export function fileSchemaString(schema: IfcSchema): string;
+function fileSchemaString(schema: IfcSchema): string;
 
 /** Type guard narrowing an unknown value to a supported {@link IfcSchema}. */
-export function isIfcSchema(value: unknown): value is IfcSchema;
+function isIfcSchema(value: unknown): value is IfcSchema;
 
 /** Schema declaration only. A declaration does not qualify an authoring or exchange capability. */
-export function schemaSupports(schema: IfcSchema, entityName: string): boolean;
+function schemaSupports(schema: IfcSchema, entityName: string): boolean;
 
-export interface BimError {
+interface BimError {
     readonly kind: BimErrorKind;
     readonly code: string;
     readonly message: string;
@@ -2279,9 +2281,9 @@ export interface BimError {
     readonly metadata?: Readonly<Record<string, unknown>>;
 }
 
-export type BimErrorKind = 'BIM_SPEC' | 'BIM_IFC' | 'BIM_GEOMETRY' | 'BIM_IMPORT' | 'BIM_BCF' | 'BIM_IDS';
+type BimErrorKind = 'BIM_SPEC' | 'BIM_IFC' | 'BIM_GEOMETRY' | 'BIM_IMPORT' | 'BIM_BCF' | 'BIM_IDS';
 
-export function ifcError(code: string, message: string, cause?: unknown, metadata?: Readonly<Record<string, unknown>>): BimError;
+function ifcError(code: string, message: string, cause?: unknown, metadata?: Readonly<Record<string, unknown>>): BimError;
 
 /**
  * IFC-import error factory. Codes used by the reader subsystem:
@@ -2293,7 +2295,7 @@ export function ifcError(code: string, message: string, cause?: unknown, metadat
  * - `PLACEMENT_READ_FAILED` — placement chain produced a degenerate matrix
  * - `UNIT_ASSIGNMENT_MISSING` — no IfcUnitAssignment found (assume metres, warn)
  */
-export function importError(code: string, message: string, cause?: unknown): BimError;
+function importError(code: string, message: string, cause?: unknown): BimError;
 
 /**
  * Enumeration literals transcribed verbatim from `IfcAssemblyPlaceEnum` in the
@@ -2301,10 +2303,10 @@ export function importError(code: string, message: string, cause?: unknown): Bim
  * https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/HTML/IFC4X3_ADD2.exp
  * SITE denotes in-place assemblies; FACTORY denotes prefabricated assemblies.
  */
-export type AssemblyPlaceIfc = 'SITE' | 'FACTORY' | 'NOTDEFINED';
+type AssemblyPlaceIfc = 'SITE' | 'FACTORY' | 'NOTDEFINED';
 
 /** IfcElementAssemblyTypeEnum values (IFC4). */
-export type ElementAssemblyPredefinedTypeIfc = 'ACCESSORY_ASSEMBLY' | 'ARCH' | 'BEAM_GRID' | 'BRACED_FRAME' | 'GIRDER' | 'REINFORCEMENT_UNIT' | 'RIGID_FRAME' | 'SLAB_FIELD' | 'TRUSS' | 'USERDEFINED' | 'NOTDEFINED';
+type ElementAssemblyPredefinedTypeIfc = 'ACCESSORY_ASSEMBLY' | 'ARCH' | 'BEAM_GRID' | 'BRACED_FRAME' | 'GIRDER' | 'REINFORCEMENT_UNIT' | 'RIGID_FRAME' | 'SLAB_FIELD' | 'TRUSS' | 'USERDEFINED' | 'NOTDEFINED';
 
 /**
  * Enumeration literals transcribed verbatim from `IfcConnectionTypeEnum` in
@@ -2312,9 +2314,9 @@ export type ElementAssemblyPredefinedTypeIfc = 'ACCESSORY_ASSEMBLY' | 'ARCH' | '
  * https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/HTML/IFC4X3_ADD2.exp
  * These values identify the path ends used by `IfcRelConnectsPathElements`.
  */
-export type PathConnectionTypeIfc = 'ATSTART' | 'ATEND' | 'ATPATH' | 'NOTDEFINED';
+type PathConnectionTypeIfc = 'ATSTART' | 'ATEND' | 'ATPATH' | 'NOTDEFINED';
 
-export interface BimModelMeta {
+interface BimModelMeta {
     applicationName: string;
     applicationVersion: string;
     /** MVD ViewDefinition declared in the STEP FILE_DESCRIPTION header. */
@@ -2337,10 +2339,10 @@ export interface BimModelMeta {
     ifcSchema?: IfcSchema | undefined;
 }
 
-export type IfcTypeName = 'IFCSIGNTYPE' | 'IFCMEMBERTYPE' | 'IFCPLATETYPE' | 'IFCROOFTYPE' | 'IFCRAMPTYPE' | 'IFCSTAIRTYPE' | 'IFCELEMENTASSEMBLYTYPE' | 'IFCCURTAINWALLTYPE' | 'IFCBUILDINGELEMENTPROXYTYPE' | 'IFCWALLTYPE' | 'IFCSLABTYPE' | 'IFCBEAMTYPE' | 'IFCCOLUMNTYPE' | 'IFCDOORTYPE' | 'IFCWINDOWTYPE' | 'IFCSPACETYPE' | 'IFCFOOTINGTYPE' | 'IFCPILETYPE' | 'IFCRAILINGTYPE' | 'IFCCOVERINGTYPE';
+type IfcTypeName = 'IFCSIGNTYPE' | 'IFCMEMBERTYPE' | 'IFCPLATETYPE' | 'IFCROOFTYPE' | 'IFCRAMPTYPE' | 'IFCSTAIRTYPE' | 'IFCELEMENTASSEMBLYTYPE' | 'IFCCURTAINWALLTYPE' | 'IFCBUILDINGELEMENTPROXYTYPE' | 'IFCWALLTYPE' | 'IFCSLABTYPE' | 'IFCBEAMTYPE' | 'IFCCOLUMNTYPE' | 'IFCDOORTYPE' | 'IFCWINDOWTYPE' | 'IFCSPACETYPE' | 'IFCFOOTINGTYPE' | 'IFCPILETYPE' | 'IFCRAILINGTYPE' | 'IFCCOVERINGTYPE';
 
 /** Authoring person for the IfcOwnerHistory chain. */
-export interface OwnerHistoryAuthor {
+interface OwnerHistoryAuthor {
     readonly givenName?: string | undefined;
     readonly familyName?: string | undefined;
     /** Optional contact email; emitted as an IfcTelecomAddress on the person. */
@@ -2352,7 +2354,7 @@ export interface OwnerHistoryAuthor {
  * writer never reads wall-clock time — `creationTimestamp` defaults to 0 (epoch)
  * to keep serialized output byte-deterministic.
  */
-export interface OwnerHistoryMeta {
+interface OwnerHistoryMeta {
     readonly author: OwnerHistoryAuthor;
     readonly organizationName: string;
     readonly applicationName: string;
@@ -2361,18 +2363,20 @@ export interface OwnerHistoryMeta {
     readonly creationTimestamp?: number | undefined;
 }
 
-export function toIfcLengthM(mm: number): number;
+function toIfcLengthM(mm: number): number;
 
-export interface RoundTripReport extends ValidationReport {
+interface RoundTripReport extends ValidationReport {
     readonly firstPass: EntityCounts;
     readonly secondPass: EntityCounts;
 }
+export { toIfc, toIfcValidated, type ValidatedIfcResult, setIfcWasmLocateFile, fromIfc, type FromIfcOptions, disposeImportedModel, effectiveImportedProperty, type ImportedModel, type ImportedSchema, type ImportedSchemaRelease, type ImportedElement, type ImportedElementCategory, type ImportedGeometry, type ImportedBodyCompleteness, type ImportedBodyItem, type ImportedPlacement, type ImportedTypeDefinition, type ImportedClassificationAssociation, type ImportedClassificationReference, type ImportedRelationship, type ImportedStyleAssignment, type GeometryFidelity, type ImportedPset, type ImportedUnit, type ImportedPropertyValue, type ImportedMaterial, type ImportedMaterialLayer, type ImportedClassification, type ImportedSpatialNode, SpfReader, type SpfReaderSettings, checkReferentialIntegrity, type ModelGraph, type IntegrityInput, checkSchema, checkRoundTrip, type RoundTripReport, type EntityCounts, checkGeometryValidity, checkGherkinRules, issue, emptyReport, hasErrors, countBySeverity, type ValidationSeverity, type ValidationIssue, type ValidationReport, type SeverityCounts, IFC_SCHEMAS, DEFAULT_IFC_SCHEMA, fileSchemaString, isIfcSchema, schemaSupports, type IfcSchema, ifcError, importError, type AssemblyPlaceIfc, type ElementAssemblyPredefinedTypeIfc, type PathConnectionTypeIfc, type BimModelMeta, type IfcTypeName, type OwnerHistoryAuthor, type OwnerHistoryMeta, toIfcLengthM };
 }
 declare module 'brepjs-bim/families' {
+import type { ResolvedElement } from 'brepjs-families';
 import type { ProjectSpec, BimDocument, BimError, RecordRef } from 'brepjs-bim';
 import type { Result, csg } from 'brepjs';
 
-export interface FamiliesToBimOptions {
+interface FamiliesToBimOptions {
     readonly project: ProjectSpec;
     readonly siteName?: string | undefined;
     readonly buildingName?: string | undefined;
@@ -2380,7 +2384,7 @@ export interface FamiliesToBimOptions {
     readonly bodyEvaluator?: csg.Evaluator | undefined;
 }
 
-export interface FamiliesBimResult {
+interface FamiliesBimResult {
     readonly model: BimDocument;
     /** RecordRef per geometry-bearing families key path. */
     readonly idByKeyPath: ReadonlyMap<string, RecordRef>;
@@ -2391,7 +2395,8 @@ export interface FamiliesBimResult {
  * the returned model (`using`); families stays domain-neutral — this adapter
  * is where families types meet the IFC vocabulary.
  */
-export function familiesToBim(root: ResolvedElement, options: FamiliesToBimOptions): Result<FamiliesBimResult, BimError>;
+function familiesToBim(root: ResolvedElement, options: FamiliesToBimOptions): Result<FamiliesBimResult, BimError>;
+export { familiesToBim, type FamiliesToBimOptions, type FamiliesBimResult };
 }
 declare module 'brepjs-bim/ids' {
 import type { ValidationIssue } from 'brepjs-bim/ifc';
@@ -2414,7 +2419,7 @@ import type { Result } from 'brepjs';
  *
  * Never throws — malformed XML or an invalid structure returns `err(...)`.
  */
-export function parseIdsXml(xml: string): Result<IdsDocument, BimError>;
+function parseIdsXml(xml: string): Result<IdsDocument, BimError>;
 
 /**
  * Checks IFC file bytes against an IDS document, evaluating every entity
@@ -2422,9 +2427,30 @@ export function parseIdsXml(xml: string): Result<IdsDocument, BimError>;
  * conformance-grade checker validated against the official buildingSMART IDS
  * test suite; see `scripts/idsConformance.ts`.
  */
-export function checkIdsData(bytes: Uint8Array, ids: IdsDocument): Promise<Result<IdsCheckReport, BimError>>;
+function checkIdsData(bytes: Uint8Array, ids: IdsDocument): Promise<Result<IdsCheckReport, BimError>>;
 
-export type IdsRestriction = {
+/**
+ * A value constraint on an IDS facet field: a literal `<simpleValue>` or an
+ * `<xs:restriction>` carrying any combination of enumeration, pattern, numeric
+ * bounds, and length constraints. `base` is the xs type the restriction
+ * declares (e.g. `xs:double`), which drives typed comparison.
+ */
+interface IdsRestrictionConstraints {
+    readonly base: string | undefined;
+    readonly values?: readonly string[] | undefined;
+    readonly pattern?: readonly string[] | undefined;
+    readonly minInclusive?: number | undefined;
+    readonly maxInclusive?: number | undefined;
+    readonly minExclusive?: number | undefined;
+    readonly maxExclusive?: number | undefined;
+    readonly length?: number | undefined;
+    readonly minLength?: number | undefined;
+    readonly maxLength?: number | undefined;
+}
+
+type IdsPartOfRelation = 'IFCRELAGGREGATES' | 'IFCRELASSIGNSTOGROUP' | 'IFCRELCONTAINEDINSPATIALSTRUCTURE' | 'IFCRELNESTS';
+
+type IdsRestriction = {
     readonly kind: 'simple';
     readonly value: string;
 } | ({
@@ -2432,9 +2458,9 @@ export type IdsRestriction = {
 } & IdsRestrictionConstraints);
 
 /** Cardinality of a specification or of an individual requirement facet. */
-export type IdsCardinality = 'required' | 'optional' | 'prohibited';
+type IdsCardinality = 'required' | 'optional' | 'prohibited';
 
-export type IdsFacet = {
+type IdsFacet = {
     readonly kind: 'Entity';
     readonly name: IdsRestriction;
     readonly predefinedType?: IdsRestriction | undefined;
@@ -2469,7 +2495,7 @@ export type IdsFacet = {
     readonly cardinality: IdsCardinality;
 };
 
-export interface IdsSpecification {
+interface IdsSpecification {
     readonly name: string;
     /** Declared schema versions. Purely metadata: never filters checking. */
     readonly ifcVersion: readonly string[];
@@ -2486,12 +2512,12 @@ export interface IdsSpecification {
     readonly requirements: readonly IdsFacet[];
 }
 
-export interface IdsDocument {
+interface IdsDocument {
     readonly title: string;
     readonly specifications: readonly IdsSpecification[];
 }
 
-export interface IdsCheckResult {
+interface IdsCheckResult {
     readonly specificationName: string;
     readonly pass: boolean;
     /** Number of model entity instances matched by the applicability facets. */
@@ -2503,7 +2529,7 @@ export interface IdsCheckResult {
     readonly issues: readonly ValidationIssue[];
 }
 
-export interface IdsCheckReport {
+interface IdsCheckReport {
     readonly pass: boolean;
     readonly results: readonly IdsCheckResult[];
     /**
@@ -2514,7 +2540,7 @@ export interface IdsCheckReport {
     readonly unsupportedFacets: readonly string[];
 }
 
-export interface BimError {
+interface BimError {
     readonly kind: BimErrorKind;
     readonly code: string;
     readonly message: string;
@@ -2522,7 +2548,7 @@ export interface BimError {
     readonly metadata?: Readonly<Record<string, unknown>>;
 }
 
-export type BimErrorKind = 'BIM_SPEC' | 'BIM_IFC' | 'BIM_GEOMETRY' | 'BIM_IMPORT' | 'BIM_BCF' | 'BIM_IDS';
+type BimErrorKind = 'BIM_SPEC' | 'BIM_IFC' | 'BIM_GEOMETRY' | 'BIM_IMPORT' | 'BIM_BCF' | 'BIM_IDS';
 
 /**
  * IDS (Information Delivery Specification) error factory. Codes used by the IDS
@@ -2531,11 +2557,12 @@ export type BimErrorKind = 'BIM_SPEC' | 'BIM_IFC' | 'BIM_GEOMETRY' | 'BIM_IMPORT
  * - `IDS_INVALID_SCHEMA` — the root element is not `<ids>` or has no specifications
  * - `IDS_UNSUPPORTED_VERSION` — the document declares an IDS version this subset rejects
  */
-export function idsError(code: string, message: string, cause?: unknown): BimError;
+function idsError(code: string, message: string, cause?: unknown): BimError;
 
 // ── Aliases ──
 
-export const checkIds: typeof checkIdsData;
+const checkIds: typeof checkIdsData;
+export { parseIdsXml, checkIdsData, checkIds, type IdsDocument, type IdsSpecification, type IdsFacet, type IdsRestriction, type IdsCardinality, type IdsCheckReport, type IdsCheckResult, idsError };
 }
 declare module 'brepjs-bim/bcf' {
 import type { Result } from 'brepjs';
@@ -2550,26 +2577,26 @@ import type { Result } from 'brepjs';
  * binary `.bcfzip` must bring their own ZIP library and pack/unpack the map.
  */
 /** Unzipped BCF container: archive path → XML file contents. */
-export type BcfFiles = Map<string, string>;
+type BcfFiles = Map<string, string>;
 
-export interface BcfContainerData {
+interface BcfContainerData {
     readonly version: BcfVersion;
     readonly project: BcfProject;
     readonly topics: readonly BcfTopic[];
 }
 
-export interface BcfVersion {
+interface BcfVersion {
     readonly versionId: '3.0';
     /** BCF 2.1's element, outside the 3.0 schema; written only when set. */
     readonly detailedVersion?: string | undefined;
 }
 
-export interface BcfProject {
+interface BcfProject {
     readonly projectId: string;
     readonly name: string;
 }
 
-export interface BcfTopic {
+interface BcfTopic {
     readonly guid: string;
     readonly title: string;
     /** Required by the BCF 3.0 schema, as are `topicStatus`, `creationDate` and `creationAuthor`. */
@@ -2591,7 +2618,7 @@ export interface BcfTopic {
     readonly relatedTopics?: readonly string[] | undefined;
 }
 
-export interface BcfComment {
+interface BcfComment {
     readonly guid: string;
     readonly date: string;
     readonly author: string;
@@ -2602,7 +2629,7 @@ export interface BcfComment {
     readonly modifiedAuthor?: string | undefined;
 }
 
-export interface BcfViewpoint {
+interface BcfViewpoint {
     readonly guid: string;
     readonly viewpointFile?: string | undefined;
     readonly snapshotFile?: string | undefined;
@@ -2613,11 +2640,11 @@ export interface BcfViewpoint {
 }
 
 /** A point or direction in model coordinates, in metres. */
-export type BcfVector = readonly [number, number, number];
+type BcfVector = readonly [number, number, number];
 
-export type BcfCamera = BcfOrthogonalCamera | BcfPerspectiveCamera;
+type BcfCamera = BcfOrthogonalCamera | BcfPerspectiveCamera;
 
-export interface BcfOrthogonalCamera {
+interface BcfOrthogonalCamera {
     readonly kind: 'ORTHOGONAL';
     readonly viewPoint: BcfVector;
     readonly direction: BcfVector;
@@ -2628,7 +2655,7 @@ export interface BcfOrthogonalCamera {
     readonly aspectRatio: number;
 }
 
-export interface BcfPerspectiveCamera {
+interface BcfPerspectiveCamera {
     readonly kind: 'PERSPECTIVE';
     readonly viewPoint: BcfVector;
     readonly direction: BcfVector;
@@ -2639,26 +2666,26 @@ export interface BcfPerspectiveCamera {
     readonly aspectRatio: number;
 }
 
-export interface BcfComponents {
+interface BcfComponents {
     readonly selection?: readonly BcfComponent[] | undefined;
     readonly coloring?: readonly BcfColoring[] | undefined;
     readonly visibility?: BcfVisibility | undefined;
 }
 
-export interface BcfComponent {
+interface BcfComponent {
     /** IFC GlobalId of the referenced element. */
     readonly ifcGuid?: string | undefined;
     readonly originatingSystem?: string | undefined;
     readonly authoringToolId?: string | undefined;
 }
 
-export interface BcfColoring {
+interface BcfColoring {
     /** Hex ARGB colour, e.g. `FFFF0000`. */
     readonly color: string;
     readonly components: readonly BcfComponent[];
 }
 
-export interface BcfVisibility {
+interface BcfVisibility {
     readonly defaultVisibility: boolean;
     readonly exceptions?: readonly BcfComponent[] | undefined;
 }
@@ -2676,7 +2703,7 @@ export interface BcfVisibility {
  * entries with an external library; no ZIP dependency is declared in the
  * workspace.
  */
-export function serializeBcfFiles(data: BcfContainerData): BcfFiles;
+function serializeBcfFiles(data: BcfContainerData): BcfFiles;
 
 /**
  * Parse an unzipped BCF 3.0 container (`Map<path, xml-string>`) back into the
@@ -2685,9 +2712,9 @@ export function serializeBcfFiles(data: BcfContainerData): BcfFiles;
  * `FLAG: BCF_ZIP_PACKAGING_ABSENT` — callers holding a `.bcfzip` binary must
  * unzip it into a `Map<path, string>` (external ZIP library) before calling.
  */
-export function parseBcfFiles(files: BcfFiles): Result<BcfContainerData, BimError>;
+function parseBcfFiles(files: BcfFiles): Result<BcfContainerData, BimError>;
 
-export interface BimError {
+interface BimError {
     readonly kind: BimErrorKind;
     readonly code: string;
     readonly message: string;
@@ -2695,7 +2722,7 @@ export interface BimError {
     readonly metadata?: Readonly<Record<string, unknown>>;
 }
 
-export type BimErrorKind = 'BIM_SPEC' | 'BIM_IFC' | 'BIM_GEOMETRY' | 'BIM_IMPORT' | 'BIM_BCF' | 'BIM_IDS';
+type BimErrorKind = 'BIM_SPEC' | 'BIM_IFC' | 'BIM_GEOMETRY' | 'BIM_IMPORT' | 'BIM_BCF' | 'BIM_IDS';
 
 /**
  * BCF (BIM Collaboration Format) error factory. Codes used by the BCF subsystem:
@@ -2703,7 +2730,8 @@ export type BimErrorKind = 'BIM_SPEC' | 'BIM_IFC' | 'BIM_GEOMETRY' | 'BIM_IMPORT
  * - `BCF_VERSION_UNSUPPORTED` — `bcf.version` declares a version other than 3.0
  * - `BCF_MISSING_FILE` — a required container file (`bcf.version`, `project.bcfp`) is absent
  */
-export function bcfError(code: string, message: string, cause?: unknown): BimError;
+function bcfError(code: string, message: string, cause?: unknown): BimError;
+export { type BcfCamera, type BcfColoring, type BcfComment, type BcfComponent, type BcfComponents, type BcfContainerData, type BcfFiles, type BcfOrthogonalCamera, type BcfPerspectiveCamera, type BcfProject, type BcfTopic, type BcfVector, type BcfVersion, type BcfViewpoint, type BcfVisibility, serializeBcfFiles, parseBcfFiles, bcfError };
 }
 declare module 'brepjs-bim/cobie' {
 import type { toIfc } from 'brepjs-bim/ifc';
@@ -2717,17 +2745,17 @@ import type { BimDocument } from 'brepjs-bim';
  * Optional element categories from later phases (ZONE, SYSTEM) are picked up
  * generically when present; their absence is not an error.
  */
-export function deriveCobieModel(model: BimDocument, meta?: CobieExportMeta): CobieModel;
+function deriveCobieModel(model: BimDocument, meta?: CobieExportMeta): CobieModel;
 
 /**
  * Serializes a {@link CobieModel} to CSV — one sheet per COBie table, keyed by
  * sheet name. Each sheet is a CRLF-delimited RFC 4180 document with a header row
  * followed by one row per record.
  */
-export function serializeCobieToCsv(model: CobieModel): Map<string, string>;
+function serializeCobieToCsv(model: CobieModel): Map<string, string>;
 
 /** Serializes a {@link CobieModel} to a JSON object — one array per sheet. */
-export function serializeCobieToJson(model: CobieModel): CobieJson;
+function serializeCobieToJson(model: CobieModel): CobieJson;
 
 /**
  * COBie (Construction-Operations Building information exchange) table row types.
@@ -2743,7 +2771,7 @@ export function serializeCobieToJson(model: CobieModel): CobieJson;
  * populate from a {@link BimDocument} carry real data.
  */
 /** Minimal contact metadata used to populate the COBie Contact sheet. */
-export interface CobieContactMeta {
+interface CobieContactMeta {
     readonly email?: string | undefined;
     readonly givenName?: string | undefined;
     readonly familyName?: string | undefined;
@@ -2753,11 +2781,11 @@ export interface CobieContactMeta {
 }
 
 /** Optional metadata consumed by {@link deriveCobieModel}. */
-export interface CobieExportMeta {
+interface CobieExportMeta {
     readonly contact?: CobieContactMeta | undefined;
 }
 
-export interface CobieContactRow {
+interface CobieContactRow {
     /** COBie Contact key — the contact's email address. */
     readonly email: string;
     readonly givenName: string;
@@ -2766,7 +2794,7 @@ export interface CobieContactRow {
     readonly phone: string;
 }
 
-export interface CobieFacilityRow {
+interface CobieFacilityRow {
     readonly name: string;
     readonly createdBy: string;
     readonly category: string;
@@ -2777,7 +2805,7 @@ export interface CobieFacilityRow {
     readonly externalIdentifier: string;
 }
 
-export interface CobieFloorRow {
+interface CobieFloorRow {
     readonly name: string;
     readonly createdBy: string;
     readonly category: string;
@@ -2788,7 +2816,7 @@ export interface CobieFloorRow {
     readonly externalIdentifier: string;
 }
 
-export interface CobieSpaceRow {
+interface CobieSpaceRow {
     readonly name: string;
     readonly createdBy: string;
     readonly category: string;
@@ -2800,7 +2828,7 @@ export interface CobieSpaceRow {
     readonly externalIdentifier: string;
 }
 
-export interface CobieZoneRow {
+interface CobieZoneRow {
     readonly name: string;
     readonly createdBy: string;
     readonly category: string;
@@ -2809,7 +2837,7 @@ export interface CobieZoneRow {
     readonly externalIdentifier: string;
 }
 
-export interface CobieTypeRow {
+interface CobieTypeRow {
     readonly name: string;
     readonly createdBy: string;
     readonly category: string;
@@ -2817,7 +2845,7 @@ export interface CobieTypeRow {
     readonly assetType: string;
 }
 
-export interface CobieComponentRow {
+interface CobieComponentRow {
     readonly name: string;
     readonly createdBy: string;
     /** Name of the Type row this component is an occurrence of. */
@@ -2829,7 +2857,7 @@ export interface CobieComponentRow {
     readonly externalIdentifier: string;
 }
 
-export interface CobieSystemRow {
+interface CobieSystemRow {
     readonly name: string;
     readonly createdBy: string;
     readonly category: string;
@@ -2838,7 +2866,7 @@ export interface CobieSystemRow {
     readonly externalIdentifier: string;
 }
 
-export interface CobieAttributeRow {
+interface CobieAttributeRow {
     readonly name: string;
     readonly createdBy: string;
     /** Name of the sheet row this attribute belongs to (e.g. a component name). */
@@ -2848,7 +2876,7 @@ export interface CobieAttributeRow {
 }
 
 /** All populated COBie sheets derived from a model. */
-export interface CobieModel {
+interface CobieModel {
     readonly contact: readonly CobieContactRow[];
     readonly facility: readonly CobieFacilityRow[];
     readonly floor: readonly CobieFloorRow[];
@@ -2861,7 +2889,7 @@ export interface CobieModel {
 }
 
 /** JSON serialization of a {@link CobieModel} — one array per sheet name. */
-export interface CobieJson {
+interface CobieJson {
     readonly Contact: readonly CobieContactRow[];
     readonly Facility: readonly CobieFacilityRow[];
     readonly Floor: readonly CobieFloorRow[];
@@ -2875,5 +2903,6 @@ export interface CobieJson {
 
 // ── Aliases ──
 
-export const exportCobie: typeof deriveCobieModel;
+const exportCobie: typeof deriveCobieModel;
+export { deriveCobieModel, exportCobie, serializeCobieToCsv, serializeCobieToJson, type CobieModel, type CobieJson, type CobieExportMeta, type CobieContactMeta, type CobieContactRow, type CobieFacilityRow, type CobieFloorRow, type CobieSpaceRow, type CobieZoneRow, type CobieTypeRow, type CobieComponentRow, type CobieSystemRow, type CobieAttributeRow };
 }

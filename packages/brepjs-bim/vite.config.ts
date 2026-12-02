@@ -1,12 +1,12 @@
 import { defineConfig, type Plugin } from 'vite';
 import dts from 'vite-plugin-dts';
 
-const entries = ['index', 'authoring', 'ifc', 'families', 'ids', 'bcf', 'cobie'];
+const entries = ['index', 'authoring', 'ifc', 'families', 'ids/index', 'bcf/index', 'cobie/index'];
 
 function documentBoundary(): Plugin {
   return {
     name: 'bim-document-boundary',
-    generateBundle(options, bundle) {
+    generateBundle(_options, bundle) {
       // Follow shared chunks as well as the entry itself in both module formats.
       const visited = new Set<string>();
       const visit = (file: string) => {
@@ -31,14 +31,6 @@ function documentBoundary(): Plugin {
         if (chunk.type === 'chunk' && chunk.isEntry && chunk.name === 'brepjs-bim')
           visit(chunk.fileName);
       }
-      if (options.format === 'cjs') {
-        for (const name of entries)
-          this.emitFile({
-            type: 'asset',
-            fileName: name + '.d.cts',
-            source: `export * from './${name}.js';\n`,
-          });
-      }
     },
   };
 }
@@ -53,7 +45,10 @@ export default defineConfig({
     minify: false,
     lib: {
       entry: Object.fromEntries(
-        entries.map((name) => [name === 'index' ? 'brepjs-bim' : name, 'src/' + name + '.ts'])
+        entries.map((name) => [
+          name === 'index' ? 'brepjs-bim' : name.split('/')[0],
+          'src/' + name + '.ts',
+        ])
       ),
       formats: ['es', 'cjs'],
     },
