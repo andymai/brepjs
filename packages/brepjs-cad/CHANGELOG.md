@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.198.1](https://github.com/andymai/brepjs/compare/brepjs-cad-v0.198.0...brepjs-cad-v0.198.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* **bim:** reject a direct occurrence outside a storey ([#2773](https://github.com/andymai/brepjs/issues/2773)) ([fb20d22](https://github.com/andymai/brepjs/commit/fb20d2242e4680194f87fd82dc5f65decb80467c))
+
 ## [0.198.0](https://github.com/andymai/brepjs/compare/brepjs-cad-v0.197.0...brepjs-cad-v0.198.0) (2026-12-01)
 
 
