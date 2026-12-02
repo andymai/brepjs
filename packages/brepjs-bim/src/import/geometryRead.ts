@@ -1,7 +1,7 @@
 import * as WebIFC from 'web-ifc';
 import {
   applyMatrix,
-  castShape,
+  castResultShape,
   clone,
   err,
   extrude,
@@ -461,9 +461,9 @@ function reconstructTessellatedMesh(
   let solid = sewMeshToSolid(mesh, scaleToMm, itemExpressId, diagnostics);
   try {
     // getKernel().importSTL returns the kernel's KernelShape (typed `any` at the
-    // WASM boundary); castShape brands it back into a brepjs handle.
+    // WASM boundary); castResultShape brands it back into a brepjs handle.
     if (solid === null) {
-      const cast = castFreshResult(getKernel().importSTL(new Uint8Array(stl).buffer));
+      const cast = castResultShape(getKernel().importSTL(new Uint8Array(stl).buffer));
       if (isSolid(cast)) {
         const valid = validSolid(cast);
         if (valid.ok) solid = valid.value;
@@ -531,28 +531,6 @@ type KernelHandle = Parameters<ReturnType<typeof getKernel>['dispose']>[0];
 /** Loose enough to weld float32 vertices emitted per face, expressed in millimetres. */
 const MESH_SEW_TOLERANCE_MM = 1e-3;
 
-/**
- * Brands a fresh kernel result and releases its pre-downcast arena slot when
- * the cast moved to a new one. In-place kernels share the slot. A result whose
- * reported type fails the downcast (an open mesh sewn into a "solid") is released
- * before the error propagates.
- */
-function castFreshResult(raw: unknown): ReturnType<typeof castShape> {
-  let cast: ReturnType<typeof castShape>;
-  try {
-    cast = castShape(raw);
-  } catch (cause) {
-    getKernel().dispose(raw as KernelHandle);
-    throw cause;
-  }
-  const rawId = (raw as { id?: unknown }).id;
-  const castId = (cast.wrapped as { id?: unknown }).id;
-  const sameSlot =
-    rawId !== undefined && castId !== undefined ? rawId === castId : cast.wrapped === raw;
-  if (!sameSlot) getKernel().dispose(raw as KernelHandle);
-  return cast;
-}
-
 function sewMeshToSolid(
   mesh: MeshData,
   scaleToMm: number,
@@ -577,8 +555,7 @@ function sewMeshToSolid(
       if (face !== null) triangles.push(face as KernelHandle);
     }
     if (triangles.length === 0) return null;
-    const sewn: unknown = kernel.sewAndSolidify(triangles, MESH_SEW_TOLERANCE_MM);
-    const cast = castFreshResult(sewn);
+    const cast = castResultShape(kernel.sewAndSolidify(triangles, MESH_SEW_TOLERANCE_MM));
     const valid = isSolid(cast) ? validSolid(cast) : null;
     if (valid !== null && valid.ok) return valid.value;
     cast[Symbol.dispose]();
