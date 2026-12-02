@@ -646,7 +646,6 @@ function frame({ storeys = 2, bays = 2, deck = 0.5 }: FrameParams = {}) {
     let tableKg = 0;
     const put = (tone: Tone, made: ReturnType<BimAuthoring['addBeam']>, kg = 0): Id => {
       const id = unwrap(made);
-      model.placeIn(id, storey);
       tones.set(id, tone);
       tableKg += kg;
       return id;
@@ -683,8 +682,10 @@ function frame({ storeys = 2, bays = 2, deck = 0.5 }: FrameParams = {}) {
     bracing(kit);
     const anchor = bases(kit, lines, rows);
 
-    // One assembly holds the frame: the IFC file groups all the parts under it.
+    // One assembly holds the frame: the IFC file groups all the parts under it. The assembly is in the storey,
+    // and each part gets its storey through the assembly, so a part has no container of its own.
     const assembly = unwrap(authoring(model).addElementAssembly({ name: 'Frame', predefinedType: 'BRACED_FRAME' }));
+    model.placeIn(assembly, storey);
     for (const id of tones.keys()) model.aggregate(assembly, id);
 
     // The view and the takeoff. placedSolids() gives each element in its place. The kernel measures each steel
@@ -1461,7 +1462,8 @@ function floor({ lift = 4800, height = 2700, cutaway = true }: SpaceParams = {})
   const slab = put('slab', authoring(model).addSlab({ length: DEPTH + WALL.partition + WALL.facade, width: LENGTH, thickness: 250, origin: [-WALL.facade, 0, -250], axisX: X, axisZ: Z, predefinedType: 'FLOOR', materialName: 'Concrete' }));
   SPACES.forEach((s, i) => {
     const made = authoring(model).addCovering({ length: s.size[0], width: s.size[1], thickness: FINISH, origin: [s.at[0], s.at[1], 0], axisX: X, axisZ: Z, predefinedType: 'FLOORING', materialName: 'Carpet' }, slab);
-    put(i === 0 ? 'carpet' : 'rug', made);
+    // A covering on a host is a part of that host, so it has no storey of its own.
+    placed.push({ id: unwrap(made), tone: i === 0 ? 'carpet' : 'rug', hidden: false });
   });
   const window = { width: 1800, height: 1500, offsetFromFloor: 900, wallLocalId: facade, materialName: 'Aluminium' };
   const door = { width: 900, height: 2100, offsetFromFloor: 0, materialName: 'Timber' };
@@ -3091,19 +3093,25 @@ function finishes({ peel = 450, rise = 300 }: FinishParams = {}) {
       view.set(id, keep ? { tint, keep } : { tint });
       return id;
     };
+    // A covering on a host is a part of that host, so it has no storey of its own.
+    const cover = (made: ReturnType<BimAuthoring['addCovering']>, tint: string, keep: Keep): Id => {
+      const id = unwrap(made);
+      view.set(id, { tint, keep });
+      return id;
+    };
     const { x: LX, y: LY } = ROOM, out = WALL.block + WALL.outside.reduce((sum, l) => sum + l[1], 0); // 340: the wall outside the room
     const floorTop = -FLOOR.layers.reduce((sum, l) => sum + l[1], 0), soffit = ROOM.clear + ROOF.ceiling[1] + ROOM.void;
 
     // ---- the lesson. A covering is a sheet: its length and width are in its local XY plane, and its
     // thickness is along its local Z. The host is the element that it covers.
     const flat = (host: Id, kind: Kind, [materialName, thickness, tint]: readonly [string, number, string], z: number, keep: Keep, x0 = 0, y1 = LY): Id =>
-      put(authoring(model).addCovering({ length: LX - x0, width: y1, thickness, origin: [x0, 0, z], axisX: X, axisZ: Z, predefinedType: kind, materialName }, host), tint, keep);
+      cover(authoring(model).addCovering({ length: LX - x0, width: y1, thickness, origin: [x0, 0, z], axisX: X, axisZ: Z, predefinedType: kind, materialName }, host), tint, keep);
     // A sheet on the north wall has its thickness along +Y. Its local Y is axisZ x axisX, so axisX is -X to keep it upright.
     const north = (host: Id, kind: Kind, [materialName, thickness, tint]: readonly [string, number, string], y: number, x0: number, x1: number, z0: number, z1: number, keep: Keep): Id =>
-      put(authoring(model).addCovering({ length: x1 - x0, width: z1 - z0, thickness, origin: [x1, y, z0], axisX: [-1, 0, 0], axisZ: Y, predefinedType: kind, materialName }, host), tint, keep);
+      cover(authoring(model).addCovering({ length: x1 - x0, width: z1 - z0, thickness, origin: [x1, y, z0], axisX: [-1, 0, 0], axisZ: Y, predefinedType: kind, materialName }, host), tint, keep);
     // A sheet on the west wall has its thickness along +X, and runs along +Y.
     const west = (host: Id, kind: Kind, [materialName, thickness, tint]: readonly [string, number, string], x: number, y0: number, y1: number, z0: number, z1: number, keep: Keep): Id =>
-      put(authoring(model).addCovering({ length: y1 - y0, width: z1 - z0, thickness, origin: [x, y0, z0], axisX: Y, axisZ: X, predefinedType: kind, materialName }, host), tint, keep);
+      cover(authoring(model).addCovering({ length: y1 - y0, width: z1 - z0, thickness, origin: [x, y0, z0], axisX: Y, axisZ: X, predefinedType: kind, materialName }, host), tint, keep);
     const upTo = (k: number): Keep => [-FAR, -FAR, LX - k * peel, FAR]; // cut back from the east end
     const from = (k: number): Keep => [-FAR, k * peel, FAR, FAR]; // cut back from the south end
 

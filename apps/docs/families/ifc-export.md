@@ -31,7 +31,7 @@ The adapter returns a `Result`; the model it produces owns kernel geometry, so h
 
 A physical Family can declare `semantics: { kind: 'occurrence', category: 'MEMBER' }`. Pass a `bodyEvaluator` to copy its evaluated geometry into the document. Use `body.items` for ordered multi-item geometry and `body.frame` to distinguish Local and World inputs. An explicit recipe archetype uses its parametrized geometry. Civil Wall and Railing retain their evaluated Bodies. The Wall route registers authored openings without cutting the Body again. Geometry helpers contribute no physical record. For a proxy, declare category `PROXY`.
 
-An occurrence outside a storey fails with `FAMILIES_NO_STOREY`. To contain it in another spatial structure, name that structure's key path in `container`. An aggregated part (`decomposition: { kind: 'aggregate', parent }`) gets its containment through its assembly, but a nested part needs its own container. To export an occurrence without containment, set `container: null`.
+An occurrence outside a storey fails with `FAMILIES_NO_STOREY`. To contain it in another spatial structure, name that structure's key path in `container`. An aggregated part (`decomposition: { kind: 'aggregate', parent }`) gets its containment through its assembly and has no container of its own, so a `container` on it fails with `FAMILIES_AGGREGATED_PART_CONTAINED`. A nested part needs its own container.
 
 ```typescript
 const Brace = family('Diagonal', renderBrace, {
@@ -49,7 +49,7 @@ A geometry-only wrapper may render this Family under another display name. Its k
 
 ## Placement and openings
 
-The resolved transform sequence places the occurrence. `placementParent`, `container` and `decomposition.parent` address keyed invocations independently. An omitted container inherits the spatial ancestor, including for assembly children. Set `container: null` to omit direct containment. Ordered nesting follows declaration order. A Storey creates its default Site and Building on demand. A civil Site must sit directly under the Project.
+The resolved transform sequence places the occurrence. `placementParent`, `container` and `decomposition.parent` address keyed invocations independently. An omitted container inherits the spatial ancestor, except on an aggregated part, which has no container. Ordered nesting follows declaration order. A Storey creates its default Site and Building on demand. A civil Site must sit directly under the Project.
 
 Declare a Roof's already-cut geometry and its rectangular opening together using `opening: { slot, frame, sizeX, sizeY, depth }`. The frame is relative to the host. A fill-role Door or Window in a recipe Wall's voids creates the opening and its filler. A retained Wall already contains the cut.
 

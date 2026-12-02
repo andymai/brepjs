@@ -96,9 +96,10 @@ it('projects a cut Roof, its Opening, and ordered bodyless assembly children', a
     expect(delivered?.geometry.volumeMm3).toBeCloseTo(56);
     expect(delivered?.geometry.bounds?.xMin).toBeCloseTo(7);
     expect(delivered?.spatialStructureExpressId).toBeDefined();
-    for (const key of ['level/second', 'level/first', 'level/other']) {
+    for (const key of ['level/second', 'level/first']) {
       expect(byKey(key)?.spatialStructureExpressId).toBe(delivered?.spatialStructureExpressId);
     }
+    expect(byKey('level/other')?.spatialStructureExpressId).toBeUndefined();
     const opening = imported.elements.filter((e) => e.category === 'OPENING');
     expect(opening).toHaveLength(1);
     expect(opening[0]?.placement?.parentPlacementExpressId).toBe(delivered?.placement?.expressId);
@@ -119,23 +120,29 @@ it('projects a cut Roof, its Opening, and ordered bodyless assembly children', a
   }
 });
 
-it('lets assembly children override or omit direct containment while keeping their placement parent', () => {
+it('lets a nested part name another container and leaves an aggregated part uncontained', () => {
   const assembly = family('Assembly', () => el('Group', {}), {
     semantics: { kind: 'occurrence', category: 'ELEMENT_ASSEMBLY' },
   });
   const children = [
     assembly({ key: 'assembly' }),
-    ...(['root/upper', null] as const).map((container) =>
-      member({
-        key: container ? 'moved' : 'indirect',
-        intent: {
-          kind: 'occurrence',
-          category: 'MEMBER',
-          container,
-          decomposition: { kind: 'aggregate', parent: 'root/lower/assembly' },
-        },
-      })
-    ),
+    member({
+      key: 'moved',
+      intent: {
+        kind: 'occurrence',
+        category: 'MEMBER',
+        container: 'root/upper',
+        decomposition: { kind: 'nest', parent: 'root/lower/assembly' },
+      },
+    }),
+    member({
+      key: 'part',
+      intent: {
+        kind: 'occurrence',
+        category: 'MEMBER',
+        decomposition: { kind: 'aggregate', parent: 'root/lower/assembly' },
+      },
+    }),
   ];
   using evaluator = new csg.Evaluator();
   const { model, idByKeyPath } = unwrap(
@@ -164,8 +171,11 @@ it('lets assembly children override or omit direct containment while keeping the
           : []
       );
   expect(containers('root/lower/moved')).toEqual([id('root/upper')]);
-  expect(containers('root/lower/indirect')).toEqual([]);
-  for (const key of ['moved', 'indirect']) {
+  expect(containers('root/lower/part')).toEqual([]);
+  for (const [key, kind] of [
+    ['moved', 'NESTS'],
+    ['part', 'AGGREGATES'],
+  ] as const) {
     const ref = id('root/lower/' + key);
     expect(doc.getElement(ref).placement).toMatchObject({ relativeTo: id('root/lower') });
     expect(
@@ -173,7 +183,7 @@ it('lets assembly children override or omit direct containment while keeping the
         .getAllRelationships()
         .some(
           (edge) =>
-            edge.kind === 'AGGREGATES' &&
+            edge.kind === kind &&
             edge.relatingObject === id('root/lower/assembly') &&
             edge.relatedObjects.includes(ref)
         )
@@ -181,7 +191,7 @@ it('lets assembly children override or omit direct containment while keeping the
   }
 });
 
-it('rejects a direct occurrence outside a storey unless it opts out or is an aggregated part', () => {
+it('rejects an uncontained occurrence and a contained aggregated part', () => {
   const assembly = family('Assembly', () => el('Group', {}), {
     semantics: { kind: 'occurrence', category: 'ELEMENT_ASSEMBLY' },
   });
@@ -212,14 +222,27 @@ it('rejects a direct occurrence outside a storey unless it opts out or is an agg
       error: { code: 'FAMILIES_NO_STOREY', metadata: { keyPath: 'root/' + key } },
     });
   }
+  const contained = project([
+    level([assembly({ key: 'assembly' })]),
+    member({
+      key: 'part',
+      intent: {
+        kind: 'occurrence',
+        category: 'MEMBER',
+        container: 'root/level',
+        decomposition: { kind: 'aggregate', parent: 'root/level/assembly' },
+      },
+    }),
+  ]);
+  if (contained.ok) contained.value.model[Symbol.dispose]();
+  expect(contained).toMatchObject({
+    ok: false,
+    error: { code: 'FAMILIES_AGGREGATED_PART_CONTAINED', metadata: { keyPath: 'root/part' } },
+  });
 
   const { model, idByKeyPath } = unwrap(
     project([
       level([assembly({ key: 'assembly' })]),
-      member({
-        key: 'optOut',
-        intent: { kind: 'occurrence', category: 'PROXY', container: null },
-      }),
       member({
         key: 'part',
         intent: {
@@ -239,7 +262,6 @@ it('rejects a direct occurrence outside a storey unless it opts out or is an agg
       .filter((edge) => edge.kind === 'CONTAINED_IN' && edge.relatedElements.includes(ref));
   };
   expect(containersOf('root/level/assembly')).toHaveLength(1);
-  expect(containersOf('root/optOut')).toEqual([]);
   expect(containersOf('root/part')).toEqual([]);
 });
 

@@ -631,3 +631,12 @@ it('validates classification dates and named property sets on occurrences and de
     expect(() => declare('2024-02-29', { Width: 1 })).not.toThrow();
   }
 });
+
+it('requires an occurrence container to name a key path', () => {
+  const declare = (container: unknown) =>
+    family('Detail', () => el('Box', { size: [1, 1, 1] }), {
+      semantics: { kind: 'occurrence', category: 'MEMBER', container } as never,
+    });
+  expect(() => declare(null)).toThrow(/container/);
+  expect(() => declare('level')).not.toThrow();
+});

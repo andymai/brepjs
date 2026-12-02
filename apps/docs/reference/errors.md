@@ -298,7 +298,13 @@ The `cause` field carries the underlying kernel error (often a string from the O
 
 A physical element has no `Storey` ancestor. This applies to an archetype element such as a wall or slab, and to a direct occurrence with no `container` that is not an aggregated part (`decomposition: { kind: 'aggregate' }`). IFC requires spatial containment for building elements. A container family is recognised by `archetype: 'storey'`, not by being called `Storey`, so a renamed container that declares none reads as an ordinary group.
 
-**Fix**: Nest geometry-bearing elements under a keyed storey container, and declare `archetype: 'storey'` on it. To export an occurrence without containment, set `container: null` in its semantics.
+**Fix**: Nest geometry-bearing elements under a keyed storey container, and declare `archetype: 'storey'` on it. To contain an occurrence in a different spatial structure, set its `container` to the key path of that structure.
+
+### `FAMILIES_AGGREGATED_PART_CONTAINED`
+
+An occurrence with `decomposition: { kind: 'aggregate' }` also names a `container`. buildingSMART rule SPS007 forbids a spatial container on an aggregated part, because the part gets its containment through its whole.
+
+**Fix**: Remove `container` from the part. If the part needs a container of its own, use `decomposition: { kind: 'nest' }`.
 
 ### `FAMILIES_UNSUPPORTED_TYPE`
 

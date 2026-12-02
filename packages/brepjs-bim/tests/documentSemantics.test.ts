@@ -251,7 +251,8 @@ describe('authored shared definitions and occurrence semantics', () => {
     const parent = unwrap(
       authoring(doc).addElementAssembly({ name: 'Module' }, { stableKey: 'assembly' })
     );
-    const level = addDeliveryStorey(doc, parent);
+    // SPS007: nested parts keep their own container; the aggregated part does not.
+    const level = addDeliveryStorey(doc, parent, first, second);
     unwrap(doc.nest(parent, second));
     unwrap(doc.nest(parent, first));
     unwrap(doc.aggregate(parent, third));

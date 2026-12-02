@@ -11,7 +11,7 @@ An IFC file that only its own writer can read is not an exchange format. brepjs-
 
 Five composable checks, each returning a severity-tagged report:
 
-- `checkReferentialIntegrity(model)`: every relationship points at an element that exists; containment, voids, fills, aggregation, and group membership all resolve.
+- `checkReferentialIntegrity(model)`: every relationship points at an element that exists; containment, voids, fills, aggregation, and group membership all resolve. As buildingSMART rule SPS007 requires, each element has exactly one spatial container (`ELEMENT_NOT_CONTAINED`, `ELEMENT_DOUBLE_CONTAINED`). An aggregated part, which includes a covering on a host, gets its containment through its whole and must not have a container (`AGGREGATED_PART_CONTAINED`). Spaces and openings are outside this rule. `toIfc` stops on these errors with `INTEGRITY_FAILURE`.
 - `checkSchema(bytes)`: the exported file re-parses and passes structural schema checks.
 - `checkGeometryValidity(solids)`: the given element solids pass brepjs validity (closed, manifold, positive volume).
 - `checkRoundTrip(bytes)`: re-read an exported file and compare entity counts; losses are reported per type.

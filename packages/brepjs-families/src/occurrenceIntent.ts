@@ -62,7 +62,7 @@ export const occurrenceIntent = z.strictObject({
     .strictObject({ frame: z.enum(['LOCAL', 'WORLD']), items: z.array(node).min(1) })
     .optional(),
   placementParent: name.optional(),
-  container: name.nullish(),
+  container: name.optional(),
   decomposition: z.strictObject({ kind: z.enum(['aggregate', 'nest']), parent: name }).optional(),
   opening: z
     .strictObject({
@@ -119,8 +119,8 @@ export interface OccurrenceIntent {
   };
   /** Targets are stable invocation key paths within this projection. */
   readonly placementParent?: string;
-  /** Omit to inherit the spatial ancestor. Use null for no direct containment. */
-  readonly container?: string | null;
+  /** Omit to inherit the spatial ancestor. Omit it on an aggregated part too: the part takes its containment from its whole. */
+  readonly container?: string;
   readonly decomposition?: { readonly kind: 'aggregate' | 'nest'; readonly parent: string };
   /** The rendered Roof already contains this rectangular through-opening. */
   readonly opening?: {

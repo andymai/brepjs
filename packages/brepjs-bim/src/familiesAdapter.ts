@@ -1414,17 +1414,22 @@ function projectFamiliesToBim(
       const keyed = requireKeyed(el);
       if (!keyed.ok) return keyed;
       const spatial = state.spatialStructureId === projectId ? null : state.spatialStructureId;
-      // buildingSMART SPS007: an aggregated part is contained through its whole, but a nested
-      // part needs its own container. container: null opts out explicitly.
-      if (
-        spatial === null &&
-        intent.container === undefined &&
-        intent.decomposition?.kind !== 'aggregate'
-      )
+      // buildingSMART SPS007: an aggregated part is contained through its whole and must not
+      // have its own container, but a nested part needs one.
+      const aggregatedPart = intent.decomposition?.kind === 'aggregate';
+      if (aggregatedPart && typeof intent.container === 'string')
+        return err({
+          ...specError(
+            'FAMILIES_AGGREGATED_PART_CONTAINED',
+            `familiesToBim: '${el.keyPath}' is an aggregated part, so it takes its containment from its whole. Remove container, or use a nest decomposition`
+          ),
+          metadata: { keyPath: el.keyPath },
+        });
+      if (spatial === null && intent.container === undefined && !aggregatedPart)
         return err({
           ...specError(
             'FAMILIES_NO_STOREY',
-            `${noStoreyMessage(el.keyPath)}. Set container: null to export the occurrence without containment`
+            `${noStoreyMessage(el.keyPath)}. To contain it elsewhere, set container to a spatial structure's key path`
           ),
           metadata: { keyPath: el.keyPath },
         });
@@ -1459,7 +1464,7 @@ function projectFamiliesToBim(
           const container =
             typeof intent.container === 'string'
               ? idByKeyPath.get(intent.container)
-              : intent.container === null
+              : aggregatedPart
                 ? null
                 : spatial;
           const assembly = intent.decomposition && idByKeyPath.get(intent.decomposition.parent);
