@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.198.2](https://github.com/andymai/brepjs/compare/brepjs-cad-v0.198.1...brepjs-cad-v0.198.2) (2026-12-02)
+
+
+### Bug Fixes
+
+* **bim,families:** follow SPS007 spatial containment on IFC export ([#2786](https://github.com/andymai/brepjs/issues/2786)) ([3113efb](https://github.com/andymai/brepjs/commit/3113efb2c7efac3bac0a701845e5d0e29dd703de))
+
 ## [0.198.1](https://github.com/andymai/brepjs/compare/brepjs-cad-v0.198.0...brepjs-cad-v0.198.1) (2026-12-02)
 
 
