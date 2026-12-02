@@ -1,6 +1,7 @@
 import { box, rotate, translate, unwrap, measureVolume } from 'brepjs';
 import { beforeAll, expect, it } from 'vitest';
-import { BimDocument, BimAuthoring } from '../src/index.js';
+import { BimDocument } from '../src/index.js';
+import { BimAuthoring } from '../src/authoring.js';
 import { currentKernel, initKernel } from '../../../tests/setup.js';
 import { nativeShapeCount } from './helpers/nativeArena.js';
 

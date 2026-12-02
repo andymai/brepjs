@@ -123,42 +123,6 @@ export function writeMaterialLayerSet(
 }
 
 /**
- * Writes a IfcMaterialProfileSet referencing a single named profile + material,
- * then associates it with the related objects via IfcRelAssociatesMaterial.
- * Profile geometry is referenced by name only (no IfcProfileDef geometry).
- * Returns the IfcRelAssociatesMaterial express ID.
- */
-export function writeMaterialProfileSet(
-  w: IfcWriter,
-  guid: IfcGuid,
-  ownerHistoryId: number,
-  spec: MaterialProfileSpec,
-  relatedObjectIds: readonly number[]
-): number {
-  const materialId = writeMaterial(w, spec.materialName);
-  const profileId = w.writeLine({
-    expressID: w.nextId(),
-    type: WebIFC.IFCMATERIALPROFILE,
-    Name: w.mkType(WebIFC.IFCLABEL, spec.profileName),
-    Description: null,
-    Material: w.ref(materialId),
-    Profile: null,
-    Priority: null,
-    Category: null,
-  });
-  const profileSetId = w.writeLine({
-    expressID: w.nextId(),
-    type: WebIFC.IFCMATERIALPROFILESET,
-    Name: w.mkType(WebIFC.IFCLABEL, spec.profileSetName),
-    Description: null,
-    MaterialProfiles: [w.ref(profileId)],
-    CompositeProfile: null,
-  });
-
-  return writeRelAssociatesMaterial(w, guid, ownerHistoryId, profileSetId, relatedObjectIds);
-}
-
-/**
  * Writes a bare IfcMaterial + IfcRelAssociatesMaterial. This is the
  * single-material path used when no layer/profile spec is present.
  */

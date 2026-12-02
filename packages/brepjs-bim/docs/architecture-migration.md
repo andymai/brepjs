@@ -99,7 +99,7 @@ Geometry and cleanup checks run against supported native backends. For occt-wasm
 - Individual authoring, tessellation, and foreign-resource defects need reduced upstream reproductions and focused fixes. The architecture proposal does not establish those defects or justify replacing the writer backend.
 - Step 5 projects each authored Families Site directly under the Project and rejects a nested Site. Other Site hierarchies and changes to root identity require a separate decision. Role-to-schema mapping needs its own review and must stay separate from physical element metadata and reusable type identity. The ADRs assign the owning modules without approving every proposed enum or hierarchy rule.
 - Project-specific set-out, Family definition packaging, grading tools, and source-data corrections are outside this architecture migration.
-- Optional versus mandatory `web-ifc` and Families dependency declarations remain deferred until packed consumers establish the release constraints. The focused entrypoint direction is retained; exact export names and peer packaging do not block the document/Body design.
+- The step-6 packed consumer uses the required `web-ifc` peer and the Families dependency. Both are installed and the document runs without loading either runtime. The focused entrypoint direction is retained; exact export names and peer packaging do not block the document/Body design.
 
 ## Review still outstanding
 
@@ -107,7 +107,7 @@ ADR-0001 through ADR-0004 retain their Proposed status labels. The maintainer ap
 
 The IFC preservation amendments are proposed for review with the step-4 implementation. They propose explicit type fallback policy, external classification retention, semantic import outcomes, and independent qualification. The [qualification matrix](exchange-qualification.md#step-4-matrix) identifies the implemented probes and the checks required for each candidate commit.
 
-The split between the step-2 extension check and later document/exchange acceptance is confirmed by the maintainer's [PR #2313 comment](https://github.com/andymai/brepjs/pull/2313#issuecomment-5670327868). Exact peer-dependency packaging, broader Site hierarchies and changes to root identity, detailed role-to-schema tables, and imported-document normalization remain separately scoped decisions. They do not change the initial scope. Exact interface names and optimization choices may change while preserving the contracts.
+The split between the step-2 extension check and later document/exchange acceptance is confirmed by the maintainer's [PR #2313 comment](https://github.com/andymai/brepjs/pull/2313#issuecomment-5670327868). Broader Site hierarchies and changes to root identity, detailed role-to-schema tables, and imported-document normalization remain separately scoped decisions. They do not change the initial scope. Exact interface names and optimization choices may change while preserving the contracts.
 
 The scenarios define the acceptance gates. A step-4 result applies to the commit, file digest and profile in its qualification receipt.
 

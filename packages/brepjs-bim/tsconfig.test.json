@@ -9,6 +9,7 @@
       "brepjs": ["../../src/index.ts"],
       "brepjs-families": ["../brepjs-families/src/index.ts"],
       "brepjs/quick": ["../../src/quick.ts"],
+      "brepjs-bim/*": ["./src/*"],
       "brepjs-bim": ["./src/index.ts"]
     },
     "allowJs": true,

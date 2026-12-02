@@ -1,7 +1,9 @@
 import { initKernel } from '../../../tests/setup.js';
 import * as brep from 'brepjs';
 import { beforeAll, expect, it, vi } from 'vitest';
-import { BimDocument, authoring, toIfc, toIfcValidated } from '../src/index.js';
+import { BimDocument } from '../src/index.js';
+import { authoring } from '../src/authoring.js';
+import { toIfc, toIfcValidated } from '../src/ifc.js';
 import { identityPlacement } from '../src/types/placementDefinition.js';
 import { cutOpeningSolid } from '../src/elementFns/cutOpeningSolid.js';
 

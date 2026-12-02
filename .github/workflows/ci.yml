@@ -379,9 +379,13 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
-      - run: npm run build && npm run build -w brepjs-families && npm run build -w brepjs-bim
-      - name: Author the fixture and check the public imported document
-        run: node packages/brepjs-bim/scripts/generateExchangeFixtures.mjs "$RUNNER_TEMP/exchange" "${{ matrix.fixture }}"
+      - name: Build, pack and check the installed IFC producer and reader
+        run: node packages/brepjs-bim/scripts/packedExchange.mjs "$RUNNER_TEMP/exchange" "${{ matrix.fixture }}"
+      - name: Run the candidate starter against the packed BIM
+        if: matrix.fixture == 'building'
+        run: |
+          export SCAFFOLD_BIM_TARBALL="$(find "$RUNNER_TEMP/exchange" -name 'brepjs-bim-*.tgz')"
+          npm test -w create-brepjs
       - name: Provision independent validators
         run: |
           python3 -m venv "$RUNNER_TEMP/validation"

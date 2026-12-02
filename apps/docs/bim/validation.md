@@ -20,7 +20,7 @@ Five composable checks, each returning a severity-tagged report:
 `toIfcValidated(model, meta)` runs export plus the suite in one call:
 
 ```typescript
-import { toIfcValidated } from 'brepjs-bim';
+import { toIfcValidated } from 'brepjs-bim/ifc';
 
 const validated = await toIfcValidated(model, {
   applicationName: 'office-tool',

@@ -1,7 +1,8 @@
 import { initKernel } from '../../../tests/setup.js';
 import { box, unwrap } from 'brepjs';
 import { beforeAll, expect, it } from 'vitest';
-import { authoring, BimDocument } from '../src/index.js';
+import { authoring } from '../src/authoring.js';
+import { BimDocument } from '../src/index.js';
 import { identityPlacement } from '../src/types/placementDefinition.js';
 
 beforeAll(() => initKernel(), 30000);

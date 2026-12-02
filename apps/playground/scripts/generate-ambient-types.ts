@@ -15,6 +15,7 @@
  * Usage: npx tsx scripts/generate-ambient-types.ts
  */
 
+import { buildModuleDts } from '../src/lib/ambientModule.js';
 import ts from 'typescript';
 import { readFileSync, writeFileSync, appendFileSync, mkdirSync, existsSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
@@ -27,7 +28,10 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const NODE_MODULES = resolve(__dirname, '../../../node_modules');
 const TYPES_DIR = resolve(__dirname, '../src/types');
 
+const bimEntries = ['index', 'authoring', 'ifc', 'families', 'ids', 'bcf', 'cobie'];
+const bimModule = (entry: string) => (entry === 'index' ? 'brepjs-bim' : 'brepjs-bim/' + entry);
 interface PackageConfig {
+  bimEntry?: string;
   /** npm package name (also the node_modules dir + ambient module specifier). */
   name: string;
   /** Output ambient .d.ts file. */
@@ -60,12 +64,14 @@ const PACKAGES: PackageConfig[] = [
     out: resolve(TYPES_DIR, 'brepjs-sheetmetal-ambient.d.ts'),
     crossImport: 'brepjs',
   },
-  {
+  ...bimEntries.map((bimEntry) => ({
     name: 'brepjs-bim',
+    bimEntry,
+    entry: 'dist/' + bimEntry + '.d.ts',
     out: resolve(TYPES_DIR, 'brepjs-bim-ambient.d.ts'),
     crossImport: 'brepjs',
     includeLocalTypeDependencies: true,
-  },
+  })),
   {
     name: 'brepjs-families',
     out: resolve(TYPES_DIR, 'brepjs-families-ambient.d.ts'),
@@ -662,6 +668,32 @@ function generatePackage(pkg: PackageConfig): void {
 
 `;
 
+  if (pkg.bimEntry) {
+    // Keep shared nominal types (especially BimDocument and RecordRef) in their owning module.
+    for (const entry of bimEntries.filter((entry) => entry !== pkg.bimEntry)) {
+      const file = parseFile(resolve(DIST, entry + '.d.ts'));
+      const needed = new Set<string>();
+      for (const stmt of file?.statements ?? []) {
+        if (
+          !ts.isExportDeclaration(stmt) ||
+          !stmt.exportClause ||
+          !ts.isNamedExports(stmt.exportClause)
+        )
+          continue;
+        for (const item of stmt.exportClause.elements) {
+          const name = item.name.text;
+          if (!declarations.has(name) && new RegExp('\\b' + name + '\\b').test(output))
+            needed.add(name);
+        }
+      }
+      if (needed.size)
+        output = `import type { ${[...needed].join(', ')} } from '${bimModule(entry)}';\n` + output;
+    }
+    const block = buildModuleDts([{ moduleIds: [bimModule(pkg.bimEntry)], ambient: output }]);
+    if (pkg.bimEntry === 'index') writeFileSync(OUT, header + block);
+    else appendFileSync(OUT, block);
+    return;
+  }
   const final = header + output + '\n';
 
   mkdirSync(dirname(OUT), { recursive: true });

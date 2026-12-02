@@ -9,7 +9,6 @@ async function load() {
 describe('importBim', () => {
   afterEach(() => {
     vi.resetModules();
-    vi.doUnmock('brepjs-bim');
     vi.doUnmock('../src/preview/evaluate.js');
   });
 
@@ -20,13 +19,9 @@ describe('importBim', () => {
   });
 
   it('reports BIM_OUTDATED for a brepjs-bim without BimDocument and authoring', async () => {
-    // A vitest mock throws on an export it does not define; a real namespace reads undefined.
-    vi.doMock('brepjs-bim', () => ({
-      BimModel: class {},
-      BimDocument: undefined,
-      authoring: undefined,
-      toIfc: () => undefined,
-      familiesToBim: () => undefined,
+    vi.doMock('../src/preview/evaluate.js', () => ({
+      resolveProjectPackageEntry: (_name: string, _from: string, subpath?: string) =>
+        subpath ? undefined : '/old/dist/index.js',
     }));
     const { importBim, MIN_BIM_VERSION } = await load();
     const loaded = await importBim(process.cwd(), MISSING);
@@ -38,9 +33,6 @@ describe('importBim', () => {
   });
 
   it('reports BIM_MISSING with the caller message when brepjs-bim does not resolve', async () => {
-    vi.doMock('brepjs-bim', () => {
-      throw new Error("Cannot find package 'brepjs-bim'");
-    });
     vi.doMock('../src/preview/evaluate.js', () => ({
       resolveProjectPackageEntry: () => undefined,
     }));

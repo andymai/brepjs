@@ -58,8 +58,12 @@ function typesEntryOf(pkg: { types?: unknown; exports?: unknown }): string | und
  * ESM default, etc). Shared with `esmEntryOf` in preview/evaluate.ts, which resolves the
  * same map for a different key.
  */
-export function exportsField(exportsValue: unknown, key: string): string | undefined {
-  const root = (exportsValue as Record<string, unknown> | undefined)?.['.'];
+export function exportsField(
+  exportsValue: unknown,
+  key: string,
+  subpath = '.'
+): string | undefined {
+  const root = (exportsValue as Record<string, unknown> | undefined)?.[subpath];
   if (!root || typeof root !== 'object') return undefined;
   const imp = (root as Record<string, unknown>)['import'];
   if (imp && typeof imp === 'object') {

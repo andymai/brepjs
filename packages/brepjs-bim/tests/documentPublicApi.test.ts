@@ -1,4 +1,5 @@
 import { initKernel } from '../../../tests/setup.js';
+import { authoring } from '../src/authoring.js';
 import * as bim from '../src/index.js';
 import { box, unwrap } from 'brepjs';
 import { beforeAll, expect, it } from 'vitest';
@@ -7,7 +8,7 @@ beforeAll(() => initKernel(), 30000);
 
 it('exposes document references and requires an explicit query space and reparent policy', () => {
   using doc = new bim.BimDocument();
-  const commands = bim.authoring(doc);
+  const commands = authoring(doc);
   const level = unwrap(commands.addStorey({ name: 'Level', elevation: 100 }));
   expect(unwrap(doc.frame(level, 'WORLD')).target).toBe('WORLD');
   expect(doc.placedSolids(level, 'LOCAL')).toMatchObject({

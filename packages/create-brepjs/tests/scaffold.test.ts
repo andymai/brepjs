@@ -121,6 +121,11 @@ describe('create-brepjs scaffold', () => {
       'brepjs-families': await workspaceVersion('packages/brepjs-families'),
       'brepjs-bim': await workspaceVersion('packages/brepjs-bim'),
     };
+    // Release Please assigns the new BIM version after the entrypoints land.
+    const firstFocusedRelease = '0.32.0';
+    expect(rangeSatisfies('0.31.3', pkg.dependencies['brepjs-bim'] ?? '')).toBe(false);
+    if (compare(parseVersion(deps['brepjs-bim'] ?? ''), parseVersion(firstFocusedRelease)) < 0)
+      deps['brepjs-bim'] = firstFocusedRelease;
     for (const [dep, version] of Object.entries(deps)) {
       const range = pkg.dependencies[dep];
       expect(range, `template must depend on ${dep}`).toBeDefined();
@@ -150,30 +155,46 @@ describe('create-brepjs scaffold', () => {
   // The full user journey against the live npm registry: install, typecheck,
   // evaluate the template model. Minutes of network-bound work, so it runs
   // where the packages-create CI job opts in rather than on every local run.
-  const smoke = process.env['SCAFFOLD_SMOKE'] === '1' ? it : it.skip;
+  const candidate = process.env['SCAFFOLD_BIM_TARBALL'];
+  const smoke = candidate || process.env['SCAFFOLD_SMOKE'] === '1' ? it : it.skip;
 
   smoke(
-    'installs, typechecks, and runs against the published registry',
+    candidate
+      ? 'runs the candidate template against the packed BIM'
+      : 'runs the published starter against compatible registry packages',
     async () => {
       // Drop the parent `npm run`'s npm_config_* env: leaked workspace flags
       // (e.g. allow-scripts) are rejected by the nested project-scoped install.
       const env = Object.fromEntries(
         Object.entries(process.env).filter(([k]) => !k.toLowerCase().startsWith('npm_config_'))
       );
-      await run('npm', ['install', '--no-audit', '--no-fund'], { cwd: target, env });
-      await run('npm', ['run', 'typecheck'], { cwd: target, env });
-      const { stdout } = await run('npm', ['start'], { cwd: target, env });
+      const project = candidate ? target : join(tmp, 'released');
+      const packages = candidate ? [candidate] : [];
+      if (!candidate) {
+        await run(
+          'npm',
+          ['exec', '--yes', '--package=create-brepjs@latest', '--', 'create-brepjs', 'released'],
+          { cwd: tmp, env }
+        );
+        const pkg = await readJson<ScaffoldPkg>(join(project, 'package.json'));
+        // Older published starters import the former BIM root.
+        if (rangeSatisfies('0.31.3', pkg.dependencies['brepjs-bim'] ?? ''))
+          packages.push('brepjs-bim@0.31.3');
+      }
+      await run('npm', ['install', '--no-audit', '--no-fund', ...packages], { cwd: project, env });
+      await run('npm', ['run', 'typecheck'], { cwd: project, env });
+      const { stdout } = await run('npm', ['start'], { cwd: project, env });
       expect(stdout).toContain('triangles');
       const preview = await run('npm', ['run', 'preview', '--', '--write-only'], {
-        cwd: target,
+        cwd: project,
         env,
       });
       expect(preview.stdout).toContain('"ok": true');
-      await run('npm', ['run', 'export:ifc'], { cwd: target, env });
-      await expect(readFile(join(target, 'dist', 'model.ifc'), 'utf8')).resolves.toContain(
+      await run('npm', ['run', 'export:ifc'], { cwd: project, env });
+      await expect(readFile(join(project, 'dist', 'model.ifc'), 'utf8')).resolves.toContain(
         'IFCWALL'
       );
-      await run('npm', ['test'], { cwd: target, env });
+      await run('npm', ['test'], { cwd: project, env });
     },
     900_000
   );

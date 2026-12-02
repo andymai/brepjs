@@ -12,7 +12,9 @@ export const BIM_EXAMPLES: readonly Example[] = [
     label: 'Steel Floor Beam',
     description:
       'A steel floor beam as a BIM model: an IfcBeam with a rolled I profile between two column stubs, with fin plates, bolts, shear studs and a strip of the slab with its mesh. The sections, the fin plate, the bolts, the studs and the mesh are published figures, and the kernel measures the mass of the beam for each metre against the section table. The view shows each M20 bolt as a screw with a helical thread in its nut, and the IFC file keeps it as a plain proxy. The span, the column stubs and the slab strip are a display model.',
-    code: `import { BimDocument, toIfc, authoring, type BimAuthoring } from 'brepjs-bim';
+    code: `import { BimDocument } from 'brepjs-bim';
+import { toIfc } from 'brepjs-bim/ifc';
+import { authoring, type BimAuthoring } from 'brepjs-bim/authoring';
 import { box, clone, compound, cutAll, cylinder, extrude, fuseAll, getSolids, line, loft, measureVolume, polygon, rotate, translate, unwrap, wire } from 'brepjs/quick';
 import { color, present } from 'brepjs/playground';
 
@@ -208,7 +210,9 @@ export default present(scene.shown, {
     label: 'Wall with Door and Window',
     description:
       'The outer wall of a house as a BIM model: an IfcWall that hosts a door and a window in a project, site, building and storey structure. Each opening is a void that the model cuts into the wall solid, and the view shows the three layers of the cavity wall. The brick, the wall layers, the door leaf and the lintel bearing are published figures, and the kernel measures the wall volume against the box less the two voids. The openings, the window, the frames and the ground are a display model.',
-    code: `import { BimDocument, toIfc, authoring, type BimAuthoring } from 'brepjs-bim';
+    code: `import { BimDocument } from 'brepjs-bim';
+import { toIfc } from 'brepjs-bim/ifc';
+import { authoring, type BimAuthoring } from 'brepjs-bim/authoring';
 import { box, clone, compound, cutAll, cylinder, extrude, fuseAll, getSolids, intersect, measureVolume, polygon, rotate, unwrap } from 'brepjs/quick';
 import { color, present } from 'brepjs/playground';
 
@@ -393,7 +397,9 @@ export default present(scene.shown, {
     label: 'Curtain Wall',
     description:
       'A curtain wall on a facade that turns a corner, as a BIM model. Each facet is a stack of IfcCurtainWall grids of glass panes between mullions and transoms, on its own wall line, and placedSolids() applies the two levels of the placement. The planning module, the storey height, the mullion and the glass unit are published figures, and the kernel measures the area of the vision glass. The slabs, the brackets, the back pans and the corner post are a display model.',
-    code: `import { BimDocument, toIfc, authoring, type BimAuthoring } from 'brepjs-bim';
+    code: `import { BimDocument } from 'brepjs-bim';
+import { toIfc } from 'brepjs-bim/ifc';
+import { authoring, type BimAuthoring } from 'brepjs-bim/authoring';
 import { box, clone, compound, cylinder, extrude, fuseAll, getSolids, measureVolume, polygon, rotate, translate, unwrap } from 'brepjs/quick';
 import { color, present } from 'brepjs/playground';
 
@@ -587,7 +593,9 @@ export default present(scene.shown, {
     label: 'Braced Steel Frame',
     description:
       'A braced steel frame of two storeys as a BIM model: columns on a grid, a beam grid at each floor, tube bracing with gusset plates, a slab on each level and a base under each column, all grouped as one IfcElementAssembly. The sections, the grid, the storey height, the slab depth and the column base are published figures, and the kernel measures the mass of the steel against the section tables. The view shows each M24 holding down bolt as a screw with a helical thread in its nut, and the IFC file keeps it as a plain proxy. The layout of the bracing, the gussets and the footings are a display model.',
-    code: `import { BimDocument, toIfc, authoring, type BimAuthoring } from 'brepjs-bim';
+    code: `import { BimDocument } from 'brepjs-bim';
+import { toIfc } from 'brepjs-bim/ifc';
+import { authoring, type BimAuthoring } from 'brepjs-bim/authoring';
 import { box, clone, compound, cutAll, cylinder, extrude, fuseAll, getSolids, line, loft, measureVolume, polygon, translate, unwrap, wire } from 'brepjs/quick';
 import { color, present } from 'brepjs/playground';
 
@@ -811,7 +819,9 @@ export default present(scene.shown, {
     label: 'Building Shell',
     description:
       'A garden studio as a BIM model: a foundation slab, four walls that meet at the corners, a door and three windows, a gable roof on the wall heads and an IfcSpace for the room, in a project, site, building and storey structure. The brick, the wall layers, the door leaf, the lintel bearing, the step up from the ground and the least roof pitch are published figures, and the kernel measures the volume of the room. The plan, the windows and the trim are a display model.',
-    code: `import { BimDocument, toIfc, authoring, type BimAuthoring } from 'brepjs-bim';
+    code: `import { BimDocument } from 'brepjs-bim';
+import { toIfc } from 'brepjs-bim/ifc';
+import { authoring, type BimAuthoring } from 'brepjs-bim/authoring';
 import { box, clone, compound, cutAll, cylinder, extrude, fuseAll, getSolids, measureVolume, polygon, rotate, translate, unwrap } from 'brepjs/quick';
 import { color, present } from 'brepjs/playground';
 
@@ -1028,7 +1038,9 @@ export default present(scene.shown, {
     label: 'Switchback Stair',
     description:
       'A stair core as a BIM model: a half-turn stair for each storey, with two flights that go opposite ways, a half landing at the turn, a wall with a door at each floor, railings on the landings and a balustrade along each flight. The IfcStair retains one Body item per flight. The rise, the going, the flight length, the widths and the heights of handrail and guarding follow the limits of a building code for a general access stair, and the kernel measures the concrete. The wall, the doors and the shape of the balustrade are a display model.',
-    code: `import { BimDocument, toIfc, authoring, type BimAuthoring } from 'brepjs-bim';
+    code: `import { BimDocument } from 'brepjs-bim';
+import { toIfc } from 'brepjs-bim/ifc';
+import { authoring, type BimAuthoring } from 'brepjs-bim/authoring';
 import { box, clone, compound, cutAll, cylinder, extrude, fuseAll, getSolids, measureVolume, polygon, translate, unwrap } from 'brepjs/quick';
 import { color, present } from 'brepjs/playground';
 
@@ -1222,7 +1234,9 @@ export default present(scene.shown, {
     label: 'Roof Gallery',
     description:
       'Six roofs of the brepjs-bim roof builder on six small pavilions: gable, hip, pyramid, flat, shed and dome. Each one is a real IfcRoof solid that one addRoof call shapes from its type and its pitch, and the IFC export writes each body. The 35 degree pitch is the published minimum for clay plain tiles. The kernel measures the tiled area of each roof: the gable and the hip have the same area. The pavilions are a display model.',
-    code: `import { BimDocument, toIfc, authoring, type BimAuthoring } from 'brepjs-bim';
+    code: `import { BimDocument } from 'brepjs-bim';
+import { toIfc } from 'brepjs-bim/ifc';
+import { authoring, type BimAuthoring } from 'brepjs-bim/authoring';
 import { box, compound, faceCenter, getBounds, getFaces, measureArea, normalAt, translate, unwrap } from 'brepjs/quick';
 import { color, present } from 'brepjs/playground';
 
@@ -1386,7 +1400,9 @@ export default present(
     label: 'Space Volume',
     description:
       'An IfcSpace is the volume of a room, an element of its own that plain solid modelling does not have. Two rooms of an office floor, each with its space lifted out above it to show the volume as a solid: set lift to 0 to put it back. The kernel measures each volume, and the published rule of 11 cubic metres of room for each person gives the people that the room has volume for. The rooms and the furniture are a display model.',
-    code: `import { BimDocument, toIfc, authoring, type BimAuthoring } from 'brepjs-bim';
+    code: `import { BimDocument } from 'brepjs-bim';
+import { toIfc } from 'brepjs-bim/ifc';
+import { authoring, type BimAuthoring } from 'brepjs-bim/authoring';
 import { box, compound, cylinder, measureVolume, translate, unwrap } from 'brepjs/quick';
 import { color, present } from 'brepjs/playground';
 
@@ -1548,7 +1564,9 @@ export default present(
     label: 'Profile Gallery',
     description:
       'Eight structural sections as real IfcColumn stubs on bolted base plates: I, L, T, U, Z, C, rectangular hollow and circular hollow. Beams and columns share one profile vocabulary, and each named kind exports as its own parametric IFC profile def, so the section stays editable data downstream. The IPE 300, the angle, the UPE 200 and the two hollow sections have their published dimensions, and the kernel measures the mass of each metre to set against the steel table. The view shows each M20 holding-down bolt as a screw with a helical thread in its nut, and the IFC file keeps plain proxies. The tee, the zed, the lipped channel, the base plates and the trestles are a display model.',
-    code: `import { BimDocument, toIfc, authoring, type BimAuthoring } from 'brepjs-bim';
+    code: `import { BimDocument } from 'brepjs-bim';
+import { toIfc } from 'brepjs-bim/ifc';
+import { authoring, type BimAuthoring } from 'brepjs-bim/authoring';
 import { box, compound, cutAll, cylinder, extrude, getBounds, line, loft, measureVolume, polygon, translate, unwrap, wire } from 'brepjs/quick';
 import { color, present } from 'brepjs/playground';
 
@@ -1742,7 +1760,9 @@ export default present(
     label: 'Validated Export',
     description:
       'One toIfcValidated call exports the model and runs the full set of checkers: referential integrity before the file is written, then schema, round trip, geometry validity and the buildingSMART gherkin rules. This steel-framed block has two faults on purpose. A column that is in no storey makes the integrity gate block the export: the view paints the column that the gate names in orange, and the code repairs it. A project with no coordinate reference system gives the GRF003 warning. The export runs against IFC4 and IFC4X3, and the Files button saves the full report. The sections are published sizes, and the block is a display model.',
-    code: `import { BimDocument, countBySeverity, toIfcValidated, authoring, type BimAuthoring } from 'brepjs-bim';
+    code: `import { BimDocument } from 'brepjs-bim';
+import { countBySeverity, toIfcValidated } from 'brepjs-bim/ifc';
+import { authoring, type BimAuthoring } from 'brepjs-bim/authoring';
 import { box, compound, translate, unwrap } from 'brepjs/quick';
 import { color, present } from 'brepjs/playground';
 
@@ -1925,7 +1945,12 @@ export default present(site.view(named), {
     label: 'COBie, IDS and BCF',
     description:
       'The three formats that carry the work around a model, as one chain on a small office block. COBie 2.4 handover sheets come from the spatial structure. An IDS 1.0 requirement is checked against the exported file, and the front wall fails it. A BCF 3.0 issue is then filed on that wall by its GlobalId, with a camera on it, and the view paints the wall orange. Results print to the console, and the Files button saves the COBie sheets and the BCF markup and viewpoint. The block is a display model, shown with its roof off.',
-    code: `import { BimDocument, SpfReader, checkIds, deriveCobieModel, parseIdsXml, serializeBcfFiles, serializeCobieToCsv, toIfc, authoring, type BimAuthoring } from 'brepjs-bim';
+    code: `import { BimDocument } from 'brepjs-bim';
+import { SpfReader, toIfc } from 'brepjs-bim/ifc';
+import { checkIds, parseIdsXml } from 'brepjs-bim/ids';
+import { deriveCobieModel, serializeCobieToCsv } from 'brepjs-bim/cobie';
+import { serializeBcfFiles } from 'brepjs-bim/bcf';
+import { authoring, type BimAuthoring } from 'brepjs-bim/authoring';
 import { box, compound, getBounds, translate, unwrap } from 'brepjs/quick';
 import { color, present } from 'brepjs/playground';
 
@@ -2142,7 +2167,9 @@ export default present(block.view(failed), {
     label: 'IFC Round Trip',
     description:
       'Export a pavilion to IFC, read the file back with fromIfc, and show the source model and the model from the file side by side. Each solid of the second pavilion comes from the exported file, so a difference between the writer and the importer is visible. Its colour is the geometry fidelity of each element: teal for a parametric solid, orange for a mesh that the importer sewed into a solid. The console reports the fidelity counts, the GlobalIds that survived, and the largest volume difference that the kernel measures between a source body and its copy. The pavilion is a display model.',
-    code: `import { BimDocument, disposeImportedModel, fromIfc, toIfc, authoring, type BimAuthoring } from 'brepjs-bim';
+    code: `import { BimDocument } from 'brepjs-bim';
+import { disposeImportedModel, fromIfc, toIfc } from 'brepjs-bim/ifc';
+import { authoring, type BimAuthoring } from 'brepjs-bim/authoring';
 import { box, compound, measureVolume, translate, unwrap } from 'brepjs/quick';
 import { color, present } from 'brepjs/playground';
 
@@ -2299,7 +2326,9 @@ export default present(run.shown, {
     label: 'Quantity Takeoff',
     description:
       'A quantity schedule of a brick and block house shell, computed from the model: the kernel measures the net volume of each element after the openings are cut, and the schedule groups the volumes by category and material. The brick and block sizes, the joint and the stair limits are published figures, and the console compares the brick and block counts with the guide figures of 60 and 10 for each square metre. The plan, the openings, the joists and the roof are a display model. The Files button saves the schedule as CSV.',
-    code: `import { BimDocument, toIfc, authoring, type BimAuthoring } from 'brepjs-bim';
+    code: `import { BimDocument } from 'brepjs-bim';
+import { toIfc } from 'brepjs-bim/ifc';
+import { authoring, type BimAuthoring } from 'brepjs-bim/authoring';
 import { box, compound, measureVolume, unwrap } from 'brepjs/quick';
 import { color, present } from 'brepjs/playground';
 
@@ -2587,7 +2616,9 @@ function dressing(openings: Opening[], owned: Body[]) {
     label: 'Piled Foundations',
     description:
       'The foundations of a concrete frame with the ground cut open: bored piles, pile caps, ground beams, columns and the suspended slab that they carry. Piles and footings are typed IFC elements (IfcPile, IfcFooting), so a structural model can schedule them. The pile spacing, the cap edge distance, the concrete cover and the guide rate for the steel in a cap are published figures, and the kernel measures the concrete of each class and the bars of one cap. The grid, the sizes, the strata and the cage are a display model.',
-    code: `import { BimDocument, toIfc, authoring, type BimAuthoring } from 'brepjs-bim';
+    code: `import { BimDocument } from 'brepjs-bim';
+import { toIfc } from 'brepjs-bim/ifc';
+import { authoring, type BimAuthoring } from 'brepjs-bim/authoring';
 import { box, compound, cutAll, cylinder, measureVolume, torus, translate, unwrap } from 'brepjs/quick';
 import { color, present } from 'brepjs/playground';
 
@@ -2778,7 +2809,9 @@ export default present(job.shown, {
     label: 'Room Schedule and Zones',
     description:
       'The room programme of a two-bedroom flat. Each room is an IfcSpace with a name, an area and a volume, and two sets of zones group the spaces: one by use and one by ventilation. The console prints the room schedule with the total of each zone, and compares the areas that the kernel measures with the published space standard for a flat of this size. The plan, the walls and the furniture are a display model.',
-    code: `import { BimDocument, toIfc, authoring, type BimAuthoring } from 'brepjs-bim';
+    code: `import { BimDocument } from 'brepjs-bim';
+import { toIfc } from 'brepjs-bim/ifc';
+import { authoring, type BimAuthoring } from 'brepjs-bim/authoring';
 import { box, compound, cut, cylinder, intersect, measureVolume, sphere, unwrap } from 'brepjs/quick';
 import { color, present } from 'brepjs/playground';
 
@@ -3035,7 +3068,9 @@ function furniture(top: number, own: <T extends Body>(s: T) => T) {
     label: 'Finishes and Access',
     description:
       'The finishes of one corner of a building, cut back layer by layer: the floor, the walls, the ceiling and the roof are built up from separate IfcCovering elements, each with its own material and thickness on the slab or the wall that it covers. A 1:15 entrance ramp with a landing, two steps and a posted guardrail gives access. The ramp limits, the step rise, the conductivities and the U-value limits are published figures, and the kernel measures the area of each covering. The room and the build-ups are a display model.',
-    code: `import { BimDocument, toIfc, authoring, type BimAuthoring } from 'brepjs-bim';
+    code: `import { BimDocument } from 'brepjs-bim';
+import { toIfc } from 'brepjs-bim/ifc';
+import { authoring, type BimAuthoring } from 'brepjs-bim/authoring';
 import { box, compound, intersect, measureVolume, unwrap } from 'brepjs/quick';
 import { color, present } from 'brepjs/playground';
 
@@ -3211,7 +3246,9 @@ export default present(job.shown, {
     label: 'Datacenter Hall',
     description:
       'A data hall designed on the 600 mm tile grid: four rows of 42U racks on the metric 8-tile pitch with hot-aisle containment, a fully perforated cold-aisle floor over a raised-floor plenum, six CRAH units sized N+1, and A+B power down redundant 250 A overhead busway. Each element carries datacenter psets (with the IFC class that a native writer would use) and is in a zone or a system. The console runs the capacity checks of a design review, and the Files button saves the equipment schedule. The view lifts the floor at one end to show the plenum. The rack fronts, the supports, the cables and the pipes are a display model.',
-    code: `import { BimDocument, countBySeverity, toIfcValidated, authoring, type BimAuthoring } from 'brepjs-bim';
+    code: `import { BimDocument } from 'brepjs-bim';
+import { countBySeverity, toIfcValidated } from 'brepjs-bim/ifc';
+import { authoring, type BimAuthoring } from 'brepjs-bim/authoring';
 import { box, compound, cylinder, extrude, polygon, translate, unwrap, validSolid } from 'brepjs/quick';
 import { color, present } from 'brepjs/playground';
 

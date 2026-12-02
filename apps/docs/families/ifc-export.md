@@ -9,7 +9,8 @@ Everything before this page kept identity abstract: key paths, `keyed` flags, re
 
 ```typescript
 import { resolve } from 'brepjs-families';
-import { familiesToBim, toIfcValidated } from 'brepjs-bim';
+import { familiesToBim } from 'brepjs-bim/families';
+import { toIfcValidated } from 'brepjs-bim/ifc';
 
 const projected = familiesToBim(resolve(building()), {
   project: { name: 'Office Block A', projectId: 'office-a' },

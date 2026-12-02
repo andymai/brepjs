@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { init, unwrap } from 'brepjs';
-import * as bim from 'brepjs-bim';
-import type { BimNs } from '@/session/bim.js';
+import { BimDocument } from 'brepjs-bim';
+import { authoring } from 'brepjs-bim/authoring';
+import { importBim, type BimNs } from '@/session/bim.js';
 import type { ImportedModelLike } from '@/session/buildIfc.js';
 import { CHECKS, validateFamilies, validateIfc, type CheckName } from '@/session/validate.js';
 
@@ -11,6 +12,10 @@ const issue = (code: string, entity?: object | number | string) => ({
   message: code,
   ...(entity !== undefined ? { entity } : {}),
 });
+
+const loaded = await importBim(process.cwd(), 'BIM test dependency missing');
+if (!loaded.ok) throw new Error(loaded.message);
+const bim = loaded.bim;
 
 /** A brepjs-bim stand-in: two document references, written to IFC as express ids 101 and 102. */
 function fakeBim(): BimNs {
@@ -71,10 +76,10 @@ describe('families validation', () => {
   ] satisfies { checks: CheckName[]; ran: CheckName[]; skipped: CheckName[] }[])(
     'preserves completed checks for an uncontained wall with $checks selected',
     async ({ checks, ran, skipped }) => {
-      const model = new bim.BimDocument();
+      const model = new BimDocument();
       unwrap(model.init({ name: 'Validation' }));
       const wall = unwrap(
-        bim.authoring(model).addWall({
+        authoring(model).addWall({
           length: 5000,
           height: 3000,
           thickness: 200,

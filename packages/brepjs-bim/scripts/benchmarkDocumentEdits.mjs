@@ -1,7 +1,8 @@
 // Run after workspace builds. Each duration covers every Member in one document.
 import 'brepjs/quick';
 import { box, unwrap } from 'brepjs';
-import { BimDocument, authoring } from 'brepjs-bim';
+import { BimDocument } from 'brepjs-bim';
+import { authoring } from 'brepjs-bim/authoring';
 
 const placement = {
   kind: 'LOCAL_FRAME',

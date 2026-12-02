@@ -2171,7 +2171,9 @@ export default present(
     label: 'Office Building',
     description:
       'A steel-framed office building of seven storeys as a BIM model. Each column, beam, slab, wall, stair, door and curtain wall is a typed element in a storey, so the kernel takes off the steel and the concrete, and the Files button saves the IFC file. The steel sections, the planning grid, the storey height, the slab depth, the stair and the facade module are published figures. The core layout, the foundations and the roof are a display model.',
-    code: `import { BimDocument, toIfc, authoring, type BimAuthoring } from 'brepjs-bim';
+    code: `import { BimDocument } from 'brepjs-bim';
+import { toIfc } from 'brepjs-bim/ifc';
+import { authoring, type BimAuthoring } from 'brepjs-bim/authoring';
 import { compound, measureVolume, unwrap } from 'brepjs/quick';
 import { color, present } from 'brepjs/playground';
 

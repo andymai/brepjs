@@ -10,7 +10,9 @@ import { unwrap } from 'brepjs';
 import { writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
-import { BimDocument, toIfcValidated, authoring } from 'brepjs-bim';
+import { BimDocument } from 'brepjs-bim';
+import { toIfcValidated } from 'brepjs-bim/ifc';
+import { authoring } from 'brepjs-bim/authoring';
 
 const outFile =
   process.argv[2] ?? resolve(dirname(fileURLToPath(import.meta.url)), 'sample-building.ifc');
@@ -59,7 +61,7 @@ const L = 6000;
 const W = 4000;
 const H = 3000;
 const T = 200;
-/** @type {Array<Pick<import('brepjs-bim').WallSpec, 'origin' | 'axisX' | 'length'> & { external: boolean }>} */
+/** @type {Array<Pick<import('brepjs-bim/authoring').WallSpec, 'origin' | 'axisX' | 'length'> & { external: boolean }>} */
 const wallDefs = [
   { origin: [0, 0, 0], axisX: [1, 0, 0], length: L, external: true },
   { origin: [L, 0, 0], axisX: [0, 1, 0], length: W, external: true },

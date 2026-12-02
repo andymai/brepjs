@@ -1,14 +1,9 @@
 import { box, unwrap } from 'brepjs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { initKernel } from '../../../tests/setup.js';
-import {
-  authoring,
-  BimDocument,
-  type BimTypeSpec,
-  fromIfc,
-  toIfc,
-  disposeImportedModel,
-} from '../src/index.js';
+import { authoring } from '../src/authoring.js';
+import { BimDocument, type BimTypeSpec } from '../src/index.js';
+import { fromIfc, toIfc, disposeImportedModel } from '../src/ifc.js';
 import { identityPlacement } from '../src/types/placementDefinition.js';
 import { addDeliveryStorey } from './helpers/deliveryStorey.js';
 

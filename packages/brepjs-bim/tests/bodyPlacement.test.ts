@@ -1,4 +1,5 @@
-import { BimDocument, authoring } from '../src/index.js';
+import { BimDocument } from '../src/index.js';
+import { authoring } from '../src/authoring.js';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { box, getBounds, getKernel, measureVolume, unwrap } from 'brepjs';
 import { setBodyTestHooksForTesting } from '../src/bodyTestHooks.js';

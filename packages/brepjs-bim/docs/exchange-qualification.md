@@ -57,13 +57,10 @@ Run from the repository root with Node 24 and Python 3.12. The rule setup script
 
 ```sh
 npm ci
-npm run build
-npm run build -w brepjs-families
-npm run build -w brepjs-bim
 python3.12 -m venv /tmp/brepjs-ifc-check
 /tmp/brepjs-ifc-check/bin/pip install ifcopenshell==0.8.5 ifctester==0.8.5 lark==1.3.1 pytest==9.1.1
 bash packages/brepjs-bim/scripts/setupGherkinRunner.sh /tmp/brepjs-ifc-rules
-node packages/brepjs-bim/scripts/generateExchangeFixtures.mjs /tmp/brepjs-ifc-output
+node packages/brepjs-bim/scripts/packedExchange.mjs /tmp/brepjs-ifc-output
 for fixture in bridge building members; do
   /tmp/brepjs-ifc-check/bin/python packages/brepjs-bim/scripts/qualifyExchange.py \
     /tmp/brepjs-ifc-output "$fixture" --rules /tmp/brepjs-ifc-rules || exit 1
@@ -71,6 +68,8 @@ done
 ```
 
 CI retains the bytes, authored expectations, public-read result, rule catalog log and JSON receipt for each file. The comparer checks the public-read digest before accepting independent results. The project IDS requires a tag on every applicable Member. The additional negative controls exercise the strict STEP grammar and EXPRESS rejection of an unknown enum and an illegal relationship endpoint. A missing prerequisite or failed check exits with an error. The receipt qualifies the listed fixture and exact bytes at the recorded commit.
+
+The packed gate builds and installs the candidate core, Families and BIM tarballs in a temporary project outside the checkout. It checks the installed ESM, CJS and NodeNext entrypoints, blocks adapter resolution during document use, and compares each IFC with its authored expectations. The Building profile uses CommonJS. The Bridge and 100-Member profiles use ESM. CI retains the BIM tarball, its SHA-512 integrity, the source commit, the IFC and expectations digests, and the validator reports. The package qualification covers the public reader and the listed independent checks. Receiving-application qualification remains open in the [manual checklist](../VALIDATION.md).
 
 ## Reproduction and evidence
 
