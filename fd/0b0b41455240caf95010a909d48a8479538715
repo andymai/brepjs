@@ -1,0 +1,27 @@
+packages/brepjs-bim/tests/referentialIntegrity.test.ts
+  s_01f0bc20d90f6b::t_6407bd4012f7a9 236-241
+packages/brepjs-bim/src/validation/referentialIntegrity.ts
+  s_01f0bc20d90f6b::t_337a7d88115ab3 70-71
+packages/brepjs-families/src/occurrenceIntent.ts
+  s_01f0bc20d90f6b::t_337a7d88115ab3 122
+apps/playground/src/types/brepjs-families-ambient.d.ts
+  s_01f0bc20d90f6b::t_8c2f109b3abf2a 342
+packages/brepjs-bim/README.md
+  s_01f0bc20d90f6b::t_337a7d88115ab3 63-64
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "fd0b0b41455240caf95010a909d48a8479538715",
+  "prompts": {},
+  "sessions": {
+    "s_01f0bc20d90f6b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2d37dd52-8bac-46fd-993b-afaa3c89028b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
