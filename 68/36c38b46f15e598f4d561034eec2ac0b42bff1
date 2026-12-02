@@ -1,0 +1,27 @@
+apps/docs/reference/errors.md
+  s_01f0bc20d90f6b::t_6cf69e87468167 299
+apps/docs/families/ifc-export.md
+  s_01f0bc20d90f6b::t_6cf69e87468167 34
+packages/brepjs-bim/tests/typedFamilies.test.ts
+  s_01f0bc20d90f6b::t_6cf69e87468167 184,196-214
+packages/brepjs-bim/src/familiesAdapter.ts
+  s_01f0bc20d90f6b::t_2213956995148f 1417-1423
+packages/brepjs-cad/skills/brepjs-implement/references/families-bim.md
+  s_01f0bc20d90f6b::t_6cf69e87468167 70-71
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6836c38b46f15e598f4d561034eec2ac0b42bff1",
+  "prompts": {},
+  "sessions": {
+    "s_01f0bc20d90f6b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2d37dd52-8bac-46fd-993b-afaa3c89028b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
