@@ -1,0 +1,31 @@
+tests/wasmArenaDisposal.test.ts
+  s_01f0bc20d90f6b::t_442c73ab1199f3 19,265-275
+  s_01f0bc20d90f6b::t_3aa8ab45094412 276-279
+tests/apiCastExports.test.ts
+  s_01f0bc20d90f6b::t_d4d1cef04a7cac 1-11
+src/index.ts
+  s_01f0bc20d90f6b::t_df5af1f4e14585 505
+src/core.ts
+  s_01f0bc20d90f6b::t_df5af1f4e14585 118
+docs/function-lookup.md
+  s_01f0bc20d90f6b::t_c58a1530ba8418 69
+  s_01f0bc20d90f6b::t_df5af1f4e14585 3,600
+tests/public-api-types.test.ts
+  s_01f0bc20d90f6b::t_1ea2b0ec6d56c2 194
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a127fe07265f2c9fbb2ded02a8f52d4d1db32ff2",
+  "prompts": {},
+  "sessions": {
+    "s_01f0bc20d90f6b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2d37dd52-8bac-46fd-993b-afaa3c89028b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
