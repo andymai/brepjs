@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.31.3](https://github.com/andymai/brepjs/compare/brepjs-bim-v0.31.2...brepjs-bim-v0.31.3) (2026-12-02)
+
+
+### Bug Fixes
+
+* **bim:** reject a direct occurrence outside a storey ([#2773](https://github.com/andymai/brepjs/issues/2773)) ([fb20d22](https://github.com/andymai/brepjs/commit/fb20d2242e4680194f87fd82dc5f65decb80467c))
+
 ## [0.31.2](https://github.com/andymai/brepjs/compare/brepjs-bim-v0.31.1...brepjs-bim-v0.31.2) (2026-12-01)
 
 
