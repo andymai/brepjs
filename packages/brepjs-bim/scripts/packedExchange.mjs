@@ -21,6 +21,9 @@ const output = resolve(process.argv[2] || 'exchange');
 const profiles = { bridge: 'esm', building: 'cjs', members: 'esm' };
 const selected = process.argv[3] ? [process.argv[3]] : Object.keys(profiles);
 for (const name of selected) assert(Object.hasOwn(profiles, name), 'Unknown fixture ' + name);
+const changes = execFileSync('git', ['status', '--porcelain'], { cwd: root, encoding: 'utf8' });
+assert.equal(changes.trim(), '', 'Qualify from a clean checkout before packing exchange artifacts');
+const commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
 const consumer = mkdtempSync(join(realpathSync(tmpdir()), 'bim-consumer-'));
 assert(!consumer.startsWith(realpathSync(root) + '/'));
 mkdirSync(output, { recursive: true });
@@ -70,7 +73,7 @@ try {
     realpathSync(join(consumer, 'node_modules/brepjs-bim')),
     join(consumer, 'node_modules/brepjs-bim')
   );
-  const commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
+
   writeFileSync(
     join(output, 'packed-bim.json'),
     JSON.stringify({ commit, tarball, integrity }, null, 2)

@@ -196,7 +196,7 @@ const subpaths = ['./ifc', './families', './bcf', './cobie'] as const;
  * `missingMessage` explains what needs brepjs-bim when it is not installed.
  */
 export async function importBim(anchorPath: string, missingMessage: string): Promise<BimImport> {
-  for (const from of [anchorPath, join(process.cwd(), 'package.json')]) {
+  anchors: for (const from of [anchorPath, join(process.cwd(), 'package.json')]) {
     if (!resolveProjectPackageEntry('brepjs-bim', from)) continue;
     const modules: object[] = [];
     for (const subpath of subpaths) {
@@ -207,7 +207,7 @@ export async function importBim(anchorPath: string, missingMessage: string): Pro
         if (typeof module !== 'object' || module === null) return outdated();
         modules.push(module);
       } catch {
-        return { ok: false, code: 'BIM_MISSING', message: missingMessage };
+        continue anchors;
       }
     }
     // These project-local URLs correspond to the same package's public ESM subpaths.

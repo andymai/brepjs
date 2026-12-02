@@ -18,7 +18,21 @@ describe('importBim', () => {
     expect(loaded.ok).toBe(true);
   });
 
-  it('reports BIM_OUTDATED for a brepjs-bim without BimDocument and authoring', async () => {
+  it('tries the cwd installation when a project adapter fails to import', async () => {
+    vi.doMock('../src/preview/evaluate.js', async (importOriginal) => {
+      const original = await importOriginal<typeof import('../src/preview/evaluate.js')>();
+      return {
+        resolveProjectPackageEntry: (name: string, from: string, subpath?: '.' | `./${string}`) =>
+          from === '/broken/project.ts'
+            ? '/missing/adapter.js'
+            : original.resolveProjectPackageEntry(name, from, subpath),
+      };
+    });
+    const { importBim } = await load();
+    expect((await importBim('/broken/project.ts', MISSING)).ok).toBe(true);
+  });
+
+  it('reports BIM_OUTDATED for a brepjs-bim with missing adapter subpaths', async () => {
     vi.doMock('../src/preview/evaluate.js', () => ({
       resolveProjectPackageEntry: (_name: string, _from: string, subpath?: string) =>
         subpath ? undefined : '/old/dist/index.js',

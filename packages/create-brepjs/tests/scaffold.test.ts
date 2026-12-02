@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -170,7 +170,7 @@ describe('create-brepjs scaffold', () => {
       if (candidate) {
         const cad = process.env['SCAFFOLD_CAD_TARBALL'];
         if (!cad) throw new Error('Candidate smoke requires SCAFFOLD_CAD_TARBALL');
-        packages.push(candidate, cad);
+        packages.push('--no-save', resolve(candidate), resolve(cad));
       } else {
         await run(
           'npm',
@@ -179,6 +179,16 @@ describe('create-brepjs scaffold', () => {
         );
       }
       await run('npm', ['install', '--no-audit', '--no-fund', ...packages], { cwd: project, env });
+      if (candidate) {
+        const manifest = await readJson<ScaffoldPkg>(join(project, 'package.json'));
+        for (const name of ['brepjs-bim', 'brepjs-cad']) {
+          const installed = await readJson<{ version: string }>(
+            join(project, 'node_modules', name, 'package.json')
+          );
+          const range = manifest.dependencies[name] ?? manifest.devDependencies[name] ?? '';
+          expect(rangeSatisfies(installed.version, range), name).toBe(true);
+        }
+      }
       await run('npm', ['run', 'typecheck'], { cwd: project, env });
       const { stdout } = await run('npm', ['start'], { cwd: project, env });
       expect(stdout).toContain('triangles');

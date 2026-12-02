@@ -244,18 +244,23 @@ async function handleInit() {
 }
 
 const SHEETMETAL_IMPORT_RE = /\bfrom\s+(['"])brepjs-sheetmetal\1/;
+async function loadIfc() {
+  const ifc = await import('brepjs-bim/ifc');
+  const wasm = wasmUrl('web-ifc.wasm');
+  ifc.setIfcWasmLocateFile((path) => (path.endsWith('.wasm') ? wasm : path));
+  return ifc;
+}
+
 const bimEntries = {
   'brepjs-bim': () => import('brepjs-bim'),
   'brepjs-bim/authoring': () => import('brepjs-bim/authoring'),
-  'brepjs-bim/ifc': async () => {
-    const ifc = await import('brepjs-bim/ifc');
-    const wasm = wasmUrl('web-ifc.wasm');
-    ifc.setIfcWasmLocateFile((path) => (path.endsWith('.wasm') ? wasm : path));
-    return ifc;
-  },
+  'brepjs-bim/ifc': loadIfc,
   'brepjs-bim/families': () => import('brepjs-bim/families'),
   'brepjs-bim/bcf': () => import('brepjs-bim/bcf'),
-  'brepjs-bim/ids': () => import('brepjs-bim/ids'),
+  'brepjs-bim/ids': async () => {
+    await loadIfc();
+    return import('brepjs-bim/ids');
+  },
   'brepjs-bim/cobie': () => import('brepjs-bim/cobie'),
 };
 const BIM_IMPORT_RE = /\bfrom\s+(['"])(brepjs-bim(?:\/\w+)?)\1/g;

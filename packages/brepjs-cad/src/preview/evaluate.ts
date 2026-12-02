@@ -145,7 +145,7 @@ export function resolveFamiliesEntry(entryPath: string): string | undefined {
 export function resolveProjectPackageEntry(
   name: string,
   fromPath: string,
-  subpath = '.'
+  subpath: '.' | `./${string}` = '.'
 ): string | undefined {
   let requireEntry: string;
   try {

@@ -53,7 +53,7 @@ function typesEntryOf(pkg: { types?: unknown; exports?: unknown }): string | und
 }
 
 /**
- * Read `pkg.exports['.'].import.<key>`, falling back to `pkg.exports['.'].<key>` — the
+ * Read `pkg.exports[subpath].import.<key>`, falling back to `pkg.exports[subpath].<key>` (default subpath `.`) — the
  * two shapes a conditional exports map uses for a subpath's declared entry (types, an
  * ESM default, etc). Shared with `esmEntryOf` in preview/evaluate.ts, which resolves the
  * same map for a different key.

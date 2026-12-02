@@ -95,11 +95,7 @@ export type {
   BuildingSpec,
   StoreySpec,
 } from './specs/spatialSpec.js';
-export type {
-  MaterialLayerSetSpec,
-  MaterialProfileSpec,
-  MaterialSpec,
-} from './ifc-writer/materialWriter.js';
+export type { MaterialLayerSetSpec } from './ifc-writer/materialWriter.js';
 export type {
   PsetCategory,
   PsetMeasureType,

@@ -4,7 +4,7 @@ import { unwrap } from 'brepjs';
 import { describe, it, expect, beforeAll } from 'vitest';
 import { initKernel } from '../../../tests/setup.js';
 import { BimDocument } from '../src/index.js';
-import { toIfc, type BimModelMeta } from '../src/ifc.js';
+import { toIfc, type BimModelMeta } from 'brepjs-bim/ifc';
 import { exportCobie, serializeCobieToCsv } from 'brepjs-bim/cobie';
 import { checkIds, parseIdsXml } from 'brepjs-bim/ids';
 

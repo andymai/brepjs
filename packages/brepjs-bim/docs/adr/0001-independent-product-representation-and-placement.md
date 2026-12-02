@@ -38,7 +38,7 @@ The first three implementation steps preserve existing identity, metadata, appea
 
 Legitimate class-specific changes include semantic and payload validation, legal combinations, convenience authoring commands, geometry recipes, opening/filling restrictions, IFC class/schema/type/role mappings, applicable quantities/property sets, standards projections, documentation, and focused tests.
 
-After those probes pass, publish focused document, authoring, IFC, Families, and standards entrypoints. Model imports must not transitively load IFC or Families. Exact names and peer dependencies await packed-consumer evidence.
+After those probes pass, publish focused document, authoring, IFC, Families, and standards entrypoints. Model imports must not transitively load IFC or Families. The [step-6 qualification](../exchange-qualification.md) exercises the public subpaths with the required peers installed.
 
 ## Consequences
 

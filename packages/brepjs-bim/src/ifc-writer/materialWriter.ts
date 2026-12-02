@@ -14,16 +14,6 @@ export interface MaterialLayerSetSpec {
   readonly offsetFromReferenceLine?: number | undefined;
 }
 
-export interface MaterialProfileSpec {
-  readonly kind: 'PROFILE_SET';
-  readonly profileSetName: string;
-  /** Name of the profile; the profile geometry is referenced by name only. */
-  readonly profileName: string;
-  readonly materialName: string;
-}
-
-export type MaterialSpec = MaterialLayerSetSpec | MaterialProfileSpec;
-
 // IFCLOGICAL unknown sentinel; layers carry a tri-state ventilation flag.
 const LOGICAL_TRUE = 'T';
 const LOGICAL_FALSE = 'F';

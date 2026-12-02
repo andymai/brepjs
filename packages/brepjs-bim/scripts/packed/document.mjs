@@ -43,6 +43,14 @@ assert.deepEqual(attempts.splice(0), ['web-ifc']);
 const bim = await load('brepjs-bim');
 using doc = new bim.BimDocument();
 assert.equal(doc.init({ name: 'Packed document' }).ok, true);
-for (const moved of ['authoring', 'fromIfc', 'familiesToBim', 'parseIdsXml'])
+for (const moved of [
+  'authoring',
+  'fromIfc',
+  'toIfc',
+  'familiesToBim',
+  'parseIdsXml',
+  'parseBcfFiles',
+  'deriveCobieModel',
+])
   assert(!(moved in bim));
 assert.deepEqual(attempts, []);
