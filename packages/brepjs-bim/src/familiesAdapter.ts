@@ -636,6 +636,10 @@ function requireKeyed(el: ResolvedElement): Result<void, BimError> {
   );
 }
 
+function noStoreyMessage(keyPath: string): string {
+  return `familiesToBim: '${keyPath}' has no Storey ancestor. IFC elements need spatial containment, and a container family needs archetype: 'storey' to be recognised under any name`;
+}
+
 type CivilSpatialKind = 'site' | 'bridge' | 'bridge-part';
 type CivilParentKind = 'project' | 'storey' | CivilSpatialKind;
 
@@ -1410,6 +1414,20 @@ function projectFamiliesToBim(
       const keyed = requireKeyed(el);
       if (!keyed.ok) return keyed;
       const spatial = state.spatialStructureId === projectId ? null : state.spatialStructureId;
+      // buildingSMART SPS007: an aggregated part is contained through its whole, but a nested
+      // part needs its own container. container: null opts out explicitly.
+      if (
+        spatial === null &&
+        intent.container === undefined &&
+        intent.decomposition?.kind !== 'aggregate'
+      )
+        return err({
+          ...specError(
+            'FAMILIES_NO_STOREY',
+            `${noStoreyMessage(el.keyPath)}. Set container: null to export the occurrence without containment`
+          ),
+          metadata: { keyPath: el.keyPath },
+        });
       let world = cumulativeFrameHere;
       if (spatial) {
         // A Storey elevation belongs to the document placement, outside the Family transforms.
@@ -1605,7 +1623,7 @@ function projectFamiliesToBim(
               : 'FAMILIES_NO_STOREY',
             state.civilParent !== 'project'
               ? `familiesToBim: physical product '${el.keyPath}' needs a Bridge Part ancestor`
-              : `familiesToBim: '${el.keyPath}' has no Storey ancestor — IFC elements need spatial containment; a container family needs archetype: 'storey' to be recognised under any name`
+              : noStoreyMessage(el.keyPath)
           )
         );
       }

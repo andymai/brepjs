@@ -67,6 +67,8 @@ const bytes = unwrap(await toIfc(bim, { applicationName: 'agent', applicationVer
 - **Every element that reaches IFC needs an explicit `key`.** Key paths (`ground/south/voids:entry`)
   are the identity: reorder siblings and GlobalIds stay stable. Unkeyed → `FAMILIES_UNKEYED_ELEMENT`.
 - **Every element needs a `Storey` ancestor** (`FAMILIES_NO_STOREY`): IFC requires spatial containment.
+  An occurrence can instead name a `container`, be an aggregated part (`decomposition` with
+  `kind: 'aggregate'`; a nested part still needs containment), or opt out with `container: null`.
 - **Openings are fill-role families in the host's `voids`** — never a bare cut. An anonymous
   (non-fill) void is rejected (`FAMILIES_ANONYMOUS_VOID`): it would cut the viewport solid while the
   parametric IFC body stays solid.
