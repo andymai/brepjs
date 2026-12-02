@@ -119,7 +119,7 @@ export interface OccurrenceIntent {
   };
   /** Targets are stable invocation key paths within this projection. */
   readonly placementParent?: string;
-  /** Omit to inherit the spatial ancestor. An aggregated part takes its containment from its whole. */
+  /** Omit to inherit the spatial ancestor. Omit it on an aggregated part too: the part takes its containment from its whole. */
   readonly container?: string;
   readonly decomposition?: { readonly kind: 'aggregate' | 'nest'; readonly parent: string };
   /** The rendered Roof already contains this rectangular through-opening. */

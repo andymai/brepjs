@@ -67,11 +67,10 @@ export function checkReferentialIntegrity(input: IntegrityInput): ValidationRepo
   const containmentCount = new Map<RecordRef, number>();
   // Track which openings are referenced by at least one VOIDS rel.
   const voidedOpenings = new Set<RecordRef>();
-  // A hosted covering is written as an IfcRelAggregates part of its host.
-  const decomposed = new Set<RecordRef>();
+  // Parts of an element. A spatial structure aggregates only spatial children, so an element
+  // under one still needs a container. A hosted covering is an IfcRelAggregates part of its host.
   const elementParts = new Set<RecordRef>();
   const addPart = (parent: RecordRef, part: RecordRef) => {
-    decomposed.add(part);
     const whole = elementsById.get(parent);
     if (whole !== undefined && ELEMENT_CATEGORIES.has(whole.category)) elementParts.add(part);
   };
@@ -107,7 +106,6 @@ export function checkReferentialIntegrity(input: IntegrityInput): ValidationRepo
           )
         );
     } else if (count === 0) {
-      if (decomposed.has(el.localId)) continue;
       issues.push(
         issue(
           'error',

@@ -233,6 +233,12 @@ describe('checkReferentialIntegrity', () => {
       ).toEqual([['ELEMENT_NOT_CONTAINED', id(6)]]);
     });
 
+    it('requires a container for an element that a spatial structure aggregates', () => {
+      expect(codes([elem(1, 'STOREY'), elem(2, 'PROXY')], [aggregates(10, 1, [2])])).toEqual([
+        ['ELEMENT_NOT_CONTAINED', id(2)],
+      ]);
+    });
+
     it('rejects containment of an aggregated part or a hosted covering', () => {
       const elements = [
         elem(1, 'STOREY'),
