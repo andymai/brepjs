@@ -4,7 +4,7 @@ import {
   type Face,
   type Shell,
   type Solid,
-  castShape,
+  castResultShape,
   clone,
   cut,
   facesOfEdge,
@@ -18,9 +18,6 @@ import {
   sewShells,
   solidFromShell,
 } from 'brepjs';
-
-/** A raw kernel shape handle (brepjs doesn't export the type from its root). */
-type KernelShape = ReturnType<ReturnType<typeof getKernel>['sew']>;
 
 /** Anything built along the way and released when the rebuild is done. */
 export type Owned = { [Symbol.dispose](): void };
@@ -39,25 +36,13 @@ export function volumeOf(s: Solid): number {
   }
 }
 
-/**
- * A fresh kernel result as a typed shape. On an arena kernel the downcast
- * takes a new slot; the generic one is released.
- */
-function ownedCast(raw: KernelShape): AnyShape {
-  const shape = castShape(raw);
-  const id = (s: unknown): unknown => (s as { id?: unknown }).id;
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-argument -- raw kernel handles are untyped (any) outside brepjs
-  if (id(raw) !== undefined && id(raw) !== id(shape.wrapped)) getKernel().dispose(raw);
-  return shape;
-}
-
 /** Faces sewn within `tolerance` (the kernel's own when omitted). */
 function sew(faces: Face[], tolerance: number | undefined): Shell | string {
   if (tolerance === undefined) {
     const sewn = sewShells(faces, true);
     return sewn.ok ? sewn.value : sewn.error.message;
   }
-  const shape = ownedCast(
+  const shape = castResultShape(
     getKernel().sew(
       // eslint-disable-next-line @typescript-eslint/no-unsafe-return -- raw kernel handles are untyped (any) outside brepjs
       faces.map((f) => f.wrapped),

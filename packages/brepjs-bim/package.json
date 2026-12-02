@@ -48,7 +48,7 @@
     "typecheck:consumers": "tsgo -p tsconfig.test.json --noEmit"
   },
   "peerDependencies": {
-    "brepjs": ">=19.0.5",
+    "brepjs": ">=20.29.0",
     "web-ifc": ">=0.0.50"
   },
   "devDependencies": {
