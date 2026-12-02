@@ -16,6 +16,7 @@ import { readFile, access } from 'node:fs/promises';
 import { initKernel } from './setup.js';
 import {
   box,
+  castResultShape,
   getBounds,
   removeFaces,
   measureDistance,
@@ -257,6 +258,21 @@ describe.skipIf(!isOcctWasm)('occt-wasm arena disposal', () => {
       expect(
         perIterationLeak(() => {
           using _s = sphere(5);
+        })
+      ).toBe(0);
+    });
+
+    it('castResultShape releases the raw result when the downcast throws', () => {
+      using solid = box(10, 10, 10);
+      // An open shell sews into a result typed as a solid whose downcast throws.
+      const openShell = getFaces(solid)
+        .slice(0, 5)
+        .map((face) => face.wrapped);
+      expect(
+        perIterationLeak(() => {
+          expect(() => castResultShape(getKernel().sewAndSolidify(openShell, 1e-6))).toThrow(
+            /shape type mismatch/
+          );
         })
       ).toBe(0);
     });
