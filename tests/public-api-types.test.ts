@@ -191,6 +191,7 @@ const EXPECTED_RUNTIME_EXPORTS: readonly string[] = [
   'cameraLookAt',
   'captureHint',
   'cast',
+  'castResultShape',
   'castShape',
   'castShape3D',
   'chamfer',

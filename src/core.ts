@@ -115,6 +115,7 @@ export type {
 
 export {
   castShape,
+  castResultShape,
   getShapeKind,
   isVertex,
   isEdge,

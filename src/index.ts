@@ -502,6 +502,7 @@ export type {
 
 export {
   castShape,
+  castResultShape,
   castShape3D,
   getShapeKind,
   createVertex,
