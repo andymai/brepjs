@@ -181,6 +181,58 @@ it('lets assembly children override or omit direct containment while keeping the
   }
 });
 
+it('rejects a direct occurrence outside a storey unless it opts out or belongs to an assembly', () => {
+  const assembly = family('Assembly', () => el('Group', {}), {
+    semantics: { kind: 'occurrence', category: 'ELEMENT_ASSEMBLY' },
+  });
+  using evaluator = new csg.Evaluator();
+  const project = (children: readonly Element[]) =>
+    familiesToBim(resolve(el('Group', { key: 'root' }, [...children])), {
+      project: { name: 'Building' },
+      bodyEvaluator: evaluator,
+    });
+  const level = (children: readonly Element[]) => storey({ key: 'level', children });
+
+  const rejected = project([
+    level([]),
+    member({ key: 'loose', intent: { kind: 'occurrence', category: 'PROXY' } }),
+  ]);
+  if (rejected.ok) rejected.value.model[Symbol.dispose]();
+  expect(rejected).toMatchObject({
+    ok: false,
+    error: { code: 'FAMILIES_NO_STOREY', metadata: { keyPath: 'root/loose' } },
+  });
+
+  const { model, idByKeyPath } = unwrap(
+    project([
+      level([assembly({ key: 'assembly' })]),
+      member({
+        key: 'optOut',
+        intent: { kind: 'occurrence', category: 'PROXY', container: null },
+      }),
+      member({
+        key: 'part',
+        intent: {
+          kind: 'occurrence',
+          category: 'MEMBER',
+          decomposition: { kind: 'aggregate', parent: 'root/level/assembly' },
+        },
+      }),
+    ])
+  );
+  using doc = model;
+  const containersOf = (path: string) => {
+    const ref = idByKeyPath.get(path);
+    if (!ref) throw Error(path);
+    return doc
+      .getAllRelationships()
+      .filter((edge) => edge.kind === 'CONTAINED_IN' && edge.relatedElements.includes(ref));
+  };
+  expect(containersOf('root/level/assembly')).toHaveLength(1);
+  expect(containersOf('root/optOut')).toEqual([]);
+  expect(containersOf('root/part')).toEqual([]);
+});
+
 it('retains ordered Local and World items at equivalent bounds after the evaluator closes', () => {
   const geom = [csg.box(1, 2, 3), csg.translate(csg.box(2, 1, 1), [4, 0, 0])] as const;
   const make = (world: boolean) =>

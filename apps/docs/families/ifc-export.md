@@ -31,6 +31,8 @@ The adapter returns a `Result`; the model it produces owns kernel geometry, so h
 
 A physical Family can declare `semantics: { kind: 'occurrence', category: 'MEMBER' }`. Pass a `bodyEvaluator` to copy its evaluated geometry into the document. Use `body.items` for ordered multi-item geometry and `body.frame` to distinguish Local and World inputs. An explicit recipe archetype uses its parametrized geometry. Civil Wall and Railing retain their evaluated Bodies. The Wall route registers authored openings without cutting the Body again. Geometry helpers contribute no physical record. For a proxy, declare category `PROXY`.
 
+An occurrence outside a storey fails with `FAMILIES_NO_STOREY`. To place it elsewhere, name a `container`, or join an assembly through `decomposition`. To export it without containment, set `container: null`.
+
 ```typescript
 const Brace = family('Diagonal', renderBrace, {
   semantics: (props) => ({
