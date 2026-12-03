@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.32.1](https://github.com/andymai/brepjs/compare/brepjs-bim-v0.32.0...brepjs-bim-v0.32.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* **bim:** write a space in a storey as IfcRelAggregates on IFC export ([#2793](https://github.com/andymai/brepjs/issues/2793)) ([810e156](https://github.com/andymai/brepjs/commit/810e156fff097f67ce036021c41fa3dd3bb8d476))
+
 ## [0.32.0](https://github.com/andymai/brepjs/compare/brepjs-bim-v0.31.4...brepjs-bim-v0.32.0) (2026-12-03)
 
 
