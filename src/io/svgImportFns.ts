@@ -13,6 +13,11 @@ import type { Point2D } from '@/2d/lib/definitions.js';
 import type { Curve2D } from '@/2d/lib/curve2D.js';
 import { make2dSegmentCurve, make2dBezierCurve, make2dThreePointArc } from '@/2d/lib/makeCurves.js';
 import Blueprint from '@/2d/blueprints/blueprint.js';
+import {
+  convertSvgEllipseParams,
+  makeEllipseArcFromSvgParams,
+  normalizeEllipseRadii,
+} from '@/2d/blueprints/ellipseUtils.js';
 import { type Result, ok, err } from '@/core/result.js';
 import { ioError } from '@/core/errors.js';
 
@@ -292,7 +297,11 @@ function createFullCircleArcs(
   }
 }
 
-/** Create a standard (non-full-circle) three-point arc approximation. */
+/**
+ * Create one SVG elliptical arc segment (SVG F.6.5 and F.6.6). The arc is
+ * solved in the y-up frame: the Y flip negates the x-axis rotation and
+ * reverses the sweep direction, and keeps the large-arc flag.
+ */
 function createStandardArc(
   fromX: number,
   fromY: number,
@@ -300,34 +309,45 @@ function createStandardArc(
   toY: number,
   rx: number,
   ry: number,
+  xAxisRotationDeg: number,
   largeArc: boolean,
   sweepFlag: boolean
 ): Curve2D[] {
-  const midParam = 0.5;
-  const midX = fromX + midParam * (toX - fromX);
-  const midY = fromY + midParam * (toY - fromY);
-
-  const dx = toX - fromX;
-  const dy = toY - fromY;
-  const dist = Math.sqrt(dx * dx + dy * dy);
-
-  const r = Math.max(rx, ry);
-  const halfChord = dist / 2;
-  const sagitta = halfChord < r ? r - Math.sqrt(r * r - halfChord * halfChord) : r;
-
-  const sign = (largeArc !== sweepFlag ? 1 : -1) * (sweepFlag ? 1 : -1);
-  const nx = -dy / dist;
-  const ny = dx / dist;
-  const arcMidX = midX + sign * sagitta * nx;
-  const arcMidY = midY + sign * sagitta * ny;
+  const start = flipY([fromX, fromY]);
+  const end = flipY([toX, toY]);
+  const sweep = !sweepFlag;
 
   try {
+    if (Math.abs(rx - ry) <= 1e-9 * Math.max(rx, ry)) {
+      // A three-point arc keeps a circular arc a circle, not a degenerate ellipse.
+      const arc = convertSvgEllipseParams(start, end, rx, rx, 0, largeArc, sweep);
+      const midAngle = arc.startAngle + arc.deltaAngle / 2;
+      const mid: Point2D = [
+        arc.cx + arc.rx * Math.cos(midAngle),
+        arc.cy + arc.rx * Math.sin(midAngle),
+      ];
+      return [make2dThreePointArc(start, mid, end)];
+    }
+
+    const { majorRadius, minorRadius, rotationAngle } = normalizeEllipseRadii(
+      rx,
+      ry,
+      -xAxisRotationDeg
+    );
     return [
-      make2dThreePointArc(flipY([fromX, fromY]), flipY([arcMidX, arcMidY]), flipY([toX, toY])),
+      makeEllipseArcFromSvgParams(
+        start,
+        end,
+        majorRadius,
+        minorRadius,
+        rotationAngle,
+        largeArc,
+        sweep,
+        (p) => p
+      ),
     ];
   } catch {
-    // Fallback to line if arc construction fails
-    return [make2dSegmentCurve(flipY([fromX, fromY]), flipY([toX, toY]))];
+    return [make2dSegmentCurve(start, end)];
   }
 }
 
@@ -343,7 +363,7 @@ function handleArc(
     const oy = isRelative ? cursor.cy : 0;
     const rx = Math.abs(args[i] ?? 0);
     const ry = Math.abs(args[i + 1] ?? 0);
-    // args[i+2] is rotation, args[i+3] is large-arc, args[i+4] is sweep
+    const xAxisRotation = args[i + 2] ?? 0;
     const largeArc = (args[i + 3] ?? 0) !== 0;
     const sweepFlag = (args[i + 4] ?? 0) !== 0;
     const x = ox + (args[i + 5] ?? 0);
@@ -361,7 +381,19 @@ function handleArc(
         // Coincident endpoints (full-circle arc)
         curves.push(...createFullCircleArcs(cursor.cx, cursor.cy, rx, ry, sweepFlag));
       } else {
-        curves.push(...createStandardArc(cursor.cx, cursor.cy, x, y, rx, ry, largeArc, sweepFlag));
+        curves.push(
+          ...createStandardArc(
+            cursor.cx,
+            cursor.cy,
+            x,
+            y,
+            rx,
+            ry,
+            xAxisRotation,
+            largeArc,
+            sweepFlag
+          )
+        );
       }
     }
 

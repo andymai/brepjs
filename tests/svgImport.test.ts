@@ -71,6 +71,99 @@ describe('importSVGPathD', () => {
     expect(result.value.curves).toHaveLength(1);
   });
 
+  describe('arc geometry matches the SVG spec', () => {
+    function sampled(d: string): [number, number][] {
+      const result = importSVGPathD(d);
+      if (!result.ok) throw new Error(result.error.message);
+      using blueprint = result.value;
+      return blueprint.curves.flatMap((curve) => {
+        const first = curve.firstParameter;
+        const span = curve.lastParameter - first;
+        return Array.from({ length: 256 }, (_, i) => curve.value(first + (span * i) / 256));
+      });
+    }
+
+    function shoelaceArea(points: [number, number][]): number {
+      let twice = 0;
+      for (let i = 0; i < points.length; i++) {
+        const [x0, y0] = points[i] ?? [NaN, NaN];
+        const [x1, y1] = points[(i + 1) % points.length] ?? [NaN, NaN];
+        twice += x0 * y1 - x1 * y0;
+      }
+      return Math.abs(twice) / 2;
+    }
+
+    // Each path is one closed shape, so the enclosed area is the browser's area.
+    it.each([
+      [
+        'circle, sweep=1 quarter arcs',
+        'M 20 10 A 10 10 0 0 1 30 20 A 10 10 0 0 1 20 30 A 10 10 0 0 1 10 20 A 10 10 0 0 1 20 10 Z',
+        Math.PI * 100,
+      ],
+      [
+        'circle, sweep=0 quarter arcs',
+        'M 20 10 A 10 10 0 0 0 10 20 A 10 10 0 0 0 20 30 A 10 10 0 0 0 30 20 A 10 10 0 0 0 20 10 Z',
+        Math.PI * 100,
+      ],
+      [
+        'circle, 270° large arc and 90° arc',
+        'M 30 20 A 10 10 0 1 1 20 10 A 10 10 0 0 1 30 20 Z',
+        Math.PI * 100,
+      ],
+      [
+        'ellipse 20×10, quarter arcs',
+        'M 30 10 A 20 10 0 0 1 50 20 A 20 10 0 0 1 30 30 A 20 10 0 0 1 10 20 A 20 10 0 0 1 30 10 Z',
+        Math.PI * 200,
+      ],
+      [
+        'ellipse 20×10, large arc and small arc',
+        'M 50 20 A 20 10 0 1 1 30 10 A 20 10 0 0 1 50 20 Z',
+        Math.PI * 200,
+      ],
+      [
+        'radii too small for the chord scale up to a half circle',
+        'M 0 0 A 1 1 0 0 1 20 0 Z',
+        (Math.PI * 100) / 2,
+      ],
+    ])('%s', (_name, d, expected) => {
+      expect(shoelaceArea(sampled(d))).toBeCloseTo(expected, 0);
+    });
+
+    it('a sweep=1 half circle from (0,0) to (20,0) passes through (10,-10)', () => {
+      // The import flips Y, so SVG (10,-10) is (10,10) in the blueprint.
+      const points = sampled('M 0 0 A 10 10 0 0 1 20 0');
+      const top = points.reduce((best, p) => (p[1] > best[1] ? p : best));
+      expect(top[0]).toBeCloseTo(10, 1);
+      expect(top[1]).toBeCloseTo(10, 1);
+    });
+
+    it('reads the x-axis rotation of an elliptical arc', () => {
+      // Points on an ellipse with radii 20 and 10, rotated 30° in SVG coordinates.
+      const phi = Math.PI / 6;
+      const onEllipse = (t: number): [number, number] => [
+        20 * Math.cos(t) * Math.cos(phi) - 10 * Math.sin(t) * Math.sin(phi),
+        20 * Math.cos(t) * Math.sin(phi) + 10 * Math.sin(t) * Math.cos(phi),
+      ];
+      const [x0, y0] = onEllipse(0);
+      const [x1, y1] = onEllipse(Math.PI / 2);
+      const points = sampled(`M ${x0} ${y0} A 20 10 30 0 1 ${x1} ${y1}`);
+
+      const first = points[0] ?? [NaN, NaN];
+      expect(first[0]).toBeCloseTo(x0, 6);
+      expect(first[1]).toBeCloseTo(-y0, 6);
+      for (const [x, y] of points) {
+        const sx = x;
+        const sy = -y;
+        const u = sx * Math.cos(phi) + sy * Math.sin(phi);
+        const v = -sx * Math.sin(phi) + sy * Math.cos(phi);
+        expect((u / 20) ** 2 + (v / 10) ** 2).toBeCloseTo(1, 6);
+      }
+      const [mx, my] = onEllipse(Math.PI / 4);
+      const nearest = Math.min(...points.map(([x, y]) => Math.hypot(x - mx, y + my)));
+      expect(nearest).toBeLessThan(0.2);
+    });
+  });
+
   it('handles degenerate arc (zero radius) as line', () => {
     const result = importSVGPathD('M 0 0 A 0 0 0 0 1 10 10');
     expect(result.ok).toBe(true);
