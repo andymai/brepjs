@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.199.0](https://github.com/andymai/brepjs/compare/brepjs-cad-v0.198.2...brepjs-cad-v0.199.0) (2026-12-03)
+
+
+### Features
+
+* **bim:** isolate document and adapter entrypoints ([#2787](https://github.com/andymai/brepjs/issues/2787)) ([8d1979b](https://github.com/andymai/brepjs/commit/8d1979b7af031fe93df648c9bf9e58c67b979100))
+
 ## [0.198.2](https://github.com/andymai/brepjs/compare/brepjs-cad-v0.198.1...brepjs-cad-v0.198.2) (2026-12-02)
 
 
