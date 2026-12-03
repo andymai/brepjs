@@ -190,3 +190,17 @@ export function buildElementContainmentMap(reader: SpfReader): Map<number, numbe
   }
   return map;
 }
+
+/**
+ * Returns a map of `IfcSpace` express id → the express id that aggregates it.
+ * IFC places a space in its storey, building or site by `IfcRelAggregates`,
+ * not by `IfcRelContainedInSpatialStructure`.
+ */
+export function buildSpaceParentMap(reader: SpfReader): Map<number, number> {
+  const spaces = new Set(reader.getLinesIncludingSubtypes(WebIFC.IFCSPACE));
+  const map = new Map<number, number>();
+  for (const [parent, children] of buildAggregatesIndex(reader)) {
+    for (const child of children) if (spaces.has(child)) map.set(child, parent);
+  }
+  return map;
+}

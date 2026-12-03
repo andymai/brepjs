@@ -14,7 +14,12 @@ import {
 } from '../validation/severity.js';
 import { SpfReader, type SpfReaderSettings } from './spfReader.js';
 import { readLengthScale } from './placement.js';
-import { buildSpatialTree, buildElementContainmentMap, type SpatialNode } from './spatialTree.js';
+import {
+  buildSpatialTree,
+  buildElementContainmentMap,
+  buildSpaceParentMap,
+  type SpatialNode,
+} from './spatialTree.js';
 import { readBodyItems, readSourceBody } from './geometryRead.js';
 import { readSourceGraph, sourcePlacement } from './sourceGraph.js';
 import { cutImportedSolids } from './cutImportedSolids.js';
@@ -124,6 +129,8 @@ export async function fromIfc(
     const scale = readLengthScale(reader);
     const spatialRoot = buildSpatialTree(reader, scale);
     const containment = buildElementContainmentMap(reader);
+    for (const [space, parent] of buildSpaceParentMap(reader))
+      if (!containment.has(space)) containment.set(space, parent);
     const semanticDiagnostics: ValidationIssue[] = [];
     const graph = readSourceGraph(reader, semanticDiagnostics, scale);
 

@@ -266,7 +266,10 @@ export interface ImportedElement {
   readonly name: string;
   readonly category: ImportedElementCategory;
   readonly predefinedType?: string | undefined;
-  /** Express id of the directly containing spatial structure. */
+  /**
+   * Express id of the directly containing spatial structure. For a space with
+   * no containment, the express id that aggregates it.
+   */
   readonly spatialStructureExpressId?: number | undefined;
   readonly geometry: ImportedGeometry;
   readonly psets: readonly ImportedPset[];

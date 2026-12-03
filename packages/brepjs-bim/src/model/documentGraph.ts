@@ -252,6 +252,15 @@ export function validateDocumentGraph(
         break;
     }
   }
+  // IFC writes the container of a space as its decomposition parent.
+  for (const child of contained.keys()) {
+    if (records.get(child)?.category === 'SPACE' && decomposition.has(child))
+      return graphError(
+        'MULTIPLE_DECOMPOSITION_PARENTS',
+        'A space in a spatial container cannot also have a decomposition parent',
+        child
+      );
+  }
   if (cyclic(contained))
     return graphError('CONTAINMENT_CYCLE', 'Spatial containment contains a cycle');
   if (cyclic(decomposition))
