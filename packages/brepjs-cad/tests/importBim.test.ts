@@ -1,3 +1,6 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type * as preview from '../src/preview/evaluate.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -59,6 +62,39 @@ describe('importBim', () => {
         /^brepjs-bim is installed but failed to load: .*\/missing\/adapter\.js/
       ) as unknown,
     });
+  });
+
+  it('keeps the project load failure when the cwd brepjs-bim is outdated', async () => {
+    vi.doMock('../src/preview/evaluate.js', () => ({
+      resolveProjectPackageEntry: (_name: string, from: string, subpath?: string) => {
+        if (from === '/broken/project.ts') return '/missing/adapter.js';
+        return subpath ? undefined : '/old/dist/index.js';
+      },
+    }));
+    const { importBim } = await load();
+    expect(await importBim('/broken/project.ts', MISSING)).toMatchObject({
+      ok: false,
+      code: 'BIM_LOAD_FAILED',
+    });
+  });
+
+  it('keeps the message of a thrown non-Error value', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'import-bim-'));
+    const adapter = join(dir, 'adapter.mjs');
+    await writeFile(adapter, "throw { message: 'web-ifc is not installed' };\n");
+    vi.doMock('../src/preview/evaluate.js', () => ({
+      resolveProjectPackageEntry: () => adapter,
+    }));
+    try {
+      const { importBim } = await load();
+      expect(await importBim('/broken/project.ts', MISSING)).toEqual({
+        ok: false,
+        code: 'BIM_LOAD_FAILED',
+        message: 'brepjs-bim is installed but failed to load: web-ifc is not installed',
+      });
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 
   it('reports BIM_MISSING with the caller message when brepjs-bim does not resolve', async () => {
