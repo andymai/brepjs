@@ -1,0 +1,19 @@
+packages/brepjs-bim/README.md
+  s_5fe660bed32703::t_9199f407e9d009 41
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4be92285b8b53683f5bd603619bed29baaddb4ef",
+  "prompts": {},
+  "sessions": {
+    "s_5fe660bed32703": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e9c402c7-402a-45aa-a0d5-198f3bd48bb4",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
