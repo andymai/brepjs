@@ -75,6 +75,9 @@ A spatial container and a placement parent have independent meanings. Use
 `document.placeIn(element, storey)` for containment and
 `document.reparent(element, storey, 'KEEP_LOCAL')` for geometry authored in that storey.
 Choose `'KEEP_WORLD'` when changing parents should preserve the current World pose.
+An aggregated part, which includes a covering on a host, gets its containment through its
+whole, so do not place it in a storey. Otherwise `toIfc` fails with `INTEGRITY_FAILURE`, and
+its issues include `AGGREGATED_PART_CONTAINED`.
 
 IFC import reconstructs every supported Body item independently. `ImportedGeometry.solids` owns
 the resulting World-placed handles and `completeness` reports `COMPLETE`, `PARTIAL`, or `NONE`.

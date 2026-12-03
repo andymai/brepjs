@@ -216,7 +216,8 @@
   },
   "files": [
     "dist",
-    "bin"
+    "bin",
+    "NOTICE"
   ],
   "scripts": {
     "build": "vite build && node scripts/build-quick.js",

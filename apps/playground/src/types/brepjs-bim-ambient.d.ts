@@ -2134,8 +2134,9 @@ type IntegrityInput = ModelGraph | ModelAccessor;
  * Validates the in-memory model graph for referential integrity and spatial
  * containment completeness, returning a ValidationReport. Flags:
  *
- *  - orphaned physical elements (not contained in any spatial structure),
+ *  - elements not contained in any spatial structure,
  *  - elements contained in more than one structure,
+ *  - aggregated parts that also have a spatial container (SPS007),
  *  - voids/fills inconsistencies (a void referencing a missing host or opening,
  *    a fill referencing a missing opening or filler),
  *  - openings referenced by no void rel (warning).

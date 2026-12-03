@@ -168,6 +168,98 @@ describe('checkReferentialIntegrity', () => {
     });
   });
 
+  // buildingSMART SPS007 (ifc-gherkin-rules, features/rules/SPS/SPS007_Spatial-containment.feature).
+  describe('SPS007 spatial containment', () => {
+    const codes = (elements: AnyBimElement[], relationships: BimRelationship[]) =>
+      checkReferentialIntegrity({ elements, relationships }).issues.map((i) => [
+        i.code,
+        i.entity,
+      ]);
+    const nests = (localId: number, parent: number, children: number[]): BimRelationship => ({
+      kind: 'NESTS',
+      guid: guid(`rel-${localId}`),
+      localId: id(localId),
+      relatingObject: id(parent),
+      relatedObjects: children.map(id),
+    });
+    const covers = (localId: number, host: number, covering: number): BimRelationship => ({
+      kind: 'COVERS_ELEMENT',
+      guid: guid(`rel-${localId}`),
+      localId: id(localId),
+      hostLocalId: id(host),
+      coveringLocalId: id(covering),
+    });
+
+    it('requires containment for every element category, not only walls and slabs', () => {
+      const categories: BimCategory[] = [
+        'PROXY',
+        'MEMBER',
+        'RAILING',
+        'ROOF',
+        'STAIR',
+        'COVERING',
+        'CURTAIN_WALL',
+        'ELEMENT_ASSEMBLY',
+      ];
+      const elements = [elem(1, 'STOREY'), ...categories.map((c, i) => elem(10 + i, c))];
+      expect(codes(elements, [])).toEqual(
+        categories.map((_, i) => ['ELEMENT_NOT_CONTAINED', id(10 + i)])
+      );
+    });
+
+    it('does not require containment for spaces or openings', () => {
+      expect(codes([elem(1, 'STOREY'), elem(2, 'SPACE'), elem(3, 'WALL'), elem(4, 'OPENING')], [
+        containedIn(10, 1, [3]),
+        voidsWall(11, 3, 4),
+      ])).toEqual([]);
+    });
+
+    it('lets an aggregated part or a hosted covering go uncontained, but not a nested part', () => {
+      const elements = [
+        elem(1, 'STOREY'),
+        elem(2, 'ELEMENT_ASSEMBLY'),
+        elem(3, 'MEMBER'),
+        elem(4, 'WALL'),
+        elem(5, 'COVERING'),
+        elem(6, 'MEMBER'),
+      ];
+      expect(
+        codes(elements, [
+          containedIn(10, 1, [2, 4]),
+          aggregates(11, 2, [3]),
+          covers(12, 4, 5),
+          nests(13, 2, [6]),
+        ])
+      ).toEqual([['ELEMENT_NOT_CONTAINED', id(6)]]);
+    });
+
+    it('requires a container for an element that a spatial structure aggregates', () => {
+      expect(codes([elem(1, 'STOREY'), elem(2, 'PROXY')], [aggregates(10, 1, [2])])).toEqual([
+        ['ELEMENT_NOT_CONTAINED', id(2)],
+      ]);
+    });
+
+    it('rejects containment of an aggregated part or a hosted covering', () => {
+      const elements = [
+        elem(1, 'STOREY'),
+        elem(2, 'ELEMENT_ASSEMBLY'),
+        elem(3, 'MEMBER'),
+        elem(4, 'WALL'),
+        elem(5, 'COVERING'),
+      ];
+      expect(
+        codes(elements, [
+          containedIn(10, 1, [2, 3, 4, 5]),
+          aggregates(11, 2, [3]),
+          covers(12, 4, 5),
+        ])
+      ).toEqual([
+        ['AGGREGATED_PART_CONTAINED', id(3)],
+        ['AGGREGATED_PART_CONTAINED', id(5)],
+      ]);
+    });
+  });
+
   describe('voids/fills inconsistencies', () => {
     it('flags a VOIDS_WALL referencing a missing host wall', () => {
       const { elements, relationships } = cleanModel();

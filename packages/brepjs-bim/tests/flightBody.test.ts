@@ -4,6 +4,7 @@ import { expect, it } from 'vitest';
 import { BimDocument } from '../src/model/bimDocument.js';
 import { toIfc } from '../src/serialize/toIfc.js';
 import { bodyRecordContract } from './helpers/bodyRecordContract.js';
+import { addDeliveryStorey } from './helpers/deliveryStorey.js';
 import { currentKernel } from '../../../tests/setup.js';
 import { nativeShapeCount } from './helpers/nativeArena.js';
 import { setBodyTestHooksForTesting } from '../src/bodyTestHooks.js';
@@ -38,7 +39,7 @@ for (const category of ['STAIR', 'RAMP'] as const) {
       using doc = new BimDocument();
       unwrap(doc.init({ name: 'Flights', projectId }));
       if (extra) unwrap(authoring(doc).addStorey({ name: 'L', elevation: 0 }));
-      unwrap(addTwo(doc, 'circulation'));
+      addDeliveryStorey(doc, unwrap(addTwo(doc, 'circulation')));
       const step = new TextDecoder().decode(unwrap(await toIfc(doc, meta)));
       return [...step.matchAll(new RegExp('IFC' + category + "FLIGHT\\('([^']+)'", 'g'))]
         .map((m) => m[1])
@@ -53,6 +54,7 @@ for (const category of ['STAIR', 'RAMP'] as const) {
     using model = new BimDocument();
     unwrap(model.init({ name: 'Styled flights' }));
     const ref = unwrap(addTwo(model));
+    addDeliveryStorey(model, ref);
     unwrap(model.setSurfaceStyle(ref, { name: 'Green', r: 0, g: 1, b: 0 }));
     const step = new TextDecoder().decode(unwrap(await toIfc(model, meta)));
     const items = [...step.matchAll(/#(\d+)=IFCTRIANGULATEDFACESET\(/g)].map((m) => m[1]).sort();
@@ -66,15 +68,19 @@ for (const category of ['STAIR', 'RAMP'] as const) {
       using model = new BimDocument();
       unwrap(model.init({ name: 'Flights' }));
       if (mode === 'direct')
-        unwrap(
-          model.addAuthoredBody({
-            category,
-            placement: { kind: 'LOCAL_FRAME', frame },
-            solids: [box(1, 1, 1)],
-          })
+        addDeliveryStorey(
+          model,
+          unwrap(
+            model.addAuthoredBody({
+              category,
+              placement: { kind: 'LOCAL_FRAME', frame },
+              solids: [box(1, 1, 1)],
+            })
+          )
         );
       else {
         const id = unwrap(addTwo(model));
+        addDeliveryStorey(model, id);
         const before = model.getElement(id);
         if (before?.representation !== 'BODY') throw new Error('Missing flights');
         expect(before.geometry.solids).toHaveLength(2);

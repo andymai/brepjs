@@ -3,6 +3,7 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { unwrap } from 'brepjs';
 import { initKernel } from '../../../tests/setup.js';
 import { BimDocument } from '../src/model/bimDocument.js';
+import type { RecordRef } from '../src/identity/recordRef.js';
 import { toIfc, toIfcValidated } from '../src/serialize/toIfc.js';
 import { hasErrors } from '../src/validation/severity.js';
 
@@ -10,9 +11,9 @@ function decode(bytes: Uint8Array): string {
   return new TextDecoder().decode(bytes);
 }
 
-// Builds a minimal valid model (project→site→building→storey), runs the caller's
-// element setup, serializes to IFC, and returns the SPF text.
-async function ifcText(build: (m: BimDocument) => void): Promise<string> {
+// Builds a minimal valid model (project→site→building→storey), places the caller's
+// element in the storey, serializes to IFC, and returns the SPF text.
+async function ifcText(build: (m: BimDocument) => RecordRef): Promise<string> {
   using m = new BimDocument();
   m.init({ name: 'T' });
   const site = unwrap(authoring(m).addSite({ name: 'S' }));
@@ -22,7 +23,7 @@ async function ifcText(build: (m: BimDocument) => void): Promise<string> {
   if (p) m.aggregate(p.localId, site);
   m.aggregate(site, bld);
   m.aggregate(bld, st);
-  build(m);
+  unwrap(m.placeIn(build(m), st));
   const r = await toIfc(m, { applicationName: 'test', applicationVersion: '1' });
   return decode(unwrap(r));
 }
@@ -43,17 +44,17 @@ describe('roof IFC representation', () => {
   }, 30000);
 
   it('shaped roof serializes as a Tessellation, not a degenerate brep', async () => {
-    const txt = await ifcText((m) => {
-      unwrap(authoring(m).addRoof({ ...roofBase, predefinedType: 'GABLE_ROOF', pitch: 30 }));
-    });
+    const txt = await ifcText((m) =>
+      unwrap(authoring(m).addRoof({ ...roofBase, predefinedType: 'GABLE_ROOF', pitch: 30 }))
+    );
     expect(txt).toContain('IFCTRIANGULATEDFACESET');
     expect(txt).not.toContain('IFCFACETEDBREP'); // the degenerate mesh-failure fallback
   });
 
   it('flat roof keeps the parametric SweptSolid (no regression)', async () => {
-    const txt = await ifcText((m) => {
-      unwrap(authoring(m).addRoof({ ...roofBase, predefinedType: 'FLAT_ROOF' }));
-    });
+    const txt = await ifcText((m) =>
+      unwrap(authoring(m).addRoof({ ...roofBase, predefinedType: 'FLAT_ROOF' }))
+    );
     expect(txt).toContain('IFCEXTRUDEDAREASOLID');
   });
 });
@@ -75,16 +76,14 @@ describe('railing IFC representation', () => {
   }, 30000);
 
   it('POSTED railing serializes as a Tessellation', async () => {
-    const txt = await ifcText((m) => {
-      unwrap(authoring(m).addRailing({ ...railBase, infill: 'POSTED' }));
-    });
+    const txt = await ifcText((m) =>
+      unwrap(authoring(m).addRailing({ ...railBase, infill: 'POSTED' }))
+    );
     expect(txt).toContain('IFCTRIANGULATEDFACESET');
   });
 
   it('PANEL railing serializes its retained Body as a Tessellation', async () => {
-    const txt = await ifcText((m) => {
-      unwrap(authoring(m).addRailing({ ...railBase }));
-    });
+    const txt = await ifcText((m) => unwrap(authoring(m).addRailing({ ...railBase })));
     expect(txt).toContain('IFCTRIANGULATEDFACESET');
   });
 });

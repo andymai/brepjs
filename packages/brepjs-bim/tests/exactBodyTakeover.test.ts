@@ -377,6 +377,7 @@ describe('exact Product Body IFC integration', () => {
       })
     );
 
+    addDeliveryStorey(model, railingId);
     const serialized = required(await toIfc(model, META));
     const text = new TextDecoder().decode(serialized);
     expect(text.match(/IFCTRIANGULATEDFACESET\(/g)).toHaveLength(2);
@@ -457,7 +458,7 @@ describe('exact Product Body IFC integration', () => {
       afterWriteLine: () => writeCalls++,
     });
 
-    addDeliveryStorey(model, wallId);
+    addDeliveryStorey(model, wallId, railingId);
     const serialized = await toIfc(model, META);
     expect(errorCode(serialized)).toBe('BODY_TESSELLATION_FAILED');
     expect(prepareCalls).toBe(2);

@@ -1,3 +1,4 @@
+import { bodyClassifications } from '../types/bimTypes.js';
 import type { AnyBimElement, BimCategory } from '../types/bimTypes.js';
 import type { BimRelationship } from '../types/relationships.js';
 import type { RecordRef } from '../identity/recordRef.js';
@@ -5,20 +6,15 @@ import type { ValidationIssue, ValidationReport } from './severity.js';
 import { issue, emptyReport, appendIssues } from './severity.js';
 
 /**
- * Physical building elements that must live inside exactly one spatial
- * structure (via IfcRelContainedInSpatialStructure / CONTAINED_IN). Spatial
- * structure elements (PROJECT/SITE/BUILDING/STOREY) are linked by AGGREGATES
- * instead, and OPENINGs are tied to their host through VOIDS rels — neither
- * participates in containment, so excluding them here avoids false orphans.
+ * Categories written as an IfcElement. buildingSMART SPS007 requires each one
+ * to have exactly one spatial container unless it is an aggregated part. A
+ * SPACE is a spatial structure and an OPENING is a feature element, so neither
+ * is in this set.
  */
-const CONTAINABLE_CATEGORIES: ReadonlySet<BimCategory> = new Set<BimCategory>([
-  'WALL',
-  'SLAB',
-  'BEAM',
-  'COLUMN',
-  'EARTHWORKS_FILL',
-  'DOOR',
-  'WINDOW',
+const ELEMENT_CATEGORIES: ReadonlySet<BimCategory> = new Set<BimCategory>([
+  ...bodyClassifications.filter((category) => category !== 'SPACE'),
+  'CURTAIN_WALL',
+  'ELEMENT_ASSEMBLY',
 ]);
 
 export interface ModelGraph {
@@ -54,8 +50,9 @@ function toGraph(input: IntegrityInput): ModelGraph {
  * Validates the in-memory model graph for referential integrity and spatial
  * containment completeness, returning a ValidationReport. Flags:
  *
- *  - orphaned physical elements (not contained in any spatial structure),
+ *  - elements not contained in any spatial structure,
  *  - elements contained in more than one structure,
+ *  - aggregated parts that also have a spatial container (SPS007),
  *  - voids/fills inconsistencies (a void referencing a missing host or opening,
  *    a fill referencing a missing opening or filler),
  *  - openings referenced by no void rel (warning).
@@ -70,6 +67,13 @@ export function checkReferentialIntegrity(input: IntegrityInput): ValidationRepo
   const containmentCount = new Map<RecordRef, number>();
   // Track which openings are referenced by at least one VOIDS rel.
   const voidedOpenings = new Set<RecordRef>();
+  // Parts of an element. A spatial structure aggregates only spatial children, so an element
+  // under one still needs a container. A hosted covering is an IfcRelAggregates part of its host.
+  const elementParts = new Set<RecordRef>();
+  const addPart = (parent: RecordRef, part: RecordRef) => {
+    const whole = elementsById.get(parent);
+    if (whole !== undefined && ELEMENT_CATEGORIES.has(whole.category)) elementParts.add(part);
+  };
 
   for (const rel of relationships) {
     if (rel.kind === 'CONTAINED_IN') {
@@ -78,16 +82,30 @@ export function checkReferentialIntegrity(input: IntegrityInput): ValidationRepo
       }
     } else if (rel.kind === 'VOIDS') {
       voidedOpenings.add(rel.openingLocalId);
+    } else if (rel.kind === 'AGGREGATES') {
+      for (const part of rel.relatedObjects) addPart(rel.relatingObject, part);
+    } else if (rel.kind === 'COVERS_ELEMENT') {
+      addPart(rel.hostLocalId, rel.coveringLocalId);
     }
   }
 
   const issues: ValidationIssue[] = [];
 
-  // Rule 1 — containment: every containable element appears in exactly one rel.
+  // Rule 1: an element has exactly one container, and an aggregated part has none.
   for (const el of elements) {
-    if (!CONTAINABLE_CATEGORIES.has(el.category)) continue;
+    if (!ELEMENT_CATEGORIES.has(el.category)) continue;
     const count = containmentCount.get(el.localId) ?? 0;
-    if (count === 0) {
+    if (elementParts.has(el.localId)) {
+      if (count > 0)
+        issues.push(
+          issue(
+            'error',
+            'AGGREGATED_PART_CONTAINED',
+            `${el.category} (${el.guid}) is an aggregated part of another element, so it must not have a spatial container`,
+            el.localId
+          )
+        );
+    } else if (count === 0) {
       issues.push(
         issue(
           'error',

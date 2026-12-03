@@ -239,6 +239,8 @@ See [CONTRIBUTING.md](./CONTRIBUTING.md) for development setup and guidelines.
 
 ## Acknowledgements
 
+brepjs's 2D blueprint and sketching code derives from [replicad](https://github.com/sgenoud/replicad) by QuaroTech Sàrl, under the MIT License. [NOTICE](./NOTICE) has its license text.
+
 [Vercel](https://vercel.com) hosts brepjs.dev and the playground through its Open Source Program.
 
 <div align="center">
