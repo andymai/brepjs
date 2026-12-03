@@ -1,0 +1,26 @@
+src/io/svgImportFns.ts
+  s_5fe660bed32703::t_7710b159aea1f8 300-304,312,316-318,321-336,338-347,350,388
+  s_5fe660bed32703::t_722f1f5f83f569 366
+  s_5fe660bed32703::t_0c364725b0e64c 16-20
+  s_5fe660bed32703::t_da52cfbe7abc2a 384-386
+  s_5fe660bed32703::t_6bbc595b95c190 387,389-396
+tests/svgImport.test.ts
+  s_5fe660bed32703::t_7a3d056d8bbdb7 74-131,134-166
+  s_5fe660bed32703::t_6d19eeb9077bbc 132-133
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a3b5a57324e98407dc5884c7090aa82a32cd113c",
+  "prompts": {},
+  "sessions": {
+    "s_5fe660bed32703": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e9c402c7-402a-45aa-a0d5-198f3bd48bb4",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
