@@ -33,6 +33,66 @@
         "types": "./dist/index.d.ts",
         "default": "./dist/brepjs-bim.cjs"
       }
+    },
+    "./authoring": {
+      "import": {
+        "types": "./dist/authoring.d.ts",
+        "default": "./dist/authoring.js"
+      },
+      "require": {
+        "types": "./dist/authoring.d.ts",
+        "default": "./dist/authoring.cjs"
+      }
+    },
+    "./ifc": {
+      "import": {
+        "types": "./dist/ifc.d.ts",
+        "default": "./dist/ifc.js"
+      },
+      "require": {
+        "types": "./dist/ifc.d.ts",
+        "default": "./dist/ifc.cjs"
+      }
+    },
+    "./families": {
+      "import": {
+        "types": "./dist/families.d.ts",
+        "default": "./dist/families.js"
+      },
+      "require": {
+        "types": "./dist/families.d.ts",
+        "default": "./dist/families.cjs"
+      }
+    },
+    "./ids": {
+      "import": {
+        "types": "./dist/ids/index.d.ts",
+        "default": "./dist/ids.js"
+      },
+      "require": {
+        "types": "./dist/ids/index.d.ts",
+        "default": "./dist/ids.cjs"
+      }
+    },
+    "./bcf": {
+      "import": {
+        "types": "./dist/bcf/index.d.ts",
+        "default": "./dist/bcf.js"
+      },
+      "require": {
+        "types": "./dist/bcf/index.d.ts",
+        "default": "./dist/bcf.cjs"
+      }
+    },
+    "./cobie": {
+      "import": {
+        "types": "./dist/cobie/index.d.ts",
+        "default": "./dist/cobie.js"
+      },
+      "require": {
+        "types": "./dist/cobie/index.d.ts",
+        "default": "./dist/cobie.cjs"
+      }
     }
   },
   "files": [
@@ -59,10 +119,10 @@
     "vite": "^8.0.0",
     "vite-plugin-dts": "^5.0.0",
     "vitest": "^5.0.0",
-    "web-ifc": "^0.0.80",
-    "zod": "4.6.7"
+    "web-ifc": "^0.0.80"
   },
   "dependencies": {
-    "brepjs-families": ">=0.16.0 <1.0.0"
+    "brepjs-families": ">=0.16.0 <1.0.0",
+    "zod": "4.6.7"
   }
 }

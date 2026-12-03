@@ -1,6 +1,7 @@
 """Independently qualify fresh generator output. A missing input or required check fails the run."""
 
 import argparse
+import base64
 import hashlib
 import json
 import re
@@ -388,16 +389,17 @@ def main():
     path = out / (opts.fixture + ".ifc")
     manifest = json.loads(path.with_suffix(".json").read_text())
     model = ifcopenshell.open(str(path))
+    package = json.loads((out / "packed-bim.json").read_text())
     receipt = {
-        "commit": subprocess.check_output(
-            ["git", "rev-parse", "HEAD"], text=True
-        ).strip(),
+        "commit": subprocess.check_output(["git", "-C", str(Path(__file__).parent), "rev-parse", "HEAD"], text=True).strip(),
         "fixture": opts.fixture,
         "generator": "generateExchangeFixtures.mjs",
         "sha256": file_hash(path),
         "schema": model.schema_identifier,
         "versions": {k: version(k) for k in ["ifcopenshell", "ifctester", "lark"]},
-        "artifact": "workspace build of brepjs-bim",
+        "artifact": package["tarball"],
+        "integrity": package["integrity"],
+        "format": "cjs" if opts.fixture == "building" else "esm",
         "generatorSha256": file_hash(
             Path(__file__).with_name("generateExchangeFixtures.mjs")
         ),
@@ -415,6 +417,11 @@ def main():
 
     def public_read():
         source = json.loads(path.with_suffix(".read.json").read_text())
+        digest = hashlib.sha512((out / package["tarball"]).read_bytes()).digest()
+        integrity = "sha512-" + base64.b64encode(digest).decode()
+        require(source["integrity"] == receipt["integrity"] == integrity, "different BIM tarball")
+        require(package["commit"] == source["commit"], "installed package has different commit")
+        require(source["format"] == receipt["format"], "different module format")
         require(
             source["commit"] == receipt["commit"],
             "public read is from a different commit",

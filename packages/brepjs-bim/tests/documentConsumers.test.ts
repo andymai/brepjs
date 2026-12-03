@@ -1,7 +1,7 @@
 import { beforeAll, expect, it } from 'vitest';
 import { csg, unwrap } from 'brepjs';
 import { el, family, resolve, tTranslate } from 'brepjs-families';
-import { familiesToBim } from '../src/index.js';
+import { familiesToBim } from '../src/families.js';
 import { initKernel } from '../../../tests/setup.js';
 
 beforeAll(async () => {

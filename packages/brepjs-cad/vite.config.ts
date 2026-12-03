@@ -51,7 +51,7 @@ export default defineConfig({
         // Resolved at runtime from the USER's project (preview element trees); never bundled.
         'brepjs-families',
         // Same for IFC sessions: resolved from the user's project, never bundled.
-        'brepjs-bim',
+        /^brepjs-bim(?:\/|$)/,
         'occt-wasm',
         'commander',
         'puppeteer',

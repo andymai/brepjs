@@ -227,7 +227,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
@@ -259,6 +259,14 @@ jobs:
       # and run the installed bin — proves bundling + the bundled-fallback resolve hook for a
       # true standalone user (a bundling/fallback break is invisible to the in-repo smoke).
       - run: npm run smoke:standalone --workspace=brepjs-cad
+      - name: Open the candidate starter's IFC with installed CAD and BIM packages
+        run: |
+          # Stage the proposed release versions in this CI checkout for the starter range check.
+          npm pkg set version=0.32.0 -w brepjs-bim
+          npm pkg set version=0.199.0 -w brepjs-cad
+          bim=$(npm pack --silent --ignore-scripts -w brepjs-bim --pack-destination "$RUNNER_TEMP")
+          cad=$(npm pack --silent --ignore-scripts -w brepjs-cad --pack-destination "$RUNNER_TEMP")
+          SCAFFOLD_BIM_TARBALL="$RUNNER_TEMP/$bim" SCAFFOLD_CAD_TARBALL="$RUNNER_TEMP/$cad" npm test -w create-brepjs
 
   packages-sheetmetal:
     # Experimental sheet-metal domain satellite. Build root brepjs first so the
@@ -379,9 +387,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
-      - run: npm run build && npm run build -w brepjs-families && npm run build -w brepjs-bim
-      - name: Author the fixture and check the public imported document
-        run: node packages/brepjs-bim/scripts/generateExchangeFixtures.mjs "$RUNNER_TEMP/exchange" "${{ matrix.fixture }}"
+      - name: Build, pack and check the installed IFC producer and reader
+        run: node packages/brepjs-bim/scripts/packedExchange.mjs "$RUNNER_TEMP/exchange" "${{ matrix.fixture }}"
       - name: Provision independent validators
         run: |
           python3 -m venv "$RUNNER_TEMP/validation"

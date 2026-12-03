@@ -23,14 +23,12 @@ function post(msg: FromWorker, transfer?: Transferable[]) {
 let brepjs: any = null;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- brepjs-sheetmetal module
 let sheetmetal: any = null;
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- brepjs-bim module
-let bim: any = null;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- brepjs-families module
 let families: any = null;
 
 let brepjsBlobUrl: string | null = null;
 let sheetmetalBlobUrl: string | null = null;
-let bimBlobUrl: string | null = null;
+const bimBlobUrls = new Map<string, string>();
 let familiesBlobUrl: string | null = null;
 
 // Per-eval cancellation: ids land here when the main thread sends `cancel`
@@ -246,7 +244,26 @@ async function handleInit() {
 }
 
 const SHEETMETAL_IMPORT_RE = /\bfrom\s+(['"])brepjs-sheetmetal\1/;
-const BIM_IMPORT_RE = /\bfrom\s+(['"])brepjs-bim\1/;
+async function loadIfc() {
+  const ifc = await import('brepjs-bim/ifc');
+  const wasm = wasmUrl('web-ifc.wasm');
+  ifc.setIfcWasmLocateFile((path) => (path.endsWith('.wasm') ? wasm : path));
+  return ifc;
+}
+
+const bimEntries = {
+  'brepjs-bim': () => import('brepjs-bim'),
+  'brepjs-bim/authoring': () => import('brepjs-bim/authoring'),
+  'brepjs-bim/ifc': loadIfc,
+  'brepjs-bim/families': () => import('brepjs-bim/families'),
+  'brepjs-bim/bcf': () => import('brepjs-bim/bcf'),
+  'brepjs-bim/ids': async () => {
+    await loadIfc();
+    return import('brepjs-bim/ids');
+  },
+  'brepjs-bim/cobie': () => import('brepjs-bim/cobie'),
+};
+const BIM_IMPORT_RE = /\bfrom\s+(['"])(brepjs-bim(?:\/\w+)?)\1/g;
 const FAMILIES_IMPORT_RE = /\bfrom\s+(['"])brepjs-families\1/;
 
 // In-flight load locks. handleEval is async, so the worker can pick up a second
@@ -255,7 +272,7 @@ const FAMILIES_IMPORT_RE = /\bfrom\s+(['"])brepjs-families\1/;
 // leaking the first wrapper Blob URL. Holding the in-flight promise makes the
 // load run exactly once; it's cleared on failure so a later eval can retry.
 let sheetmetalLoading: Promise<void> | null = null;
-let bimLoading: Promise<void> | null = null;
+const bimLoading = new Map<string, Promise<void>>();
 let familiesLoading: Promise<void> | null = null;
 
 // Satellite domain packages are loaded lazily the first time an eval imports
@@ -276,22 +293,22 @@ function ensureSheetmetalLoaded(): Promise<void> {
   return sheetmetalLoading;
 }
 
-function ensureBimLoaded(): Promise<void> {
-  if (bimBlobUrl) return Promise.resolve();
-  bimLoading ??= (async () => {
-    bim = await import('brepjs-bim');
-    (self as unknown as { __brepjs_bim: unknown }).__brepjs_bim = bim;
-    // Point web-ifc (used by toIfc) at the wasm the playground serves: its
-    // default "fetch relative to my module" can't find the file in the bundled
-    // worker. Mirrors loadOcctWasmModule's locateFile.
-    const webIfcWasm = wasmUrl('web-ifc.wasm');
-    bim.setIfcWasmLocateFile((path: string) => (path.endsWith('.wasm') ? webIfcWasm : path));
-    bimBlobUrl = buildWrapperUrl(bim, '__brepjs_bim', false);
-  })().catch((e: unknown) => {
-    bimLoading = null;
-    throw e;
-  });
-  return bimLoading;
+async function ensureBimLoaded(specifier: string): Promise<void> {
+  const entry = Object.entries(bimEntries).find(([name]) => name === specifier);
+  if (!entry) throw new Error('Unsupported BIM entrypoint: ' + specifier);
+  if (bimBlobUrls.has(specifier)) return;
+  let loading = bimLoading.get(specifier);
+  if (!loading) {
+    loading = entry[1]()
+      .then((module) => {
+        const key = '__' + specifier.replace(/[-/]/g, '_');
+        Reflect.set(self, key, module);
+        bimBlobUrls.set(specifier, buildWrapperUrl(module, key, false));
+      })
+      .finally(() => bimLoading.delete(specifier));
+    bimLoading.set(specifier, loading);
+  }
+  await loading;
 }
 
 function ensureFamiliesLoaded(): Promise<void> {
@@ -311,7 +328,7 @@ function ensureFamiliesLoaded(): Promise<void> {
 // wrapper URLs exist before rewriteImports rewrites the specifiers.
 async function ensureImportsLoaded(code: string): Promise<void> {
   if (SHEETMETAL_IMPORT_RE.test(code)) await ensureSheetmetalLoaded();
-  if (BIM_IMPORT_RE.test(code)) await ensureBimLoaded();
+  await Promise.all(Array.from(code.matchAll(BIM_IMPORT_RE), (match) => ensureBimLoaded(match[2])));
   if (FAMILIES_IMPORT_RE.test(code)) await ensureFamiliesLoaded();
 }
 
@@ -332,9 +349,10 @@ function rewriteImports(code: string): string {
   if (sheetmetalBlobUrl) {
     out = out.replace(/(\bfrom\s+)(['"])brepjs-sheetmetal\2/g, `$1'${sheetmetalBlobUrl}'`);
   }
-  if (bimBlobUrl) {
-    out = out.replace(/(\bfrom\s+)(['"])brepjs-bim\2/g, `$1'${bimBlobUrl}'`);
-  }
+  out = out.replace(BIM_IMPORT_RE, (original, _quote: string, name: string) => {
+    const url = bimBlobUrls.get(name);
+    return url ? `from '${url}'` : original;
+  });
   if (familiesBlobUrl) {
     out = out.replace(/(\bfrom\s+)(['"])brepjs-families\2/g, `$1'${familiesBlobUrl}'`);
   }

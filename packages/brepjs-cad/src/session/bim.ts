@@ -1,3 +1,7 @@
+import type * as ifc from 'brepjs-bim/ifc';
+import type * as families from 'brepjs-bim/families';
+import type * as bcf from 'brepjs-bim/bcf';
+import type * as cobie from 'brepjs-bim/cobie';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { resolveProjectPackageEntry } from '../preview/evaluate.js';
@@ -179,55 +183,47 @@ export interface BimNs {
   >;
 }
 
-export const MIN_BIM_VERSION = '0.29.0';
+export const MIN_BIM_VERSION = '0.32.0';
 
 type BimImport =
   | { readonly ok: true; readonly bim: BimNs }
   | { readonly ok: false; readonly code: 'BIM_MISSING' | 'BIM_OUTDATED'; readonly message: string };
 
-async function loadBim(anchorPath: string): Promise<BimNs | undefined> {
-  try {
-    // Typed through BimNs so a brepjs-bim API change that breaks these structural views fails typecheck.
-    const bim: BimNs = await import('brepjs-bim');
-    return bim;
-  } catch {
-    for (const from of [anchorPath, join(process.cwd(), 'package.json')]) {
-      const abs = resolveProjectPackageEntry('brepjs-bim', from);
-      if (abs === undefined) continue;
-      try {
-        return (await import(pathToFileURL(abs).href)) as BimNs;
-      } catch {
-        // try the next anchor
-      }
-    }
-    return undefined;
-  }
-}
-
-// Releases before 0.29.0 expose BimModel with numeric local ids; they still load and still satisfy
-// most of BimNs, but every element reference these views read would be wrong.
-function hasDocumentApi(bim: object): boolean {
-  return (
-    'authoring' in bim &&
-    typeof bim.authoring === 'function' &&
-    'BimDocument' in bim &&
-    typeof bim.BimDocument === 'function'
-  );
-}
+const subpaths = ['./ifc', './families', './bcf', './cobie'] as const;
 
 /**
  * brepjs-bim as installed for the project around `anchorPath` (or the server's cwd).
  * `missingMessage` explains what needs brepjs-bim when it is not installed.
  */
 export async function importBim(anchorPath: string, missingMessage: string): Promise<BimImport> {
-  const bim = await loadBim(anchorPath);
-  if (bim === undefined) return { ok: false, code: 'BIM_MISSING', message: missingMessage };
-  if (!hasDocumentApi(bim)) {
-    return {
-      ok: false,
-      code: 'BIM_OUTDATED',
-      message: `brepjs-cad needs brepjs-bim ${MIN_BIM_VERSION} or later (the BimDocument API); upgrade brepjs-bim in this project`,
-    };
+  anchors: for (const from of [anchorPath, join(process.cwd(), 'package.json')]) {
+    if (!resolveProjectPackageEntry('brepjs-bim', from)) continue;
+    const modules: object[] = [];
+    for (const subpath of subpaths) {
+      const path = resolveProjectPackageEntry('brepjs-bim', from, subpath);
+      if (!path) return outdated();
+      try {
+        const module: unknown = await import(pathToFileURL(path).href);
+        if (typeof module !== 'object' || module === null) return outdated();
+        modules.push(module);
+      } catch {
+        continue anchors;
+      }
+    }
+    // These project-local URLs correspond to the same package's public ESM subpaths.
+    const bim = Object.assign({}, ...modules) as typeof ifc &
+      typeof families &
+      typeof bcf &
+      typeof cobie;
+    return { ok: true, bim };
   }
-  return { ok: true, bim };
+  return { ok: false, code: 'BIM_MISSING', message: missingMessage };
+}
+
+function outdated(): BimImport {
+  return {
+    ok: false,
+    code: 'BIM_OUTDATED',
+    message: `brepjs-cad needs brepjs-bim ${MIN_BIM_VERSION} or later (the focused adapter entrypoints); upgrade brepjs-bim in this project`,
+  };
 }

@@ -6,7 +6,7 @@ import { initKernel } from '../../../tests/setup.js';
 import * as WebIFC from 'web-ifc';
 import { BimDocument } from '../src/model/bimDocument.js';
 import { toIfc } from '../src/serialize/toIfc.js';
-import { disposeImportedModel, fromIfc } from '../src/index.js';
+import { disposeImportedModel, fromIfc } from '../src/ifc.js';
 
 beforeAll(async () => {
   await initKernel();

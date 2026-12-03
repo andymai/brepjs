@@ -51,9 +51,9 @@ export function buildBrepjsModuleDts(
     buildModuleDts([
       { moduleIds: ['brepjs'], ambient: brepjsAmbient },
       { moduleIds: ['brepjs-sheetmetal'], ambient: sheetmetalAmbient },
-      { moduleIds: ['brepjs-bim'], ambient: bimAmbient },
       { moduleIds: ['brepjs-families'], ambient: familiesAmbient },
     ]) +
+    bimAmbient +
     QUICK_MODULE_DTS +
     PLAYGROUND_MODULE_DTS
   );

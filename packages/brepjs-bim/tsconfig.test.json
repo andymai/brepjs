@@ -9,6 +9,12 @@
       "brepjs": ["../../src/index.ts"],
       "brepjs-families": ["../brepjs-families/src/index.ts"],
       "brepjs/quick": ["../../src/quick.ts"],
+      "brepjs-bim/authoring": ["./src/authoring.ts"],
+      "brepjs-bim/ifc": ["./src/ifc.ts"],
+      "brepjs-bim/families": ["./src/families.ts"],
+      "brepjs-bim/ids": ["./src/ids/index.ts"],
+      "brepjs-bim/bcf": ["./src/bcf/index.ts"],
+      "brepjs-bim/cobie": ["./src/cobie/index.ts"],
       "brepjs-bim": ["./src/index.ts"]
     },
     "allowJs": true,

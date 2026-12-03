@@ -14,16 +14,6 @@ export interface MaterialLayerSetSpec {
   readonly offsetFromReferenceLine?: number | undefined;
 }
 
-export interface MaterialProfileSpec {
-  readonly kind: 'PROFILE_SET';
-  readonly profileSetName: string;
-  /** Name of the profile; the profile geometry is referenced by name only. */
-  readonly profileName: string;
-  readonly materialName: string;
-}
-
-export type MaterialSpec = MaterialLayerSetSpec | MaterialProfileSpec;
-
 // IFCLOGICAL unknown sentinel; layers carry a tri-state ventilation flag.
 const LOGICAL_TRUE = 'T';
 const LOGICAL_FALSE = 'F';
@@ -120,42 +110,6 @@ export function writeMaterialLayerSet(
   });
 
   return writeRelAssociatesMaterial(w, guid, ownerHistoryId, usageId, relatedObjectIds);
-}
-
-/**
- * Writes a IfcMaterialProfileSet referencing a single named profile + material,
- * then associates it with the related objects via IfcRelAssociatesMaterial.
- * Profile geometry is referenced by name only (no IfcProfileDef geometry).
- * Returns the IfcRelAssociatesMaterial express ID.
- */
-export function writeMaterialProfileSet(
-  w: IfcWriter,
-  guid: IfcGuid,
-  ownerHistoryId: number,
-  spec: MaterialProfileSpec,
-  relatedObjectIds: readonly number[]
-): number {
-  const materialId = writeMaterial(w, spec.materialName);
-  const profileId = w.writeLine({
-    expressID: w.nextId(),
-    type: WebIFC.IFCMATERIALPROFILE,
-    Name: w.mkType(WebIFC.IFCLABEL, spec.profileName),
-    Description: null,
-    Material: w.ref(materialId),
-    Profile: null,
-    Priority: null,
-    Category: null,
-  });
-  const profileSetId = w.writeLine({
-    expressID: w.nextId(),
-    type: WebIFC.IFCMATERIALPROFILESET,
-    Name: w.mkType(WebIFC.IFCLABEL, spec.profileSetName),
-    Description: null,
-    MaterialProfiles: [w.ref(profileId)],
-    CompositeProfile: null,
-  });
-
-  return writeRelAssociatesMaterial(w, guid, ownerHistoryId, profileSetId, relatedObjectIds);
 }
 
 /**

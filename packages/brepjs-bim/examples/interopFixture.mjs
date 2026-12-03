@@ -11,7 +11,9 @@ import { unwrap } from 'brepjs';
 import { writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
-import { BimDocument, toIfcValidated, authoring } from 'brepjs-bim';
+import { BimDocument } from 'brepjs-bim';
+import { toIfcValidated } from 'brepjs-bim/ifc';
+import { authoring } from 'brepjs-bim/authoring';
 
 const outFile =
   process.argv[2] ?? resolve(dirname(fileURLToPath(import.meta.url)), 'interop-fixture.ifc');
@@ -59,7 +61,7 @@ const T = 200;
 const Z = [0, 0, 1];
 
 // Perimeter: three solid walls plus a curtain-wall south facade.
-/** @type {Array<Pick<import('brepjs-bim').WallSpec, 'origin' | 'axisX' | 'length'>>} */
+/** @type {Array<Pick<import('brepjs-bim/authoring').WallSpec, 'origin' | 'axisX' | 'length'>>} */
 const walls = [
   { origin: [0, 0, 0], axisX: [0, 1, 0], length: W },
   { origin: [0, W, 0], axisX: [1, 0, 0], length: L },

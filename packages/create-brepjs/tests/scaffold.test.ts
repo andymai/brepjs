@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -119,7 +119,6 @@ describe('create-brepjs scaffold', () => {
     const deps: Record<string, string> = {
       brepjs: await workspaceVersion('.'),
       'brepjs-families': await workspaceVersion('packages/brepjs-families'),
-      'brepjs-bim': await workspaceVersion('packages/brepjs-bim'),
     };
     for (const [dep, version] of Object.entries(deps)) {
       const range = pkg.dependencies[dep];
@@ -129,13 +128,16 @@ describe('create-brepjs scaffold', () => {
         `template range ${dep}@${range} must match the workspace version ${version}`
       ).toBe(true);
     }
-    const cadRange = pkg.devDependencies?.['brepjs-cad'];
-    const cadVersion = await workspaceVersion('packages/brepjs-cad');
-    expect(cadRange, 'template must dev-depend on brepjs-cad').toBeDefined();
-    expect(
-      rangeSatisfies(cadVersion, cadRange ?? ''),
-      `template range brepjs-cad@${cadRange} must match the workspace version ${cadVersion}`
-    ).toBe(true);
+  });
+
+  it('requires the first BIM and CAD releases with focused entrypoints', async () => {
+    const pkg = await readJson<ScaffoldPkg>(join(target, 'package.json'));
+    const bim = pkg.dependencies['brepjs-bim'] ?? '';
+    const cad = pkg.devDependencies['brepjs-cad'] ?? '';
+    expect(rangeSatisfies('0.31.3', bim)).toBe(false);
+    expect(rangeSatisfies('0.32.0', bim)).toBe(true);
+    expect(rangeSatisfies('0.198.1', cad)).toBe(false);
+    expect(rangeSatisfies('0.199.0', cad)).toBe(true);
   });
 
   it('configures the libs and types the template code needs', async () => {
@@ -150,30 +152,65 @@ describe('create-brepjs scaffold', () => {
   // The full user journey against the live npm registry: install, typecheck,
   // evaluate the template model. Minutes of network-bound work, so it runs
   // where the packages-create CI job opts in rather than on every local run.
-  const smoke = process.env['SCAFFOLD_SMOKE'] === '1' ? it : it.skip;
+  const candidate = process.env['SCAFFOLD_BIM_TARBALL'];
+  const smoke = candidate || process.env['SCAFFOLD_SMOKE'] === '1' ? it : it.skip;
 
   smoke(
-    'installs, typechecks, and runs against the published registry',
+    candidate
+      ? 'runs the candidate template against the packed BIM'
+      : 'runs the published starter against compatible registry packages',
     async () => {
       // Drop the parent `npm run`'s npm_config_* env: leaked workspace flags
       // (e.g. allow-scripts) are rejected by the nested project-scoped install.
       const env = Object.fromEntries(
         Object.entries(process.env).filter(([k]) => !k.toLowerCase().startsWith('npm_config_'))
       );
-      await run('npm', ['install', '--no-audit', '--no-fund'], { cwd: target, env });
-      await run('npm', ['run', 'typecheck'], { cwd: target, env });
-      const { stdout } = await run('npm', ['start'], { cwd: target, env });
+      const project = candidate ? target : join(tmp, 'released');
+      const packages: string[] = [];
+      if (candidate) {
+        const cad = process.env['SCAFFOLD_CAD_TARBALL'];
+        if (!cad) throw new Error('Candidate smoke requires SCAFFOLD_CAD_TARBALL');
+        packages.push('--no-save', resolve(candidate), resolve(cad));
+      } else {
+        await run(
+          'npm',
+          ['exec', '--yes', '--package=create-brepjs@latest', '--', 'create-brepjs', 'released'],
+          { cwd: tmp, env }
+        );
+      }
+      await run('npm', ['install', '--no-audit', '--no-fund', ...packages], { cwd: project, env });
+      if (candidate) {
+        const manifest = await readJson<ScaffoldPkg>(join(project, 'package.json'));
+        for (const name of ['brepjs-bim', 'brepjs-cad']) {
+          const installed = await readJson<{ version: string }>(
+            join(project, 'node_modules', name, 'package.json')
+          );
+          const range = manifest.dependencies[name] ?? manifest.devDependencies[name] ?? '';
+          expect(rangeSatisfies(installed.version, range), name).toBe(true);
+        }
+      }
+      await run('npm', ['run', 'typecheck'], { cwd: project, env });
+      const { stdout } = await run('npm', ['start'], { cwd: project, env });
       expect(stdout).toContain('triangles');
       const preview = await run('npm', ['run', 'preview', '--', '--write-only'], {
-        cwd: target,
+        cwd: project,
         env,
       });
       expect(preview.stdout).toContain('"ok": true');
-      await run('npm', ['run', 'export:ifc'], { cwd: target, env });
-      await expect(readFile(join(target, 'dist', 'model.ifc'), 'utf8')).resolves.toContain(
+      await run('npm', ['run', 'export:ifc'], { cwd: project, env });
+      await expect(readFile(join(project, 'dist', 'model.ifc'), 'utf8')).resolves.toContain(
         'IFCWALL'
       );
-      await run('npm', ['test'], { cwd: target, env });
+      if (candidate)
+        await run(
+          process.execPath,
+          [join(repoRoot, 'packages/brepjs-cad/scripts/smokeStarterIfc.mjs')],
+          {
+            cwd: project,
+            env,
+          }
+        );
+      await run('npm', ['test'], { cwd: project, env });
     },
     900_000
   );

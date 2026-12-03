@@ -1,7 +1,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { init, unwrap, csg } from 'brepjs';
 import { resolve } from 'brepjs-families';
-import { familiesToBim, toIfc } from 'brepjs-bim';
+import { familiesToBim } from 'brepjs-bim/families';
+import { toIfc } from 'brepjs-bim/ifc';
 import model from '../src/main.tsx';
 
 await init();

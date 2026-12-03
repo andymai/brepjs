@@ -10,7 +10,9 @@ import {
   type Shape3D,
 } from 'brepjs';
 import { initKernel } from '../../../tests/setup.js';
-import { BimDocument, disposeImportedModel, fromIfc, toIfc, type Profile } from '../src/index.js';
+import { BimDocument } from '../src/index.js';
+import { disposeImportedModel, fromIfc, toIfc } from '../src/ifc.js';
+import { type Profile } from '../src/authoring.js';
 import { readBodyItems } from '../src/import/geometryRead.js';
 import { SpfReader } from '../src/import/spfReader.js';
 import type { ValidationIssue } from '../src/validation/severity.js';

@@ -20,7 +20,13 @@
 import { transform } from 'sucrase';
 import * as brepjs from '@/index.js';
 import * as sheetmetal from 'brepjs-sheetmetal';
-import * as bim from 'brepjs-bim';
+import * as documentBim from 'brepjs-bim';
+import * as authoringBim from 'brepjs-bim/authoring';
+import * as ifcBim from 'brepjs-bim/ifc';
+import * as familiesBim from 'brepjs-bim/families';
+import * as idsBim from 'brepjs-bim/ids';
+import * as bcfBim from 'brepjs-bim/bcf';
+import * as cobieBim from 'brepjs-bim/cobie';
 import * as families from 'brepjs-families';
 
 // An AsyncFunction so example bodies can use top-level await — e.g. a BIM
@@ -81,7 +87,10 @@ function transpileExample(code: string): string {
       /import\s+\{([^}]*)\}\s+from\s+(['"])brepjs-sheetmetal\2;?/g,
       'const {$1} = __sheetmetal;'
     )
-    .replace(/import\s+\{([^}]*)\}\s+from\s+(['"])brepjs-bim\2;?/g, 'const {$1} = __bim;')
+    .replace(
+      /import\s+\{([^}]*)\}\s+from\s+(['"])(brepjs-bim(?:\/\w+)?)\2;?/g,
+      'const {$1} = __bim["$3"];'
+    )
     .replace(/import\s+\{([^}]*)\}\s+from\s+(['"])brepjs-families\2;?/g, 'const {$1} = __families;')
     .replace(
       /import\s+\{([^}]*)\}\s+from\s+(['"])brepjs(?:\/quick)?\2;?/g,
@@ -109,7 +118,21 @@ export async function runExample(code: string): Promise<unknown[]> {
   const fn = new AsyncBodyFunction('__brepjs', '__pg', '__sheetmetal', '__bim', '__families', body);
   // A present() wrapper carries downloadable artifacts alongside the shown
   // shape; mesh the shape, ignore the artifacts here.
-  const raw = await fn(brepjs, playgroundModule, sheetmetal, bim, families);
+  const raw = await fn(
+    brepjs,
+    playgroundModule,
+    sheetmetal,
+    {
+      'brepjs-bim': documentBim,
+      'brepjs-bim/authoring': authoringBim,
+      'brepjs-bim/ifc': ifcBim,
+      'brepjs-bim/families': familiesBim,
+      'brepjs-bim/ids': idsBim,
+      'brepjs-bim/bcf': bcfBim,
+      'brepjs-bim/cobie': cobieBim,
+    },
+    families
+  );
   const exported = isPresentWrapper(raw) ? raw.shape : raw;
   if (exported === null || exported === undefined) return [];
   return Array.isArray(exported) ? exported : [exported];

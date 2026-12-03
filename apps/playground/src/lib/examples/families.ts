@@ -277,7 +277,8 @@ export default house();`,
     code: `import { compound, csg, unwrap } from 'brepjs/quick';
 import { color, present } from 'brepjs/playground';
 import { family, el, resolve, tTranslate, type Element } from 'brepjs-families';
-import { familiesToBim, toIfc } from 'brepjs-bim';
+import { familiesToBim } from 'brepjs-bim/families';
+import { toIfc } from 'brepjs-bim/ifc';
 
 // A block of flats on two storeys, authored as families and projected to a BIM model and an IFC file.
 // Units are millimetres, Z is up. The stair figures are published. The plan and the sizes are a display model.
@@ -1074,7 +1075,8 @@ export default suite();`,
     code: `import { compound, csg, measureVolume, unwrap } from 'brepjs/quick';
 import { color, present } from 'brepjs/playground';
 import { family, el, resolve, tTranslate, type Element } from 'brepjs-families';
-import { familiesToBim, toIfc } from 'brepjs-bim';
+import { familiesToBim } from 'brepjs-bim/families';
+import { toIfc } from 'brepjs-bim/ifc';
 
 // A steel frame on two storeys, authored as one tree of families and projected through familiesToBim.
 // Units are millimetres, Z is up. The sections, their masses and the stair figures are published.

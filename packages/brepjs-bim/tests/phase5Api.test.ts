@@ -3,15 +3,10 @@ import type { RecordRef } from '../src/identity/recordRef.js';
 import { unwrap } from 'brepjs';
 import { describe, it, expect, beforeAll } from 'vitest';
 import { initKernel } from '../../../tests/setup.js';
-import {
-  BimDocument,
-  toIfc,
-  exportCobie,
-  serializeCobieToCsv,
-  checkIds,
-  parseIdsXml,
-  type BimModelMeta,
-} from '../src/index.js';
+import { BimDocument } from '../src/index.js';
+import { toIfc, type BimModelMeta } from 'brepjs-bim/ifc';
+import { exportCobie, serializeCobieToCsv } from 'brepjs-bim/cobie';
+import { checkIds, parseIdsXml } from 'brepjs-bim/ids';
 
 beforeAll(async () => {
   await initKernel();
