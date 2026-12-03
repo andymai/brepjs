@@ -320,7 +320,8 @@ function createStandardArc(
   try {
     if (Math.abs(rx - ry) <= 1e-9 * Math.max(rx, ry)) {
       // A three-point arc keeps a circular arc a circle, not a degenerate ellipse.
-      // Radii this close differ from the circle by at most 1e-9 of the radius.
+      // Replacing ry with rx moves the arc about as far as a 1e-9 change in rx itself does:
+      // up to about 4.5e-5 of the radius when the chord is about a diameter.
       const arc = convertSvgEllipseParams(start, end, rx, rx, 0, largeArc, sweep);
       const midAngle = arc.startAngle + arc.deltaAngle / 2;
       const mid: Point2D = [
