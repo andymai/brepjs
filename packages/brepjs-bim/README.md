@@ -38,7 +38,7 @@ the browser.
 
 These entrypoints support Node 24 ESM and CommonJS. The packed NodeNext declarations are tested with TypeScript 5.8.3 and the workspace compiler. Import each adapter from its own path. The document root runs without loading the IFC or Families runtime. The supported installation includes the `brepjs` and `web-ifc` peers. BIM declares Families and Zod as dependencies. Use one module format for the core, document and adapters in a process.
 
-Existing projects using the former BIM root can pin BIM 0.31.3 until they migrate their imports to the public subpaths. The packed consumer and IFC qualification commands are in the [exchange qualification guide](docs/exchange-qualification.md).
+Existing projects using the former BIM root can pin BIM 0.31.4 until they migrate their imports to the public subpaths. The packed consumer and IFC qualification commands are in the [exchange qualification guide](docs/exchange-qualification.md).
 
 ## Scope
 
@@ -77,7 +77,10 @@ A spatial container and a placement parent have independent meanings. Use
 Choose `'KEEP_WORLD'` when changing parents should preserve the current World pose.
 An aggregated part, which includes a covering on a host, gets its containment through its
 whole, so do not place it in a storey. Otherwise `toIfc` fails with `INTEGRITY_FAILURE`, and
-its issues include `AGGREGATED_PART_CONTAINED`.
+its issues include `AGGREGATED_PART_CONTAINED`. For a space, `placeIn(space, storey)` is
+correct, and `toIfc` writes it as `IfcRelAggregates` because SPS007 forbids spatial
+containment of a space. IFC import reads that storey back as the space's
+`spatialStructureExpressId`.
 
 IFC import reconstructs every supported Body item independently. `ImportedGeometry.solids` owns
 the resulting World-placed handles and `completeness` reports `COMPLETE`, `PARTIAL`, or `NONE`.

@@ -27,7 +27,7 @@ export interface SpatialNode {
   /** Storey elevation in mm; present on `STOREY` nodes only. */
   readonly elevation?: number | undefined;
   readonly children: readonly SpatialNode[];
-  /** Express ids of elements contained directly in this node. */
+  /** Express ids of elements directly in this node, including the spaces it aggregates. */
   readonly containedElements: readonly number[];
 }
 
@@ -162,30 +162,63 @@ function readNode(
 
 /**
  * Reconstructs the spatial-structure tree from `IfcRelAggregates` and attaches
- * contained elements via `IfcRelContainedInSpatialStructure`. Walks top-down
+ * the members of each node from {@link buildSpatialIndex}. Walks top-down
  * from the single `IfcProject`. Returns `null` when no `IfcProject` is present.
  *
  * @param scale metres-per-file-unit; storey elevations are scaled to mm as
  *   `Elevation × scale × 1000` to match the `BimDocument` input contract.
  */
-export function buildSpatialTree(reader: SpfReader, scale: number): SpatialNode | null {
+export function buildSpatialTree(
+  reader: SpfReader,
+  scale: number,
+  index: SpatialIndex = buildSpatialIndex(reader)
+): SpatialNode | null {
   const projectIds = reader.getLinesOfType(WebIFC.IFCPROJECT);
   const rootId = projectIds[0];
   if (rootId === undefined) return null;
 
+  return readNode(reader, rootId, scale, index.aggregates, index.members, new Set<number>());
+}
+
+/** The `IfcRelAggregates` and element membership indexes of one file, read once. */
+export interface SpatialIndex {
+  readonly aggregates: Map<number, number[]>;
+  /**
+   * Spatial structure express id → the element express ids directly in it:
+   * its `IfcRelContainedInSpatialStructure` elements, then each `IfcSpace`
+   * that it aggregates and that no relation contains. IFC places a space in
+   * its storey, building or site by `IfcRelAggregates`.
+   */
+  readonly members: Map<number, number[]>;
+}
+
+export function buildSpatialIndex(reader: SpfReader): SpatialIndex {
   const aggregates = buildAggregatesIndex(reader);
-  const containment = buildContainmentIndex(reader);
-  return readNode(reader, rootId, scale, aggregates, containment, new Set<number>());
+  const members = buildContainmentIndex(reader);
+  const contained = new Set([...members.values()].flat());
+  const spaces = new Set(reader.getLinesIncludingSubtypes(WebIFC.IFCSPACE));
+  for (const [parent, children] of aggregates) {
+    for (const child of children) {
+      if (!spaces.has(child) || contained.has(child)) continue;
+      const existing = members.get(parent);
+      if (existing === undefined) members.set(parent, [child]);
+      else existing.push(child);
+    }
+  }
+  return { aggregates, members };
 }
 
 /**
- * Returns a flat map of element express id → containing spatial-structure
- * express id, built from every `IfcRelContainedInSpatialStructure` line. When
- * an element appears in multiple containment relations, the last one wins.
+ * Returns a flat map of element express id → spatial-structure express id,
+ * from the membership index of {@link buildSpatialIndex}. When an element
+ * appears in multiple containment relations, the last one wins.
  */
-export function buildElementContainmentMap(reader: SpfReader): Map<number, number> {
+export function buildElementContainmentMap(
+  reader: SpfReader,
+  index: SpatialIndex = buildSpatialIndex(reader)
+): Map<number, number> {
   const map = new Map<number, number>();
-  for (const [structure, elements] of buildContainmentIndex(reader)) {
+  for (const [structure, elements] of index.members) {
     for (const elementId of elements) map.set(elementId, structure);
   }
   return map;

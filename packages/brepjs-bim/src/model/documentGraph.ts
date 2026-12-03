@@ -252,9 +252,21 @@ export function validateDocumentGraph(
         break;
     }
   }
+  // IFC writes the container of a space as its decomposition parent.
+  const exportedDecomposition = new Map(decomposition);
+  for (const [child, container] of contained) {
+    if (records.get(child)?.category !== 'SPACE') continue;
+    if (decomposition.has(child))
+      return graphError(
+        'MULTIPLE_DECOMPOSITION_PARENTS',
+        'A space in a spatial container cannot also have a decomposition parent',
+        child
+      );
+    exportedDecomposition.set(child, container);
+  }
   if (cyclic(contained))
     return graphError('CONTAINMENT_CYCLE', 'Spatial containment contains a cycle');
-  if (cyclic(decomposition))
+  if (cyclic(exportedDecomposition))
     return graphError('DECOMPOSITION_CYCLE', 'Decomposition graph contains a cycle');
   for (const record of records.values()) {
     if (record.category === 'OPENING' && !hosts.has(record.localId))

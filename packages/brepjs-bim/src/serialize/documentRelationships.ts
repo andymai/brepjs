@@ -1,5 +1,6 @@
 import { err, ok, type Result } from 'brepjs';
 import { ifcError, type BimError } from '../errors/bimError.js';
+import { deriveIfcGuidSync } from '../identity/guidDerivation.js';
 import type { RecordRef } from '../identity/recordRef.js';
 import { writeRelNests } from '../ifc-writer/assemblyWriter.js';
 import {
@@ -27,6 +28,7 @@ export function writeDocumentRelationships(
   elements: readonly AnyBimElement[]
 ): Result<void, BimError> {
   const materials = new Map<string, number>();
+  const spaces = new Set(elements.filter((el) => el.category === 'SPACE').map((el) => el.localId));
   const layerAxes = new Map(
     elements.map((el) => [
       el.localId,
@@ -105,9 +107,27 @@ export function writeDocumentRelationships(
       case 'NESTS':
         writeRelNests(w, edge.guid, owner, from, targets);
         break;
-      case 'CONTAINED_IN':
-        writeRelContainedInSpatialStructure(w, edge.guid, owner, from, targets);
+      case 'CONTAINED_IN': {
+        // SPS007 forbids spatial containment of a space: IFC decomposes a
+        // spatial structure into its spaces with IfcRelAggregates instead.
+        const elementIds: number[] = [];
+        const spaceIds: number[] = [];
+        edge.relatedElements.forEach((ref, i) => {
+          const id = targets[i];
+          if (id !== undefined) (spaces.has(ref) ? spaceIds : elementIds).push(id);
+        });
+        if (elementIds.length)
+          writeRelContainedInSpatialStructure(w, edge.guid, owner, from, elementIds);
+        if (spaceIds.length)
+          writeRelAggregates(
+            w,
+            deriveIfcGuidSync(`rel-space-decomposition:${edge.guid}`),
+            owner,
+            from,
+            spaceIds
+          );
         break;
+      }
       case 'ASSIGNS_TO_GROUP':
         writeRelAssignsToGroup(w, edge.guid, owner, from, targets);
         break;
