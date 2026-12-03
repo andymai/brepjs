@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/andymai/brepjs/compare/create-brepjs-v0.5.1...create-brepjs-v0.6.0) (2026-12-03)
+
+
+### Features
+
+* **bim:** isolate document and adapter entrypoints ([#2787](https://github.com/andymai/brepjs/issues/2787)) ([8d1979b](https://github.com/andymai/brepjs/commit/8d1979b7af031fe93df648c9bf9e58c67b979100))
+
 ## [0.5.1](https://github.com/andymai/brepjs/compare/create-brepjs-v0.5.0...create-brepjs-v0.5.1) (2026-12-01)
 
 
