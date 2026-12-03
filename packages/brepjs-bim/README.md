@@ -38,7 +38,7 @@ the browser.
 
 These entrypoints support Node 24 ESM and CommonJS. The packed NodeNext declarations are tested with TypeScript 5.8.3 and the workspace compiler. Import each adapter from its own path. The document root runs without loading the IFC or Families runtime. The supported installation includes the `brepjs` and `web-ifc` peers. BIM declares Families and Zod as dependencies. Use one module format for the core, document and adapters in a process.
 
-Existing projects using the former BIM root can pin BIM 0.31.3 until they migrate their imports to the public subpaths. The packed consumer and IFC qualification commands are in the [exchange qualification guide](docs/exchange-qualification.md).
+Existing projects using the former BIM root can pin BIM 0.31.4 until they migrate their imports to the public subpaths. The packed consumer and IFC qualification commands are in the [exchange qualification guide](docs/exchange-qualification.md).
 
 ## Scope
 
