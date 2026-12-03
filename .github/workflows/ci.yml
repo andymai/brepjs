@@ -261,9 +261,6 @@ jobs:
       - run: npm run smoke:standalone --workspace=brepjs-cad
       - name: Open the candidate starter's IFC with installed CAD and BIM packages
         run: |
-          # Stage the proposed release versions in this CI checkout for the starter range check.
-          npm pkg set version=0.32.0 -w brepjs-bim
-          npm pkg set version=0.199.0 -w brepjs-cad
           bim=$(npm pack --silent --ignore-scripts -w brepjs-bim --pack-destination "$RUNNER_TEMP")
           cad=$(npm pack --silent --ignore-scripts -w brepjs-cad --pack-destination "$RUNNER_TEMP")
           SCAFFOLD_BIM_TARBALL="$RUNNER_TEMP/$bim" SCAFFOLD_CAD_TARBALL="$RUNNER_TEMP/$cad" npm test -w create-brepjs
