@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.199.1](https://github.com/andymai/brepjs/compare/brepjs-cad-v0.199.0...brepjs-cad-v0.199.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* **cad:** report a brepjs-bim that fails to load instead of calling it missing ([#2800](https://github.com/andymai/brepjs/issues/2800)) ([bced583](https://github.com/andymai/brepjs/commit/bced58316290ab21113afe9fad572235f5967288))
+
 ## [0.199.0](https://github.com/andymai/brepjs/compare/brepjs-cad-v0.198.2...brepjs-cad-v0.199.0) (2026-12-03)
 
 
