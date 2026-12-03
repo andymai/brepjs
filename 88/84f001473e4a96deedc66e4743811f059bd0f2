@@ -1,0 +1,19 @@
+src/io/svgImportFns.ts
+  s_5fe660bed32703::t_79c3a1d8c40cb6 323
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "8884f001473e4a96deedc66e4743811f059bd0f2",
+  "prompts": {},
+  "sessions": {
+    "s_5fe660bed32703": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e9c402c7-402a-45aa-a0d5-198f3bd48bb4",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
