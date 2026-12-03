@@ -17,7 +17,7 @@ import { readLengthScale } from './placement.js';
 import {
   buildSpatialTree,
   buildElementContainmentMap,
-  buildSpaceParentMap,
+  buildSpatialIndex,
   type SpatialNode,
 } from './spatialTree.js';
 import { readBodyItems, readSourceBody } from './geometryRead.js';
@@ -127,10 +127,9 @@ export async function fromIfc(
     }
 
     const scale = readLengthScale(reader);
-    const spatialRoot = buildSpatialTree(reader, scale);
-    const containment = buildElementContainmentMap(reader);
-    for (const [space, parent] of buildSpaceParentMap(reader))
-      if (!containment.has(space)) containment.set(space, parent);
+    const spatialIndex = buildSpatialIndex(reader);
+    const spatialRoot = buildSpatialTree(reader, scale, spatialIndex);
+    const containment = buildElementContainmentMap(reader, spatialIndex);
     const semanticDiagnostics: ValidationIssue[] = [];
     const graph = readSourceGraph(reader, semanticDiagnostics, scale);
 

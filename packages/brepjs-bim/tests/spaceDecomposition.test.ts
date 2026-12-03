@@ -108,6 +108,9 @@ it('reads the storey of an aggregated space back on import', async () => {
     expect(byGuid(space)?.category).toBe('SPACE');
     expect(byGuid(space)?.spatialStructureExpressId).toBe(storeyNode?.expressId);
     expect(byGuid(wall)?.spatialStructureExpressId).toBe(storeyNode?.expressId);
+    expect(storeyNode?.containedElements).toEqual(
+      expect.arrayContaining([byGuid(wall)?.expressId, byGuid(space)?.expressId])
+    );
   } finally {
     disposeImportedModel(imported);
   }
@@ -128,5 +131,17 @@ it('rejects a space with both a spatial container and a decomposition parent', (
   expect(doc.placeIn(part, storey)).toMatchObject({
     ok: false,
     error: { code: 'MULTIPLE_DECOMPOSITION_PARENTS' },
+  });
+});
+
+it('rejects spaces that would aggregate each other on export', () => {
+  using doc = new BimDocument();
+  storeyWithWallAndSpace(doc);
+  const a = addSpace(doc, 'A');
+  const b = addSpace(doc, 'B');
+  unwrap(doc.aggregate(a, b));
+  expect(doc.placeIn(a, b)).toMatchObject({
+    ok: false,
+    error: { code: 'DECOMPOSITION_CYCLE' },
   });
 });

@@ -299,6 +299,7 @@ export interface ImportedSpatialNode {
     | 'RAILWAY_PART';
   readonly elevationMm?: number | undefined;
   readonly children: readonly ImportedSpatialNode[];
+  /** Express ids of elements directly in this node, including the spaces it aggregates. */
   readonly containedElements: readonly number[];
 }
 
