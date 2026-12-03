@@ -9,7 +9,8 @@ import {
 } from 'brepjs-families';
 import { beforeAll, expect, it } from 'vitest';
 import { initKernel } from '../../../tests/setup.js';
-import { disposeImportedModel, familiesToBim, fromIfc, toIfc } from '../src/index.js';
+import { disposeImportedModel, fromIfc, toIfc } from '../src/ifc.js';
+import { familiesToBim } from '../src/families.js';
 
 beforeAll(() => initKernel(), 30000);
 const storey = family<{ children: readonly Element[]; elevation?: number }>(

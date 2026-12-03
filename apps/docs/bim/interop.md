@@ -12,7 +12,7 @@ IFC carries the model; three sibling formats carry the workflows around it.
 `deriveCobieModel(model, meta)` (alias `exportCobie`) extracts the facility-management view: contacts, facility, floors, spaces, zones, types, components, systems, and attributes, straight from the model's spatial structure and psets.
 
 ```typescript
-import { deriveCobieModel, serializeCobieToCsv, serializeCobieToJson } from 'brepjs-bim';
+import { deriveCobieModel, serializeCobieToCsv, serializeCobieToJson } from 'brepjs-bim/cobie';
 
 const cobie = deriveCobieModel(model, {
   contact: { email: 'jane@example.com', givenName: 'Jane', familyName: 'Doe' },
@@ -26,7 +26,7 @@ const json = serializeCobieToJson(cobie);
 The Information Delivery Specification is buildingSMART's machine-readable requirements format ("every external wall must carry a FireRating"). `parseIdsXml` reads and **audits** an IDS document the way the official IDS Audit tool does (entity names validated against the IFC schemas, attribute names against the applicable entities, value constraints against the declared data types — an invalid document is rejected, never silently mis-checked). `checkIdsData` (alias `checkIds`) then evaluates every specification against IFC file bytes directly, covering every entity instance in the file.
 
 ```typescript
-import { parseIdsXml, checkIds } from 'brepjs-bim';
+import { parseIdsXml, checkIds } from 'brepjs-bim/ids';
 
 const ids = parseIdsXml(idsXml);
 if (ids.ok) {
@@ -44,7 +44,7 @@ The checker passes the complete official buildingSMART IDS conformance suite (33
 The BIM Collaboration Format moves issues (topics, comments, viewpoints, component selections) between tools without moving the model. `parseBcfFiles` reads an unzipped BCF container into typed data; `serializeBcfFiles` writes one in the layout the BCF 3.0 schemas define. Zip packaging is deliberately left to the caller, so the library stays dependency-free.
 
 ```typescript
-import { parseBcfFiles, serializeBcfFiles } from 'brepjs-bim';
+import { parseBcfFiles, serializeBcfFiles } from 'brepjs-bim/bcf';
 
 const container = parseBcfFiles(files); // Map<path, XML text>
 if (container.ok) {

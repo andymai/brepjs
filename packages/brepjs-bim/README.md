@@ -24,6 +24,22 @@ the low-level path (and covers elements the declarative route doesn't yet). See 
 The [BIM examples](https://brepjs.dev/examples/#bim) are complete programs that you can read and run in
 the browser.
 
+## Package entrypoints
+
+| Import                 | Public API                                                                      |
+| ---------------------- | ------------------------------------------------------------------------------- |
+| `brepjs-bim`           | `BimDocument`, record references, Body operations, frames and identity          |
+| `brepjs-bim/authoring` | `authoring(document)`, recipe specs, profile helpers and property-set templates |
+| `brepjs-bim/ifc`       | IFC read, write, validation, imported quantities and the WASM locator           |
+| `brepjs-bim/families`  | `familiesToBim` and projection options                                          |
+| `brepjs-bim/ids`       | Parse IDS specifications and check imported data                                |
+| `brepjs-bim/bcf`       | Parse and serialize BCF files                                                   |
+| `brepjs-bim/cobie`     | Derive COBie sheets and serialize CSV or JSON                                   |
+
+These entrypoints support Node 24 ESM and CommonJS. The packed NodeNext declarations are tested with TypeScript 5.8.3 and the workspace compiler. Import each adapter from its own path. The document root runs without loading the IFC or Families runtime. The supported installation includes the `brepjs` and `web-ifc` peers. BIM declares Families and Zod as dependencies. Use one module format for the core, document and adapters in a process.
+
+Existing projects using the former BIM root can pin BIM 0.31.3 until they migrate their imports to the public subpaths. The packed consumer and IFC qualification commands are in the [exchange qualification guide](docs/exchange-qualification.md).
+
 ## Scope
 
 Parametric authoring of the common IFC4 building elements plus the data layers that make a model
@@ -160,7 +176,9 @@ reproducible before upload.
 Author a small model and export IFC:
 
 ```ts
-import { BimDocument, toIfc, authoring } from 'brepjs-bim';
+import { BimDocument } from 'brepjs-bim';
+import { toIfc } from 'brepjs-bim/ifc';
+import { authoring } from 'brepjs-bim/authoring';
 import { unwrap } from 'brepjs';
 
 using model = new BimDocument();

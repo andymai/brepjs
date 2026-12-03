@@ -8,7 +8,8 @@ hand-model it with `box`/`fuse`. Use the declarative family layer: components â†
 import 'brepjs/quick';
 import { csg, unwrap } from 'brepjs';
 import { family, el, resolve, evaluateModel, tTranslate } from 'brepjs-families';
-import { familiesToBim, toIfc } from 'brepjs-bim';
+import { familiesToBim } from 'brepjs-bim/families';
+import { toIfc } from 'brepjs-bim/ifc';
 
 const Door = family<{ width: number; height: number; at: number }>(
   'Door',

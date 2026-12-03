@@ -3,15 +3,10 @@ import { composeWorldMatrix, readLengthScale } from '../src/import/placement.js'
 import { box, unwrap } from 'brepjs';
 import { beforeAll, expect, it } from 'vitest';
 import { IFCRELCONTAINEDINSPATIALSTRUCTURE } from 'web-ifc';
-import {
-  BimDocument,
-  authoring,
-  toIfc,
-  toIfcValidated,
-  fromIfc,
-  disposeImportedModel,
-  deriveCobieModel,
-} from '../src/index.js';
+import { BimDocument } from '../src/index.js';
+import { authoring } from '../src/authoring.js';
+import { toIfc, toIfcValidated, fromIfc, disposeImportedModel } from '../src/ifc.js';
+import { deriveCobieModel } from 'brepjs-bim/cobie';
 import { SpfReader } from '../src/import/spfReader.js';
 import { identityPlacement } from '../src/types/placementDefinition.js';
 import { readFixtureGraph } from './helpers/readFixtureGraph.js';

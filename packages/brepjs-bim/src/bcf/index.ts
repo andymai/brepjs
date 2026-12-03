@@ -17,3 +17,4 @@ export type {
 } from './bcfTypes.js';
 export { serializeBcfFiles } from './bcfWrite.js';
 export { parseBcfFiles } from './bcfRead.js';
+export { bcfError } from '../errors/bimError.js';

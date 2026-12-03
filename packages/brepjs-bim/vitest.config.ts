@@ -6,6 +6,12 @@ export default defineConfig({
     alias: {
       '@': resolve(import.meta.dirname, '../../src'),
       'brepjs/quick': resolve(import.meta.dirname, '../../src/quick.ts'),
+      'brepjs-bim/authoring': resolve(import.meta.dirname, './src/authoring.ts'),
+      'brepjs-bim/ifc': resolve(import.meta.dirname, './src/ifc.ts'),
+      'brepjs-bim/families': resolve(import.meta.dirname, './src/families.ts'),
+      'brepjs-bim/ids': resolve(import.meta.dirname, './src/ids/index.ts'),
+      'brepjs-bim/bcf': resolve(import.meta.dirname, './src/bcf/index.ts'),
+      'brepjs-bim/cobie': resolve(import.meta.dirname, './src/cobie/index.ts'),
       'brepjs-bim': resolve(import.meta.dirname, './src/index.ts'),
       brepjs: resolve(import.meta.dirname, '../../src/index.ts'),
       'brepjs-families': resolve(import.meta.dirname, '../brepjs-families/src/index.ts'),

@@ -2,7 +2,7 @@ import { unwrap } from 'brepjs';
 import * as W from 'web-ifc';
 import { beforeAll, expect, it } from 'vitest';
 import { currentKernel, initKernel } from '../../../tests/setup.js';
-import { fromIfc, disposeImportedModel, effectiveImportedProperty } from '../src/index.js';
+import { fromIfc, disposeImportedModel, effectiveImportedProperty } from '../src/ifc.js';
 import { bodyFixture } from './helpers/importedBodyFixture.js';
 import { nativeShapeCount } from './helpers/nativeArena.js';
 

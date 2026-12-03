@@ -1,10 +1,10 @@
 # ADR-0006: Keep IFC exchange behind an adapter
 
-**Status**: Proposed for migration step 4
+**Status**: Accepted
 **Date**: 2026-09-10
 **Authors**: viktar-b
 
-Re-review in migration step 4. Keep existing IDS conformance in CI and local IfcOpenShell validation running throughout the migration. The broader qualification requirements in this Deferred draft do not block the initial Body and Placement scope.
+Migration step 4 defines the exchange profiles. Step 6 establishes the public package boundary and qualifies IFC produced by installed consumers.
 
 ## Context
 
@@ -12,7 +12,7 @@ At upstream `4602096ebc3c9ea0263d5b2a1b7d3b6dee24c466`, [serialization][export-s
 
 Cleanup already exists at that revision. `toIfc` scopes its writer with `using`, and [`save`][writer-lifecycle] closes its model in `finally`. The migration must preserve those scopes and cover failures introduced by new preflight and item traversal. The cited source does not establish a native memory leak.
 
-### Existing validation and its limits
+### Validation at the cited revision
 
 [`checkSchema`][ifc-schema-check] reopens bytes and checks selected structure and GUIDs; [round-trip validation][ifc-roundtrip] compares counts. [`toIfcValidated`][ifc-validated-export] can return bytes alongside post-save errors. These checks cannot by themselves establish semantic preservation or geometry fidelity.
 
@@ -20,7 +20,7 @@ The [Python validator][ifc-independent-script] enables EXPRESS rules and geometr
 
 The [upstream validation record][upstream-validation] documents fixture-level results and receiving-application gaps. Those historical results qualify neither a new implementation nor untested schemas and profiles. [VALIDATION.md](../../VALIDATION.md) retains the existing upstream results and tool instructions. The [qualification procedure](../exchange-qualification.md) specifies the per-fixture checks and receipts used in step-4 review.
 
-The proposed adapter makes exchange policy and failure reporting explicit while retaining existing validation. That separation adds integration work and a larger qualification matrix; it does not provide broader IFC support merely by moving code.
+The adapter makes exchange policy and failure reporting explicit while retaining existing validation. That separation adds integration work and a larger qualification matrix; it does not provide broader IFC support merely by moving code.
 
 ## Decision
 
@@ -42,7 +42,7 @@ Export returns no partial artifact as success. A later item or graph failure rel
 
 Successful export requires all mandatory runtime checks to pass and all requested supported content to be emitted. Error-level validation or backend diagnostics prevent success; returning bytes alongside an error report is not successful export. Capture lookup/write failures as actionable typed errors; do not globally suppress them. Optional unavailable measurements may omit a quantity with a diagnostic; required measurements fail.
 
-Independent qualification is separate from runtime success. CI must qualify freshly generated files for the claimed schema/profile using independent STEP syntax, EXPRESS, and applicable normative-rule checks. Record industry-practice findings, project IDS requirements, semantic preservation, geometric fidelity, and receiving-application results separately. Required failed, unavailable, or unrun checks block the corresponding qualification claim. This policy does not require a remote service or Python runtime in every export call. [Proposed qualification procedures and receipts](../exchange-qualification.md) hold the operational details.
+Independent qualification is separate from runtime success. CI must qualify freshly generated files for the claimed schema/profile using independent STEP syntax, EXPRESS, and applicable normative-rule checks. Record industry-practice findings, project IDS requirements, semantic preservation, geometric fidelity, and receiving-application results separately. Required failed, unavailable, or unrun checks block the corresponding qualification claim. This policy does not require a remote service or Python runtime in every export call. [Qualification procedures and receipts](../exchange-qualification.md) hold the operational details.
 
 Preservation acceptance follows authored document → IFC → imported-document read contract for the declared supported subset. Compare physical element and type identities, memberships, Classification, external classification associations, shared and occurrence properties, materials, relationship endpoints, Placement, appearance, and every Body item. Effective values and entity counts alone cannot establish preservation. Arbitrary IFC → authored document → IFC exchange and native Family recovery remain outside scope until their separate contracts exist.
 
@@ -52,7 +52,9 @@ Acceptance also requires failed later-item writes that return no successful arti
 
 At step 4, inspect the typed Roof and its host-relative Opening, direct Member and Sign, and a swept Beam with asymmetric geometry. Verify each product frame separately from its representation-item frame, then compare World geometry. Check required containment and placement-parent identity independently. Include an already-cut Body and its occupied material after import. [Future edits to the aperture](0010-changing-a-retained-aperture.md) have separate authoring acceptance.
 
-At step 6, review the document, authoring, IFC, Families and standards entrypoints of the single BIM package. Qualify packed ESM, CJS and declaration consumers. A document-only import must avoid the IFC and Families runtimes. Generate and independently validate IFC from the packed consumers and identify the receiving applications actually tested. [Migration order](../architecture-migration.md#migration-order)
+The `brepjs-bim` root exposes the document API. Its imports must leave the IFC and Families runtimes unloaded. Authoring, IFC exchange, Families projection and standards operations use the `/authoring`, `/ifc`, `/families`, `/ids`, `/bcf` and `/cobie` subpaths. The package exposes each entry to ESM, CommonJS and TypeScript consumers.
+
+The [packed qualification procedure](../exchange-qualification.md#step-4-matrix) checks the installed package against the IFC4X3_ADD2 Building and Bridge fixtures and the IFC4 100-Member fixture. Each release claim for a receiving application requires a separate import result for the named application and version.
 
 ## Consequences
 

@@ -11,15 +11,14 @@ import {
   type Bounds3D,
 } from 'brepjs';
 import { initKernel } from '../../../tests/setup.js';
+import { BimDocument, type RecordRef } from '../src/index.js';
 import {
-  BimDocument,
   disposeImportedModel,
   fromIfc,
   toIfc,
   type GeometryFidelity,
   type ImportedModel,
-  type RecordRef,
-} from '../src/index.js';
+} from '../src/ifc.js';
 
 beforeAll(async () => {
   await initKernel();

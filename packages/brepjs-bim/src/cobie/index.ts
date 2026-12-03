@@ -1,4 +1,9 @@
-export { deriveCobieModel, serializeCobieToCsv, serializeCobieToJson } from './cobieExport.js';
+export {
+  deriveCobieModel,
+  deriveCobieModel as exportCobie,
+  serializeCobieToCsv,
+  serializeCobieToJson,
+} from './cobieExport.js';
 export type {
   CobieModel,
   CobieJson,

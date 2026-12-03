@@ -141,6 +141,12 @@ import { initKernel } from '../setup.js';
 import * as brepjsExports from '@/index.js';
 import * as familiesExports from 'brepjs-families';
 import * as bimExports from 'brepjs-bim';
+import * as authoringBim from 'brepjs-bim/authoring';
+import * as ifcBim from 'brepjs-bim/ifc';
+import * as familiesBim from 'brepjs-bim/families';
+import * as idsBim from 'brepjs-bim/ids';
+import * as bcfBim from 'brepjs-bim/bcf';
+import * as cobieBim from 'brepjs-bim/cobie';
 import * as sheetmetalExports from 'brepjs-sheetmetal';
 import * as zodExports from 'zod';
 
@@ -151,6 +157,12 @@ import * as zodExports from 'zod';
 const SATELLITE_NS: Record<string, unknown> = {
   'brepjs-families': familiesExports,
   'brepjs-bim': bimExports,
+  'brepjs-bim/authoring': authoringBim,
+  'brepjs-bim/ifc': ifcBim,
+  'brepjs-bim/families': familiesBim,
+  'brepjs-bim/ids': idsBim,
+  'brepjs-bim/bcf': bcfBim,
+  'brepjs-bim/cobie': cobieBim,
   'brepjs-sheetmetal': sheetmetalExports,
   zod: zodExports,
 };

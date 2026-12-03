@@ -3,7 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import type { BimNs } from '@/session/bim.js';
+import { importBim } from '@/session/bim.js';
 import {
   BcfError,
   bcfCamera,
@@ -19,7 +19,9 @@ import { VIEWER_DIST } from '@/snapshot/static.js';
 import { INTEROP_IFC, makeBimProject, type BimProject } from './bimFixture.js';
 import { decodePng } from './png.js';
 
-const bim: BimNs = await import('brepjs-bim');
+const loaded = await importBim(process.cwd(), 'BIM test dependency missing');
+if (!loaded.ok) throw new Error(loaded.message);
+const bim = loaded.bim;
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
 const CAMERA = bcfCamera({
   projection: 'perspective',

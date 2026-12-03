@@ -17,7 +17,9 @@ Two ways in:
 - **Direct authoring** with `authoring(document)` when you already know exactly what to build, or when you need elements the families projection does not cover yet.
 
 ```typescript
-import { authoring, BimDocument, toIfc } from 'brepjs-bim';
+import { authoring } from 'brepjs-bim/authoring';
+import { BimDocument } from 'brepjs-bim';
+import { toIfc } from 'brepjs-bim/ifc';
 import { unwrap } from 'brepjs';
 
 using model = new BimDocument();

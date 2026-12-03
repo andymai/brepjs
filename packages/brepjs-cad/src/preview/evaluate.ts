@@ -142,10 +142,16 @@ export function resolveFamiliesEntry(entryPath: string): string | undefined {
 }
 
 /** ESM entry of package `name` as installed for the project containing `fromPath`. */
-export function resolveProjectPackageEntry(name: string, fromPath: string): string | undefined {
+export function resolveProjectPackageEntry(
+  name: string,
+  fromPath: string,
+  subpath: '.' | `./${string}` = '.'
+): string | undefined {
   let requireEntry: string;
   try {
-    requireEntry = createRequire(pathToFileURL(fromPath).href).resolve(name);
+    requireEntry = createRequire(pathToFileURL(fromPath).href).resolve(
+      subpath === '.' ? name : name + subpath.slice(1)
+    );
   } catch {
     return undefined;
   }
@@ -156,7 +162,7 @@ export function resolveProjectPackageEntry(name: string, fromPath: string): stri
       exports?: unknown;
       module?: unknown;
     };
-    const rel = esmEntryOf(pkg);
+    const rel = subpath === '.' ? esmEntryOf(pkg) : exportsField(pkg.exports, 'default', subpath);
     return rel === undefined ? requireEntry : resolvePath(pkgDir, rel);
   } catch {
     return requireEntry;

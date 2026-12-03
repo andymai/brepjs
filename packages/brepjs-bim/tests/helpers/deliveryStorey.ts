@@ -1,6 +1,7 @@
 import { unwrap } from 'brepjs';
 import type { BimDocument } from '../../src/index.js';
-import { authoring, type RecordRef } from '../../src/index.js';
+import { authoring } from '../../src/authoring.js';
+import { type RecordRef } from '../../src/index.js';
 
 /** Give an isolated exchange fixture a real spatial home without changing its placement. */
 export function addDeliveryStorey(document: BimDocument, ...elements: RecordRef[]) {

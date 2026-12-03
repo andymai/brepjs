@@ -2,11 +2,11 @@
 
 **Status**: Proposed PR sequence
 **Date**: 2026-09-10
-**Updated**: 2026-09-16
+**Updated**: 2026-12-02
 
 This note defines one PR per migration step against `andymai/brepjs`, as requested in [upstream discussion #2303](https://github.com/andymai/brepjs/discussions/2303#discussioncomment-18406826). The [BIM glossary](../CONTEXT.md) governs vocabulary. Each ADR's Context explains the limitation visible in pinned upstream source and the reason for its proposed change.
 
-ADR-0001 through ADR-0004 form the initial scope. The series originally deferred ADR-0005 through ADR-0008 to their respective steps. ADR-0006 through ADR-0008 are now proposed for step-4 review, and ADR-0005 is Proposed for step-5 review. References to those records preserve the later integration requirements without making their new type, Families, or IFC models prerequisites for steps 1 through 3. Preserve existing metadata and relationships throughout those steps.
+ADR-0001 through ADR-0004 form the initial scope. The series originally deferred ADR-0005 through ADR-0008 to their respective steps. Steps 4 and 6 cover IFC exchange and qualification. Step 5 covers Families projection. References to those records preserve the later integration requirements without making their new type, Families, or IFC models prerequisites for steps 1 through 3. Preserve existing metadata and relationships throughout those steps.
 
 Documentation step 0 landed in [PR #2313](https://github.com/andymai/brepjs/pull/2313). The maintainer [confirmed the staged acceptance split](https://github.com/andymai/brepjs/pull/2313#issuecomment-5670327868). The step-1 implementation spec proposes the concrete interfaces, ownership outcomes, consumer changes, and acceptance checks for the next PR. It records no runtime implementation or test results.
 
@@ -55,7 +55,7 @@ The document API for these scenarios is `BimDocument`. Use `authoring(document)`
 
 ### IFC semantic preservation and qualification
 
-These step-4 review drafts cover [ADR-0006](adr/0006-ifc-exchange-adapter.md), [ADR-0007](adr/0007-ifc-import-fidelity-and-item-outcomes.md), and [ADR-0008](adr/0008-explicit-bim-type-identity.md). The acceptance path is authored document → IFC → imported-document read contract for the declared supported subset. It does not require arbitrary source IFC re-export, imported-to-authored normalization, or recovery of editable Family generators. An independent reader must verify the emitted semantic graph as well as the public import result. Entity counts and effective property values alone cannot prove retention.
+Step 4 draws on [ADR-0006](adr/0006-ifc-exchange-adapter.md), [ADR-0007](adr/0007-ifc-import-fidelity-and-item-outcomes.md), and [ADR-0008](adr/0008-explicit-bim-type-identity.md). The acceptance path is authored document → IFC → imported-document read contract for the declared supported subset. It does not require arbitrary source IFC re-export, imported-to-authored normalization, or recovery of editable Family generators. An independent reader must verify the emitted semantic graph as well as the public import result. Entity counts and effective property values alone cannot prove retention.
 
 | Scenario                                                                | Required observable outcome                                                                                                                                                                                                                                                                  |
 | ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -99,15 +99,15 @@ Geometry and cleanup checks run against supported native backends. For occt-wasm
 - Individual authoring, tessellation, and foreign-resource defects need reduced upstream reproductions and focused fixes. The architecture proposal does not establish those defects or justify replacing the writer backend.
 - Step 5 projects each authored Families Site directly under the Project and rejects a nested Site. Other Site hierarchies and changes to root identity require a separate decision. Role-to-schema mapping needs its own review and must stay separate from physical element metadata and reusable type identity. The ADRs assign the owning modules without approving every proposed enum or hierarchy rule.
 - Project-specific set-out, Family definition packaging, grading tools, and source-data corrections are outside this architecture migration.
-- Optional versus mandatory `web-ifc` and Families dependency declarations remain deferred until packed consumers establish the release constraints. The focused entrypoint direction is retained; exact export names and peer packaging do not block the document/Body design.
+- The step-6 packed consumer uses the required `web-ifc` peer and the Families dependency. Both are installed and the document runs without loading either runtime. The focused entrypoint direction is retained; exact export names and peer packaging do not block the document/Body design.
 
 ## Review still outstanding
 
-ADR-0001 through ADR-0004 retain their Proposed status labels. The maintainer approved documentation step 0 and its staged acceptance checks in PR #2313, with each implementation step to be reviewed as it lands. Their package, Placement, glossary, and explicit authored-authority contracts define the initial scope. Preserve the existing root identity decision. ADR-0005 is Proposed for review with step 5. ADR-0006 through ADR-0008 are under review in step 4.
+ADR-0001 through ADR-0004 retain their Proposed status labels. The maintainer approved documentation step 0 and its staged acceptance checks in PR #2313, with each implementation step to be reviewed as it lands. Their package, Placement, glossary, and explicit authored-authority contracts define the initial scope. Preserve the existing root identity decision. ADR-0005 is Proposed for review with step 5. ADR-0006 records the accepted IFC adapter and packed-consumer boundary. ADR-0007 and ADR-0008 retain their Proposed status.
 
-The IFC preservation amendments are proposed for review with the step-4 implementation. They propose explicit type fallback policy, external classification retention, semantic import outcomes, and independent qualification. The [qualification matrix](exchange-qualification.md#step-4-matrix) identifies the implemented probes and the checks required for each candidate commit.
+The step-4 exchange checks cover explicit type fallback policy, external classification retention, semantic import outcomes, and independent qualification. The [qualification matrix](exchange-qualification.md#step-4-matrix) identifies the implemented probes and the checks required for each candidate commit.
 
-The split between the step-2 extension check and later document/exchange acceptance is confirmed by the maintainer's [PR #2313 comment](https://github.com/andymai/brepjs/pull/2313#issuecomment-5670327868). Exact peer-dependency packaging, broader Site hierarchies and changes to root identity, detailed role-to-schema tables, and imported-document normalization remain separately scoped decisions. They do not change the initial scope. Exact interface names and optimization choices may change while preserving the contracts.
+The split between the step-2 extension check and later document/exchange acceptance is confirmed by the maintainer's [PR #2313 comment](https://github.com/andymai/brepjs/pull/2313#issuecomment-5670327868). Broader Site hierarchies and changes to root identity, detailed role-to-schema tables, and imported-document normalization remain separately scoped decisions. They do not change the initial scope. Exact interface names and optimization choices may change while preserving the contracts.
 
 The scenarios define the acceptance gates. A step-4 result applies to the commit, file digest and profile in its qualification receipt.
 

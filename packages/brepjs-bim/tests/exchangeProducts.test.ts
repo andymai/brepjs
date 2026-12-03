@@ -2,7 +2,9 @@ import { box, translate, unwrap } from 'brepjs';
 import { beforeAll, expect, it } from 'vitest';
 import { addDeliveryStorey } from './helpers/deliveryStorey.js';
 import { initKernel } from '../../../tests/setup.js';
-import { authoring, BimDocument, fromIfc, disposeImportedModel, toIfc } from '../src/index.js';
+import { authoring } from '../src/authoring.js';
+import { BimDocument } from '../src/index.js';
+import { fromIfc, disposeImportedModel, toIfc } from '../src/ifc.js';
 
 beforeAll(() => initKernel(), 30000);
 

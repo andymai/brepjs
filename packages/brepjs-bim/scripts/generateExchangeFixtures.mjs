@@ -1,13 +1,14 @@
-// Generate IFC from this checkout and compare the public import with authored data.
-// Run after building brepjs, brepjs-families, and brepjs-bim.
 import assert from 'node:assert/strict';
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { readFile, rm, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
-import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import 'brepjs/quick';
-import { IFCLABEL } from 'web-ifc';
-import {
+const [output, fixture, format] = process.argv.slice(2);
+assert.ok(output && ['esm', 'cjs'].includes(format), 'Use packedExchange.mjs to run this consumer');
+const load = format === 'cjs' ? createRequire(import.meta.url) : (name) => import(name);
+const { IFCLABEL } = await load('web-ifc');
+const {
+  init,
   box,
   clone,
   csg,
@@ -18,26 +19,15 @@ import {
   rotate,
   translate,
   unwrap,
-} from 'brepjs';
-import { el, family, resolve, tTranslate } from 'brepjs-families';
-import {
-  BimDocument,
-  deriveIfcGuidSync,
-  familiesToBim,
-  authoring,
-  toIfcValidated,
-  fromIfc,
-  disposeImportedModel,
-} from 'brepjs-bim';
-
-const output = process.argv[2];
-if (!output) throw Error('Pass an output directory for the IFC, expectations, and receipt.');
-await mkdir(output, { recursive: true });
+} = await load('brepjs');
+await init();
+const { el, family, resolve, tTranslate } = await load('brepjs-families');
+const { BimDocument, deriveIfcGuidSync } = await load('brepjs-bim');
+const { familiesToBim } = await load('brepjs-bim/families');
+const { authoring } = await load('brepjs-bim/authoring');
+const { toIfcValidated, fromIfc, disposeImportedModel } = await load('brepjs-bim/ifc');
+const { commit, integrity } = JSON.parse(await readFile(join(output, 'packed-bim.json'), 'utf8'));
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
-const bundleHash = sha256(await readFile(new URL(import.meta.resolve('brepjs-bim'))));
-const commit = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
-if (process.argv[3] && !['bridge', 'building', 'members'].includes(process.argv[3]))
-  throw Error('Unknown exchange fixture');
 const frame = { origin: [0, 0, 0], axisX: [1, 0, 0], axisZ: [0, 0, 1] };
 const placement = (relativeTo, changes = {}) => ({
   kind: 'LOCAL_FRAME',
@@ -458,7 +448,7 @@ for (const [name, kind, schema] of [
   ['building', 'Building', 'IFC4X3'],
   ['members', 'Building', 'IFC4'],
 ]) {
-  if (process.argv[3] && name !== process.argv[3]) continue;
+  if (name !== fixture) continue;
   const readReceipt = join(output, name + '.read.json');
   await rm(readReceipt, { force: true });
   const repeated = name === 'members' ? repeatedFamily() : undefined;
@@ -501,7 +491,8 @@ for (const [name, kind, schema] of [
       {
         commit,
         node: process.version,
-        bundleSha256: bundleHash,
+        integrity,
+        format,
         ifcSha256: sha256(bytes),
         expectationsSha256: sha256(await readFile(join(output, name + '.json'))),
         comparedSubjects: rows.length,

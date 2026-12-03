@@ -27,7 +27,19 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const NODE_MODULES = resolve(__dirname, '../../../node_modules');
 const TYPES_DIR = resolve(__dirname, '../src/types');
 
+const bimEntries = [
+  'index',
+  'authoring',
+  'ifc',
+  'families',
+  'ids/index',
+  'bcf/index',
+  'cobie/index',
+];
+const bimModule = (entry: string) =>
+  entry === 'index' ? 'brepjs-bim' : 'brepjs-bim/' + entry.split('/')[0];
 interface PackageConfig {
+  bimEntry?: string;
   /** npm package name (also the node_modules dir + ambient module specifier). */
   name: string;
   /** Output ambient .d.ts file. */
@@ -60,12 +72,14 @@ const PACKAGES: PackageConfig[] = [
     out: resolve(TYPES_DIR, 'brepjs-sheetmetal-ambient.d.ts'),
     crossImport: 'brepjs',
   },
-  {
+  ...bimEntries.map((bimEntry) => ({
     name: 'brepjs-bim',
+    bimEntry,
+    entry: 'dist/' + bimEntry + '.d.ts',
     out: resolve(TYPES_DIR, 'brepjs-bim-ambient.d.ts'),
     crossImport: 'brepjs',
     includeLocalTypeDependencies: true,
-  },
+  })),
   {
     name: 'brepjs-families',
     out: resolve(TYPES_DIR, 'brepjs-families-ambient.d.ts'),
@@ -104,6 +118,7 @@ function generatePackage(pkg: PackageConfig): void {
   // actually referenced in the generated declarations.
   const crossImportCandidates = new Set<string>();
 
+  const familyTypeImports = new Set<string>();
   const sourceCache = new Map<string, ts.SourceFile>();
 
   // ── Helpers (closures over DIST / caches) ──
@@ -178,6 +193,12 @@ function generatePackage(pkg: PackageConfig): void {
         ts.isNamedImports(stmt.importClause.namedBindings)
       ) {
         const spec = stmt.moduleSpecifier.text;
+        if (pkg.bimEntry && spec === 'brepjs-families') {
+          for (const item of stmt.importClause.namedBindings.elements)
+            familyTypeImports.add(item.getText(sf));
+          continue;
+        }
+
         if (isCrossImport(spec)) {
           for (const el of stmt.importClause.namedBindings.elements) {
             crossImportCandidates.add(el.propertyName?.text ?? el.name.text);
@@ -662,6 +683,39 @@ function generatePackage(pkg: PackageConfig): void {
 
 `;
 
+  if (pkg.bimEntry) {
+    // Keep shared nominal types (especially BimDocument and RecordRef) in their owning module.
+    for (const entry of bimEntries.filter((entry) => entry !== pkg.bimEntry)) {
+      const file = parseFile(resolve(DIST, entry + '.d.ts'));
+      const needed = new Set<string>();
+      for (const stmt of file?.statements ?? []) {
+        if (
+          !ts.isExportDeclaration(stmt) ||
+          !stmt.exportClause ||
+          !ts.isNamedExports(stmt.exportClause)
+        )
+          continue;
+        for (const item of stmt.exportClause.elements) {
+          const name = item.name.text;
+          if (!declarations.has(name) && new RegExp('\\b' + name + '\\b').test(output))
+            needed.add(name);
+        }
+      }
+      if (needed.size)
+        output = `import type { ${[...needed].join(', ')} } from '${bimModule(entry)}';\n` + output;
+    }
+    // An explicit export list keeps supporting declarations private and preserves type-only classes.
+    const exports = [...moduleExports.values()]
+      .flat()
+      .map(({ exportedName, isType }) => (isType ? 'type ' : '') + exportedName);
+    if (familyTypeImports.size)
+      output =
+        `import type { ${[...familyTypeImports].join(', ')} } from 'brepjs-families';\n` + output;
+    const block = `declare module '${bimModule(pkg.bimEntry)}' {\n${output.replace(/^declare /gm, '')}\nexport { ${exports.join(', ')} };\n}\n`;
+    if (pkg.bimEntry === 'index') writeFileSync(OUT, header + block);
+    else appendFileSync(OUT, block);
+    return;
+  }
   const final = header + output + '\n';
 
   mkdirSync(dirname(OUT), { recursive: true });

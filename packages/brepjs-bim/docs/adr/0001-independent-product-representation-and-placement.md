@@ -14,7 +14,7 @@ An external experiment adding IfcSign motivated the extension scenario. It provi
 
 The package-local series uses the [BIM glossary](../../CONTEXT.md) and keeps one monorepo and one BIM npm package. Classification, Geometry representation, and Placement are independent. The prototype migration permits breaking changes without compatibility aliases or a permanent facade. [Discussion #2303](https://github.com/andymai/brepjs/discussions/2303#discussioncomment-18406826) records the upstream request for one PR per migration step.
 
-ADR-0001 through ADR-0004 are Proposed and define the initial scope. ADR-0006 through ADR-0008 are proposed for step-4 exchange review. ADR-0005 remains Deferred until the Families cutover. These records describe a target architecture. Their source observations apply to the pinned revision; implementation must first check them against its chosen upstream base. The [migration note](../architecture-migration.md#evidence-and-maintenance) defines how to maintain this distinction.
+ADR-0001 through ADR-0004 are Proposed and define the initial scope. The migration schedules ADR-0006 through ADR-0008 for step-4 exchange review and ADR-0005 for the Families cutover. These records describe a target architecture. Their source observations apply to the pinned revision; implementation must first check them against its chosen upstream base. The [migration note](../architecture-migration.md#evidence-and-maintenance) defines how to maintain this distinction.
 
 ## Decision
 
@@ -38,7 +38,7 @@ The first three implementation steps preserve existing identity, metadata, appea
 
 Legitimate class-specific changes include semantic and payload validation, legal combinations, convenience authoring commands, geometry recipes, opening/filling restrictions, IFC class/schema/type/role mappings, applicable quantities/property sets, standards projections, documentation, and focused tests.
 
-After those probes pass, publish focused document, authoring, IFC, Families, and standards entrypoints. Model imports must not transitively load IFC or Families. Exact names and peer dependencies await packed-consumer evidence.
+After those probes pass, publish focused document, authoring, IFC, Families, and standards entrypoints. Model imports must not transitively load IFC or Families. The [step-6 qualification](../exchange-qualification.md) exercises the public subpaths with the required peers installed.
 
 ## Consequences
 
