@@ -1,3 +1,4 @@
+import type * as preview from '../src/preview/evaluate.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const MISSING = "IFC export needs 'brepjs-bim' installed in this project";
@@ -20,7 +21,7 @@ describe('importBim', () => {
 
   it('tries the cwd installation when a project adapter fails to import', async () => {
     vi.doMock('../src/preview/evaluate.js', async (importOriginal) => {
-      const original = await importOriginal<typeof import('../src/preview/evaluate.js')>();
+      const original = await importOriginal<typeof preview>();
       return {
         resolveProjectPackageEntry: (name: string, from: string, subpath?: '.' | `./${string}`) =>
           from === '/broken/project.ts'
