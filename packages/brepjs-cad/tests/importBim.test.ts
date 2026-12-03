@@ -47,6 +47,20 @@ describe('importBim', () => {
     });
   });
 
+  it('reports the import error when every installed brepjs-bim fails to load', async () => {
+    vi.doMock('../src/preview/evaluate.js', () => ({
+      resolveProjectPackageEntry: () => '/missing/adapter.js',
+    }));
+    const { importBim } = await load();
+    expect(await importBim('/broken/project.ts', MISSING)).toEqual({
+      ok: false,
+      code: 'BIM_LOAD_FAILED',
+      message: expect.stringMatching(
+        /^brepjs-bim is installed but failed to load: .*\/missing\/adapter\.js/
+      ) as unknown,
+    });
+  });
+
   it('reports BIM_MISSING with the caller message when brepjs-bim does not resolve', async () => {
     vi.doMock('../src/preview/evaluate.js', () => ({
       resolveProjectPackageEntry: () => undefined,

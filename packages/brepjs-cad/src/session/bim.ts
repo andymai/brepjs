@@ -187,7 +187,11 @@ export const MIN_BIM_VERSION = '0.32.0';
 
 type BimImport =
   | { readonly ok: true; readonly bim: BimNs }
-  | { readonly ok: false; readonly code: 'BIM_MISSING' | 'BIM_OUTDATED'; readonly message: string };
+  | {
+      readonly ok: false;
+      readonly code: 'BIM_MISSING' | 'BIM_OUTDATED' | 'BIM_LOAD_FAILED';
+      readonly message: string;
+    };
 
 const subpaths = ['./ifc', './families', './bcf', './cobie'] as const;
 
@@ -196,6 +200,7 @@ const subpaths = ['./ifc', './families', './bcf', './cobie'] as const;
  * `missingMessage` explains what needs brepjs-bim when it is not installed.
  */
 export async function importBim(anchorPath: string, missingMessage: string): Promise<BimImport> {
+  let failure: BimImport | undefined;
   anchors: for (const from of [anchorPath, join(process.cwd(), 'package.json')]) {
     if (!resolveProjectPackageEntry('brepjs-bim', from)) continue;
     const modules: object[] = [];
@@ -206,7 +211,13 @@ export async function importBim(anchorPath: string, missingMessage: string): Pro
         const module: unknown = await import(pathToFileURL(path).href);
         if (typeof module !== 'object' || module === null) return outdated();
         modules.push(module);
-      } catch {
+      } catch (error) {
+        // A missing peer (web-ifc, or a brepjs too old for this brepjs-bim) throws here.
+        failure ??= {
+          ok: false,
+          code: 'BIM_LOAD_FAILED',
+          message: `brepjs-bim is installed but failed to load: ${error instanceof Error ? error.message : String(error)}`,
+        };
         continue anchors;
       }
     }
@@ -217,7 +228,7 @@ export async function importBim(anchorPath: string, missingMessage: string): Pro
       typeof cobie;
     return { ok: true, bim };
   }
-  return { ok: false, code: 'BIM_MISSING', message: missingMessage };
+  return failure ?? { ok: false, code: 'BIM_MISSING', message: missingMessage };
 }
 
 function outdated(): BimImport {
