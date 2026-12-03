@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.30.1](https://github.com/andymai/brepjs/compare/brepjs-v20.30.0...brepjs-v20.30.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* **io:** import SVG arcs with the correct sweep, large-arc size, and ellipse shape ([#2792](https://github.com/andymai/brepjs/issues/2792)) ([7abf3a9](https://github.com/andymai/brepjs/commit/7abf3a9476038487f08f2c7e0e1e07999ff4d51c))
+
 ## [20.30.0](https://github.com/andymai/brepjs/compare/brepjs-v20.29.0...brepjs-v20.30.0) (2026-12-03)
 
 
