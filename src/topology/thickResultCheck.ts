@@ -97,7 +97,8 @@ function worstWallDeviation(
 function failure(
   spec: ThickResultSpec,
   reason: ThickResultFailure,
-  metadata: Record<string, unknown>
+  metadata: Record<string, unknown>,
+  cause?: unknown
 ): Err<BrepError> {
   const wall = Math.abs(spec.distance);
   const isShell = spec.operation === 'shell';
@@ -107,7 +108,7 @@ function failure(
       kernelError(
         code,
         `Shell left the solid unchanged: a ${wall} wall is too thick for this body`,
-        undefined,
+        cause,
         { operation: 'shell', reason, thickness: wall, ...metadata },
         getSuggestionForCode(code)
       )
@@ -119,11 +120,31 @@ function failure(
     kernelError(
       code,
       `${spec.operation} gave no usable solid (${reason}): ${what} is too large for this body`,
-      undefined,
+      cause,
       { operation: spec.operation, reason, distance: spec.distance, ...metadata },
       getSuggestionForCode(code)
     )
   );
+}
+
+// occt-wasm >= 5.22.3 refuses these results itself and throws, so the checks
+// below never see them. Its message names the case.
+const KERNEL_REFUSALS: ReadonlyArray<readonly [RegExp, ThickResultFailure]> = [
+  [/the solid is too thin for this depth/, 'unchanged'],
+  [/nothing is left of the solid|operation failed, with no result/, 'empty'],
+  [/the result is not a valid solid|the depth is too large for this solid/, 'invalid'],
+];
+
+/**
+ * The error for a shell/offset the kernel refused with one of the results
+ * {@link checkThickResult} rejects, or `undefined` for any other failure.
+ */
+export function kernelRefusal(spec: ThickResultSpec, error: unknown): Err<BrepError> | undefined {
+  const message = error instanceof Error ? error.message : String(error);
+  for (const [pattern, reason] of KERNEL_REFUSALS) {
+    if (pattern.test(message)) return failure(spec, reason, { kernelMessage: message }, error);
+  }
+  return undefined;
 }
 
 /**
