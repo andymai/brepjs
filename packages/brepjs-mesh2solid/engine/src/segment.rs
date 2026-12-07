@@ -1190,6 +1190,15 @@ pub fn segment(mesh: &Mesh, topo: &Topology, params: &Params) -> Segmentation {
         let mut best: Option<(Surface, Vec<u32>)> = None;
         for c in cands {
             let (s, tris) = grow(mesh, topo, &region_of, seed, c, params, &facing, reference);
+            // On a scan a cone or torus can follow a band across several faces,
+            // such as a face's flat margin and the fillets around it. Each
+            // triangle passes on its own, but the region does not fit as a whole.
+            if params.robust
+                && !trusted(s.kind())
+                && !fits(&s, &samples(mesh, &tris).0, params.tol, true)
+            {
+                continue;
+            }
             let better = match &best {
                 None => true,
                 Some((bs, bt)) if params.robust => {
