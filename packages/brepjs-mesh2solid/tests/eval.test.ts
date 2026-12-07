@@ -182,8 +182,9 @@ describe('scan eval: noisy, decimated meshes', () => {
     { name: 'box', code: ['box(40, 30, 10)'] },
     { name: 'plate with hole', code: ['box(40, 30, 6)', 'cylinder(5, 6, { at: [20, 15, 0] })'] },
     { name: 'sphere', code: ['sphere(15)'] },
-    // Since OCCT V8.0.2 (occt-wasm 5.18.5) the faces fitted to this scan no
-    // longer sew into one shell. Remove `fails` when it passes again.
+    // The rebuild of this scan fails for most noise seeds: 1-8 on OCCT V8.0.2,
+    // 1-4 on V8.0.1. Seed 7 passed on V8.0.1 only, and V8.0.2 tessellates the
+    // source differently. Remove `fails` when it passes.
     { name: 'filleted box', code: ['box(30, 20, 15)', 'fillet(slab1, 3)'], fails: true },
     // The same part under different noise must not come back at a different tier.
     ...SCAN_CORPUS.flatMap((c) =>
