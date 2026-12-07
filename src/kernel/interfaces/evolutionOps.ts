@@ -161,6 +161,23 @@ export interface KernelEvolutionOps {
     hashUpperBound: number
   ): OperationResult;
 
+  /**
+   * Move faces of a solid along their normals, face i by `distances[i]` and
+   * every other face by `others`, with face history. The faces around them
+   * extend or trim to meet them, and a face's distance also moves the faces
+   * tangent to it. Positive moves a face out of the material.
+   * Optional: only occt-wasm >= 5.26.0 has it.
+   */
+  moveFacesWithHistory?(
+    shape: KernelShape,
+    faces: KernelShape[],
+    distances: number[],
+    others: number,
+    inputFaceHashes: number[],
+    hashUpperBound: number,
+    tolerance?: number
+  ): OperationResult;
+
   /** Apply a composed transform to a shape with history tracking. */
   applyComposedTransformWithHistory(
     shape: KernelShape,

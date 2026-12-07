@@ -30,7 +30,9 @@ import {
   isFilletRadiusPair,
   FILLET_PAIR_HINT,
   FILLET_PAIR_MESSAGE,
+  runMoveFaces,
 } from './modifierFns.js';
+import type { FaceDistance, MoveFacesOptions } from './apiTypes.js';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -527,4 +529,24 @@ export function shellWithEvolution(
       })
     );
   }
+}
+
+/**
+ * Move faces of a solid along their normals, returning both the result shape
+ * and the face evolution data. See {@link moveFaces} in `brepjs` for the
+ * behaviour. The history reports each input face as modified into its face of
+ * the result, so face tags and colors follow it.
+ *
+ * @param shape - The solid whose faces move.
+ * @param faces - Faces of `shape` to move.
+ * @param distance - One distance, or a per-face callback. Positive moves a
+ *   face out of the material.
+ */
+export function moveFacesWithEvolution(
+  shape: ValidSolid,
+  faces: ReadonlyArray<Face>,
+  distance: FaceDistance,
+  options: MoveFacesOptions = {}
+): Result<EvolutionResult<Shape3D>> {
+  return runMoveFaces(shape, faces, distance, options);
 }

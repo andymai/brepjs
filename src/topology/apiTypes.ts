@@ -110,6 +110,31 @@ export interface DraftOptions {
 }
 
 // ---------------------------------------------------------------------------
+// FaceDistance — distance specification for moveFaces()
+// ---------------------------------------------------------------------------
+
+/**
+ * How far moveFaces() moves each face along its normal.
+ *
+ * - `number` — one distance for all selected faces
+ * - callback — per-face distance
+ *
+ * A positive distance moves a face out of the material, a negative one into it.
+ */
+export type FaceDistance = number | ((face: Face) => number);
+
+/** Options for the moveFaces() modifier. */
+export interface MoveFacesOptions {
+  /** Kernel tolerance for the offset reconstruction (default 1e-6). */
+  tolerance?: number | undefined;
+  /**
+   * The distance of every face that is not selected and is not tangent to a
+   * selected face (default 0: those faces stay where they are).
+   */
+  others?: number | undefined;
+}
+
+// ---------------------------------------------------------------------------
 // Compound operation option types
 // ---------------------------------------------------------------------------
 

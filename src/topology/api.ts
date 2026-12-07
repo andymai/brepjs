@@ -16,6 +16,8 @@ import type {
   FilletRadius,
   ChamferDistance,
   DraftOptions,
+  FaceDistance,
+  MoveFacesOptions,
 } from './apiTypes.js';
 import { resolve } from './apiTypes.js';
 import type { ShapeFinder } from '@/query/finderFns.js';
@@ -483,6 +485,29 @@ export function offset<T extends ValidSolid>(
   options?: { tolerance?: number }
 ): Result<T> {
   return modifiers.offset(resolve(shape), distance, options?.tolerance) as Result<T>;
+}
+
+/**
+ * Move faces of a solid along their normals. The faces around a moved face
+ * extend or trim to meet it, and the edges stay sharp: use it to add clearance
+ * to a bore or a pocket, or to grow a boss.
+ *
+ * A face's distance also moves every face tangent to it, so a fillet stays
+ * tangent to the face it blends. Two selected faces of one tangent chain need
+ * the same distance.
+ *
+ * @param distance - One distance, or a per-face callback. Positive moves a
+ *   face out of the material: `-0.2` on a bore wall opens the bore by 0.2.
+ * @param options - `others` moves every other face by that distance.
+ */
+export function moveFaces<T extends ValidSolid>(
+  shape: Shapeable<T>,
+  faces: Face[] | FinderFn<Face> | ShapeFinder<Face>,
+  distance: FaceDistance,
+  options?: MoveFacesOptions
+): Result<T> {
+  const s = resolve(shape);
+  return modifiers.moveFaces(s, resolveFaces(faces, s), distance, options) as Result<T>;
 }
 
 /** Thicken a surface (face or shell) into a solid. */

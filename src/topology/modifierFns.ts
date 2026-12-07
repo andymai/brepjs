@@ -29,7 +29,13 @@ import {
 import { HASH_CODE_MAX } from '@/core/constants.js';
 import { type Result, type Err, ok, err, isErr } from '@/core/result.js';
 import type { BrepError } from '@/core/errors.js';
-import { kernelError, unsupportedError, validationError, BrepErrorCode } from '@/core/errors.js';
+import {
+  getSuggestionForCode,
+  kernelError,
+  unsupportedError,
+  validationError,
+  BrepErrorCode,
+} from '@/core/errors.js';
 import { getEdges } from './shapeFns.js';
 import { getFaces, subShapeHashes } from './topologyQueryFns.js';
 import {
@@ -39,7 +45,7 @@ import {
 } from './metadata/metadataPropagation.js';
 import { checkThickResult, kernelRefusal, type ThickResultSpec } from './thickResultCheck.js';
 import type { Vec3 } from '@/core/types.js';
-import type { DraftAngle } from './apiTypes.js';
+import type { DraftAngle, FaceDistance, MoveFacesOptions } from './apiTypes.js';
 import type { KernelShape, ShapeEvolution } from '@/kernel/types.js';
 
 // ---------------------------------------------------------------------------
@@ -853,6 +859,121 @@ export function draft(
       })
     );
   }
+}
+
+// ---------------------------------------------------------------------------
+// Move faces
+// ---------------------------------------------------------------------------
+
+function moveFacesUnsupportedError(e?: unknown): BrepError {
+  const kernelId = getKernel().kernelId;
+  const raw = e instanceof Error ? ` (${e.message})` : '';
+  return unsupportedError(
+    BrepErrorCode.UNSUPPORTED_CAPABILITY,
+    `moveFaces: the ${kernelId} kernel cannot move selected faces${raw}`,
+    e,
+    { kernel: kernelId, operation: 'moveFaces' },
+    'Use the occt-wasm kernel with occt-wasm 5.26.0 or later'
+  );
+}
+
+function invalidDistance(message: string): Err<BrepError> {
+  return err(
+    validationError(
+      BrepErrorCode.MOVE_FACES_INVALID_DISTANCE,
+      message,
+      undefined,
+      undefined,
+      'Give each face a finite distance'
+    )
+  );
+}
+
+/**
+ * Move faces with face history: the work behind {@link moveFaces} and
+ * `moveFacesWithEvolution`. Metadata on the input faces follows them to the
+ * result.
+ */
+export function runMoveFaces(
+  shape: ValidSolid,
+  faces: ReadonlyArray<Face>,
+  distance: FaceDistance,
+  options: MoveFacesOptions = {}
+): Result<{ readonly shape: Shape3D; readonly evolution: ShapeEvolution }> {
+  const check = validateNotNull(shape, 'moveFaces: shape');
+  if (isErr(check)) return check;
+  if (faces.length === 0) {
+    return err(
+      validationError(BrepErrorCode.NO_FACES, 'At least one face must be specified for moveFaces')
+    );
+  }
+  const others = options.others ?? 0;
+  if (!Number.isFinite(others)) return invalidDistance('moveFaces: options.others is not finite');
+
+  const kernel = getKernel();
+  if (!kernel.moveFacesWithHistory) return err(moveFacesUnsupportedError());
+
+  try {
+    const distances = faces.map((face) =>
+      typeof distance === 'function' ? distance(face) : distance
+    );
+    if (!distances.every(Number.isFinite)) {
+      return invalidDistance('moveFaces: every face needs a finite distance');
+    }
+    const { shape: resultShape, evolution } = kernel.moveFacesWithHistory(
+      shape.wrapped,
+      faces.map((f) => f.wrapped),
+      distances,
+      others,
+      collectInputFaceHashes([shape]),
+      HASH_CODE_MAX,
+      options.tolerance
+    );
+    const result = finalizeShape3D(
+      evolution,
+      resultShape,
+      [shape],
+      BrepErrorCode.MOVE_FACES_NOT_3D,
+      'moveFaces result is not a 3D shape'
+    );
+    return isErr(result) ? result : ok({ shape: result.value, evolution });
+  } catch (e) {
+    if (isUnsupportedKernelOperationError(e)) return err(moveFacesUnsupportedError(e));
+    const raw = e instanceof Error ? e.message : String(e);
+    return err(
+      kernelError(
+        BrepErrorCode.MOVE_FACES_FAILED,
+        `moveFaces failed: ${raw}`,
+        e,
+        { operation: 'moveFaces', faceCount: faces.length },
+        getSuggestionForCode(BrepErrorCode.MOVE_FACES_FAILED)
+      )
+    );
+  }
+}
+
+/**
+ * Move faces of a solid along their normals, as a "move face" or "offset
+ * face" feature does. The faces around a moved face extend or trim to meet
+ * it, and the edges stay sharp.
+ *
+ * A face's distance also moves every face tangent to it, so a fillet stays
+ * tangent to the face it blends. Two selected faces of one tangent chain need
+ * the same distance.
+ *
+ * @param distance - One distance, or a per-face callback. Positive moves a
+ *   face out of the material: `-0.2` on a bore wall opens the bore by 0.2.
+ * @returns Err `MOVE_FACES_FAILED` when the kernel cannot build the result,
+ *   `UNSUPPORTED_CAPABILITY` on a kernel without the operation.
+ */
+export function moveFaces(
+  shape: ValidSolid,
+  faces: ReadonlyArray<Face>,
+  distance: FaceDistance,
+  options: MoveFacesOptions = {}
+): Result<ValidSolid> {
+  const result = runMoveFaces(shape, faces, distance, options);
+  return isErr(result) ? result : ok(result.value.shape as ValidSolid);
 }
 
 // ---------------------------------------------------------------------------
