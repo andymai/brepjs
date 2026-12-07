@@ -1,0 +1,57 @@
+tests/moveFaces.test.ts
+  s_aa8869ddac090c::t_7e4ea11c01b451 1-151
+docs/errors.md
+  s_aa8869ddac090c::t_7f5b35e51baaac 82-83,97-125
+docs/function-lookup.md
+  s_aa8869ddac090c::t_d849d6d2df69f7 3,385,611
+docs/kernel-conformance.md
+  s_aa8869ddac090c::t_291826ae7b7156 3,117
+src/core/errors.ts
+  s_aa8869ddac090c::t_f7050078627c01 89-91
+src/core/kernelErrorTranslation.ts
+  s_aa8869ddac090c::t_42d4c480b40969 110-111
+src/index.ts
+  s_aa8869ddac090c::t_ecaac40d06fbc1 745,1104-1105,1212
+src/kernel/interfaces/evolutionOps.ts
+  s_aa8869ddac090c::t_41ead165711d67 164-180
+src/kernel/occtWasm/evolutionOps.ts
+  s_aa8869ddac090c::t_d612f86a814fee 25,639-681
+src/kernel/occtWasm/helpers.ts
+  s_aa8869ddac090c::t_022fe4e4c9a8a6 242-245
+src/kernel/occtWasm/occtWasmAdapter.ts
+  s_aa8869ddac090c::t_cc32fa0ac62258 1230-1251
+src/kernel/occtWasm/occtWasmTypes.ts
+  s_aa8869ddac090c::t_9ad5dede17c7f1 837-850
+src/topology.ts
+  s_aa8869ddac090c::t_481280c8b7d4d9 104
+src/topology/README.md
+  s_aa8869ddac090c::t_2cd21dd60e77d9 21-38
+src/topology/api.ts
+  s_aa8869ddac090c::t_51430929e00aea 19-20,490-512
+src/topology/apiTypes.ts
+  s_aa8869ddac090c::t_dc2eb1855aaee2 112-136
+src/topology/evolutionFns.ts
+  s_aa8869ddac090c::t_1de4f7fbcf34ac 33,35,533-552
+src/topology/modifierFns.ts
+  s_aa8869ddac090c::t_24430392a4c1be 32-38,48,864-978
+tests/helpers/kernelDivergences.ts
+  s_aa8869ddac090c::t_b275db5ea49d36 60-64,264-268,671-675
+tests/public-api-types.test.ts
+  s_aa8869ddac090c::t_af9194a9777d8b 547-548
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "70ca292f748f23ea2abd698d597c396b87d5fd02",
+  "prompts": {},
+  "sessions": {
+    "s_aa8869ddac090c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4f2c35d7-1cbd-44e9-97ad-e56bbd763c2f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
