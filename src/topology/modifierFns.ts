@@ -37,7 +37,7 @@ import {
   propagateAllMetadata,
   propagateMetadataByHash,
 } from './metadata/metadataPropagation.js';
-import { checkThickResult, type ThickResultSpec } from './thickResultCheck.js';
+import { checkThickResult, kernelRefusal, type ThickResultSpec } from './thickResultCheck.js';
 import type { Vec3 } from '@/core/types.js';
 import type { DraftAngle } from './apiTypes.js';
 import type { KernelShape, ShapeEvolution } from '@/kernel/types.js';
@@ -682,6 +682,8 @@ export function shell(
     );
     return acceptThickResult(shape, castResultShape(resultShape), evolution, spec, trackEvolution);
   } catch (e) {
+    const refused = kernelRefusal(spec, e);
+    if (refused) return refused;
     const raw = e instanceof Error ? e.message : String(e);
     return err(
       kernelError('SHELL_FAILED', `Shell operation failed: ${raw}`, e, {
@@ -713,6 +715,7 @@ export function offset(shape: ValidSolid, distance: number, tolerance = 1e-6): R
     return err(validationError('ZERO_OFFSET', 'Offset distance cannot be zero'));
   }
 
+  const spec: ThickResultSpec = { operation: 'offset', distance, tolerance };
   try {
     const { shape: resultShape, evolution } = getKernel().offsetWithHistory(
       shape.wrapped,
@@ -721,12 +724,10 @@ export function offset(shape: ValidSolid, distance: number, tolerance = 1e-6): R
       HASH_CODE_MAX,
       tolerance
     );
-    return acceptThickResult(shape, castResultShape(resultShape), evolution, {
-      operation: 'offset',
-      distance,
-      tolerance,
-    });
+    return acceptThickResult(shape, castResultShape(resultShape), evolution, spec);
   } catch (e) {
+    const refused = kernelRefusal(spec, e);
+    if (refused) return refused;
     const raw = e instanceof Error ? e.message : String(e);
     return err(kernelError('OFFSET_FAILED', `Offset operation failed: ${raw}`, e));
   }

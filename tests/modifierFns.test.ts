@@ -280,7 +280,8 @@ describe('offset', () => {
   it('rejects an inward offset that consumes the body', (ctx) => {
     skipIfDiverges(ctx, 'modifierFns.offsetConsumesBody');
     for (const distance of [-5, -6]) {
-      // occt-wasm hands back a null shape; opencascade.js throws from the kernel.
+      // occt-wasm refuses it with text that offset maps to OFFSET_INVALID_RESULT;
+      // opencascade.js throws from the kernel.
       expect(['OFFSET_INVALID_RESULT', 'OFFSET_FAILED']).toContain(
         unwrapErr(offset(box(10, 10, 10), distance)).code
       );
