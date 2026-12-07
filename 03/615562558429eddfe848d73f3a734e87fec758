@@ -1,0 +1,21 @@
+packages/brepjs-mesh2solid/engine/src/segment.rs
+  s_aa8869ddac090c::t_f5e70601e97c62 1193-1201
+packages/brepjs-mesh2solid/tests/eval.test.ts
+  s_aa8869ddac090c::t_0032f725034f4f 184-185,198,224-225
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "03615562558429eddfe848d73f3a734e87fec758",
+  "prompts": {},
+  "sessions": {
+    "s_aa8869ddac090c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4f2c35d7-1cbd-44e9-97ad-e56bbd763c2f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
