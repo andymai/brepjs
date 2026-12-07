@@ -63,47 +63,35 @@
         "unfoldForeignSolid — thickness detection > detects the sheet thickness and reproduces a thicker part"
       ]
     },
-    "tests/importFns.test.ts": {
-      "tracking": "andymai/brepkit#2638",
+    "tests/modifierFns.test.ts": {
+      "tracking": "andymai/brepkit#2999, andymai/brepkit#2960",
       "tests": [
-        "importSTL > keeps a sealed cavity hollow",
-        "importSTL > keeps an island inside a cavity as a body of its own"
+        "fillet with array radius > fillets a radius that runs to zero at one end",
+        "fillet with callback returning null or array > callback returning [r1, r2] applies variable fillet",
+        "variableFillet > rounds an edge whose radius runs to zero"
       ]
     },
     "tests/playgroundExamplesBim.test.ts": {
-      "tracking": "andymai/brepkit#2372, andymai/brepkit#2396, andymai/brepkit#2502",
-      "tests": ["playground examples > evaluates and meshes: bim-switchback-stair"]
+      "tracking": "andymai/brepkit#3000",
+      "tests": ["playground examples > evaluates and meshes: bim-steel-beam"]
     },
     "tests/playgroundExamplesMechanicalAL.test.ts": {
       "tracking": "andymai/brepkit#2372, andymai/brepkit#2396, andymai/brepkit#2502",
       "tests": [
         "playground examples > evaluates and meshes: axial-fan",
-        "playground examples > evaluates and meshes: ball-bearing",
-        "playground examples > evaluates and meshes: conical-pour-funnel",
-        "playground examples > evaluates and meshes: cube-truss-frame",
         "playground examples > evaluates and meshes: fan-guard"
       ]
     },
     "tests/playgroundExamplesMechanicalMZ.test.ts": {
       "tracking": "andymai/brepkit#2372, andymai/brepkit#2396, andymai/brepkit#2502",
       "tests": [
-        "playground examples > evaluates and meshes: rotary-potentiometer",
         "playground examples > evaluates and meshes: universal-joint",
-        "playground examples > evaluates and meshes: wall-mount-flanged-junction-box",
         "playground examples > every returned body is a single connected solid: universal-joint"
       ]
     },
-    "tests/playgroundExamplesSheetMetal.test.ts": {
-      "tracking": "andymai/brepkit#2372, andymai/brepkit#2396, andymai/brepkit#2502",
-      "tests": ["playground examples > evaluates and meshes: sheet-metal-u-channel"]
-    },
     "tests/playgroundExamplesShowcase.test.ts": {
       "tracking": "andymai/brepkit#2372, andymai/brepkit#2396, andymai/brepkit#2502",
-      "tests": [
-        "playground examples > evaluates and meshes: mars-rover",
-        "playground examples > evaluates and meshes: pocket-watch",
-        "playground examples > evaluates and meshes: robot-arm"
-      ]
+      "tests": ["playground examples > evaluates and meshes: robot-arm"]
     }
   }
 }
