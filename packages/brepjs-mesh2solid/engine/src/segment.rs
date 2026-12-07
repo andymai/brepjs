@@ -1722,6 +1722,73 @@ mod tests {
         assert_eq!(kinds(&seg), vec![Kind::Sphere]);
     }
 
+    /// Moves each vertex of a surface of revolution about the `revolved` axis
+    /// along its normal by Gaussian noise of `sigma`, as a scan does.
+    fn scanned(mut mesh: Mesh, normal: impl Fn(V3) -> V3, sigma: f64) -> Mesh {
+        let mut state: u64 = 7;
+        let mut uniform = || {
+            state = state
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            ((state >> 11) as f64 + 0.5) / (1u64 << 53) as f64
+        };
+        for p in &mut mesh.positions {
+            let g = (-2.0 * uniform().ln()).sqrt() * (std::f64::consts::TAU * uniform()).cos();
+            *p = add(*p, scale(normal(*p), g * sigma));
+        }
+        mesh
+    }
+
+    /// Scan noise of 0.02 mm under the tolerance the pipeline sets for it.
+    const SCAN: Params = Params {
+        tol: 0.06,
+        max_sag: f64::INFINITY,
+        crease_deg: 50.0,
+        robust: true,
+    };
+
+    fn largest(seg: &Segmentation) -> &Region {
+        seg.regions.iter().max_by_key(|r| r.tris.len()).unwrap()
+    }
+
+    #[test]
+    fn a_scanned_cone_stays_one_cone() {
+        // A frustum from radius 10 down to 5 over 10 mm.
+        let rings: Vec<(f64, f64)> = (0..=20)
+            .map(|i| (10.0 - 0.25 * f64::from(i), 0.5 * f64::from(i)))
+            .collect();
+        let normal = |p: V3| {
+            let radial = normalize([p[0] - 20.0, p[1] - 15.0, 0.0]).unwrap();
+            normalize([radial[0], radial[1], 0.5]).unwrap()
+        };
+        let mesh = scanned(revolved(&rings, 64), normal, 0.02);
+        let seg = segment(&mesh, &Topology::build(&mesh), &SCAN);
+        let cone = largest(&seg);
+        assert_eq!(cone.surface.kind(), Kind::Cone);
+        assert!(cone.tris.len() * 10 >= mesh.triangles.len() * 9);
+    }
+
+    #[test]
+    fn a_scanned_torus_stays_one_torus() {
+        // Tube radius 5 around a 20 mm circle.
+        let rings: Vec<(f64, f64)> = (0..=24)
+            .map(|i| {
+                let v = std::f64::consts::TAU * f64::from(i) / 24.0;
+                (20.0 + 5.0 * v.cos(), 5.0 * v.sin())
+            })
+            .collect();
+        let normal = |p: V3| {
+            let radial = normalize([p[0] - 20.0, p[1] - 15.0, 0.0]).unwrap();
+            let centre = [20.0 + 20.0 * radial[0], 15.0 + 20.0 * radial[1], 0.0];
+            normalize([p[0] - centre[0], p[1] - centre[1], p[2]]).unwrap()
+        };
+        let mesh = scanned(revolved(&rings, 64), normal, 0.02);
+        let seg = segment(&mesh, &Topology::build(&mesh), &SCAN);
+        let torus = largest(&seg);
+        assert_eq!(torus.surface.kind(), Kind::Torus);
+        assert!(torus.tris.len() * 10 >= mesh.triangles.len() * 9);
+    }
+
     const FLAT: Surface = Surface::Plane {
         n: [0.0, 0.0, 1.0],
         d: 0.0,
