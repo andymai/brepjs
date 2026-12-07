@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.30.2](https://github.com/andymai/brepjs/compare/brepjs-v20.30.1...brepjs-v20.30.2) (2026-12-07)
+
+
+### Bug Fixes
+
+* **topology:** give occt-wasm shell and offset refusals their own error codes ([#2805](https://github.com/andymai/brepjs/issues/2805)) ([7fc04b6](https://github.com/andymai/brepjs/commit/7fc04b6b1939b0a9ffda33cb63ed107f70a415ef))
+
 ## [20.30.1](https://github.com/andymai/brepjs/compare/brepjs-v20.30.0...brepjs-v20.30.1) (2026-12-03)
 
 
