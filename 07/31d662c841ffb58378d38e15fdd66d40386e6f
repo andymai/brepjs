@@ -1,0 +1,23 @@
+src/topology/evolutionFns.ts
+  s_aa8869ddac090c::t_33898c8087a62b 551
+src/topology/modifierFns.ts
+  s_aa8869ddac090c::t_d4491825aeff73 42,896-897,903-904,931,978
+tests/moveFaces.test.ts
+  s_aa8869ddac090c::t_4bccedbda812d0 12,29-32,53-55,62,64-65,72-75,80-82,88-91,100-101,103-104,112-114,122-124,130-133,139,143,146,148-159,165-166,172-174
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "0731d662c841ffb58378d38e15fdd66d40386e6f",
+  "prompts": {},
+  "sessions": {
+    "s_aa8869ddac090c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4f2c35d7-1cbd-44e9-97ad-e56bbd763c2f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
