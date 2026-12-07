@@ -177,15 +177,20 @@ describe('scan eval: noisy, decimated meshes', () => {
     volume?: number;
     target?: number | undefined;
     budget?: number | null | undefined;
-    fails?: true;
+    /** The tier-1 fallback reason of a scan the rebuild cannot close yet. */
+    knownGap?: RegExp;
   }[] = [
     { name: 'box', code: ['box(40, 30, 10)'] },
     { name: 'plate with hole', code: ['box(40, 30, 6)', 'cylinder(5, 6, { at: [20, 15, 0] })'] },
     { name: 'sphere', code: ['sphere(15)'] },
     // The rebuild of this scan fails for most noise seeds: 1-8 on OCCT V8.0.2,
     // 1-4 on V8.0.1. Seed 7 passed on V8.0.1 only, and V8.0.2 tessellates the
-    // source differently. Remove `fails` when it passes.
-    { name: 'filleted box', code: ['box(30, 20, 15)', 'fillet(slab1, 3)'], fails: true },
+    // source differently. Remove `knownGap` when the rebuild passes.
+    {
+      name: 'filleted box',
+      code: ['box(30, 20, 15)', 'fillet(slab1, 3)'],
+      knownGap: /the faces do not form one shell/,
+    },
     // The same part under different noise must not come back at a different tier.
     ...SCAN_CORPUS.flatMap((c) =>
       (c.seeds ?? [1, 7]).map((seed) => ({
@@ -205,9 +210,9 @@ describe('scan eval: noisy, decimated meshes', () => {
     volume = 1e-9,
     target = 60_000,
     budget = 20_000,
-    fails,
+    knownGap,
   } of cases) {
-    (fails ? it.fails : it)(`${name} (σ=${sigma} mm, seed ${seed})`, async () => {
+    it(`${name} (σ=${sigma} mm, seed ${seed})`, async () => {
       const c = [...CAD_CORPUS, ...SCAN_CORPUS].find((k) => k.name === name);
       if (c === undefined) throw new Error(`no corpus case ${name}`);
       using src = c.build();
@@ -232,13 +237,19 @@ describe('scan eval: noisy, decimated meshes', () => {
         volumeError,
         ms: Math.round(ms),
       });
-      expect(res.solid, summary).toBe(true);
-      expect(isValid(shape), summary).toBe(true);
       expect(r.estimate.kind, summary).toBe('scan');
       expect(r.decimation.applied, summary).toBe(true);
       if (r.decimation.applied && budget !== null) {
         expect(r.decimation.after, summary).toBeLessThanOrEqual(budget);
       }
+      if (knownGap) {
+        expect(res.solid, summary).toBe(false);
+        expect(r.tierReached, summary).toBe(0);
+        expect(r.tier1?.fallbackReason ?? '', summary).toMatch(knownGap);
+        return;
+      }
+      expect(res.solid, summary).toBe(true);
+      expect(isValid(shape), summary).toBe(true);
       expect(r.deviation.p95, summary).toBeLessThan(4 * sigma);
       // Snapping recovers the drawn dimensions through the noise.
       expect(r.tierReached, summary).toBe(2);
