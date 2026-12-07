@@ -544,6 +544,8 @@ const EXPECTED_RUNTIME_EXPORTS: readonly string[] = [
   'modifiers',
   'modifyStep',
   'moduleInitError',
+  'moveFaces',
+  'moveFacesWithEvolution',
   'multiSectionSweep',
   'nSidedFace',
   'normalAt',

@@ -22,6 +22,7 @@ import {
   makeVecDouble,
   makeVecInt,
   makeVecU32,
+  needsOcctWasm526,
   needsOcctWasm59,
   needsOcctWasm511,
   parseEvolution,
@@ -631,6 +632,49 @@ export function draftWithHistory(
   } finally {
     faceVec.delete();
     angleVec.delete();
+    hashVec.delete();
+  }
+}
+
+export function moveFacesWithHistory(
+  k: OcctKernelWasm,
+  Module: OcctWasmModule,
+  shape: KernelShape,
+  faces: KernelShape[],
+  distances: number[],
+  others: number,
+  inputFaceHashes: number[],
+  hashUpperBound: number,
+  tolerance?: number
+): OperationResult {
+  if (!k.offsetFacesWithHistory) throw needsOcctWasm526('moveFaces');
+  const faceVec = makeVecU32(Module, faces.map(unwrap));
+  const distanceVec = makeVecDouble(Module, distances);
+  const hashVec = makeVecInt(Module, inputFaceHashes);
+  try {
+    const evo = k.offsetFacesWithHistory(
+      unwrap(shape),
+      faceVec,
+      distanceVec,
+      others,
+      tolerance ?? 1e-6,
+      hashVec,
+      hashUpperBound
+    );
+    const { id, evolution } = parseEvolution(evo);
+    // BRepOffset reports each face's image as Generated. It is the same face
+    // moved, and tags and colors follow only a modification.
+    return {
+      shape: wrapResult(k, id),
+      evolution: {
+        modified: new Map([...evolution.modified, ...evolution.generated]),
+        generated: new Map(),
+        deleted: evolution.deleted,
+      },
+    };
+  } finally {
+    faceVec.delete();
+    distanceVec.delete();
     hashVec.delete();
   }
 }

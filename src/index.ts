@@ -742,6 +742,7 @@ export {
   filletWithEvolution,
   chamferWithEvolution,
   shellWithEvolution,
+  moveFacesWithEvolution,
   type EvolutionResult,
 } from './topology/evolutionFns.js';
 
@@ -1100,6 +1101,8 @@ export type {
   ChamferDistance,
   DraftAngle,
   DraftOptions,
+  FaceDistance,
+  MoveFacesOptions,
   DrawingLike,
   DrillOptions,
   PocketOptions,
@@ -1206,6 +1209,7 @@ export {
   offset,
   thicken,
   draft,
+  moveFaces,
   // Utilities
   heal,
   simplify,

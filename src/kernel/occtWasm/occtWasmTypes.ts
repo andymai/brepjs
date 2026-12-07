@@ -835,6 +835,20 @@ export interface OcctKernelWasm {
     inputFaceHashes: EmVectorInt,
     hashUpperBound: number
   ): EmEvolutionData;
+  /**
+   * occt-wasm >= 5.26.0: move face i along its normal by `distances[i]` and
+   * every other face by `others`, with face evolution. The faces around them
+   * extend or trim to meet them (Intersection join).
+   */
+  offsetFacesWithHistory?(
+    solidId: number,
+    faceIds: EmVectorUint32,
+    distances: EmVectorDouble,
+    others: number,
+    tolerance: number,
+    inputFaceHashes: EmVectorInt,
+    hashUpperBound: number
+  ): EmEvolutionData;
   offsetWithHistory(
     solidId: number,
     distance: number,

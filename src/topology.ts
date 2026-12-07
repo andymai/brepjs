@@ -101,6 +101,7 @@ export {
   filletWithEvolution,
   chamferWithEvolution,
   shellWithEvolution,
+  moveFacesWithEvolution,
   type EvolutionResult,
 } from './topology/evolutionFns.js';
 

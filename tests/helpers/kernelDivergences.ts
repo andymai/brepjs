@@ -57,6 +57,11 @@ export const divergences: DivergenceMap = {
       kind: 'not-implemented',
       reason: 'nurbsSurface is only available with the occt-wasm kernel.',
     },
+    // moveFaces.test.ts: moving selected faces needs occt-wasm >= 5.26.0
+    'moveFaces.occtWasm': {
+      kind: 'not-implemented',
+      reason: 'moveFaces is only available with the occt-wasm kernel.',
+    },
     // -----------------------------------------------------------------------
     // csgPath.test.ts — no B-rep wire/edge vocabulary on the mesh kernel
     // -----------------------------------------------------------------------
@@ -255,6 +260,11 @@ export const divergences: DivergenceMap = {
     'primitiveFns.nurbsSurface': {
       kind: 'not-implemented',
       reason: 'nurbsSurface is only available with the occt-wasm kernel.',
+    },
+    // moveFaces.test.ts: moving selected faces needs occt-wasm >= 5.26.0
+    'moveFaces.occtWasm': {
+      kind: 'not-implemented',
+      reason: 'moveFaces is only available with the occt-wasm kernel.',
     },
     // -----------------------------------------------------------------------
     // csgPath.test.ts: a clockwise ellipse arc keeps its curve's direction
@@ -657,6 +667,11 @@ export const divergences: DivergenceMap = {
     'primitiveFns.nurbsSurface': {
       kind: 'not-implemented',
       reason: 'nurbsSurface is only available with the occt-wasm kernel.',
+    },
+    // moveFaces.test.ts: moving selected faces needs occt-wasm >= 5.26.0
+    'moveFaces.occtWasm': {
+      kind: 'not-implemented',
+      reason: 'moveFaces is only available with the occt-wasm kernel.',
     },
     // -----------------------------------------------------------------------
     // dxfImport.test.ts

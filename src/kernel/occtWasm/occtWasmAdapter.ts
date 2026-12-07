@@ -1227,6 +1227,28 @@ export class OcctWasmAdapter implements KernelAdapter {
     );
   }
 
+  moveFacesWithHistory(
+    shape: KernelShape,
+    faces: KernelShape[],
+    distances: number[],
+    others: number,
+    inputFaceHashes: number[],
+    hashUpperBound: number,
+    tolerance?: number
+  ): OperationResult {
+    return evolutionOps.moveFacesWithHistory(
+      this.k,
+      this.Module,
+      shape,
+      faces,
+      distances,
+      others,
+      inputFaceHashes,
+      hashUpperBound,
+      tolerance
+    );
+  }
+
   applyComposedTransformWithHistory(
     shape: KernelShape,
     transformHandle: KernelType,

@@ -107,6 +107,8 @@ const ERROR_CODE_SUGGESTIONS: Readonly<Record<string, string>> = {
     'The offset is too large for this body. An inward offset must stay below half the narrowest part and the tightest convex radius.',
   DRAFT_FAILED:
     'The draft angle may be too large or the selected faces incompatible. Try a smaller angle or different faces.',
+  MOVE_FACES_FAILED:
+    'A face may move past the faces around it, or two tangent faces may have different distances. Try a smaller distance, or give tangent faces one distance.',
 };
 
 /** Look up an actionable suggestion for a given error code. */
