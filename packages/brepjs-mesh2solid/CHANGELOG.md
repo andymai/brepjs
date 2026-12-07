@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.2](https://github.com/andymai/brepjs/compare/brepjs-mesh2solid-v0.3.1...brepjs-mesh2solid-v0.3.2) (2026-12-07)
+
+
+### Bug Fixes
+
+* **mesh2solid:** keep a cone or torus from taking a scan's fillet band ([#2811](https://github.com/andymai/brepjs/issues/2811)) ([8592c0a](https://github.com/andymai/brepjs/commit/8592c0a323ba47450b3b91c500ade3720c3ada22))
+
 ## [0.3.1](https://github.com/andymai/brepjs/compare/brepjs-mesh2solid-v0.3.0...brepjs-mesh2solid-v0.3.1) (2026-11-17)
 
 
