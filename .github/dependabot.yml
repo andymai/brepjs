@@ -42,6 +42,11 @@ updates:
       # Re-allow once @langfuse/otel's peer ranges accept SDK 3.
       - dependency-name: '@opentelemetry/sdk-node'
         versions: ['>=0.300.0']
+      # A brepkit-wasm bump moves the kernel's results: test-brepkit compares each run
+      # with tests/knownFailures/brepkit.json, so a bump comes with a new baseline, and
+      # each new failure gets an upstream issue or a test fix. Bump it by hand, in its
+      # own PR.
+      - dependency-name: brepkit-wasm
     groups:
       minor-and-patch:
         update-types:
