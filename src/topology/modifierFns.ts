@@ -39,6 +39,7 @@ import {
 import { getEdges } from './shapeFns.js';
 import { getFaces, subShapeHashes } from './topologyQueryFns.js';
 import {
+  allInputFaceHashes,
   collectInputFaceHashes,
   propagateAllMetadata,
   propagateMetadataByHash,
@@ -892,13 +893,15 @@ function invalidDistance(message: string): Err<BrepError> {
 /**
  * Move faces with face history: the work behind {@link moveFaces} and
  * `moveFacesWithEvolution`. Metadata on the input faces follows them to the
- * result.
+ * result. With `trackEveryFace`, the evolution covers every input face, not
+ * only the faces of a shape with metadata.
  */
 export function runMoveFaces(
   shape: ValidSolid,
   faces: ReadonlyArray<Face>,
   distance: FaceDistance,
-  options: MoveFacesOptions = {}
+  options: MoveFacesOptions,
+  trackEveryFace: boolean
 ): Result<{ readonly shape: Shape3D; readonly evolution: ShapeEvolution }> {
   const check = validateNotNull(shape, 'moveFaces: shape');
   if (isErr(check)) return check;
@@ -925,7 +928,7 @@ export function runMoveFaces(
       faces.map((f) => f.wrapped),
       distances,
       others,
-      collectInputFaceHashes([shape]),
+      trackEveryFace ? allInputFaceHashes([shape]) : collectInputFaceHashes([shape]),
       HASH_CODE_MAX,
       options.tolerance
     );
@@ -972,7 +975,7 @@ export function moveFaces(
   distance: FaceDistance,
   options: MoveFacesOptions = {}
 ): Result<ValidSolid> {
-  const result = runMoveFaces(shape, faces, distance, options);
+  const result = runMoveFaces(shape, faces, distance, options, false);
   return isErr(result) ? result : ok(result.value.shape as ValidSolid);
 }
 

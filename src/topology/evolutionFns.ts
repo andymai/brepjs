@@ -548,5 +548,5 @@ export function moveFacesWithEvolution(
   distance: FaceDistance,
   options: MoveFacesOptions = {}
 ): Result<EvolutionResult<Shape3D>> {
-  return runMoveFaces(shape, faces, distance, options);
+  return runMoveFaces(shape, faces, distance, options, true);
 }
