@@ -1,0 +1,26 @@
+tests/thickResultRefusal.test.ts
+  s_aa8869ddac090c::t_87d51b86243837 1-45
+  s_aa8869ddac090c::t_b8c8d77068b160 46-49
+src/topology/modifierFns.ts
+  s_aa8869ddac090c::t_8a697c751fd3fd 40,685-686,718,727,729-730
+src/topology/thickResultCheck.ts
+  s_aa8869ddac090c::t_371e726df35225 100-101,111,123,130-149
+tests/modifierFns.test.ts
+  s_aa8869ddac090c::t_b8bdcba2199233 283-284
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "7dc156fc010ac4585651043f7cc2f17cac78d4a5",
+  "prompts": {},
+  "sessions": {
+    "s_aa8869ddac090c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4f2c35d7-1cbd-44e9-97ad-e56bbd763c2f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
