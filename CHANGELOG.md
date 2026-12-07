@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.31.0](https://github.com/andymai/brepjs/compare/brepjs-v20.30.2...brepjs-v20.31.0) (2026-12-07)
+
+
+### Features
+
+* **topology:** move selected faces of a solid (moveFaces) ([#2808](https://github.com/andymai/brepjs/issues/2808)) ([30905ea](https://github.com/andymai/brepjs/commit/30905eae8fed85e7e3f32638971ce1813e53c000))
+
 ## [20.30.2](https://github.com/andymai/brepjs/compare/brepjs-v20.30.1...brepjs-v20.30.2) (2026-12-07)
 
 
