@@ -5,7 +5,7 @@
 # --- minimatch via typedoc (dev tooling) -----------------------------------
 # typedoc 0.28.20, its npm latest, declares minimatch ^10.2.5, and no 10.x
 # release has the fixes (11.0.1 and 11.0.8). eslint, @eslint/config-array and
-# @typescript-eslint/typescript-estree resolve their own minimatch 11.0.9, so
+# @typescript-eslint/typescript-estree resolve their own minimatch 11.0.11, so
 # typedoc is the only consumer of the root 10.2.6. An override would force
 # typedoc onto a major that it does not declare.
 #
@@ -31,3 +31,27 @@ ignoreUntil = 2027-01-01
 # escapes globs with its own escapeGlob (dist/node-utils.js), so
 # minimatch.escape() never runs. Every glob comes from typedoc.json.
 reason = "dev-only docs tooling; typedoc never calls minimatch.escape(); globs are repo-authored"
+
+# --- dompurify via monaco-editor (playground) ------------------------------
+# monaco-editor 0.58.0, its npm latest, pins dompurify to exactly 3.4.17, so
+# the root dompurify stays at 3.4.17, and mermaid (apps/docs) shares it. monaco
+# does not import that package: it runs its own copy of DOMPurify 3.4.17 from
+# esm/vs/base/browser/dompurify/dompurify.js. An override would change the
+# lockfile, not the code that the playground runs.
+#
+# Both advisories need SAFE_FOR_TEMPLATES: true and a template engine that
+# compiles the sanitized output. monaco's domSanitize.js does not set
+# SAFE_FOR_TEMPLATES, mermaid does not set it, and brepjs passes no DOMPurify
+# config.
+#
+# Re-evaluate when a monaco-editor release ships DOMPurify >= 3.5.0.
+
+[[IgnoredVulns]]
+id = "GHSA-hrxw-jjj6-2g2j"
+ignoreUntil = 2027-03-01
+reason = "monaco-editor 0.58.0 pins and bundles DOMPurify 3.4.17; no consumer sets SAFE_FOR_TEMPLATES, the only configuration that the bypass affects"
+
+[[IgnoredVulns]]
+id = "GHSA-qm7q-q8h9-jg8q"
+ignoreUntil = 2027-03-01
+reason = "monaco-editor 0.58.0 pins and bundles DOMPurify 3.4.17; no consumer sets SAFE_FOR_TEMPLATES, the only configuration that the bypass affects"
