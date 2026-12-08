@@ -46,6 +46,8 @@ import {
 } from './metadata/metadataPropagation.js';
 import { checkThickResult, kernelRefusal, type ThickResultSpec } from './thickResultCheck.js';
 import type { Vec3 } from '@/core/types.js';
+import type { Plane, PlaneInput } from '@/core/planeTypes.js';
+import { resolvePlane } from '@/core/planeOps.js';
 import type { DraftAngle, FaceDistance, MoveFacesOptions } from './apiTypes.js';
 import type { KernelShape, ShapeEvolution } from '@/kernel/types.js';
 
@@ -976,6 +978,162 @@ export function moveFaces(
   options: MoveFacesOptions = {}
 ): Result<ValidSolid> {
   const result = runMoveFaces(shape, faces, distance, options, false);
+  return isErr(result) ? result : ok(result.value.shape as ValidSolid);
+}
+
+// ---------------------------------------------------------------------------
+// Stretch
+// ---------------------------------------------------------------------------
+
+function stretchUnsupportedError(e?: unknown): BrepError {
+  const kernelId = getKernel().kernelId;
+  const raw = e instanceof Error ? ` (${e.message})` : '';
+  return unsupportedError(
+    BrepErrorCode.UNSUPPORTED_CAPABILITY,
+    `stretch: the ${kernelId} kernel cannot stretch a shape${raw}`,
+    e,
+    { kernel: kernelId, operation: 'stretch' },
+    'Use the occt-wasm kernel with occt-wasm 5.27.0 or later'
+  );
+}
+
+function isPlaneInput(at: Face | PlaneInput): at is PlaneInput {
+  return typeof at === 'string' || !('wrapped' in at);
+}
+
+function foreignFaceError(shape: ValidSolid, face: Face): Err<BrepError> | undefined {
+  const own = new Set(subShapeHashes(shape, 'face'));
+  if (own.has(getKernel().hashCode(face.wrapped, HASH_CODE_MAX))) return undefined;
+  return err(
+    validationError(
+      BrepErrorCode.FACE_NOT_IN_SHAPE,
+      'stretch: the face is not a face of the shape',
+      undefined,
+      undefined,
+      'Pick the face with getFaces() on the same shape passed to stretch'
+    )
+  );
+}
+
+function stretchKernelError(e: unknown): Err<BrepError> {
+  if (isUnsupportedKernelOperationError(e)) return err(stretchUnsupportedError(e));
+  const raw = e instanceof Error ? e.message : String(e);
+  return err(
+    kernelError(
+      BrepErrorCode.STRETCH_FAILED,
+      `stretch failed: ${raw}`,
+      e,
+      { operation: 'stretch' },
+      getSuggestionForCode(BrepErrorCode.STRETCH_FAILED)
+    )
+  );
+}
+
+function runStretchKernel(
+  shape: ValidSolid,
+  at: Face | Plane,
+  distance: number,
+  hashes: number[]
+): { shape: KernelShape; evolution: ShapeEvolution } | undefined {
+  const kernel = getKernel();
+  if (isPlaneInput(at)) {
+    return kernel.stretchWithHistory?.(
+      shape.wrapped,
+      [...at.origin],
+      [...at.zDir],
+      distance,
+      hashes,
+      HASH_CODE_MAX
+    );
+  }
+  return kernel.stretchFaceWithHistory?.(
+    shape.wrapped,
+    at.wrapped,
+    distance,
+    hashes,
+    HASH_CODE_MAX
+  );
+}
+
+/**
+ * Stretch with face history: the work behind {@link stretch} and
+ * `stretchWithEvolution`. Metadata on the input faces follows them to the
+ * result. With `trackEveryFace`, the evolution covers every input face, not
+ * only the faces of a shape with metadata.
+ */
+export function runStretch(
+  shape: ValidSolid,
+  at: Face | PlaneInput,
+  distance: number,
+  trackEveryFace: boolean
+): Result<{ readonly shape: Shape3D; readonly evolution: ShapeEvolution }> {
+  const check = validateNotNull(shape, 'stretch: shape');
+  if (isErr(check)) return check;
+  if (!Number.isFinite(distance)) {
+    return err(
+      validationError(
+        BrepErrorCode.STRETCH_INVALID_DISTANCE,
+        'stretch: the distance is not finite',
+        undefined,
+        undefined,
+        'Give a finite distance'
+      )
+    );
+  }
+  let target: Face | Plane;
+  if (typeof at === 'string') {
+    const plane = resolvePlane(at);
+    if (isErr(plane)) return plane;
+    target = plane.value;
+  } else {
+    target = at;
+  }
+  if (!isPlaneInput(target)) {
+    const foreign = foreignFaceError(shape, target);
+    if (foreign) return foreign;
+  }
+
+  try {
+    const hashes = trackEveryFace ? allInputFaceHashes([shape]) : collectInputFaceHashes([shape]);
+    const run = runStretchKernel(shape, target, distance, hashes);
+    if (run === undefined) return err(stretchUnsupportedError());
+    const result = finalizeShape3D(
+      run.evolution,
+      run.shape,
+      [shape],
+      BrepErrorCode.STRETCH_NOT_3D,
+      'stretch result is not a 3D shape'
+    );
+    return isErr(result) ? result : ok({ shape: result.value, evolution: run.evolution });
+  } catch (e) {
+    return stretchKernelError(e);
+  }
+}
+
+/**
+ * Stretch a solid: move the part on one side of a plane, and make the faces
+ * that cross the plane longer or shorter, so they stay joined to it.
+ *
+ * With a plane, the part on the side of its normal (`zDir`) moves by
+ * `distance` along the normal. With a planar face of the shape, the face
+ * moves along its outward normal, with everything between it and the nearest
+ * prism section behind it.
+ *
+ * The shape between the plane and its moved copy must be a prism along the
+ * normal: every face it crosses must be a plane parallel to the normal, or a
+ * cylinder or extrusion along it. A negative distance takes out a slab of
+ * that thickness. Unlike {@link moveFaces}, faces tangent to a moved face keep
+ * their size: the rounds at the ends of a moved wall move with it.
+ *
+ * @returns Err `STRETCH_FAILED` when the kernel cannot build the result,
+ *   `UNSUPPORTED_CAPABILITY` on a kernel without the operation.
+ */
+export function stretch(
+  shape: ValidSolid,
+  at: Face | PlaneInput,
+  distance: number
+): Result<ValidSolid> {
+  const result = runStretch(shape, at, distance, false);
   return isErr(result) ? result : ok(result.value.shape as ValidSolid);
 }
 

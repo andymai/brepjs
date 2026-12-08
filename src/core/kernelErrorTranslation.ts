@@ -109,6 +109,8 @@ const ERROR_CODE_SUGGESTIONS: Readonly<Record<string, string>> = {
     'The draft angle may be too large or the selected faces incompatible. Try a smaller angle or different faces.',
   MOVE_FACES_FAILED:
     'A face may move past the faces around it, or two tangent faces may have different distances. Try a smaller distance, or give tangent faces one distance.',
+  STRETCH_FAILED:
+    'The shape between the plane and its moved copy must be a prism along the normal. Put the plane where every face it crosses is a plane, a cylinder or an extrusion along the normal, or use a smaller distance.',
 };
 
 /** Look up an actionable suggestion for a given error code. */

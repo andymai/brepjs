@@ -81,6 +81,8 @@ Errors from kernel geometry operations.
 | `REMOVE_FACES_INCOMPLETE` | A picked face could not be removed | See `metadata.keptFaceIndexes`; remove the whole feature |
 | `MOVE_FACES_FAILED`       | moveFaces gave no valid solid      | Use a smaller distance; give tangent faces one distance  |
 | `MOVE_FACES_NOT_3D`       | moveFaces result is not a 3D shape | Check input shape type                                   |
+| `STRETCH_FAILED`          | stretch gave no valid solid        | Put the plane in a prism section; use a smaller distance |
+| `STRETCH_NOT_3D`          | stretch result is not a 3D shape   | Check input shape type                                   |
 | `HEAL_SOLID_FAILED`       | Solid healing failed               | Shape may be too damaged                                 |
 | `HEAL_FACE_FAILED`        | Face healing failed                | Shape may be too damaged                                 |
 | `HEAL_WIRE_FAILED`        | Wire healing failed                | Shape may be too damaged                                 |
@@ -112,6 +114,7 @@ Input validation errors.
 | `FACE_NOT_IN_SHAPE`           | A picked face belongs to another shape | Pick faces from the shape being edited  |
 | `ZERO_OFFSET`                 | Offset distance cannot be zero         | Use a non-zero offset value             |
 | `MOVE_FACES_INVALID_DISTANCE` | A moveFaces distance is not finite     | Give each face a finite distance        |
+| `STRETCH_INVALID_DISTANCE`    | The stretch distance is not finite     | Give a finite distance                  |
 | `ZERO_LENGTH_EXTRUSION`       | Extrusion vector has zero length       | Use a non-zero extrusion vector         |
 | `ZERO_TWIST_ANGLE`            | Twist angle cannot be zero             | Use a non-zero angle                    |
 | `LOFT_EMPTY`                  | Loft requires at least one wire        | Provide wire profiles                   |
