@@ -288,7 +288,8 @@ describe('makePlanetaryGear', () => {
         }
       }
     },
-    60000
+    // brepkit runs the zs=20 case past 60 s on CI runners.
+    180000
   );
 
   it('ring solid is intact after applyRingPhase rotation (even zp)', () => {
