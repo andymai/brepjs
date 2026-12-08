@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.32.0](https://github.com/andymai/brepjs/compare/brepjs-v20.31.0...brepjs-v20.32.0) (2026-12-08)
+
+
+### Features
+
+* **topology:** stretch a solid at a plane or behind a face (stretch) ([#2818](https://github.com/andymai/brepjs/issues/2818)) ([93dcbf6](https://github.com/andymai/brepjs/commit/93dcbf6a84c2e3316756abfd266289359d59eef3))
+
 ## [20.31.0](https://github.com/andymai/brepjs/compare/brepjs-v20.30.2...brepjs-v20.31.0) (2026-12-07)
 
 
