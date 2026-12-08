@@ -284,7 +284,7 @@
     "knip": "6.27.0",
     "lint-staged": "17.6.3",
     "lz-string": "1.5.0",
-    "occt-wasm": "5.26.0",
+    "occt-wasm": "5.27.0",
     "prettier": "3.10.1",
     "puppeteer": "25.19.0",
     "size-limit": "14.3.0",
