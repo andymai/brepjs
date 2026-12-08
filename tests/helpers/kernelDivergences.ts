@@ -62,6 +62,11 @@ export const divergences: DivergenceMap = {
       kind: 'not-implemented',
       reason: 'moveFaces is only available with the occt-wasm kernel.',
     },
+    // stretch.test.ts: stretching a shape needs occt-wasm >= 5.27.0
+    'stretch.occtWasm': {
+      kind: 'not-implemented',
+      reason: 'stretch is only available with the occt-wasm kernel.',
+    },
     // -----------------------------------------------------------------------
     // csgPath.test.ts — no B-rep wire/edge vocabulary on the mesh kernel
     // -----------------------------------------------------------------------
@@ -265,6 +270,11 @@ export const divergences: DivergenceMap = {
     'moveFaces.occtWasm': {
       kind: 'not-implemented',
       reason: 'moveFaces is only available with the occt-wasm kernel.',
+    },
+    // stretch.test.ts: stretching a shape needs occt-wasm >= 5.27.0
+    'stretch.occtWasm': {
+      kind: 'not-implemented',
+      reason: 'stretch is only available with the occt-wasm kernel.',
     },
     // -----------------------------------------------------------------------
     // csgPath.test.ts: a clockwise ellipse arc keeps its curve's direction
@@ -672,6 +682,11 @@ export const divergences: DivergenceMap = {
     'moveFaces.occtWasm': {
       kind: 'not-implemented',
       reason: 'moveFaces is only available with the occt-wasm kernel.',
+    },
+    // stretch.test.ts: stretching a shape needs occt-wasm >= 5.27.0
+    'stretch.occtWasm': {
+      kind: 'not-implemented',
+      reason: 'stretch is only available with the occt-wasm kernel.',
     },
     // -----------------------------------------------------------------------
     // dxfImport.test.ts

@@ -178,6 +178,36 @@ export interface KernelEvolutionOps {
     tolerance?: number
   ): OperationResult;
 
+  /**
+   * Move the part of a shape on the `normal` side of the plane through
+   * `origin` by `distance` along `normal`, with face history. The faces that
+   * cross the plane get longer or shorter. A negative distance takes out a
+   * slab of that thickness behind the plane. The shape between the plane and
+   * its moved copy must be a prism along the normal.
+   * Optional: only occt-wasm >= 5.27.0 has it.
+   */
+  stretchWithHistory?(
+    shape: KernelShape,
+    origin: [number, number, number],
+    normal: [number, number, number],
+    distance: number,
+    inputFaceHashes: number[],
+    hashUpperBound: number
+  ): OperationResult;
+
+  /**
+   * Move a planar face of a shape along its outward normal, with everything
+   * between it and the nearest prism section behind it, with face history.
+   * Optional: only occt-wasm >= 5.27.0 has it.
+   */
+  stretchFaceWithHistory?(
+    shape: KernelShape,
+    face: KernelShape,
+    distance: number,
+    inputFaceHashes: number[],
+    hashUpperBound: number
+  ): OperationResult;
+
   /** Apply a composed transform to a shape with history tracking. */
   applyComposedTransformWithHistory(
     shape: KernelShape,

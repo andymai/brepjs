@@ -23,6 +23,7 @@ import {
   makeVecInt,
   makeVecU32,
   needsOcctWasm526,
+  needsOcctWasm527,
   needsOcctWasm59,
   needsOcctWasm511,
   parseEvolution,
@@ -675,6 +676,60 @@ export function moveFacesWithHistory(
   } finally {
     faceVec.delete();
     distanceVec.delete();
+    hashVec.delete();
+  }
+}
+
+export function stretchWithHistory(
+  k: OcctKernelWasm,
+  Module: OcctWasmModule,
+  shape: KernelShape,
+  origin: [number, number, number],
+  normal: [number, number, number],
+  distance: number,
+  inputFaceHashes: number[],
+  hashUpperBound: number
+): OperationResult {
+  if (!k.stretchWithHistory) throw needsOcctWasm527('stretch');
+  const hashVec = makeVecInt(Module, inputFaceHashes);
+  try {
+    const evo = k.stretchWithHistory(
+      unwrap(shape),
+      ...origin,
+      ...normal,
+      distance,
+      hashVec,
+      hashUpperBound
+    );
+    const { id, evolution } = parseEvolution(evo);
+    return { shape: wrapResult(k, id), evolution };
+  } finally {
+    hashVec.delete();
+  }
+}
+
+export function stretchFaceWithHistory(
+  k: OcctKernelWasm,
+  Module: OcctWasmModule,
+  shape: KernelShape,
+  face: KernelShape,
+  distance: number,
+  inputFaceHashes: number[],
+  hashUpperBound: number
+): OperationResult {
+  if (!k.stretchFaceWithHistory) throw needsOcctWasm527('stretch');
+  const hashVec = makeVecInt(Module, inputFaceHashes);
+  try {
+    const evo = k.stretchFaceWithHistory(
+      unwrap(shape),
+      unwrap(face),
+      distance,
+      hashVec,
+      hashUpperBound
+    );
+    const { id, evolution } = parseEvolution(evo);
+    return { shape: wrapResult(k, id), evolution };
+  } finally {
     hashVec.delete();
   }
 }

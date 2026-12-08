@@ -743,6 +743,7 @@ export {
   chamferWithEvolution,
   shellWithEvolution,
   moveFacesWithEvolution,
+  stretchWithEvolution,
   type EvolutionResult,
 } from './topology/evolutionFns.js';
 
@@ -1210,6 +1211,7 @@ export {
   thicken,
   draft,
   moveFaces,
+  stretch,
   // Utilities
   heal,
   simplify,
