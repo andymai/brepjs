@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.32.1](https://github.com/andymai/brepjs/compare/brepjs-v20.32.0...brepjs-v20.32.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* **deps:** clear the OSV findings on main ([#2820](https://github.com/andymai/brepjs/issues/2820)) ([f081d66](https://github.com/andymai/brepjs/commit/f081d66bb59a74fa2243b661b19dc4362dc07a60))
+
 ## [20.32.0](https://github.com/andymai/brepjs/compare/brepjs-v20.31.0...brepjs-v20.32.0) (2026-12-08)
 
 
