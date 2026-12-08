@@ -6,7 +6,7 @@
  */
 
 import type { Vec3, MatrixInput } from '@/core/types.js';
-import { type Result, err } from '@/core/result.js';
+import { type Result, err, isErr } from '@/core/result.js';
 import { BrepErrorCode, kernelError, validationError } from '@/core/errors.js';
 import type { AnyShape, Dimension, Edge, Face, Shape3D, Shell, Solid } from '@/core/shapeTypes.js';
 import type { ValidSolid } from '@/core/validityTypes.js';
@@ -30,6 +30,7 @@ import * as meshing from './meshFns.js';
 import * as casting from './cast.js';
 import { edgeFinder, faceFinder } from '@/query/finderFns.js';
 import type { PlaneInput } from '@/core/planeTypes.js';
+import { getSingleFace, type SingleFace } from '@/query/helpers.js';
 
 // ---------------------------------------------------------------------------
 // Transforms — accept Shapeable<T>, use options objects
@@ -508,6 +509,41 @@ export function moveFaces<T extends ValidSolid>(
 ): Result<T> {
   const s = resolve(shape);
   return modifiers.moveFaces(s, resolveFaces(faces, s), distance, options) as Result<T>;
+}
+
+/**
+ * Stretch a solid: move the part on one side of a plane, and make the faces
+ * that cross the plane longer or shorter, so they stay joined to it. Use it
+ * to lengthen or shorten a part without changing the features at its ends.
+ *
+ * `at` is a plane or one planar face of the shape:
+ *
+ * - With a plane (`makePlane('YZ', 37)`, or a name for a plane through the
+ *   origin), the part on the side of its normal moves by `distance` along it.
+ * - With a face, or a finder that matches exactly one face, the face moves
+ *   along its outward normal, with everything between it and the nearest
+ *   prism section behind it. Rounds at the ends of a moved wall move with it
+ *   and keep their radius.
+ *
+ * The shape between the plane and its moved copy must be a prism along the
+ * normal: every face it crosses must be a plane parallel to the normal, or a
+ * cylinder or extrusion along it. A negative distance takes out a slab of
+ * that thickness.
+ *
+ * Unlike `stretch2D`, which scales a blueprint, `stretch` changes no feature size.
+ */
+export function stretch<T extends ValidSolid>(
+  shape: Shapeable<T>,
+  at: SingleFace | PlaneInput,
+  distance: number
+): Result<T> {
+  const s = resolve(shape);
+  if (typeof at === 'string' || (typeof at === 'object' && 'zDir' in at)) {
+    return modifiers.stretch(s, at, distance) as Result<T>;
+  }
+  const face = getSingleFace(at, s);
+  if (isErr(face)) return face;
+  return modifiers.stretch(s, face.value, distance) as Result<T>;
 }
 
 /** Thicken a surface (face or shell) into a solid. */

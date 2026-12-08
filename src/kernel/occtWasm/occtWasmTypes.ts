@@ -849,6 +849,34 @@ export interface OcctKernelWasm {
     inputFaceHashes: EmVectorInt,
     hashUpperBound: number
   ): EmEvolutionData;
+  /**
+   * occt-wasm >= 5.27.0: move the part of a shape on the normal side of the
+   * plane through (ox, oy, oz) by `distance` along the normal, with face
+   * evolution. The faces that cross the plane get longer or shorter.
+   */
+  stretchWithHistory?(
+    shapeId: number,
+    ox: number,
+    oy: number,
+    oz: number,
+    nx: number,
+    ny: number,
+    nz: number,
+    distance: number,
+    inputFaceHashes: EmVectorInt,
+    hashUpperBound: number
+  ): EmEvolutionData;
+  /**
+   * occt-wasm >= 5.27.0: move a planar face along its outward normal, with
+   * everything between it and the nearest prism section behind it.
+   */
+  stretchFaceWithHistory?(
+    shapeId: number,
+    faceId: number,
+    distance: number,
+    inputFaceHashes: EmVectorInt,
+    hashUpperBound: number
+  ): EmEvolutionData;
   offsetWithHistory(
     solidId: number,
     distance: number,

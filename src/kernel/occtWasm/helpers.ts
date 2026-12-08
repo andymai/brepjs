@@ -243,6 +243,10 @@ export function needsOcctWasm526(what: string): UnsupportedKernelOperationError 
   return new UnsupportedKernelOperationError(`occt-wasm: ${what} requires occt-wasm >= 5.26.0`);
 }
 
+export function needsOcctWasm527(what: string): UnsupportedKernelOperationError {
+  return new UnsupportedKernelOperationError(`occt-wasm: ${what} requires occt-wasm >= 5.27.0`);
+}
+
 /** The peer range still admits older builds, which lack the per-edge and unit entry points. */
 export function needsOcctWasm59(what: string): UnsupportedKernelOperationError {
   return new UnsupportedKernelOperationError(`occt-wasm: ${what} requires occt-wasm >= 5.9.0`);

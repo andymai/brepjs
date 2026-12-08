@@ -31,7 +31,9 @@ import {
   FILLET_PAIR_HINT,
   FILLET_PAIR_MESSAGE,
   runMoveFaces,
+  runStretch,
 } from './modifierFns.js';
+import type { PlaneInput } from '@/core/planeTypes.js';
 import type { FaceDistance, MoveFacesOptions } from './apiTypes.js';
 
 // ---------------------------------------------------------------------------
@@ -549,4 +551,23 @@ export function moveFacesWithEvolution(
   options: MoveFacesOptions = {}
 ): Result<EvolutionResult<Shape3D>> {
   return runMoveFaces(shape, faces, distance, options, true);
+}
+
+/**
+ * Stretch a solid at a plane or behind a planar face, returning both the
+ * result shape and the face evolution data. See {@link stretch} in `brepjs`
+ * for the behaviour. The history reports each input face as modified into
+ * its face of the result, so face tags and colors follow it.
+ *
+ * @param shape - The solid to stretch.
+ * @param at - A plane, or a planar face of `shape`.
+ * @param distance - How far the part past the plane moves. Positive moves it
+ *   along the normal of the plane, or out of the material for a face.
+ */
+export function stretchWithEvolution(
+  shape: ValidSolid,
+  at: Face | PlaneInput,
+  distance: number
+): Result<EvolutionResult<Shape3D>> {
+  return runStretch(shape, at, distance, true);
 }
