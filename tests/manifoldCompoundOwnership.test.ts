@@ -22,15 +22,9 @@ import {
 } from '@/index.js';
 import type { AnyShape } from '@/index.js';
 
-let haveManifold = false;
 beforeAll(async () => {
   await initOCCT();
-  try {
-    await initKernel('manifold');
-    haveManifold = true;
-  } catch {
-    haveManifold = false;
-  }
+  await initKernel('manifold');
 }, 60_000);
 
 function vertexCount(shape: AnyShape): number {
@@ -39,7 +33,6 @@ function vertexCount(shape: AnyShape): number {
 
 describe('manifold compound ownership', () => {
   it('extrudes a single profile into a usable solid', () => {
-    if (!haveManifold) return;
     withKernel('manifold', () => {
       const solid = new Sketches([sketchRectangle(10, 10)]).extrude(5);
       const moved = translate(solid, [1, 0, 0]);
@@ -50,7 +43,6 @@ describe('manifold compound ownership', () => {
   });
 
   it('keeps a one-member compound usable after its member is disposed', () => {
-    if (!haveManifold) return;
     withKernel('manifold', () => {
       const member = box(10, 10, 10);
       const group = compound([member]);
@@ -61,7 +53,6 @@ describe('manifold compound ownership', () => {
   });
 
   it('keeps the member usable after a one-member compound is disposed', () => {
-    if (!haveManifold) return;
     withKernel('manifold', () => {
       const member = box(10, 10, 10);
       const group = compound([member]);
@@ -72,7 +63,6 @@ describe('manifold compound ownership', () => {
   });
 
   it('returns a solid of its own from sewAndSolidify', () => {
-    if (!haveManifold) return;
     withKernel('manifold', () => {
       const kernel = getKernel();
       const source = box(10, 10, 10);

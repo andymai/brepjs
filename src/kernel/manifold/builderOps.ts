@@ -45,9 +45,10 @@ export function makeBuilderOps(module: ManifoldModule): KernelBuilderOps {
     if (!first) {
       throw new Error('manifold: makeCompound requires at least one input shape');
     }
-    // Callers own and dispose their inputs (Sketches.extrude disposes its parts
-    // right after this call), so a lone member is copied rather than wrapped.
-    const solid = operands.length === 1 ? cloneSolid(first) : Manifold.union(operands);
+    // A union even of one member, because callers dispose their inputs
+    // (Sketches.extrude does so right after this call): the result must not
+    // share a native solid with any of them.
+    const solid = Manifold.union(operands);
     return wrap(
       solid,
       makeNode(
