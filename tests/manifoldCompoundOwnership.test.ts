@@ -42,6 +42,14 @@ describe('manifold compound ownership', () => {
     });
   });
 
+  it('combines the face of a single profile', () => {
+    withKernel('manifold', () => {
+      const faces = new Sketches([sketchRectangle(10, 10)]).faces();
+      expect(faces).toBeTruthy();
+      faces.delete();
+    });
+  });
+
   it('keeps a one-member compound usable after its member is disposed', () => {
     withKernel('manifold', () => {
       const member = box(10, 10, 10);
