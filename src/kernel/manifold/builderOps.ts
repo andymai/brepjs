@@ -3,7 +3,7 @@ import type { KernelShape } from '@/kernel/types.js';
 import type { ManifoldModule } from './helpers.js';
 import { notImplemented } from './helpers.js';
 import { makeNode } from './opGraph.js';
-import { nodeOf, occtOrThrow, unwrap, wrap } from './meshHandle.js';
+import { cloneSolid, nodeOf, occtOrThrow, unwrap, wrap } from './meshHandle.js';
 import { makeProfileBuilders } from './profileOps.js';
 
 export function makeBuilderOps(module: ManifoldModule): KernelBuilderOps {
@@ -45,7 +45,10 @@ export function makeBuilderOps(module: ManifoldModule): KernelBuilderOps {
     if (!first) {
       throw new Error('manifold: makeCompound requires at least one input shape');
     }
-    const solid = operands.length === 1 ? first : Manifold.union(operands);
+    // Callers dispose their inputs (Sketches.extrude does so right after this
+    // call), so a lone member is copied, never wrapped. Not a one-member union:
+    // a face or wire carries a placeholder that Manifold.union rejects.
+    const solid = operands.length === 1 ? cloneSolid(first) : Manifold.union(operands);
     return wrap(
       solid,
       makeNode(
@@ -65,7 +68,7 @@ export function makeBuilderOps(module: ManifoldModule): KernelBuilderOps {
       notImplemented('sewAndSolidify (no input faces on manifold kernel)');
     }
     return wrap(
-      unwrap(first),
+      cloneSolid(unwrap(first)),
       makeNode(
         'sewAndSolidify',
         { tolerance },
