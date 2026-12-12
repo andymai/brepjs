@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.32.2](https://github.com/andymai/brepjs/compare/brepjs-v20.32.1...brepjs-v20.32.2) (2026-12-12)
+
+
+### Bug Fixes
+
+* **manifold:** give a one-operand compound and sew a solid of their own ([#2824](https://github.com/andymai/brepjs/issues/2824)) ([5baece8](https://github.com/andymai/brepjs/commit/5baece8a3181b5e7ce793d9516fdede93d2f559a))
+
 ## [20.32.1](https://github.com/andymai/brepjs/compare/brepjs-v20.32.0...brepjs-v20.32.1) (2026-12-08)
 
 
