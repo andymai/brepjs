@@ -349,22 +349,37 @@ describe('retained Families Body placement and openings', () => {
         expect(bodySolids(wall.geometry)).toHaveLength(1);
         // Full-thickness cut: 3000x300x2000 (1.800 m^3) - 1000x300x1000 (0.300 m^3) = 1.500 m^3
         expect(getKernel().volume(bodySolids(wall.geometry)[0].wrapped) / 1e9).toBeCloseTo(1.5, 5);
-        expect(model.getElement(openingId)).toMatchObject({
+        const opening = model.getElement(openingId);
+        expect(wall.spec?.thickness).toBe(300);
+        expect(opening).toMatchObject({
           category: 'OPENING',
           spec: { width: 1000, height: 1000, offsetAlongWall: 1000, offsetFromFloor: 500 },
         });
-        expect(model.getElement(fillId)?.category).toBe('WINDOW');
+        const fill = model.getElement(fillId);
+        expect(fill?.category).toBe('WINDOW');
 
         const bytes = unwrap(await toIfc(model, IFC_BODY_META));
         const imported = unwrap(await fromIfc(bytes));
         try {
           const importedWall = imported.elements.find(({ guid }) => guid === wall.guid);
-          const importedWindow = imported.elements.find(
-            ({ guid }) => guid === model.getElement(fillId)?.guid
-          );
+          const importedWindow = imported.elements.find(({ guid }) => guid === fill?.guid);
           expect(importedWall?.geometry.solids).toHaveLength(1);
           expect((importedWall?.geometry.volumeMm3 ?? 0) / 1e9).toBeCloseTo(1.5, 3);
           expect(importedWindow).toBeDefined();
+          const voidsRel = imported.relationships.find(
+            (rel) =>
+              rel.ifcClass === 'IFCRELVOIDSELEMENT' && rel.relating === importedWall?.expressId
+          );
+          const openingExpressId = voidsRel?.related[0];
+          expect(openingExpressId).toBeDefined();
+          const fillsRel = imported.relationships.find(
+            (rel) =>
+              rel.ifcClass === 'IFCRELFILLSELEMENT' &&
+              rel.relating === openingExpressId &&
+              importedWindow !== undefined &&
+              rel.related.includes(importedWindow.expressId)
+          );
+          expect(fillsRel).toBeDefined();
         } finally {
           disposeImportedModel(imported);
         }

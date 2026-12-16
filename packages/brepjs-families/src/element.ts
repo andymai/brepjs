@@ -123,8 +123,13 @@ export function family<P extends object, I extends object = P>(
 ): FamilyComponent<P, I> {
   const schema = options?.props;
   const opening = options?.opening;
-  if (opening !== undefined && options?.role !== 'fill') {
-    throw new Error(`brepjs-families: family '${name}' declares 'opening' without role: 'fill'`);
+  if (opening !== undefined) {
+    if (typeof opening !== 'function') {
+      throw new Error(`brepjs-families: family '${name}' 'opening' must be a function`);
+    }
+    if (options?.role !== 'fill') {
+      throw new Error(`brepjs-families: family '${name}' declares 'opening' without role: 'fill'`);
+    }
   }
   if (options?.semantics !== undefined && typeof options.semantics !== 'function') {
     validateEngineeringSemantics(options.semantics);

@@ -131,17 +131,11 @@ function renderToIntrinsic(
   return { intrinsic: cur, owner: owner ?? elem, typeName, archetype, semantics, openingSource };
 }
 
-/** Walk a fill element's family chain to find an explicit opening-cutter
- *  element, if the fill (or a fill family it wraps) declared one. */
-function findOpeningElement(elem: Element): Element | undefined {
-  let cur = elem;
-  while (isFamily(cur.type)) {
-    if (cur.type.renderOpeningErased !== undefined) {
-      return cur.type.renderOpeningErased(renderPropsOf(cur));
-    }
-    cur = cur.type.renderErased(renderPropsOf(cur));
+function renderOpeningFrom(openingSource: Element): Element | undefined {
+  if (!isFamily(openingSource.type) || openingSource.type.renderOpeningErased === undefined) {
+    return undefined;
   }
-  return undefined;
+  return openingSource.type.renderOpeningErased(renderPropsOf(openingSource));
 }
 
 /** Fragments inline: their children join the parent's child list and the
@@ -205,6 +199,11 @@ interface OpeningCutter {
 
 function resolveOpeningCutter(openingElem: Element, path: string): OpeningCutter {
   const { intrinsic } = renderToIntrinsic(openingElem, path);
+  if (intrinsic.children.length > 0) {
+    throw new Error(
+      `brepjs-families: opening cutter at '${path}' must resolve to Box, Cylinder, Geometry, or an empty Group; Group children are not cut`
+    );
+  }
   const d = desugar(intrinsic, null);
   const localTransforms =
     (intrinsic.props['transform'] as readonly TransformOp[] | undefined) ?? [];
@@ -215,10 +214,6 @@ function resolveOpeningCutter(openingElem: Element, path: string): OpeningCutter
   };
 }
 
-/** Normative desugaring order: voids (local frame) -> fuse -> transform.
- *  With a hostPath, fill-role voids synthesize Opening elements; pathless
- *  desugaring (projection) treats every void as plain geometry (still using
- *  any fill-role family's declared `opening` cutter). */
 function applyOps(geometry: csg.IRNode, ops: readonly TransformOp[]): csg.IRNode {
   let out = geometry;
   for (const op of ops) {
@@ -251,6 +246,10 @@ function transformResolved(node: ResolvedElement, ops: readonly TransformOp[]): 
   return moved;
 }
 
+/** Normative desugaring order: voids (local frame) -> fuse -> transform.
+ *  With a hostPath, fill-role voids synthesize Opening elements; pathless
+ *  desugaring (projection) treats every void as plain geometry (still using
+ *  any fill-role family's declared `opening` cutter). */
 function desugar(intrinsic: Element, hostPath: string | null): DesugarOut {
   let geometry = baseGeometry(intrinsic);
   let openings: ResolvedElement[] = [];
@@ -279,15 +278,10 @@ function desugar(intrinsic: Element, hostPath: string | null): DesugarOut {
         v.key !== undefined,
         []
       );
+      const openingElem =
+        openingSource !== undefined ? renderOpeningFrom(openingSource) : undefined;
       const cutter =
-        openingSource !== undefined &&
-        isFamily(openingSource.type) &&
-        openingSource.type.renderOpeningErased !== undefined
-          ? resolveOpeningCutter(
-              openingSource.type.renderOpeningErased(renderPropsOf(openingSource)),
-              openingPath
-            )
-          : undefined;
+        openingElem !== undefined ? resolveOpeningCutter(openingElem, openingPath) : undefined;
       const opening: ResolvedElement = {
         type: 'Opening',
         archetype: 'opening',
@@ -299,7 +293,7 @@ function desugar(intrinsic: Element, hostPath: string | null): DesugarOut {
           : (fill.worldTransforms ?? fill.localTransforms),
         localGeometry: cutter ? cutter.localGeometry : (fill.localGeometry ?? fill.geometry),
         geometry: cutter ? cutter.geometry : fill.geometry,
-        localTransforms: cutter ? cutter.localTransforms : [],
+        localTransforms: [],
         props: {},
         attributes: {},
         relationships: [{ kind: 'Fills', target: fill.keyPath }],
@@ -310,11 +304,13 @@ function desugar(intrinsic: Element, hostPath: string | null): DesugarOut {
       hostRelationships.push({ kind: 'Voids', target: openingPath });
       if (opening.geometry.kind !== 'Empty') tools.push(opening.geometry);
     } else if (fillRole) {
-      const openingElem = findOpeningElement(v);
+      const { intrinsic: fillIntrinsic, openingSource } = renderToIntrinsic(v);
+      const openingElem =
+        openingSource !== undefined ? renderOpeningFrom(openingSource) : undefined;
       const tool =
         openingElem !== undefined
           ? resolveOpeningCutter(openingElem, typeNameOf(v)).geometry
-          : project(v);
+          : desugar(fillIntrinsic, null).geometry;
       if (tool.kind !== 'Empty') tools.push(tool);
     } else {
       tools.push(project(v));

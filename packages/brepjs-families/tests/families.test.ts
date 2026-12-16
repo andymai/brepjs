@@ -796,7 +796,8 @@ describe('independent opening cutters for fill-role families', () => {
     const wall = tree.children[0];
     const opening = wall?.children[0];
     const fill = opening?.children[0];
-    expect(opening?.localTransforms).toEqual([tTranslate([1000, 0, 500])]);
+    // Opening passes placement through so host-relative fill.localTransforms are not double-applied.
+    expect(opening?.localTransforms).toEqual([]);
     expect(opening?.worldTransforms).toEqual([
       tTranslate([1000, 0, 500]),
       tRotate(90, { axis: [0, 0, 1] }),
@@ -843,12 +844,40 @@ describe('independent opening cutters for fill-role families', () => {
     expect(opening?.worldTransforms).toEqual(fill?.worldTransforms);
   });
 
-  it("throws when 'opening' is declared without role: 'fill'", () => {
+  it("throws when 'opening' is declared without role: 'fill' or is not a function", () => {
     expect(() =>
       family('BadOpening', () => el('Box', { size: [10, 10, 10] }), {
         opening: () => el('Box', { size: [10, 20, 10] }),
       })
     ).toThrow(/brepjs-families:.*opening.*role: 'fill'/);
+    expect(() =>
+      family('NonFnOpening', () => el('Box', { size: [10, 10, 10] }), {
+        role: 'fill',
+        opening: 'not-a-fn' as unknown as () => Element,
+      })
+    ).toThrow(/brepjs-families:.*opening.*function/);
+  });
+
+  it('throws when an opening cutter resolves to a Group with children', () => {
+    const GroupCutterFill = family<{ readonly width: number }>(
+      'GroupCutterFill',
+      (p) => el('Box', { size: [p.width, 100, 1000] }),
+      {
+        role: 'fill',
+        opening: (p) => el('Group', {}, [el('Box', { size: [p.width, 300, 1000] })]),
+      }
+    );
+    expect(() =>
+      resolve(
+        Wall({
+          key: 'w1',
+          length: 3000,
+          thickness: 300,
+          height: 2000,
+          voids: [GroupCutterFill({ key: 'f1', width: 1000 })],
+        })
+      )
+    ).toThrow(/Group children are not cut/);
   });
 
   it('uses the opening cutter during pathless projection of nested hosts, while fuse keeps fill geometry', () => {
