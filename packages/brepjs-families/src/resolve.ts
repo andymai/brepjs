@@ -10,8 +10,16 @@
  */
 
 import { csg } from 'brepjs';
-import { IDENTITY_PROPS, isFamily, typeNameOf, type Element } from './element.js';
+import {
+  IDENTITY_PROPS,
+  isFamily,
+  normalizeValidatedIdentityProps,
+  typeNameOf,
+  type Element,
+  type IdentityProps,
+} from './element.js';
 import type { EngineeringSemantics } from './engineeringSemantics.js';
+import type { SurfaceAppearance, TypeDefinitionIntent } from './occurrenceIntent.js';
 import { linkOrigin } from './sourceLocation.js';
 
 export type TransformOp =
@@ -72,17 +80,159 @@ export interface ResolvedElement {
    *  adapter feeds these into parametric spec paths (e.g. IFC) that cannot
    *  recover parameters from baked geometry. */
   readonly props: Readonly<Record<string, unknown>>;
-  /** Identity-side data (psets, ...) — beside the geometry, never inside it. */
-  readonly attributes: Readonly<Record<string, unknown>>;
+  /** Identity-side data (psets, appearance, type definition, metadata, ...) — beside the geometry, never inside it. */
+  readonly attributes: Readonly<IdentityProps & Record<string, unknown>>;
   readonly relationships: readonly Relationship[];
   readonly children: readonly ResolvedElement[];
 }
 
-function identityAttributes(elem: Element): Readonly<Record<string, unknown>> {
+const PRECEDENCE_IDENTITY_FIELDS = [
+  'name',
+  'psets',
+  'material',
+  'classification',
+  'appearance',
+  'tag',
+  'description',
+  'objectType',
+] as const;
+
+function canonicalDataKey(value: unknown): string {
+  return JSON.stringify(value, (_key, item: unknown) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return item;
+    return Object.fromEntries(
+      Object.entries(item)
+        .filter(([, v]) => v !== undefined)
+        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    );
+  });
+}
+
+function sameTypeDefinition(a: TypeDefinitionIntent, b: TypeDefinitionIntent): boolean {
+  const keyOf = (def: TypeDefinitionIntent): string =>
+    canonicalDataKey([
+      def.key,
+      def.name,
+      def.role,
+      def.objectType,
+      def.propertySets ?? {},
+      [...new Set((def.classifications ?? []).map(canonicalDataKey))].sort(),
+    ]);
+  return keyOf(a) === keyOf(b);
+}
+
+function sameAppearance(a: SurfaceAppearance, b: SurfaceAppearance): boolean {
+  return (
+    a.r === b.r &&
+    a.g === b.g &&
+    a.b === b.b &&
+    a.name === b.name &&
+    (a.transparency ?? 0) === (b.transparency ?? 0)
+  );
+}
+
+function extractJsxIdentity(elem: Element, path: string): IdentityProps {
   const out: Record<string, unknown> = {};
   for (const key of IDENTITY_PROPS) {
     if (elem.props[key] !== undefined) out[key] = elem.props[key];
   }
+  normalizeValidatedIdentityProps(out, `'${path}'`);
+  return out;
+}
+
+function mergeIdentityChain(
+  jsxLayers: readonly IdentityProps[],
+  optionLayers: readonly IdentityProps[],
+  semantics: EngineeringSemantics | undefined,
+  path: string
+): Readonly<IdentityProps & Record<string, unknown>> {
+  const ordered: readonly IdentityProps[] = [...jsxLayers, ...optionLayers];
+  const out: Record<string, unknown> = {};
+  for (const field of PRECEDENCE_IDENTITY_FIELDS) {
+    for (const layer of ordered) {
+      if (layer[field] !== undefined) {
+        out[field] = layer[field];
+        break;
+      }
+    }
+  }
+
+  let agreedKey: string | undefined;
+  let agreedDefinition: TypeDefinitionIntent | undefined;
+  const recordTypeSource = (
+    def: TypeDefinitionIntent | undefined,
+    key: string | undefined
+  ): void => {
+    if (def !== undefined && key !== undefined && def.key !== key) {
+      throw new Error(
+        `brepjs-families: conflicting definition.key ('${def.key}') and definitionKey ('${key}') at '${path}'`
+      );
+    }
+    const sourceKey = def?.key ?? key;
+    if (sourceKey !== undefined) {
+      if (agreedKey !== undefined && agreedKey !== sourceKey) {
+        throw new Error(
+          `brepjs-families: conflicting type definition key ('${agreedKey}' vs '${sourceKey}') at '${path}'`
+        );
+      }
+      agreedKey = sourceKey;
+    }
+    if (def !== undefined) {
+      if (agreedDefinition !== undefined && !sameTypeDefinition(agreedDefinition, def)) {
+        throw new Error(
+          `brepjs-families: conflicting type definition for key '${def.key}' at '${path}'`
+        );
+      }
+      agreedDefinition = def;
+    }
+  };
+
+  for (const layer of ordered) {
+    recordTypeSource(layer.definition, layer.definitionKey);
+  }
+  if (agreedDefinition !== undefined) {
+    out['definition'] = agreedDefinition;
+  } else if (agreedKey !== undefined) {
+    out['definitionKey'] = agreedKey;
+  }
+
+  if (semantics?.kind === 'occurrence') {
+    recordTypeSource(semantics.definition, semantics.definitionKey);
+    const meta = semantics.metadata;
+    if (meta?.tag !== undefined && out['tag'] !== undefined && meta.tag !== out['tag']) {
+      throw new Error(
+        `brepjs-families: conflicting 'tag' between OccurrenceIntent and identity props at '${path}'`
+      );
+    }
+    if (
+      meta?.description !== undefined &&
+      out['description'] !== undefined &&
+      meta.description !== out['description']
+    ) {
+      throw new Error(
+        `brepjs-families: conflicting 'description' between OccurrenceIntent and identity props at '${path}'`
+      );
+    }
+    if (
+      meta?.objectType !== undefined &&
+      out['objectType'] !== undefined &&
+      meta.objectType !== out['objectType']
+    ) {
+      throw new Error(
+        `brepjs-families: conflicting 'objectType' between OccurrenceIntent and identity props at '${path}'`
+      );
+    }
+    if (
+      semantics.appearance !== undefined &&
+      out['appearance'] !== undefined &&
+      !sameAppearance(semantics.appearance, out['appearance'] as SurfaceAppearance)
+    ) {
+      throw new Error(
+        `brepjs-families: conflicting 'appearance' between OccurrenceIntent and identity props at '${path}'`
+      );
+    }
+  }
+
   return out;
 }
 
@@ -104,14 +254,20 @@ function renderToIntrinsic(
   archetype: string | undefined;
   semantics: EngineeringSemantics | undefined;
   openingSource: Element | undefined;
+  attributes: Readonly<IdentityProps & Record<string, unknown>>;
 } {
   const typeName = typeNameOf(elem);
   let archetype: string | undefined;
   let owner: Element | undefined;
   let semantics: EngineeringSemantics | undefined;
   let openingSource: Element | undefined;
+  const jsxLayers: IdentityProps[] = [];
+  const optionLayers: IdentityProps[] = [];
   let cur = elem;
   while (isFamily(cur.type)) {
+    jsxLayers.push(extractJsxIdentity(cur, path));
+    const optIdentity = cur.type.resolveIdentityErased?.(cur.props);
+    if (optIdentity !== undefined) optionLayers.push(optIdentity);
     if (openingSource === undefined && cur.type.renderOpeningErased !== undefined) {
       openingSource = cur;
     }
@@ -128,7 +284,19 @@ function renderToIntrinsic(
     archetype ??= cur.type.archetype;
     cur = cur.type.renderErased(renderPropsOf(cur));
   }
-  return { intrinsic: cur, owner: owner ?? elem, typeName, archetype, semantics, openingSource };
+  if (jsxLayers.length === 0) {
+    jsxLayers.push(extractJsxIdentity(elem, path));
+  }
+  const attributes = mergeIdentityChain(jsxLayers, optionLayers, semantics, path);
+  return {
+    intrinsic: cur,
+    owner: owner ?? elem,
+    typeName,
+    archetype,
+    semantics,
+    openingSource,
+    attributes,
+  };
 }
 
 function isElement(value: unknown): value is Element {
@@ -195,8 +363,22 @@ function baseGeometry(intrinsic: Element): csg.IRNode {
 
 /** Identity-free projection: element -> IR only. Used for plain geometry
  *  voids/fuse entries, which contribute a boolean tool but no resolved node. */
-function project(elem: Element): csg.IRNode {
-  const { intrinsic } = renderToIntrinsic(elem);
+function project(elem: Element, contextPath?: string): csg.IRNode {
+  const path = contextPath ?? typeNameOf(elem);
+  const { intrinsic, attributes, semantics } = renderToIntrinsic(elem, path);
+  const carriesRejected =
+    attributes.appearance !== undefined ||
+    attributes.definition !== undefined ||
+    attributes.definitionKey !== undefined ||
+    (semantics?.kind === 'occurrence' &&
+      (semantics.appearance !== undefined ||
+        semantics.definition !== undefined ||
+        semantics.definitionKey !== undefined));
+  if (carriesRejected) {
+    throw new Error(
+      `brepjs-families: projected boolean tool '${path}' cannot carry appearance, definition, or definitionKey — plain voids and fuse entries contribute geometry only`
+    );
+  }
   return desugar(intrinsic, null).geometry;
 }
 
@@ -329,13 +511,22 @@ function desugar(intrinsic: Element, hostPath: string | null): DesugarOut {
           : desugar(fillIntrinsic, null).geometry;
       if (tool.kind !== 'Empty') tools.push(tool);
     } else {
-      tools.push(project(v));
+      const toolPath =
+        hostPath !== null ? `${hostPath}/voids:${v.key ?? String(i)}` : typeNameOf(v);
+      tools.push(project(v, toolPath));
     }
   });
   if (tools.length > 0) geometry = csg.cutAll(geometry, tools);
 
   const fuses = (intrinsic.props['fuse'] as readonly Element[] | undefined) ?? [];
-  if (fuses.length > 0) geometry = csg.fuseAll([geometry, ...fuses.map(project)]);
+  if (fuses.length > 0) {
+    geometry = csg.fuseAll([
+      geometry,
+      ...fuses.map((f, i) =>
+        project(f, hostPath !== null ? `${hostPath}/fuse:${f.key ?? String(i)}` : typeNameOf(f))
+      ),
+    ]);
+  }
 
   const localGeometry = geometry;
   const ops = (intrinsic.props['transform'] as readonly TransformOp[] | undefined) ?? [];
@@ -368,10 +559,8 @@ function resolveElement(
   keyed: boolean,
   inherited: readonly TransformOp[]
 ): { readonly resolved: ResolvedElement; readonly openingSource: Element | undefined } {
-  const { intrinsic, owner, typeName, archetype, semantics, openingSource } = renderToIntrinsic(
-    elem,
-    path
-  );
+  const { intrinsic, owner, typeName, archetype, semantics, openingSource, attributes } =
+    renderToIntrinsic(elem, path);
   const d = desugar(intrinsic, path);
   // The element's own transform is applied inside desugar (local frame, after
   // voids/fuse); ancestor transforms compose outside it, and thread down so
@@ -410,7 +599,7 @@ function resolveElement(
     geometry,
     localTransforms: ownOps,
     props: owner.props,
-    attributes: { ...identityAttributes(owner), ...identityAttributes(elem) },
+    attributes,
     relationships,
     children,
   };

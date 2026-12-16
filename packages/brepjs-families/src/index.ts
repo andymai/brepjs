@@ -48,4 +48,11 @@ export {
   type SpatialSubdivision,
 } from './engineeringSemantics.js';
 
-export type { OccurrenceIntent } from './occurrenceIntent.js';
+export {
+  nonEmptyTrimmedString,
+  surfaceAppearanceSchema,
+  typeDefinitionIntentSchema,
+  type OccurrenceIntent,
+  type SurfaceAppearance,
+  type TypeDefinitionIntent,
+} from './occurrenceIntent.js';

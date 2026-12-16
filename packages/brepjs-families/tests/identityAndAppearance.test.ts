@@ -1,0 +1,577 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import { z } from 'zod';
+import { initKernel } from '../../../tests/setup.js';
+import { csg } from 'brepjs';
+import {
+  el,
+  evaluateModel,
+  family,
+  resolve,
+  tTranslate,
+  type Element,
+  type OccurrenceIntent,
+  type SurfaceAppearance,
+  type TypeDefinitionIntent,
+} from '../src/index.js';
+
+beforeAll(async () => {
+  await initKernel();
+}, 30_000);
+
+const RED: SurfaceAppearance = { name: 'Brick Red', r: 0.8, g: 0.2, b: 0.1 };
+const BLUE_GLASS: SurfaceAppearance = {
+  name: 'Blue Glass',
+  r: 0.2,
+  g: 0.5,
+  b: 0.9,
+  transparency: 0.6,
+};
+const WALL_TYPE: TypeDefinitionIntent = {
+  key: 'wall-200',
+  name: 'Exterior Wall 200',
+  role: 'STANDARD',
+  propertySets: { Pset_WallCommon: { ThermalTransmittance: 0.25 } },
+};
+
+describe('declarative type identity, occurrence metadata, and appearance', () => {
+  it('captures and trims flat identity props on schema-less families', () => {
+    const Boxy = family<{ readonly size: readonly [number, number, number] }>('Boxy', (p) =>
+      el('Box', { size: p.size })
+    );
+
+    const resolved = resolve(
+      Boxy({
+        key: 'b1',
+        size: [1000, 200, 3000],
+        name: '  North Wall  ',
+        tag: '  W-01  ',
+        description: '  Main exterior wall  ',
+        objectType: '  MasonryWall  ',
+        appearance: { name: '  Clay Brick  ', r: 0.75, g: 0.25, b: 0.15, transparency: 0.1 },
+        definition: {
+          key: '  wall-ext-200  ',
+          name: '  Exterior Wall 200  ',
+          role: '  STANDARD  ',
+          objectType: '  ExtWall  ',
+        },
+      })
+    );
+
+    expect(resolved.attributes.name).toBe('  North Wall  ');
+    expect(resolved.attributes.tag).toBe('W-01');
+    expect(resolved.attributes.description).toBe('Main exterior wall');
+    expect(resolved.attributes.objectType).toBe('MasonryWall');
+    expect(resolved.attributes.appearance).toEqual({
+      name: 'Clay Brick',
+      r: 0.75,
+      g: 0.25,
+      b: 0.15,
+      transparency: 0.1,
+    });
+    expect(resolved.attributes.definition).toEqual({
+      key: 'wall-ext-200',
+      name: 'Exterior Wall 200',
+      role: 'STANDARD',
+      objectType: 'ExtWall',
+    });
+    expect(resolved.attributes.definitionKey).toBeUndefined();
+  });
+
+  it('rejects invalid identity prop values at element construction even without a family schema', () => {
+    const Free = family<{ readonly size: number }>('Free', (p) =>
+      el('Box', { size: [p.size, p.size, p.size] })
+    );
+
+    expect(() => Free({ key: 'f', size: 1, appearance: { r: 1.5, g: 0, b: 0 } })).toThrow(
+      /brepjs-families: invalid identity prop 'appearance'/
+    );
+    expect(() => Free({ key: 'f', size: 1, appearance: { r: 0, g: -0.1, b: 0 } })).toThrow(
+      /brepjs-families: invalid identity prop 'appearance'/
+    );
+    expect(() =>
+      Free({ key: 'f', size: 1, appearance: { r: 0, g: 0, b: 0, transparency: 1.2 } })
+    ).toThrow(/brepjs-families: invalid identity prop 'appearance'/);
+    expect(() =>
+      Free({ key: 'f', size: 1, appearance: { name: '   ', r: 0, g: 0, b: 0 } })
+    ).toThrow(/brepjs-families: invalid identity prop 'appearance'/);
+    expect(() =>
+      Free({
+        key: 'f',
+        size: 1,
+        appearance: { r: 0, g: 0, b: 0, extra: true } as unknown as SurfaceAppearance,
+      })
+    ).toThrow(/brepjs-families: invalid identity prop 'appearance'/);
+
+    expect(() => Free({ key: 'f', size: 1, tag: '   ' })).toThrow(
+      /brepjs-families: invalid identity prop 'tag'/
+    );
+    expect(() => Free({ key: 'f', size: 1, description: '' })).toThrow(
+      /brepjs-families: invalid identity prop 'description'/
+    );
+    expect(() => Free({ key: 'f', size: 1, objectType: '\t' })).toThrow(
+      /brepjs-families: invalid identity prop 'objectType'/
+    );
+    expect(() => Free({ key: 'f', size: 1, definitionKey: '  ' })).toThrow(
+      /brepjs-families: invalid identity prop 'definitionKey'/
+    );
+    expect(() => Free({ key: 'f', size: 1, definition: { key: '  ', name: 'Bad' } })).toThrow(
+      /brepjs-families: invalid identity prop 'definition'/
+    );
+    expect(() =>
+      Free({ key: 'f', size: 1, definition: { key: 'a', name: 'A' }, definitionKey: 'b' })
+    ).toThrow(/brepjs-families: conflicting definition\.key/);
+
+    // Existing legacy behavior: whitespace-only `name` stays allowed at construction.
+    expect(() => Free({ key: 'f', size: 1, name: '   ' })).not.toThrow();
+  });
+
+  it('supports static and callback FamilyOptions.identity with validation and trimming', () => {
+    expect(() =>
+      family('BadStatic', () => el('Box', { size: [1, 1, 1] }), {
+        identity: { appearance: { r: 2, g: 0, b: 0 } },
+      })
+    ).toThrow(/brepjs-families: invalid identity prop 'appearance'/);
+
+    expect(() =>
+      family('BadStaticKey', () => el('Box', { size: [1, 1, 1] }), {
+        identity: { unknownField: 'x' } as unknown as Record<string, unknown>,
+      })
+    ).toThrow(/brepjs-families: invalid identity.*unrecognized key/);
+
+    const StaticWall = family<{ readonly length: number }>(
+      'StaticWall',
+      (p) => el('Box', { size: [p.length, 200, 2700] }),
+      {
+        identity: {
+          tag: '  W-DEFAULT  ',
+          description: '  Standard wall  ',
+          appearance: { name: '  Plaster  ', r: 0.9, g: 0.9, b: 0.85 },
+          definition: { key: '  wall-std  ', name: '  Standard Wall  ' },
+        },
+      }
+    );
+
+    const rStatic = resolve(StaticWall({ key: 'w1', length: 4000 }));
+    expect(rStatic.attributes.tag).toBe('W-DEFAULT');
+    expect(rStatic.attributes.description).toBe('Standard wall');
+    expect(rStatic.attributes.appearance).toEqual({ name: 'Plaster', r: 0.9, g: 0.9, b: 0.85 });
+    expect(rStatic.attributes.definition).toEqual({ key: 'wall-std', name: 'Standard Wall' });
+
+    const DynamicWallSchema = z.object({
+      thickness: z.number().positive().default(200),
+      tagged: z.boolean().default(true),
+    });
+    const DynamicWall = family<
+      z.output<typeof DynamicWallSchema>,
+      z.input<typeof DynamicWallSchema>
+    >('DynamicWall', (p) => el('Box', { size: [4000, p.thickness, 2700] }), {
+      props: DynamicWallSchema,
+      identity: (p) =>
+        p.tagged
+          ? {
+              tag: `  W-${p.thickness}  `,
+              definition: { key: `  wall-${p.thickness}  `, name: `Wall ${p.thickness}` },
+            }
+          : undefined,
+    });
+
+    const rDyn = resolve(DynamicWall({ key: 'w2' }));
+    expect(rDyn.attributes.tag).toBe('W-200');
+    expect(rDyn.attributes.definition).toEqual({ key: 'wall-200', name: 'Wall 200' });
+
+    const rNone = resolve(DynamicWall({ key: 'w3', tagged: false }));
+    expect(rNone.attributes.tag).toBeUndefined();
+    expect(rNone.attributes.definition).toBeUndefined();
+
+    const BadCallback = family('BadCallback', () => el('Box', { size: [1, 1, 1] }), {
+      identity: () => ({ tag: '   ' }),
+    });
+    expect(() => resolve(BadCallback({ key: 'bad' }))).toThrow(
+      /brepjs-families: invalid identity prop 'tag'/
+    );
+  });
+
+  it('merges a 3-layer wrapper chain with outer JSX > inner JSX > outer options > inner options and atomic appearance', () => {
+    const Inner = family<{ readonly length: number }>(
+      'Inner',
+      (p) => el('Box', { size: [p.length, 200, 2700] }),
+      {
+        archetype: 'wall',
+        identity: {
+          name: 'Inner Default Name',
+          tag: 'INNER-OPT-TAG',
+          description: 'Inner Default Desc',
+          objectType: 'Inner Default ObjType',
+          material: 'Inner Material',
+          appearance: BLUE_GLASS,
+        },
+      }
+    );
+
+    const Mid = family<{ readonly length: number }>(
+      'Mid',
+      (p) =>
+        Inner({
+          length: p.length,
+          description: 'Mid JSX Desc',
+          material: 'Mid JSX Material',
+          appearance: { r: 0.1, g: 0.9, b: 0.1 },
+        }),
+      {
+        identity: {
+          tag: 'MID-OPT-TAG',
+          objectType: 'Mid Default ObjType',
+          appearance: RED,
+        },
+      }
+    );
+
+    const Outer = family<{ readonly length: number }>(
+      'Outer',
+      (p) => Mid({ length: p.length, objectType: 'Outer-to-Mid JSX ObjType' }),
+      {
+        identity: {
+          name: 'Outer Default Name',
+          tag: 'OUTER-OPT-TAG',
+        },
+      }
+    );
+
+    const resolved = resolve(
+      Outer({
+        key: 'w1',
+        length: 4000,
+        tag: 'CALLER-JSX-TAG',
+      })
+    );
+
+    expect(resolved.attributes.tag).toBe('CALLER-JSX-TAG'); // outer JSX
+    expect(resolved.attributes.objectType).toBe('Outer-to-Mid JSX ObjType'); // mid JSX
+    expect(resolved.attributes.description).toBe('Mid JSX Desc'); // inner JSX
+    expect(resolved.attributes.material).toBe('Mid JSX Material'); // inner JSX
+    expect(resolved.attributes.name).toBe('Outer Default Name'); // outer options > inner options
+    // Atomic appearance: Mid JSX { r: 0.1, g: 0.9, b: 0.1 } replaces Inner BLUE_GLASS completely
+    // (does NOT inherit `name` or `transparency` from Inner!).
+    expect(resolved.attributes.appearance).toEqual({ r: 0.1, g: 0.9, b: 0.1 });
+    expect(resolved.attributes.appearance?.name).toBeUndefined();
+    expect(resolved.attributes.appearance?.transparency).toBeUndefined();
+
+    // When caller passes appearance, it overrides Mid JSX atomically too.
+    const override = resolve(Outer({ key: 'w2', length: 4000, appearance: RED }));
+    expect(override.attributes.appearance).toEqual(RED);
+  });
+
+  it('enforces strict type definition conflict checks across wrapper chains and resolves matching definition + definitionKey', () => {
+    const Base = family('Base', () => el('Box', { size: [1000, 200, 2700] }), {
+      archetype: 'wall',
+      identity: { definition: WALL_TYPE },
+    });
+    const WrapperMatchKey = family('WrapperMatchKey', () => Base({}), {
+      identity: { definitionKey: 'wall-200' },
+    });
+    const WrapperConflictKey = family('WrapperConflictKey', () => Base({}), {
+      identity: { definitionKey: 'wall-300' },
+    });
+    const WrapperConflictDef = family('WrapperConflictDef', () => Base({}), {
+      identity: { definition: { key: 'wall-200', name: 'Different Name' } },
+    });
+    const WrapperEqualDef = family('WrapperEqualDef', () => Base({}), {
+      identity: {
+        definition: {
+          key: 'wall-200',
+          name: 'Exterior Wall 200',
+          role: 'STANDARD',
+          propertySets: { Pset_WallCommon: { ThermalTransmittance: 0.25 } },
+        },
+      },
+    });
+
+    const okMatched = resolve(WrapperMatchKey({ key: 'm1' }));
+    expect(okMatched.attributes.definition).toEqual(WALL_TYPE);
+    expect(okMatched.attributes.definitionKey).toBeUndefined();
+
+    const okEqual = resolve(WrapperEqualDef({ key: 'm2' }));
+    expect(okEqual.attributes.definition).toEqual(WALL_TYPE);
+
+    const okSameNode = resolve(
+      Base({ key: 'm3', definition: WALL_TYPE, definitionKey: 'wall-200' })
+    );
+    expect(okSameNode.attributes.definition).toEqual(WALL_TYPE);
+
+    expect(() => resolve(WrapperConflictKey({ key: 'c1' }))).toThrow(
+      /brepjs-families: conflicting type definition key/
+    );
+    expect(() => resolve(WrapperConflictDef({ key: 'c2' }))).toThrow(
+      /brepjs-families: conflicting type definition for key 'wall-200'/
+    );
+    expect(() => resolve(Base({ key: 'c3', definitionKey: 'wall-999' }))).toThrow(
+      /brepjs-families: conflicting type definition key/
+    );
+  });
+
+  it('parses OccurrenceIntent.appearance with trimming and rejects conflicts between OccurrenceIntent and identity props', () => {
+    const Member = family<{ readonly intent: OccurrenceIntent }>(
+      'Member',
+      () => el('Box', { size: [1000, 100, 100] }),
+      { semantics: (p) => p.intent }
+    );
+
+    const trimmed = resolve(
+      Member({
+        key: 'm1',
+        intent: {
+          kind: 'occurrence',
+          category: '  MEMBER  ',
+          metadata: { tag: '  M-1  ', description: '  Strut  ', objectType: '  SteelStrut  ' },
+          appearance: { name: '  Steel  ', r: 0.5, g: 0.5, b: 0.55 },
+          definition: { key: '  m-type  ', name: '  Steel Member  ' },
+        },
+      })
+    );
+
+    expect(trimmed.semantics?.kind).toBe('occurrence');
+    if (trimmed.semantics?.kind === 'occurrence') {
+      expect(trimmed.semantics.category).toBe('MEMBER');
+      expect(trimmed.semantics.metadata).toEqual({
+        tag: 'M-1',
+        description: 'Strut',
+        objectType: 'SteelStrut',
+      });
+      expect(trimmed.semantics.appearance).toEqual({ name: 'Steel', r: 0.5, g: 0.5, b: 0.55 });
+      expect(trimmed.semantics.definition).toEqual({ key: 'm-type', name: 'Steel Member' });
+    }
+
+    // Matching values across OccurrenceIntent and identity props are accepted.
+    expect(() =>
+      resolve(
+        Member({
+          key: 'm-ok',
+          tag: 'M-1',
+          description: 'Strut',
+          objectType: 'SteelStrut',
+          appearance: { name: 'Steel', r: 0.5, g: 0.5, b: 0.55 },
+          definitionKey: 'm-type',
+          name: 'JSX Name Differs From Intent Name',
+          intent: {
+            kind: 'occurrence',
+            category: 'MEMBER',
+            metadata: {
+              name: 'Intent Name',
+              tag: 'M-1',
+              description: 'Strut',
+              objectType: 'SteelStrut',
+            },
+            appearance: { name: 'Steel', r: 0.5, g: 0.5, b: 0.55 },
+            definition: { key: 'm-type', name: 'Steel Member' },
+          },
+        })
+      )
+    ).not.toThrow();
+
+    // Conflicting values fail explicitly.
+    expect(() =>
+      resolve(
+        Member({
+          key: 'c-tag',
+          tag: 'M-2',
+          intent: { kind: 'occurrence', category: 'MEMBER', metadata: { tag: 'M-1' } },
+        })
+      )
+    ).toThrow(/brepjs-families: conflicting 'tag'/);
+
+    expect(() =>
+      resolve(
+        Member({
+          key: 'c-desc',
+          description: 'Other',
+          intent: { kind: 'occurrence', category: 'MEMBER', metadata: { description: 'Strut' } },
+        })
+      )
+    ).toThrow(/brepjs-families: conflicting 'description'/);
+
+    expect(() =>
+      resolve(
+        Member({
+          key: 'c-obj',
+          objectType: 'Other',
+          intent: { kind: 'occurrence', category: 'MEMBER', metadata: { objectType: 'Strut' } },
+        })
+      )
+    ).toThrow(/brepjs-families: conflicting 'objectType'/);
+
+    expect(() =>
+      resolve(
+        Member({
+          key: 'c-app',
+          appearance: RED,
+          intent: { kind: 'occurrence', category: 'MEMBER', appearance: BLUE_GLASS },
+        })
+      )
+    ).toThrow(/brepjs-families: conflicting 'appearance'/);
+
+    expect(() =>
+      resolve(
+        Member({
+          key: 'c-def',
+          definitionKey: 'other-type',
+          intent: {
+            kind: 'occurrence',
+            category: 'MEMBER',
+            definition: { key: 'm-type', name: 'Steel Member' },
+          },
+        })
+      )
+    ).toThrow(/brepjs-families: conflicting type definition key/);
+  });
+
+  it('handles z.strictObject schemas cleanly while preserving schema-declared identity transforms and rejecting unknown non-identity props', () => {
+    const strictSchema = z
+      .strictObject({
+        length: z.number().positive(),
+        name: z.string().transform((s) => s.toUpperCase()),
+      })
+      .refine((p) => p.length >= 100);
+
+    const StrictWall = family<z.output<typeof strictSchema>, z.input<typeof strictSchema>>(
+      'StrictWall',
+      (p) => el('Box', { size: [p.length, 200, 2700] }),
+      { props: strictSchema }
+    );
+
+    const resolved = resolve(
+      StrictWall({
+        key: 'sw1',
+        length: 4000,
+        name: 'south',
+        tag: '  W-10  ',
+        appearance: RED,
+        definition: WALL_TYPE,
+      })
+    );
+
+    expect(resolved.attributes.name).toBe('SOUTH');
+    expect(resolved.attributes.tag).toBe('W-10');
+    expect(resolved.attributes.appearance).toEqual(RED);
+    expect(resolved.attributes.definition).toEqual(WALL_TYPE);
+
+    expect(() =>
+      StrictWall({
+        key: 'sw2',
+        length: 4000,
+        name: 'south',
+        tag: 'W-10',
+        bogus: 123,
+      } as never)
+    ).toThrow(/invalid props for family 'StrictWall'/);
+  });
+
+  it('preserves structuralHash invariance and mesh cache sharing across differently colored and typed walls', () => {
+    const Wall = family<{ readonly length: number }>('Wall', (p) =>
+      el('Box', { size: [p.length, 200, 2700] })
+    );
+    const Storey = family<{ readonly children: readonly Element[] }>('Storey', (p) =>
+      el('Group', {}, p.children)
+    );
+
+    const tree = resolve(
+      Storey({
+        key: 's1',
+        children: [
+          Wall({
+            key: 'w1',
+            length: 4000,
+            tag: 'W-1',
+            appearance: RED,
+            definition: WALL_TYPE,
+          }),
+          Wall({
+            key: 'w2',
+            length: 4000,
+            tag: 'W-2',
+            appearance: BLUE_GLASS,
+            definitionKey: 'wall-200',
+          }),
+          Wall({ key: 'w3', length: 4000 }),
+        ],
+      })
+    );
+
+    const [w1, w2, w3] = tree.children;
+    expect(w1?.geometry.structuralHash).toBe(w2?.geometry.structuralHash);
+    expect(w2?.geometry.structuralHash).toBe(w3?.geometry.structuralHash);
+    // Repeated invocations without definition/definitionKey stay untyped.
+    expect(w3?.attributes.definition).toBeUndefined();
+    expect(w3?.attributes.definitionKey).toBeUndefined();
+
+    using ev = new csg.Evaluator();
+    const evaluated = evaluateModel(tree, ev);
+    const n1 = evaluated.byKeyPath.get('s1/w1');
+    const n2 = evaluated.byKeyPath.get('s1/w2');
+    expect(n1?.attributes.appearance).toEqual(RED);
+    expect(n2?.attributes.appearance).toEqual(BLUE_GLASS);
+    expect(n1?.attributes.definition).toEqual(WALL_TYPE);
+    expect(n2?.attributes.definitionKey).toBe('wall-200');
+    expect(ev.cacheStats().misses).toBe(1);
+  });
+
+  it('keeps synthesized Opening attributes empty while preserving fill identity (default and independent cutter)', () => {
+    const Door = family<{ readonly width: number; readonly height: number }>(
+      'Door',
+      (p) => el('Box', { size: [p.width, 60, p.height], transform: [tTranslate([500, 70, 0])] }),
+      {
+        role: 'fill',
+        opening: (p) =>
+          el('Box', { size: [p.width, 200, p.height], transform: [tTranslate([500, 0, 0])] }),
+        identity: { appearance: RED, definition: { key: 'door-std', name: 'Standard Door' } },
+      }
+    );
+    const Wall = family<{ readonly voids?: readonly Element[] | undefined }>('Wall', (p) =>
+      el('Box', { size: [4000, 200, 2700], ...(p.voids ? { voids: p.voids } : {}) })
+    );
+
+    const resolved = resolve(
+      Wall({
+        key: 'w1',
+        voids: [Door({ key: 'd1', width: 900, height: 2100, tag: 'D-01' })],
+      })
+    );
+
+    const opening = resolved.children[0];
+    const fill = opening?.children[0];
+    expect(opening?.type).toBe('Opening');
+    expect(opening?.attributes).toEqual({});
+    expect(fill?.attributes.tag).toBe('D-01');
+    expect(fill?.attributes.appearance).toEqual(RED);
+    expect(fill?.attributes.definition).toEqual({ key: 'door-std', name: 'Standard Door' });
+  });
+
+  it('rejects appearance, definition, and definitionKey on plain non-fill voids and fuse tools in project()', () => {
+    const Tool = family('Tool', () => el('Box', { size: [500, 500, 500] }));
+    const Host = family<{
+      readonly voids?: readonly Element[] | undefined;
+      readonly fuse?: readonly Element[] | undefined;
+    }>('Host', (p) =>
+      el('Box', {
+        size: [2000, 2000, 2000],
+        ...(p.voids ? { voids: p.voids } : {}),
+        ...(p.fuse ? { fuse: p.fuse } : {}),
+      })
+    );
+
+    expect(() => resolve(Host({ key: 'h1', voids: [Tool({ appearance: RED })] }))).toThrow(
+      /brepjs-families: projected boolean tool/
+    );
+
+    expect(() => resolve(Host({ key: 'h2', voids: [Tool({ definitionKey: 'k1' })] }))).toThrow(
+      /brepjs-families: projected boolean tool/
+    );
+
+    expect(() => resolve(Host({ key: 'h3', fuse: [Tool({ definition: WALL_TYPE })] }))).toThrow(
+      /brepjs-families: projected boolean tool/
+    );
+
+    expect(() => resolve(Host({ key: 'h4', fuse: [Tool({ appearance: BLUE_GLASS })] }))).toThrow(
+      /brepjs-families: projected boolean tool/
+    );
+  });
+});

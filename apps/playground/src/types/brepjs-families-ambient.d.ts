@@ -33,7 +33,18 @@ type FamilyChildren = Element | boolean | null | undefined | readonly FamilyChil
  * without every schema declaring it. `resolve()` captures them into
  * `ResolvedElement.attributes`.
  */
-declare const IDENTITY_PROPS: readonly ['name', 'psets', 'material', 'classification'];
+declare const IDENTITY_PROPS: readonly [
+  'name',
+  'psets',
+  'material',
+  'classification',
+  'appearance',
+  'definition',
+  'definitionKey',
+  'tag',
+  'description',
+  'objectType',
+];
 
 interface IdentityProps {
   /** Display name an exporter may adopt (e.g. IfcBuildingStorey.Name). */
@@ -44,6 +55,18 @@ interface IdentityProps {
   readonly material?: string | undefined;
   /** Classification reference (system/code/...); the exporter defines the shape. */
   readonly classification?: Readonly<Record<string, unknown>> | undefined;
+  /** Surface appearance (normalized RGB 0..1 and optional transparency 0..1). */
+  readonly appearance?: SurfaceAppearance | undefined;
+  /** Shared type definition to declare and assign to this occurrence. */
+  readonly definition?: TypeDefinitionIntent | undefined;
+  /** Reference to a shared type definition declared elsewhere in the tree. */
+  readonly definitionKey?: string | undefined;
+  /** Occurrence tag / mark identifier (e.g. IfcElement.Tag). */
+  readonly tag?: string | undefined;
+  /** Occurrence description (e.g. IfcRoot.Description). */
+  readonly description?: string | undefined;
+  /** Occurrence object type label (e.g. IfcObject.ObjectType). */
+  readonly objectType?: string | undefined;
 }
 
 /**
@@ -68,6 +91,8 @@ interface FamilyComponent<P, I = P> {
   /** Target-independent meaning owned by the Family definition. */
   readonly resolveSemanticsErased?:
     ((props: object) => EngineeringSemantics | undefined) | undefined;
+  /** Identity-side defaults owned by the Family definition. */
+  readonly resolveIdentityErased?: ((props: object) => IdentityProps | undefined) | undefined;
   readonly renderErased: (props: object) => Element;
   /** Optional independent opening-cutter renderer for `role: 'fill'` families. */
   readonly renderOpeningErased?: ((props: object) => Element) | undefined;
@@ -91,6 +116,8 @@ interface FamilyOptions<P = unknown, I = P> {
   readonly archetype?: string | undefined;
   /** Target-independent meaning shared by, or derived for, Family Occurrences. */
   readonly semantics?: EngineeringSemantics | ((props: P) => EngineeringSemantics) | undefined;
+  /** Identity-side defaults shared by, or derived for, Family Occurrences. */
+  readonly identity?: IdentityProps | ((props: P) => IdentityProps | undefined) | undefined;
   /** Optional Zod schema validated at element construction (the earliest
    *  point with a useful stack). Schema output replaces the props, so
    *  defaults and transforms apply before render — the output type must be
@@ -242,8 +269,8 @@ interface ResolvedElement {
    *  adapter feeds these into parametric spec paths (e.g. IFC) that cannot
    *  recover parameters from baked geometry. */
   readonly props: Readonly<Record<string, unknown>>;
-  /** Identity-side data (psets, ...) — beside the geometry, never inside it. */
-  readonly attributes: Readonly<Record<string, unknown>>;
+  /** Identity-side data (psets, appearance, type definition, metadata, ...) — beside the geometry, never inside it. */
+  readonly attributes: Readonly<IdentityProps & Record<string, unknown>>;
   readonly relationships: readonly Relationship[];
   readonly children: readonly ResolvedElement[];
 }
@@ -253,7 +280,7 @@ declare function resolve(root: Element): ResolvedElement;
 interface EvaluatedNode {
   readonly keyPath: string;
   readonly type: string;
-  readonly attributes: Readonly<Record<string, unknown>>;
+  readonly attributes: Readonly<IdentityProps & Record<string, unknown>>;
   readonly relationships: readonly Relationship[];
   /** Borrowed from the Evaluator's mesh cache — do not mutate. */
   readonly mesh: Result<ShapeMesh>;
@@ -318,6 +345,29 @@ interface ReferenceNode {
 
 type Vector3 = readonly [number, number, number];
 
+declare const nonEmptyTrimmedString: ZodType<string>;
+
+interface SurfaceAppearance {
+  readonly name?: string | undefined;
+  readonly r: number;
+  readonly g: number;
+  readonly b: number;
+  readonly transparency?: number | undefined;
+}
+
+declare const surfaceAppearanceSchema: ZodType<SurfaceAppearance>;
+
+interface TypeDefinitionIntent {
+  readonly key: string;
+  readonly name: string;
+  readonly role?: string | undefined;
+  readonly objectType?: string | undefined;
+  readonly propertySets?: PropertySets | undefined;
+  readonly classifications?: readonly Classification[] | undefined;
+}
+
+declare const typeDefinitionIntentSchema: ZodType<TypeDefinitionIntent>;
+
 interface OccurrenceIntent {
   readonly kind: 'occurrence';
   readonly category: string;
@@ -328,17 +378,11 @@ interface OccurrenceIntent {
     readonly objectType?: string;
     readonly description?: string;
   };
+  readonly appearance?: SurfaceAppearance | undefined;
   readonly propertySets?: PropertySets;
   readonly classifications?: readonly Classification[];
   readonly definitionKey?: string;
-  readonly definition?: {
-    readonly key: string;
-    readonly name: string;
-    readonly role?: string;
-    readonly objectType?: string;
-    readonly propertySets?: PropertySets;
-    readonly classifications?: readonly Classification[];
-  };
+  readonly definition?: TypeDefinitionIntent;
   /** Omit to retain this invocation's rendered, placement-local geometry. */
   readonly body?: {
     readonly frame: 'WORLD' | 'LOCAL';

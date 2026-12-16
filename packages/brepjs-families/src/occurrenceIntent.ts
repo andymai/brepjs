@@ -1,7 +1,18 @@
-import { z } from 'zod';
+import { z, type ZodType } from 'zod';
 import type { csg } from 'brepjs';
 
 const name = z.string().trim().min(1);
+export const nonEmptyTrimmedString: ZodType<string> = name;
+
+const channel = z.number().min(0).max(1);
+const surfaceAppearance = z.strictObject({
+  name: name.optional(),
+  r: channel,
+  g: channel,
+  b: channel,
+  transparency: channel.optional(),
+});
+
 const vec = z.tuple([z.number(), z.number(), z.number()]);
 const frame = z.strictObject({ origin: vec, axisX: vec, axisZ: vec });
 const sets = z.record(
@@ -30,6 +41,14 @@ const classification = reference.extend({
   location: name.optional(),
   systemDescription: name.optional(),
 });
+const typeDefinitionIntent = z.strictObject({
+  key: name,
+  name,
+  role: name.optional(),
+  objectType: name.optional(),
+  propertySets: sets.optional(),
+  classifications: z.array(classification).optional(),
+});
 const node = z.custom<csg.IRNode>(
   (v) => typeof v === 'object' && v !== null && 'structuralHash' in v && 'kind' in v
 );
@@ -45,19 +64,11 @@ export const occurrenceIntent = z.strictObject({
       objectType: name.optional(),
     })
     .optional(),
+  appearance: surfaceAppearance.optional(),
   propertySets: sets.optional(),
   classifications: z.array(classification).optional(),
   definitionKey: name.optional(),
-  definition: z
-    .strictObject({
-      key: name,
-      name,
-      role: name.optional(),
-      objectType: name.optional(),
-      propertySets: sets.optional(),
-      classifications: z.array(classification).optional(),
-    })
-    .optional(),
+  definition: typeDefinitionIntent.optional(),
   body: z
     .strictObject({ frame: z.enum(['LOCAL', 'WORLD']), items: z.array(node).min(1) })
     .optional(),
@@ -74,6 +85,17 @@ export const occurrenceIntent = z.strictObject({
     })
     .optional(),
 });
+
+export interface SurfaceAppearance {
+  readonly name?: string | undefined;
+  readonly r: number;
+  readonly g: number;
+  readonly b: number;
+  readonly transparency?: number | undefined;
+}
+
+export const surfaceAppearanceSchema: ZodType<SurfaceAppearance> = surfaceAppearance;
+
 type PropertySets = Readonly<Record<string, Readonly<Record<string, string | number | boolean>>>>;
 interface ReferenceNode {
   readonly code: string;
@@ -90,6 +112,17 @@ interface Classification extends ReferenceNode {
   readonly location?: string | undefined;
   readonly systemDescription?: string | undefined;
 }
+export interface TypeDefinitionIntent {
+  readonly key: string;
+  readonly name: string;
+  readonly role?: string | undefined;
+  readonly objectType?: string | undefined;
+  readonly propertySets?: PropertySets | undefined;
+  readonly classifications?: readonly Classification[] | undefined;
+}
+
+export const typeDefinitionIntentSchema: ZodType<TypeDefinitionIntent> = typeDefinitionIntent;
+
 type Vector3 = readonly [number, number, number];
 export interface OccurrenceIntent {
   readonly kind: 'occurrence';
@@ -101,17 +134,11 @@ export interface OccurrenceIntent {
     readonly objectType?: string;
     readonly description?: string;
   };
+  readonly appearance?: SurfaceAppearance | undefined;
   readonly propertySets?: PropertySets;
   readonly classifications?: readonly Classification[];
   readonly definitionKey?: string;
-  readonly definition?: {
-    readonly key: string;
-    readonly name: string;
-    readonly role?: string;
-    readonly objectType?: string;
-    readonly propertySets?: PropertySets;
-    readonly classifications?: readonly Classification[];
-  };
+  readonly definition?: TypeDefinitionIntent;
   /** Omit to retain this invocation's rendered, placement-local geometry. */
   readonly body?: {
     readonly frame: 'WORLD' | 'LOCAL';

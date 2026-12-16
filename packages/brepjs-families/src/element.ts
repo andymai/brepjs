@@ -6,7 +6,14 @@
 
 import { noteOrigin } from './sourceLocation.js';
 import type { ZodType } from 'zod';
-import { validateEngineeringSemantics, type EngineeringSemantics } from './engineeringSemantics.js';
+import { parseEngineeringSemantics, type EngineeringSemantics } from './engineeringSemantics.js';
+import {
+  nonEmptyTrimmedString,
+  surfaceAppearanceSchema,
+  typeDefinitionIntentSchema,
+  type SurfaceAppearance,
+  type TypeDefinitionIntent,
+} from './occurrenceIntent.js';
 
 export interface Element {
   readonly type: string | FamilyComponent<never>;
@@ -50,7 +57,18 @@ export function normalizeChildren(value: unknown): Element[] {
  * without every schema declaring it. `resolve()` captures them into
  * `ResolvedElement.attributes`.
  */
-export const IDENTITY_PROPS = ['name', 'psets', 'material', 'classification'] as const;
+export const IDENTITY_PROPS = [
+  'name',
+  'psets',
+  'material',
+  'classification',
+  'appearance',
+  'definition',
+  'definitionKey',
+  'tag',
+  'description',
+  'objectType',
+] as const;
 
 export interface IdentityProps {
   /** Display name an exporter may adopt (e.g. IfcBuildingStorey.Name). */
@@ -61,6 +79,113 @@ export interface IdentityProps {
   readonly material?: string | undefined;
   /** Classification reference (system/code/...); the exporter defines the shape. */
   readonly classification?: Readonly<Record<string, unknown>> | undefined;
+  /** Surface appearance (normalized RGB 0..1 and optional transparency 0..1). */
+  readonly appearance?: SurfaceAppearance | undefined;
+  /** Shared type definition to declare and assign to this occurrence. */
+  readonly definition?: TypeDefinitionIntent | undefined;
+  /** Reference to a shared type definition declared elsewhere in the tree. */
+  readonly definitionKey?: string | undefined;
+  /** Occurrence tag / mark identifier (e.g. IfcElement.Tag). */
+  readonly tag?: string | undefined;
+  /** Occurrence description (e.g. IfcRoot.Description). */
+  readonly description?: string | undefined;
+  /** Occurrence object type label (e.g. IfcObject.ObjectType). */
+  readonly objectType?: string | undefined;
+}
+
+const IDENTITY_PROP_SET: ReadonlySet<string> = new Set(IDENTITY_PROPS);
+
+const VALIDATED_IDENTITY_SCHEMAS: Readonly<Record<string, ZodType>> = {
+  appearance: surfaceAppearanceSchema,
+  definition: typeDefinitionIntentSchema,
+  definitionKey: nonEmptyTrimmedString,
+  tag: nonEmptyTrimmedString,
+  description: nonEmptyTrimmedString,
+  objectType: nonEmptyTrimmedString,
+};
+
+function isPlainRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function collectUnrecognizedIdentityKeys(issues: readonly unknown[]): Set<string> {
+  const keys = new Set<string>();
+  const visit = (list: readonly unknown[]): void => {
+    for (const item of list) {
+      if (!isPlainRecord(item)) continue;
+      if (
+        item['code'] === 'unrecognized_keys' &&
+        Array.isArray(item['path']) &&
+        item['path'].length === 0 &&
+        Array.isArray(item['keys'])
+      ) {
+        for (const k of item['keys']) {
+          if (typeof k === 'string' && IDENTITY_PROP_SET.has(k)) keys.add(k);
+        }
+      } else if (item['code'] === 'invalid_union' && Array.isArray(item['errors'])) {
+        for (const branch of item['errors']) {
+          if (Array.isArray(branch)) visit(branch);
+        }
+      }
+    }
+  };
+  visit(issues);
+  return keys;
+}
+
+/** Validate and normalize the 6 strict identity props in place on `target`. */
+export function normalizeValidatedIdentityProps(
+  target: Record<string, unknown>,
+  contextLabel: string
+): void {
+  for (const [key, fieldSchema] of Object.entries(VALIDATED_IDENTITY_SCHEMAS)) {
+    const value = target[key];
+    if (value === undefined) continue;
+    const parsed = fieldSchema.safeParse(value);
+    if (!parsed.success) {
+      throw new Error(
+        `brepjs-families: invalid identity prop '${key}' for ${contextLabel}: ${parsed.error.message}`
+      );
+    }
+    target[key] = parsed.data;
+  }
+  const definition = target['definition'] as TypeDefinitionIntent | undefined;
+  const definitionKey = target['definitionKey'] as string | undefined;
+  if (definition !== undefined && definitionKey !== undefined && definition.key !== definitionKey) {
+    throw new Error(
+      `brepjs-families: conflicting definition.key ('${definition.key}') and definitionKey ('${definitionKey}') for ${contextLabel}`
+    );
+  }
+}
+
+function parseIdentityDefaults(value: unknown, familyName: string): IdentityProps {
+  if (!isPlainRecord(value)) {
+    throw new Error(
+      `brepjs-families: invalid identity for family '${familyName}': expected an object`
+    );
+  }
+  const out: Record<string, unknown> = {};
+  for (const [key, entry] of Object.entries(value)) {
+    if (!IDENTITY_PROP_SET.has(key)) {
+      throw new Error(
+        `brepjs-families: invalid identity for family '${familyName}': unrecognized key '${key}'`
+      );
+    }
+    if (entry === undefined) continue;
+    if ((key === 'name' || key === 'material') && typeof entry !== 'string') {
+      throw new Error(
+        `brepjs-families: invalid identity prop '${key}' for family '${familyName}': expected a string`
+      );
+    }
+    if ((key === 'psets' || key === 'classification') && !isPlainRecord(entry)) {
+      throw new Error(
+        `brepjs-families: invalid identity prop '${key}' for family '${familyName}': expected an object`
+      );
+    }
+    out[key] = entry;
+  }
+  normalizeValidatedIdentityProps(out, `family '${familyName}'`);
+  return out;
 }
 
 /**
@@ -85,6 +210,8 @@ export interface FamilyComponent<P, I = P> {
   /** Target-independent meaning owned by the Family definition. */
   readonly resolveSemanticsErased?:
     ((props: object) => EngineeringSemantics | undefined) | undefined;
+  /** Identity-side defaults owned by the Family definition. */
+  readonly resolveIdentityErased?: ((props: object) => IdentityProps | undefined) | undefined;
   readonly renderErased: (props: object) => Element;
   /** Optional independent opening-cutter renderer for `role: 'fill'` families. */
   readonly renderOpeningErased?: ((props: object) => Element) | undefined;
@@ -108,6 +235,8 @@ export interface FamilyOptions<P = unknown, I = P> {
   readonly archetype?: string | undefined;
   /** Target-independent meaning shared by, or derived for, Family Occurrences. */
   readonly semantics?: EngineeringSemantics | ((props: P) => EngineeringSemantics) | undefined;
+  /** Identity-side defaults shared by, or derived for, Family Occurrences. */
+  readonly identity?: IdentityProps | ((props: P) => IdentityProps | undefined) | undefined;
   /** Optional Zod schema validated at element construction (the earliest
    *  point with a useful stack). Schema output replaces the props, so
    *  defaults and transforms apply before render — the output type must be
@@ -131,20 +260,35 @@ export function family<P extends object, I extends object = P>(
       throw new Error(`brepjs-families: family '${name}' declares 'opening' without role: 'fill'`);
     }
   }
-  if (options?.semantics !== undefined && typeof options.semantics !== 'function') {
-    validateEngineeringSemantics(options.semantics);
-  }
+  const staticSemantics =
+    options?.semantics !== undefined && typeof options.semantics !== 'function'
+      ? parseEngineeringSemantics(options.semantics)
+      : undefined;
+  const staticIdentity =
+    options?.identity !== undefined && typeof options.identity !== 'function'
+      ? parseIdentityDefaults(options.identity, name)
+      : undefined;
   const make = (props: I & WithKey & IdentityProps & WithChildren): Element => {
     const { key, children, ...rest } = props;
-    let validated: Readonly<Record<string, unknown>> = rest;
+    let out: Record<string, unknown>;
     if (schema) {
-      const parsed = schema.safeParse(rest);
+      let parsed = schema.safeParse(rest);
+      if (!parsed.success) {
+        const unrecognized = collectUnrecognizedIdentityKeys(parsed.error.issues);
+        if (unrecognized.size > 0) {
+          const stripped: Record<string, unknown> = {};
+          for (const [k, v] of Object.entries(rest)) {
+            if (!unrecognized.has(k)) stripped[k] = v;
+          }
+          parsed = schema.safeParse(stripped);
+        }
+      }
       if (!parsed.success) {
         throw new Error(
           `brepjs-families: invalid props for family '${name}': ${parsed.error.message}`
         );
       }
-      const out = { ...(parsed.data as Record<string, unknown>) };
+      out = { ...(parsed.data as Record<string, unknown>) };
       // Zod strips undeclared keys; identity props are contract, not schema
       // surface, so they ride past validation (a schema that declares one
       // keeps its own validated value).
@@ -152,14 +296,16 @@ export function family<P extends object, I extends object = P>(
       for (const k of IDENTITY_PROPS) {
         if (raw[k] !== undefined && out[k] === undefined) out[k] = raw[k];
       }
-      validated = out;
+    } else {
+      out = { ...(rest as Record<string, unknown>) };
     }
+    normalizeValidatedIdentityProps(out, `family '${name}'`);
     // Children are structure, not schema surface: they bypass validation and
     // reach the render function as `props.children` during resolution.
     return noteOrigin({
       type: component,
       key,
-      props: validated,
+      props: out,
       children: normalizeChildren(children),
     });
   };
@@ -168,13 +314,23 @@ export function family<P extends object, I extends object = P>(
     role: options?.role,
     archetype: options?.archetype,
     resolveSemanticsErased: (props: object) => {
-      const semantics =
-        typeof options?.semantics === 'function'
-          ? options.semantics(props as P)
-          : options?.semantics;
-      if (semantics !== undefined) validateEngineeringSemantics(semantics);
-      return semantics;
+      if (options?.semantics === undefined) return undefined;
+      if (typeof options.semantics === 'function') {
+        return parseEngineeringSemantics(options.semantics(props as P));
+      }
+      return staticSemantics;
     },
+    ...(options?.identity !== undefined
+      ? {
+          resolveIdentityErased: (props: object) => {
+            if (typeof options.identity === 'function') {
+              const resolved = options.identity(props as P);
+              return resolved === undefined ? undefined : parseIdentityDefaults(resolved, name);
+            }
+            return staticIdentity;
+          },
+        }
+      : {}),
     renderErased: (props: object) => render(props as P),
     ...(opening !== undefined
       ? { renderOpeningErased: (props: object) => opening(props as P) }
