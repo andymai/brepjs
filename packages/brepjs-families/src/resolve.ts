@@ -86,6 +86,10 @@ function identityAttributes(elem: Element): Readonly<Record<string, unknown>> {
   return out;
 }
 
+function renderPropsOf(elem: Element): Readonly<Record<string, unknown>> {
+  return elem.children.length > 0 ? { ...elem.props, children: elem.children } : elem.props;
+}
+
 /** Run family render functions until an intrinsic element remains. The
  *  outermost family supplies the resolved type name. An element's children
  *  reach the render function as `props.children` (the React contract), so a
@@ -99,13 +103,18 @@ function renderToIntrinsic(
   typeName: string;
   archetype: string | undefined;
   semantics: EngineeringSemantics | undefined;
+  openingSource: Element | undefined;
 } {
   const typeName = typeNameOf(elem);
   let archetype: string | undefined;
   let owner: Element | undefined;
   let semantics: EngineeringSemantics | undefined;
+  let openingSource: Element | undefined;
   let cur = elem;
   while (isFamily(cur.type)) {
+    if (openingSource === undefined && cur.type.renderOpeningErased !== undefined) {
+      openingSource = cur;
+    }
     const declared = cur.type.resolveSemanticsErased?.(cur.props);
     if (declared || cur.type.archetype) {
       if (
@@ -117,11 +126,22 @@ function renderToIntrinsic(
     }
     semantics ??= declared;
     archetype ??= cur.type.archetype;
-    cur = cur.type.renderErased(
-      cur.children.length > 0 ? { ...cur.props, children: cur.children } : cur.props
-    );
+    cur = cur.type.renderErased(renderPropsOf(cur));
   }
-  return { intrinsic: cur, owner: owner ?? elem, typeName, archetype, semantics };
+  return { intrinsic: cur, owner: owner ?? elem, typeName, archetype, semantics, openingSource };
+}
+
+/** Walk a fill element's family chain to find an explicit opening-cutter
+ *  element, if the fill (or a fill family it wraps) declared one. */
+function findOpeningElement(elem: Element): Element | undefined {
+  let cur = elem;
+  while (isFamily(cur.type)) {
+    if (cur.type.renderOpeningErased !== undefined) {
+      return cur.type.renderOpeningErased(renderPropsOf(cur));
+    }
+    cur = cur.type.renderErased(renderPropsOf(cur));
+  }
+  return undefined;
 }
 
 /** Fragments inline: their children join the parent's child list and the
@@ -177,9 +197,28 @@ interface DesugarOut {
   readonly hostRelationships: readonly Relationship[];
 }
 
+interface OpeningCutter {
+  readonly localGeometry: csg.IRNode;
+  readonly geometry: csg.IRNode;
+  readonly localTransforms: readonly TransformOp[];
+}
+
+function resolveOpeningCutter(openingElem: Element, path: string): OpeningCutter {
+  const { intrinsic } = renderToIntrinsic(openingElem, path);
+  const d = desugar(intrinsic, null);
+  const localTransforms =
+    (intrinsic.props['transform'] as readonly TransformOp[] | undefined) ?? [];
+  return {
+    localGeometry: d.localGeometry,
+    geometry: d.geometry,
+    localTransforms,
+  };
+}
+
 /** Normative desugaring order: voids (local frame) -> fuse -> transform.
  *  With a hostPath, fill-role voids synthesize Opening elements; pathless
- *  desugaring (projection) treats every void as plain geometry. */
+ *  desugaring (projection) treats every void as plain geometry (still using
+ *  any fill-role family's declared `opening` cutter). */
 function applyOps(geometry: csg.IRNode, ops: readonly TransformOp[]): csg.IRNode {
   let out = geometry;
   for (const op of ops) {
@@ -205,7 +244,7 @@ function transformResolved(node: ResolvedElement, ops: readonly TransformOp[]): 
   const moved = {
     ...node,
     worldTransforms: [...(node.worldTransforms ?? node.localTransforms), ...ops],
-    geometry: applyOps(node.geometry, ops),
+    geometry: node.geometry.kind !== 'Empty' ? applyOps(node.geometry, ops) : node.geometry,
     children: node.children.map((c) => transformResolved(c, ops)),
   };
   linkOrigin(moved, node);
@@ -234,17 +273,33 @@ function desugar(intrinsic: Element, hostPath: string | null): DesugarOut {
       const openingPath = `${hostPath}/voids:${slotKey}`;
       // Fills resolve in the host's LOCAL frame; the host's own and inherited
       // transforms are applied afterwards via transformResolved.
-      const fill = resolveAt(v, `${openingPath}/fill`, v.key !== undefined, []);
+      const { resolved: fill, openingSource } = resolveElement(
+        v,
+        `${openingPath}/fill`,
+        v.key !== undefined,
+        []
+      );
+      const cutter =
+        openingSource !== undefined &&
+        isFamily(openingSource.type) &&
+        openingSource.type.renderOpeningErased !== undefined
+          ? resolveOpeningCutter(
+              openingSource.type.renderOpeningErased(renderPropsOf(openingSource)),
+              openingPath
+            )
+          : undefined;
       const opening: ResolvedElement = {
         type: 'Opening',
         archetype: 'opening',
         semantics: undefined,
         keyPath: openingPath,
         keyed: v.key !== undefined,
-        worldTransforms: fill.worldTransforms ?? fill.localTransforms,
-        localGeometry: fill.localGeometry ?? fill.geometry,
-        geometry: fill.geometry,
-        localTransforms: [],
+        worldTransforms: cutter
+          ? cutter.localTransforms
+          : (fill.worldTransforms ?? fill.localTransforms),
+        localGeometry: cutter ? cutter.localGeometry : (fill.localGeometry ?? fill.geometry),
+        geometry: cutter ? cutter.geometry : fill.geometry,
+        localTransforms: cutter ? cutter.localTransforms : [],
         props: {},
         attributes: {},
         relationships: [{ kind: 'Fills', target: fill.keyPath }],
@@ -253,7 +308,14 @@ function desugar(intrinsic: Element, hostPath: string | null): DesugarOut {
       linkOrigin(opening, fill);
       openings.push(opening);
       hostRelationships.push({ kind: 'Voids', target: openingPath });
-      tools.push(fill.geometry);
+      if (opening.geometry.kind !== 'Empty') tools.push(opening.geometry);
+    } else if (fillRole) {
+      const openingElem = findOpeningElement(v);
+      const tool =
+        openingElem !== undefined
+          ? resolveOpeningCutter(openingElem, typeNameOf(v)).geometry
+          : project(v);
+      if (tool.kind !== 'Empty') tools.push(tool);
     } else {
       tools.push(project(v));
     }
@@ -288,13 +350,16 @@ function assertKeyAllowed(key: string, path: string): void {
   }
 }
 
-function resolveAt(
+function resolveElement(
   elem: Element,
   path: string,
   keyed: boolean,
   inherited: readonly TransformOp[]
-): ResolvedElement {
-  const { intrinsic, owner, typeName, archetype, semantics } = renderToIntrinsic(elem, path);
+): { readonly resolved: ResolvedElement; readonly openingSource: Element | undefined } {
+  const { intrinsic, owner, typeName, archetype, semantics, openingSource } = renderToIntrinsic(
+    elem,
+    path
+  );
   const d = desugar(intrinsic, path);
   // The element's own transform is applied inside desugar (local frame, after
   // voids/fuse); ancestor transforms compose outside it, and thread down so
@@ -338,7 +403,16 @@ function resolveAt(
     children,
   };
   linkOrigin(resolved, elem);
-  return resolved;
+  return { resolved, openingSource };
+}
+
+function resolveAt(
+  elem: Element,
+  path: string,
+  keyed: boolean,
+  inherited: readonly TransformOp[]
+): ResolvedElement {
+  return resolveElement(elem, path, keyed, inherited).resolved;
 }
 
 export function resolve(root: Element): ResolvedElement {
