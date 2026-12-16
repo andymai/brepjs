@@ -69,8 +69,11 @@ export function projectOccurrence(
     });
     if (!declared.ok) return declared;
   }
+  const rawName = element.attributes['name'];
+  const authoredName =
+    typeof rawName === 'string' && rawName.trim().length > 0 ? rawName.trim() : undefined;
   const metadata = {
-    ...(typeof element.attributes['name'] === 'string' ? { name: element.attributes['name'] } : {}),
+    ...(authoredName !== undefined ? { name: authoredName } : {}),
     ...intent.metadata,
   };
   const properties = occurrenceProperties(element, intent);

@@ -394,9 +394,16 @@ function specInput(el: ResolvedElement): Record<string, unknown> {
   // Pre-desugared props feed the spec 1:1 (geometry-only props stripped);
   // identity-side attributes carry pset-shaped fields under their spec names.
   const origin = composedOrigin(el);
+  const rawProps = stripGeometryProps(el.props);
+  const authoredName = authoredOccurrenceName(el);
+  if (authoredName !== undefined) {
+    rawProps['name'] = authoredName;
+  } else if (typeof rawProps['name'] === 'string' && rawProps['name'].trim().length === 0) {
+    delete rawProps['name'];
+  }
   return {
     ...SPEC_DEFAULTS,
-    ...stripGeometryProps(el.props),
+    ...rawProps,
     ...(origin ? { origin } : {}),
     ...collectSpecProps(el),
   };
@@ -608,6 +615,8 @@ function addOpenings(
       openingStableKey: opening.keyPath,
     });
     if (!added.ok) return added;
+    const named = applyAuthoredName(model, added.value, fill);
+    if (!named.ok) return named;
     // Fillers are spatially contained like any element (openings are not:
     // they relate to the wall through IfcRelVoidsElement alone).
     const contained = model.placeIn(added.value, containerId);
@@ -722,6 +731,31 @@ function isCivilSpatialIntent(el: ResolvedElement): boolean {
 
 function isEarthworksFillOccurrence(el: ResolvedElement): boolean {
   return el.semantics?.kind === 'product' && el.semantics.category === 'earthworks-fill';
+}
+
+function authoredOccurrenceName(el: ResolvedElement): string | undefined {
+  const name = el.attributes['name'];
+  if (typeof name === 'string') {
+    const trimmed = name.trim();
+    if (trimmed.length > 0) return trimmed;
+  }
+  const semanticNameValue =
+    el.semantics && 'properties' in el.semantics ? el.semantics.properties?.['name'] : undefined;
+  if (typeof semanticNameValue === 'string') {
+    const trimmed = semanticNameValue.trim();
+    if (trimmed.length > 0) return trimmed;
+  }
+  return undefined;
+}
+
+function applyAuthoredName(
+  model: BimDocument,
+  ref: RecordRef,
+  el: ResolvedElement
+): Result<void, BimError> {
+  const name = authoredOccurrenceName(el);
+  if (name === undefined) return ok(undefined);
+  return model.setOccurrence(ref, { metadata: { name } });
 }
 
 function semanticName(el: ResolvedElement): string {
@@ -1337,6 +1371,7 @@ function projectFamiliesToBim(
     const route = specRoute(effectiveArchetype);
     const civilKind = civilSpatialKind(el);
     const civilBody = civilBodyCategory(el, effectiveArchetype);
+    const authoredName = authoredOccurrenceName(el);
     const direct: OccurrenceIntent | undefined =
       el.semantics?.kind === 'occurrence'
         ? el.semantics
@@ -1348,7 +1383,10 @@ function projectFamiliesToBim(
               kind: 'occurrence',
               category: effectiveArchetype.toUpperCase(),
               role: String(civilProductSpecInput(el)['predefinedType']),
-              metadata: { objectType: el.semantics.role },
+              metadata: {
+                objectType: el.semantics.role,
+                ...(authoredName !== undefined ? { name: authoredName } : {}),
+              },
             }
           : undefined;
     if (civilKind !== undefined) {
@@ -1615,6 +1653,8 @@ function projectFamiliesToBim(
         added = route.add(model, parsed.value, el.keyPath);
       }
       if (!added.ok) return added;
+      const named = applyAuthoredName(model, added.value, el);
+      if (!named.ok) return named;
       idByKeyPath.set(el.keyPath, added.value);
       if (
         nextSpatialStructureId === null ||
