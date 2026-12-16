@@ -183,7 +183,7 @@ function mergeIdentityChain(
           `brepjs-families: conflicting type definition for key '${def.key}' at '${path}'`
         );
       }
-      agreedDefinition = def;
+      agreedDefinition ??= def;
     }
   };
 
@@ -255,6 +255,7 @@ function renderToIntrinsic(
   semantics: EngineeringSemantics | undefined;
   openingSource: Element | undefined;
   attributes: Readonly<IdentityProps & Record<string, unknown>>;
+  hasExplicitProjectedIdentity: boolean;
 } {
   const typeName = typeNameOf(elem);
   let archetype: string | undefined;
@@ -288,6 +289,12 @@ function renderToIntrinsic(
     jsxLayers.push(extractJsxIdentity(elem, path));
   }
   const attributes = mergeIdentityChain(jsxLayers, optionLayers, semantics, path);
+  const hasExplicitProjectedIdentity = jsxLayers.some(
+    (layer) =>
+      layer.appearance !== undefined ||
+      layer.definition !== undefined ||
+      layer.definitionKey !== undefined
+  );
   return {
     intrinsic: cur,
     owner: owner ?? elem,
@@ -296,6 +303,7 @@ function renderToIntrinsic(
     semantics,
     openingSource,
     attributes,
+    hasExplicitProjectedIdentity,
   };
 }
 
@@ -365,11 +373,9 @@ function baseGeometry(intrinsic: Element): csg.IRNode {
  *  voids/fuse entries, which contribute a boolean tool but no resolved node. */
 function project(elem: Element, contextPath?: string): csg.IRNode {
   const path = contextPath ?? typeNameOf(elem);
-  const { intrinsic, attributes, semantics } = renderToIntrinsic(elem, path);
+  const { intrinsic, hasExplicitProjectedIdentity, semantics } = renderToIntrinsic(elem, path);
   const carriesRejected =
-    attributes.appearance !== undefined ||
-    attributes.definition !== undefined ||
-    attributes.definitionKey !== undefined ||
+    hasExplicitProjectedIdentity ||
     (semantics?.kind === 'occurrence' &&
       (semantics.appearance !== undefined ||
         semantics.definition !== undefined ||

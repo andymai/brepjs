@@ -345,8 +345,6 @@ interface ReferenceNode {
 
 type Vector3 = readonly [number, number, number];
 
-declare const nonEmptyTrimmedString: ZodType<string>;
-
 interface SurfaceAppearance {
   readonly name?: string | undefined;
   readonly r: number;
@@ -354,8 +352,6 @@ interface SurfaceAppearance {
   readonly b: number;
   readonly transparency?: number | undefined;
 }
-
-declare const surfaceAppearanceSchema: ZodType<SurfaceAppearance>;
 
 interface TypeDefinitionIntent {
   readonly key: string;
@@ -365,8 +361,6 @@ interface TypeDefinitionIntent {
   readonly propertySets?: PropertySets | undefined;
   readonly classifications?: readonly Classification[] | undefined;
 }
-
-declare const typeDefinitionIntentSchema: ZodType<TypeDefinitionIntent>;
 
 interface OccurrenceIntent {
   readonly kind: 'occurrence';

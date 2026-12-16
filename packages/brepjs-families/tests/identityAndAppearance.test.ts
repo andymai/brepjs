@@ -573,5 +573,33 @@ describe('declarative type identity, occurrence metadata, and appearance', () =>
     expect(() => resolve(Host({ key: 'h4', fuse: [Tool({ appearance: BLUE_GLASS })] }))).toThrow(
       /brepjs-families: projected boolean tool/
     );
+
+    // Families with static FamilyOptions.identity defaults remain reusable as plain void/fuse tools.
+    const StyledTool = family('StyledTool', () => el('Box', { size: [500, 500, 500] }), {
+      identity: { appearance: RED, definition: WALL_TYPE },
+    });
+    expect(() => resolve(Host({ key: 'h5', voids: [StyledTool({})] }))).not.toThrow();
+    expect(() => resolve(Host({ key: 'h6', fuse: [StyledTool({})] }))).not.toThrow();
+    // Explicit JSX override on that same family inside a boolean tool still throws.
+    expect(() =>
+      resolve(Host({ key: 'h7', fuse: [StyledTool({ appearance: BLUE_GLASS })] }))
+    ).toThrow(/brepjs-families: projected boolean tool/);
+  });
+
+  it('keeps the outermost equal definition classification order when merging wrapper layers', () => {
+    const classA = { system: 'Catalog', code: 'A' } as const;
+    const classB = { system: 'Catalog', code: 'B' } as const;
+    const Inner = family('Inner', () => el('Box', { size: [1000, 200, 2000] }), {
+      identity: {
+        definition: { key: 'k-ord', name: 'Ordered', classifications: [classB, classA] },
+      },
+    });
+    const Outer = family('Outer', () => Inner({}), {
+      identity: {
+        definition: { key: 'k-ord', name: 'Ordered', classifications: [classA, classB] },
+      },
+    });
+    const resolved = resolve(Outer({ key: 'ord' }));
+    expect(resolved.attributes.definition?.classifications).toEqual([classA, classB]);
   });
 });

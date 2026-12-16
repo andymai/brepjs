@@ -1748,6 +1748,9 @@ function projectFamiliesToBim(
       return err(
         specError('FAMILIES_UNSUPPORTED_TYPE', 'Unsupported Family intent at ' + el.keyPath)
       );
+    } else {
+      const unrouted = validateSpatialIdentity(el, 'container', false);
+      if (!unrouted.ok) return unrouted;
     }
     for (const child of el.children) {
       // A wall's openings were mapped by addOpenings; a proxy's are baked

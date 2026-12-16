@@ -824,7 +824,7 @@ describe('familiesToBim declarative types, metadata, and surface appearance', ()
     });
   });
 
-  it('rejects unsupported spatial identity fields, Space tag at export, role/definition conflicts, and malformed hand-built ResolvedElements', async () => {
+  it('rejects unsupported spatial/unrouted identity fields, Space tag, role/definition conflicts, and malformed hand-built ResolvedElements', () => {
     // 1. Storey rejects appearance, definition, definitionKey, tag, objectType, description.
     for (const badProp of [
       { appearance: { r: 1, g: 0, b: 0 } },
@@ -865,32 +865,45 @@ describe('familiesToBim declarative types, metadata, and surface appearance', ()
       });
     }
 
-    // 3. Space with tag surfaces IFC_UNSUPPORTED_METADATA cleanly on toIfc.
-    const taggedSpace = unwrap(
-      familiesToBim(
-        resolve(
-          Storey({
-            key: 's1',
-            children: [
-              Space({
-                key: 'sp1',
-                name: 'Room 1',
-                tag: 'RM-1',
-                length: 3000,
-                width: 3000,
-                height: 2700,
-              }),
-            ],
-          })
-        ),
-        { project: PROJECT }
-      )
+    // 3. Space with tag is rejected at projection time (IfcSpace has no Tag attribute).
+    const taggedSpace = familiesToBim(
+      resolve(
+        Storey({
+          key: 's1',
+          children: [
+            Space({
+              key: 'sp1',
+              name: 'Room 1',
+              tag: 'RM-1',
+              length: 3000,
+              width: 3000,
+              height: 2700,
+            }),
+          ],
+        })
+      ),
+      { project: PROJECT }
     );
-    using spaceModel = taggedSpace.model;
-    const spaceIfc = await toIfc(spaceModel, META);
-    expect(spaceIfc).toMatchObject({
+    if (taggedSpace.ok) taggedSpace.value.model[Symbol.dispose]();
+    expect(taggedSpace).toMatchObject({
       ok: false,
-      error: { code: 'IFC_UNSUPPORTED_METADATA' },
+      error: { code: 'FAMILIES_UNSUPPORTED_METADATA', metadata: { keyPath: 's1/sp1' } },
+    });
+
+    // 3b. Unrouted container carrying product identity fails explicitly rather than silently dropping it.
+    const unroutedAppearance = familiesToBim(
+      resolve(
+        Storey({
+          key: 's1',
+          children: [el('Group', { key: 'g1', appearance: { r: 1, g: 0, b: 0 } })],
+        })
+      ),
+      { project: PROJECT }
+    );
+    if (unroutedAppearance.ok) unroutedAppearance.value.model[Symbol.dispose]();
+    expect(unroutedAppearance).toMatchObject({
+      ok: false,
+      error: { code: 'FAMILIES_UNSUPPORTED_SPATIAL_IDENTITY', metadata: { keyPath: 's1/g1' } },
     });
 
     // 4. Conflicting definitions across two elements sharing a key fail with CONFLICTING_TYPE_DEFINITION.
@@ -956,6 +969,45 @@ describe('familiesToBim declarative types, metadata, and surface appearance', ()
       ok: false,
       error: { code: 'INCOMPATIBLE_TYPE', metadata: { keyPath: 's1/sl-roof' } },
     });
+
+    // 5b. Two elements with identical inline definitions omitting role but different predefinedType report the inferred role.
+    const inferredRoleConflict = familiesToBim(
+      resolve(
+        Storey({
+          key: 's1',
+          children: [
+            Slab({
+              key: 'sl-floor',
+              definition: { key: 'slab-shared', name: 'Shared Slab' },
+              predefinedType: 'FLOOR',
+              length: 4000,
+              width: 3000,
+              thickness: 200,
+            }),
+            Slab({
+              key: 'sl-roof',
+              definition: { key: 'slab-shared', name: 'Shared Slab' },
+              predefinedType: 'ROOF',
+              length: 4000,
+              width: 3000,
+              thickness: 200,
+            }),
+          ],
+        })
+      ),
+      { project: PROJECT }
+    );
+    if (inferredRoleConflict.ok) inferredRoleConflict.value.model[Symbol.dispose]();
+    expect(inferredRoleConflict).toMatchObject({
+      ok: false,
+      error: {
+        code: 'CONFLICTING_TYPE_DEFINITION',
+        metadata: { keyPath: 's1/sl-roof', inferredRole: 'ROOF' },
+      },
+    });
+    if (!inferredRoleConflict.ok) {
+      expect(inferredRoleConflict.error.message).toContain("inherited role 'ROOF'");
+    }
 
     // 6. Hand-built ResolvedElement boundary validation catches malformed attributes and OccurrenceIntent conflicts.
     const validBase = resolve(
@@ -1031,5 +1083,44 @@ describe('familiesToBim declarative types, metadata, and surface appearance', ()
     } finally {
       disposeImportedModel(imported);
     }
+  });
+
+  it('preserves JSX name/tag when OccurrenceIntent metadata has undefined optional fields and avoids @0 style suffix', () => {
+    const MemberWithOptionalMeta = family<{
+      readonly label?: string | undefined;
+      readonly mark?: string | undefined;
+    }>('MemberWithOptionalMeta', () => el('Box', { size: [1000, 100, 100] }), {
+      semantics: (p) => ({
+        kind: 'occurrence',
+        category: 'MEMBER',
+        metadata: { name: p.label, tag: p.mark } as unknown as NonNullable<
+          OccurrenceIntent['metadata']
+        >,
+        appearance: { r: 0.5, g: 0.25, b: 0.1, transparency: 0.00001 },
+      }),
+    });
+
+    const tree = resolve(
+      Storey({
+        key: 's1',
+        children: [
+          MemberWithOptionalMeta({
+            key: 'm1',
+            name: 'JSX Member Name',
+            tag: 'JSX-M1',
+          }),
+        ],
+      })
+    );
+
+    using evaluator = new csg.Evaluator();
+    const projected = unwrap(familiesToBim(tree, { project: PROJECT, bodyEvaluator: evaluator }));
+    using model = projected.model;
+    const ref = projected.idByKeyPath.get('s1/m1');
+    if (ref === undefined) throw new Error('Missing m1 ref');
+    expect(model.getElement(ref).metadata).toEqual({ name: 'JSX Member Name', tag: 'JSX-M1' });
+    const style = model.getSurfaceStyle(ref);
+    expect(style?.name).toBe('#80401a');
+    expect(style?.name).not.toContain('@0');
   });
 });

@@ -49,9 +49,6 @@ export {
 } from './engineeringSemantics.js';
 
 export {
-  nonEmptyTrimmedString,
-  surfaceAppearanceSchema,
-  typeDefinitionIntentSchema,
   type OccurrenceIntent,
   type SurfaceAppearance,
   type TypeDefinitionIntent,
