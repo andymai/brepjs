@@ -13,7 +13,11 @@ import {
   type ValidSolid,
   type csg,
 } from 'brepjs';
-import { projectOccurrence } from './familiesOccurrence.js';
+import {
+  authoredOccurrenceName,
+  projectOccurrence,
+  trimmedNonEmptyString,
+} from './familiesOccurrence.js';
 import { authoring } from './model/authoring.js';
 import type { OccurrenceIntent, ResolvedElement } from 'brepjs-families';
 import { frameFromOps, requireFrame, FrameProjectionError } from './familiesFrame.js';
@@ -398,8 +402,10 @@ function specInput(el: ResolvedElement): Record<string, unknown> {
   const authoredName = authoredOccurrenceName(el);
   if (authoredName !== undefined) {
     rawProps['name'] = authoredName;
-  } else if (typeof rawProps['name'] === 'string' && rawProps['name'].trim().length === 0) {
-    delete rawProps['name'];
+  } else if (typeof rawProps['name'] === 'string') {
+    const fallbackName = trimmedNonEmptyString(rawProps['name']);
+    if (fallbackName !== undefined) rawProps['name'] = fallbackName;
+    else delete rawProps['name'];
   }
   return {
     ...SPEC_DEFAULTS,
@@ -733,21 +739,6 @@ function isEarthworksFillOccurrence(el: ResolvedElement): boolean {
   return el.semantics?.kind === 'product' && el.semantics.category === 'earthworks-fill';
 }
 
-function authoredOccurrenceName(el: ResolvedElement): string | undefined {
-  const name = el.attributes['name'];
-  if (typeof name === 'string') {
-    const trimmed = name.trim();
-    if (trimmed.length > 0) return trimmed;
-  }
-  const semanticNameValue =
-    el.semantics && 'properties' in el.semantics ? el.semantics.properties?.['name'] : undefined;
-  if (typeof semanticNameValue === 'string') {
-    const trimmed = semanticNameValue.trim();
-    if (trimmed.length > 0) return trimmed;
-  }
-  return undefined;
-}
-
 function applyAuthoredName(
   model: BimDocument,
   ref: RecordRef,
@@ -759,13 +750,7 @@ function applyAuthoredName(
 }
 
 function semanticName(el: ResolvedElement): string {
-  const name = el.attributes['name'];
-  if (typeof name === 'string' && name.trim().length > 0) return name;
-  const semanticNameValue =
-    el.semantics && 'properties' in el.semantics ? el.semantics.properties?.['name'] : undefined;
-  return typeof semanticNameValue === 'string' && semanticNameValue.trim().length > 0
-    ? semanticNameValue
-    : el.keyPath;
+  return authoredOccurrenceName(el) ?? el.keyPath;
 }
 
 type Translation = readonly [number, number, number];
@@ -1371,7 +1356,6 @@ function projectFamiliesToBim(
     const route = specRoute(effectiveArchetype);
     const civilKind = civilSpatialKind(el);
     const civilBody = civilBodyCategory(el, effectiveArchetype);
-    const authoredName = authoredOccurrenceName(el);
     const direct: OccurrenceIntent | undefined =
       el.semantics?.kind === 'occurrence'
         ? el.semantics
@@ -1383,10 +1367,7 @@ function projectFamiliesToBim(
               kind: 'occurrence',
               category: effectiveArchetype.toUpperCase(),
               role: String(civilProductSpecInput(el)['predefinedType']),
-              metadata: {
-                objectType: el.semantics.role,
-                ...(authoredName !== undefined ? { name: authoredName } : {}),
-              },
+              metadata: { objectType: el.semantics.role },
             }
           : undefined;
     if (civilKind !== undefined) {

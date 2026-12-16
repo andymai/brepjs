@@ -6,9 +6,17 @@
 
 import { beforeAll, describe, expect, it } from 'vitest';
 import { initKernel } from '../../../tests/setup.js';
-import { csg, isOk, unwrap } from 'brepjs';
-import { civilSemantics, el, family, resolve, tTranslate, type Element } from 'brepjs-families';
-import { familiesToBim } from '../src/familiesAdapter.js';
+import { csg, unwrap } from 'brepjs';
+import {
+  civilSemantics,
+  el,
+  family,
+  resolve,
+  tRotate,
+  tTranslate,
+  type Element,
+} from 'brepjs-families';
+import { familiesToBim } from '../src/families.js';
 import { toIfc } from '../src/serialize/toIfc.js';
 import { fromIfc } from '../src/import/fromIfc.js';
 import { disposeImportedModel, type ImportedElement } from '../src/import/importedModel.js';
@@ -557,7 +565,7 @@ describe('familiesToBim authored name preservation', () => {
     for (const keyPath of Object.keys(defaults)) {
       const ref = projected.idByKeyPath.get(keyPath);
       if (ref === undefined) throw new Error(`Missing ref for '${keyPath}'`);
-      expect(model.getElement(ref).metadata).toBeUndefined();
+      expect(model.getElement(ref).metadata?.name).toBeUndefined();
     }
 
     const { byKeyPath } = await roundTripNames(model, projected.idByKeyPath, Object.keys(defaults));
@@ -617,13 +625,14 @@ describe('familiesToBim authored name preservation', () => {
       's1/b1': 'Beam 1',
       's1/st1': 'Stair',
       's1/rp1': 'Ramp',
+      // Second wall in storey order (`w1` is `Wall 1`).
       's1/cw1': 'Wall 2',
     };
 
     for (const keyPath of Object.keys(defaults)) {
       const ref = projected.idByKeyPath.get(keyPath);
       if (ref === undefined) throw new Error(`Missing ref for '${keyPath}'`);
-      expect(model.getElement(ref).metadata).toBeUndefined();
+      expect(model.getElement(ref).metadata?.name).toBeUndefined();
     }
 
     const { byKeyPath, all } = await roundTripNames(
@@ -645,6 +654,35 @@ describe('familiesToBim authored name preservation', () => {
       })
     );
     const spaceResult = familiesToBim(blankSpace, { project: PROJECT });
-    expect(isOk(spaceResult)).toBe(false);
+    expect(spaceResult.ok).toBe(false);
+    if (!spaceResult.ok) {
+      expect(spaceResult.error.code).toBe('INVALID_SPACE_SPEC');
+    }
+  });
+
+  it('preserves trimmed authored name on rotated Stair flights', async () => {
+    const RotatedStair = family<{ readonly flights: readonly (typeof STAIR_FLIGHT)[] }>(
+      'RotatedStair',
+      (p) =>
+        el('Group', {
+          flights: p.flights,
+          transform: [tRotate(90), tTranslate([2000, 1000, 0])],
+        }),
+      { archetype: 'stair' }
+    );
+
+    const tree = resolve(
+      Storey({
+        key: 's1',
+        children: [RotatedStair({ key: 'st1', name: '  Rotated Stair  ', flights: [STAIR_FLIGHT] })],
+      })
+    );
+
+    const projected = unwrap(familiesToBim(tree, { project: PROJECT }));
+    using model = projected.model;
+
+    const { byKeyPath, all } = await roundTripNames(model, projected.idByKeyPath, ['s1/st1']);
+    expect(byKeyPath.get('s1/st1')?.name).toBe('Rotated Stair');
+    expect(all.find((e) => e.ifcClass === 'IFCSTAIRFLIGHT')?.name).toBe('Rotated Stair Flight 1');
   });
 });
