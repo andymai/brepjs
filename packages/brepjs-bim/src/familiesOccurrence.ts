@@ -37,6 +37,22 @@ function occurrenceProperties(
   return ok(sets.size ? Object.fromEntries(sets) : undefined);
 }
 
+/** Trims a non-empty string, returning undefined for non-strings or whitespace-only values. */
+export function trimmedNonEmptyString(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
+/** Authored display name from `attributes.name`, falling back to civil `semantics.properties.name`. */
+export function authoredOccurrenceName(el: ResolvedElement): string | undefined {
+  const fromAttributes = trimmedNonEmptyString(el.attributes['name']);
+  if (fromAttributes !== undefined) return fromAttributes;
+  const fromSemantics =
+    el.semantics && 'properties' in el.semantics ? el.semantics.properties?.['name'] : undefined;
+  return trimmedNonEmptyString(fromSemantics);
+}
+
 export function projectOccurrence(
   model: BimDocument,
   element: ResolvedElement,
@@ -69,8 +85,9 @@ export function projectOccurrence(
     });
     if (!declared.ok) return declared;
   }
+  const authoredName = trimmedNonEmptyString(element.attributes['name']);
   const metadata = {
-    ...(typeof element.attributes['name'] === 'string' ? { name: element.attributes['name'] } : {}),
+    ...(authoredName !== undefined ? { name: authoredName } : {}),
     ...intent.metadata,
   };
   const properties = occurrenceProperties(element, intent);

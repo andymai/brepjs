@@ -13,7 +13,11 @@ import {
   type ValidSolid,
   type csg,
 } from 'brepjs';
-import { projectOccurrence } from './familiesOccurrence.js';
+import {
+  authoredOccurrenceName,
+  projectOccurrence,
+  trimmedNonEmptyString,
+} from './familiesOccurrence.js';
 import { authoring } from './model/authoring.js';
 import type { OccurrenceIntent, ResolvedElement } from 'brepjs-families';
 import { frameFromOps, requireFrame, FrameProjectionError } from './familiesFrame.js';
@@ -394,9 +398,18 @@ function specInput(el: ResolvedElement): Record<string, unknown> {
   // Pre-desugared props feed the spec 1:1 (geometry-only props stripped);
   // identity-side attributes carry pset-shaped fields under their spec names.
   const origin = composedOrigin(el);
+  const rawProps = stripGeometryProps(el.props);
+  const authoredName = authoredOccurrenceName(el);
+  if (authoredName !== undefined) {
+    rawProps['name'] = authoredName;
+  } else if (typeof rawProps['name'] === 'string') {
+    const fallbackName = trimmedNonEmptyString(rawProps['name']);
+    if (fallbackName !== undefined) rawProps['name'] = fallbackName;
+    else delete rawProps['name'];
+  }
   return {
     ...SPEC_DEFAULTS,
-    ...stripGeometryProps(el.props),
+    ...rawProps,
     ...(origin ? { origin } : {}),
     ...collectSpecProps(el),
   };
@@ -608,6 +621,8 @@ function addOpenings(
       openingStableKey: opening.keyPath,
     });
     if (!added.ok) return added;
+    const named = applyAuthoredName(model, added.value, fill);
+    if (!named.ok) return named;
     // Fillers are spatially contained like any element (openings are not:
     // they relate to the wall through IfcRelVoidsElement alone).
     const contained = model.placeIn(added.value, containerId);
@@ -724,14 +739,18 @@ function isEarthworksFillOccurrence(el: ResolvedElement): boolean {
   return el.semantics?.kind === 'product' && el.semantics.category === 'earthworks-fill';
 }
 
+function applyAuthoredName(
+  model: BimDocument,
+  ref: RecordRef,
+  el: ResolvedElement
+): Result<void, BimError> {
+  const name = authoredOccurrenceName(el);
+  if (name === undefined) return ok(undefined);
+  return model.setOccurrence(ref, { metadata: { name } });
+}
+
 function semanticName(el: ResolvedElement): string {
-  const name = el.attributes['name'];
-  if (typeof name === 'string' && name.trim().length > 0) return name;
-  const semanticNameValue =
-    el.semantics && 'properties' in el.semantics ? el.semantics.properties?.['name'] : undefined;
-  return typeof semanticNameValue === 'string' && semanticNameValue.trim().length > 0
-    ? semanticNameValue
-    : el.keyPath;
+  return authoredOccurrenceName(el) ?? el.keyPath;
 }
 
 type Translation = readonly [number, number, number];
@@ -1615,6 +1634,8 @@ function projectFamiliesToBim(
         added = route.add(model, parsed.value, el.keyPath);
       }
       if (!added.ok) return added;
+      const named = applyAuthoredName(model, added.value, el);
+      if (!named.ok) return named;
       idByKeyPath.set(el.keyPath, added.value);
       if (
         nextSpatialStructureId === null ||
