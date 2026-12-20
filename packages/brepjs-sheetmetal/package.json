@@ -53,9 +53,9 @@
   },
   "devDependencies": {
     "@eslint/js": "*",
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "eslint": "*",
-    "tsx": "4.23.15",
+    "tsx": "4.23.16",
     "typescript": "*",
     "typescript-eslint": "*",
     "vite": "^8.0.0",
