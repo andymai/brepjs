@@ -286,7 +286,7 @@
     "lz-string": "1.5.0",
     "occt-wasm": "5.27.0",
     "prettier": "3.10.2",
-    "puppeteer": "25.19.0",
+    "puppeteer": "26.0.0",
     "size-limit": "14.3.0",
     "sucrase": "3.35.1",
     "tsx": "4.23.16",
