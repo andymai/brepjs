@@ -65,7 +65,7 @@
     "typescript": "^6.0.3"
   },
   "optionalDependencies": {
-    "puppeteer": "^25.0.4",
+    "puppeteer": "^26.0.0",
     "rhino3dm": "8.35.0"
   },
   "devDependencies": {
