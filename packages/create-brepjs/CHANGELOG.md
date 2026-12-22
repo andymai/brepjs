@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.1](https://github.com/andymai/brepjs/compare/create-brepjs-v0.6.0...create-brepjs-v0.6.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **create-brepjs:** update starter placement guidance for tRotate support ([#2832](https://github.com/andymai/brepjs/issues/2832)) ([aa6cd2c](https://github.com/andymai/brepjs/commit/aa6cd2c45bb7a5f589f7864ac31a3279fd8e0974))
+
 ## [0.6.0](https://github.com/andymai/brepjs/compare/create-brepjs-v0.5.1...create-brepjs-v0.6.0) (2026-12-03)
 
 
