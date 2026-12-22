@@ -11,7 +11,7 @@
   "dependencies": {
     "@vercel/analytics": "2.0.1",
     "@vercel/speed-insights": "2.1.1",
-    "posthog-js": "1.457.11",
+    "posthog-js": "1.458.9",
     "three": "0.187.0",
     "three-stdlib": "2.36.1"
   },
