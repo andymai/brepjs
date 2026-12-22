@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.33.0](https://github.com/andymai/brepjs/compare/brepjs-bim-v0.32.2...brepjs-bim-v0.33.0) (2026-12-22)
+
+
+### Features
+
+* **families:** allow fill-role families to declare an independent opening cutter ([#2833](https://github.com/andymai/brepjs/issues/2833)) ([5cca0d1](https://github.com/andymai/brepjs/commit/5cca0d1ddcdc5ca0daa46b4437d92c76b7c1a770))
+
 ## [0.32.2](https://github.com/andymai/brepjs/compare/brepjs-bim-v0.32.1...brepjs-bim-v0.32.2) (2026-12-22)
 
 
