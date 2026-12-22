@@ -107,6 +107,14 @@ describe('create-brepjs scaffold', () => {
     );
   });
 
+  it('writes identical agent instruction files with current rotation guidance', async () => {
+    const agents = await readFile(join(target, 'AGENTS.md'), 'utf8');
+    const claude = await readFile(join(target, 'CLAUDE.md'), 'utf8');
+    expect(claude).toBe(agents);
+    expect(agents).toContain('tRotate');
+    expect(agents).not.toMatch(/never a rotate op/);
+  });
+
   it('depends on a kernel package', async () => {
     const pkg = await readJson<ScaffoldPkg>(join(target, 'package.json'));
     expect(pkg.dependencies['occt-wasm']).toBeDefined();
