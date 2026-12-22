@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.32.3](https://github.com/andymai/brepjs/compare/brepjs-v20.32.2...brepjs-v20.32.3) (2026-12-22)
+
+
+### Bug Fixes
+
+* **deps:** move the docs site's vite to 6.4.6 ([#2842](https://github.com/andymai/brepjs/issues/2842)) ([ebd3c98](https://github.com/andymai/brepjs/commit/ebd3c9858b245b11fd29876d83604e3586498ee7))
+
 ## [20.32.2](https://github.com/andymai/brepjs/compare/brepjs-v20.32.1...brepjs-v20.32.2) (2026-12-12)
 
 
