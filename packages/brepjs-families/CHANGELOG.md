@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.17.0](https://github.com/andymai/brepjs/compare/brepjs-families-v0.16.1...brepjs-families-v0.17.0) (2026-12-22)
+
+
+### Features
+
+* **families:** allow fill-role families to declare an independent opening cutter ([#2833](https://github.com/andymai/brepjs/issues/2833)) ([5cca0d1](https://github.com/andymai/brepjs/commit/5cca0d1ddcdc5ca0daa46b4437d92c76b7c1a770))
+
 ## [0.16.1](https://github.com/andymai/brepjs/compare/brepjs-families-v0.16.0...brepjs-families-v0.16.1) (2026-12-02)
 
 
