@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.32.2](https://github.com/andymai/brepjs/compare/brepjs-bim-v0.32.1...brepjs-bim-v0.32.2) (2026-12-22)
+
+
+### Bug Fixes
+
+* **bim:** preserve authored name in familiesToBim across recipe, civil, and fill routes ([#2829](https://github.com/andymai/brepjs/issues/2829)) ([ad367fc](https://github.com/andymai/brepjs/commit/ad367fc0b35dd973ff4478cbc7c22c406db78c87))
+
 ## [0.32.1](https://github.com/andymai/brepjs/compare/brepjs-bim-v0.32.0...brepjs-bim-v0.32.1) (2026-12-03)
 
 
