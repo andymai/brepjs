@@ -277,6 +277,118 @@ describe('retained Families Body placement and openings', () => {
     }
     if (baseline !== null) expect(nativeShapeCount()).toBe(baseline);
   });
+
+  it('cuts a retained Wall to full thickness when a thinner Window declares an opening cutter', async () => {
+    const baseline = currentKernel === 'occt-wasm' ? nativeShapeCount() : null;
+    {
+      using evaluator = new csg.Evaluator();
+      const ThinWindow = family<{
+        readonly width: number;
+        readonly height: number;
+        readonly depth: number;
+        readonly wallThickness: number;
+        readonly at: readonly [number, number];
+      }>(
+        'ThinWindow',
+        (p) =>
+          el('Box', {
+            size: [p.width, p.depth, p.height],
+            transform: [tTranslate([p.at[0], (p.wallThickness - p.depth) / 2, p.at[1]])],
+          }),
+        {
+          archetype: 'window',
+          role: 'fill',
+          opening: (p) =>
+            el('Box', {
+              size: [p.width, p.wallThickness, p.height],
+              transform: [tTranslate([p.at[0], 0, p.at[1]])],
+            }),
+        }
+      );
+      const RetainedWall = family(
+        'RetainedWall',
+        () =>
+          el('Box', {
+            size: [3000, 300, 2000],
+            voids: [
+              ThinWindow({
+                key: 'win',
+                width: 1000,
+                height: 1000,
+                depth: 200,
+                wallThickness: 300,
+                at: [1000, 500],
+              }),
+            ],
+          }),
+        {
+          semantics: civilSemantics({
+            kind: 'product',
+            category: 'wall',
+            role: 'wall',
+            material: 'Concrete',
+            dimensionsMm: { length: 3000, width: 300, height: 2000 },
+          }),
+        }
+      );
+
+      const root = bodyTree(RetainedWall({ key: 'product' }));
+      const { model, idByKeyPath } = unwrap(
+        familiesToBim(root, { project: BODY_PROJECT, bodyEvaluator: evaluator })
+      );
+      try {
+        const wallId = idByKeyPath.get('level/product');
+        const openingId = idByKeyPath.get('level/product/voids:win');
+        const fillId = idByKeyPath.get('level/product/voids:win/fill');
+        if (wallId === undefined || openingId === undefined || fillId === undefined) {
+          throw new Error('Missing wall, opening, or window identity');
+        }
+        const wall = model.getElement(wallId);
+        if (wall?.category !== 'WALL') throw new Error('Missing wall');
+        expect(wall.geometry.kind).toBe('AUTHORITATIVE');
+        expect(bodySolids(wall.geometry)).toHaveLength(1);
+        // Full-thickness cut: 3000x300x2000 (1.800 m^3) - 1000x300x1000 (0.300 m^3) = 1.500 m^3
+        expect(getKernel().volume(bodySolids(wall.geometry)[0].wrapped) / 1e9).toBeCloseTo(1.5, 5);
+        const opening = model.getElement(openingId);
+        expect(wall.spec?.thickness).toBe(300);
+        expect(opening).toMatchObject({
+          category: 'OPENING',
+          spec: { width: 1000, height: 1000, offsetAlongWall: 1000, offsetFromFloor: 500 },
+        });
+        const fill = model.getElement(fillId);
+        expect(fill?.category).toBe('WINDOW');
+
+        const bytes = unwrap(await toIfc(model, IFC_BODY_META));
+        const imported = unwrap(await fromIfc(bytes));
+        try {
+          const importedWall = imported.elements.find(({ guid }) => guid === wall.guid);
+          const importedWindow = imported.elements.find(({ guid }) => guid === fill?.guid);
+          expect(importedWall?.geometry.solids).toHaveLength(1);
+          expect((importedWall?.geometry.volumeMm3 ?? 0) / 1e9).toBeCloseTo(1.5, 3);
+          expect(importedWindow).toBeDefined();
+          const voidsRel = imported.relationships.find(
+            (rel) =>
+              rel.ifcClass === 'IFCRELVOIDSELEMENT' && rel.relating === importedWall?.expressId
+          );
+          const openingExpressId = voidsRel?.related[0];
+          expect(openingExpressId).toBeDefined();
+          const fillsRel = imported.relationships.find(
+            (rel) =>
+              rel.ifcClass === 'IFCRELFILLSELEMENT' &&
+              rel.relating === openingExpressId &&
+              importedWindow !== undefined &&
+              rel.related.includes(importedWindow.expressId)
+          );
+          expect(fillsRel).toBeDefined();
+        } finally {
+          disposeImportedModel(imported);
+        }
+      } finally {
+        model[Symbol.dispose]();
+      }
+    }
+    if (baseline !== null) expect(nativeShapeCount()).toBe(baseline);
+  });
 });
 
 it.each(['wall', 'railing'] as const)(

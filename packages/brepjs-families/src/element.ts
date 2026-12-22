@@ -86,10 +86,17 @@ export interface FamilyComponent<P, I = P> {
   readonly resolveSemanticsErased?:
     ((props: object) => EngineeringSemantics | undefined) | undefined;
   readonly renderErased: (props: object) => Element;
+  /** Optional independent opening-cutter renderer for `role: 'fill'` families. */
+  readonly renderOpeningErased?: ((props: object) => Element) | undefined;
 }
 
 export interface FamilyOptions<P = unknown, I = P> {
   readonly role?: 'fill' | undefined;
+  /** Optional opening-cutter renderer for `role: 'fill'` families. When set,
+   *  resolution cuts the host and builds the synthesized `Opening` from this
+   *  element in the host's local frame instead of reusing the fill solid,
+   *  keeping the fill's own geometry intact on the child fill node. */
+  readonly opening?: ((props: P) => Element) | undefined;
   /**
    * What kind of thing this family is, independent of what it is called.
    * Adapters route on this instead of `familyName`, so copy-in families
@@ -115,6 +122,15 @@ export function family<P extends object, I extends object = P>(
   options?: FamilyOptions<P, I>
 ): FamilyComponent<P, I> {
   const schema = options?.props;
+  const opening = options?.opening;
+  if (opening !== undefined) {
+    if (typeof opening !== 'function') {
+      throw new Error(`brepjs-families: family '${name}' 'opening' must be a function`);
+    }
+    if (options?.role !== 'fill') {
+      throw new Error(`brepjs-families: family '${name}' declares 'opening' without role: 'fill'`);
+    }
+  }
   if (options?.semantics !== undefined && typeof options.semantics !== 'function') {
     validateEngineeringSemantics(options.semantics);
   }
@@ -160,6 +176,9 @@ export function family<P extends object, I extends object = P>(
       return semantics;
     },
     renderErased: (props: object) => render(props as P),
+    ...(opening !== undefined
+      ? { renderOpeningErased: (props: object) => opening(props as P) }
+      : {}),
   });
   return component;
 }

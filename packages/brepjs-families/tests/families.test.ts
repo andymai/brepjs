@@ -21,6 +21,7 @@ import {
   tRotate,
   type Element,
   type ResolvedElement,
+  type TransformOp,
 } from '../src/index.js';
 
 beforeAll(async () => {
@@ -639,4 +640,335 @@ it('requires an occurrence container to name a key path', () => {
     });
   expect(() => declare(null)).toThrow(/container/);
   expect(() => declare('level')).not.toThrow();
+});
+
+describe('independent opening cutters for fill-role families', () => {
+  interface WindowProps {
+    readonly width: number;
+    readonly height: number;
+    readonly depth: number;
+    readonly wallThickness: number;
+    readonly at: readonly [number, number];
+  }
+
+  const WindowWithOpening = family<WindowProps>(
+    'WindowWithOpening',
+    (p) =>
+      el('Box', {
+        size: [p.width, p.depth, p.height],
+        transform: [tTranslate([p.at[0], (p.wallThickness - p.depth) / 2, p.at[1]])],
+      }),
+    {
+      role: 'fill',
+      archetype: 'window',
+      opening: (p) =>
+        el('Box', {
+          size: [p.width, p.wallThickness, p.height],
+          transform: [tTranslate([p.at[0], 0, p.at[1]])],
+        }),
+    }
+  );
+
+  it('cuts the host with the opening cutter while preserving the thinner fill solid', () => {
+    using ev = new csg.Evaluator();
+    const tree = resolve(
+      Wall({
+        key: 'w1',
+        length: 3000,
+        thickness: 300,
+        height: 2000,
+        voids: [
+          WindowWithOpening({
+            key: 'win1',
+            width: 1000,
+            height: 1000,
+            depth: 200,
+            wallThickness: 300,
+            at: [1000, 500],
+          }),
+        ],
+      })
+    );
+
+    const opening = tree.children[0];
+    const fill = opening?.children[0];
+    expect(opening?.type).toBe('Opening');
+    expect(opening?.keyPath).toBe('w1/voids:win1');
+    expect(fill?.keyPath).toBe('w1/voids:win1/fill');
+    expect(opening?.geometry.structuralHash).not.toBe(fill?.geometry.structuralHash);
+    expect(opening?.localGeometry?.structuralHash).not.toBe(fill?.localGeometry?.structuralHash);
+
+    const model = evaluateModel(tree, ev, {}, { shapes: true });
+    const wallNode = model.byKeyPath.get('w1');
+    const openingNode = model.byKeyPath.get('w1/voids:win1');
+    const fillNode = model.byKeyPath.get('w1/voids:win1/fill');
+    expect(wallNode?.shape && isOk(wallNode.shape)).toBe(true);
+    expect(openingNode?.shape && isOk(openingNode.shape)).toBe(true);
+    expect(fillNode?.shape && isOk(fillNode.shape)).toBe(true);
+    if (
+      wallNode?.shape &&
+      isOk(wallNode.shape) &&
+      openingNode?.shape &&
+      isOk(openingNode.shape) &&
+      fillNode?.shape &&
+      isOk(fillNode.shape)
+    ) {
+      // 3000 x 300 x 2000 (1.800 m^3) minus full-depth 1000 x 300 x 1000 (0.300 m^3) = 1.500 m^3
+      expect(vol(wallNode.shape.value) / 1e9).toBeCloseTo(1.5, 6);
+      expect(vol(openingNode.shape.value) / 1e9).toBeCloseTo(0.3, 6);
+      expect(vol(fillNode.shape.value) / 1e9).toBeCloseTo(0.2, 6);
+    }
+  });
+
+  it('changing fill depth updates only the fill while keeping the opening and host cut unchanged', () => {
+    using ev = new csg.Evaluator();
+    const build = (depth: number) =>
+      resolve(
+        Wall({
+          key: 'w1',
+          length: 3000,
+          thickness: 300,
+          height: 2000,
+          voids: [
+            WindowWithOpening({
+              key: 'win1',
+              width: 1000,
+              height: 1000,
+              depth,
+              wallThickness: 300,
+              at: [1000, 500],
+            }),
+          ],
+        })
+      );
+
+    const v200 = build(200);
+    const v120 = build(120);
+    const op200 = v200.children[0];
+    const op120 = v120.children[0];
+    const fill200 = op200?.children[0];
+    const fill120 = op120?.children[0];
+
+    expect(fill120?.geometry.structuralHash).not.toBe(fill200?.geometry.structuralHash);
+    expect(op120?.geometry.structuralHash).toBe(op200?.geometry.structuralHash);
+    expect(v120.geometry.structuralHash).toBe(v200.geometry.structuralHash);
+
+    const wallShape120 = unwrap(ev.evaluate(v120.geometry));
+    const fillShape120 = unwrap(ev.evaluate(fill120?.geometry as csg.IRNode));
+    expect(vol(wallShape120) / 1e9).toBeCloseTo(1.5, 6);
+    expect(vol(fillShape120) / 1e9).toBeCloseTo(0.12, 6);
+  });
+
+  it('carries both opening cutter and fill cleanly across host and ancestor transforms', () => {
+    using ev = new csg.Evaluator();
+    const TransformedWall = family<WallProps & { readonly transform?: readonly TransformOp[] }>(
+      'TWall',
+      (p) =>
+        el('Box', {
+          size: [p.length, p.thickness, p.height],
+          voids: p.voids ?? [],
+          transform: p.transform ?? [],
+        })
+    );
+
+    const tree = resolve(
+      el('Group', { key: 'site', transform: [tTranslate([0, 0, 500])] }, [
+        TransformedWall({
+          key: 'w1',
+          length: 3000,
+          thickness: 300,
+          height: 2000,
+          transform: [tRotate(90, { axis: [0, 0, 1] }), tTranslate([1000, 2000, 0])],
+          voids: [
+            WindowWithOpening({
+              key: 'win1',
+              width: 1000,
+              height: 1000,
+              depth: 200,
+              wallThickness: 300,
+              at: [1000, 500],
+            }),
+          ],
+        }),
+      ])
+    );
+
+    const wall = tree.children[0];
+    const opening = wall?.children[0];
+    const fill = opening?.children[0];
+    // Opening passes placement through so host-relative fill.localTransforms are not double-applied.
+    expect(opening?.localTransforms).toEqual([]);
+    expect(opening?.worldTransforms).toEqual([
+      tTranslate([1000, 0, 500]),
+      tRotate(90, { axis: [0, 0, 1] }),
+      tTranslate([1000, 2000, 0]),
+      tTranslate([0, 0, 500]),
+    ]);
+    expect(fill?.worldTransforms).toEqual([
+      tTranslate([1000, 50, 500]),
+      tRotate(90, { axis: [0, 0, 1] }),
+      tTranslate([1000, 2000, 0]),
+      tTranslate([0, 0, 500]),
+    ]);
+
+    const ob = getBounds(unwrap(ev.evaluate(opening?.geometry as csg.IRNode)));
+    const fb = getBounds(unwrap(ev.evaluate(fill?.geometry as csg.IRNode)));
+    // Rotating [x, y] by +90 deg around Z maps (x, y) -> (-y, x), then +[1000, 2000, 500]:
+    // opening local x:[1000,2000], y:[0,300], z:[500,1500] -> world x:[700,1000], y:[3000,4000], z:[1000,2000]
+    expect(ob.xMin).toBeCloseTo(700, 5);
+    expect(ob.xMax).toBeCloseTo(1000, 5);
+    expect(ob.yMin).toBeCloseTo(3000, 5);
+    expect(ob.yMax).toBeCloseTo(4000, 5);
+    expect(ob.zMin).toBeCloseTo(1000, 5);
+    expect(ob.zMax).toBeCloseTo(2000, 5);
+    // fill local y:[50,250] -> world x:[750,950], same y:[3000,4000], z:[1000,2000]
+    expect(fb.xMin).toBeCloseTo(750, 5);
+    expect(fb.xMax).toBeCloseTo(950, 5);
+    expect(fb.yMin).toBeCloseTo(3000, 5);
+    expect(fb.yMax).toBeCloseTo(4000, 5);
+    expect(fb.zMin).toBeCloseTo(1000, 5);
+    expect(fb.zMax).toBeCloseTo(2000, 5);
+    expect(vol(unwrap(ev.evaluate(wall?.geometry as csg.IRNode))) / 1e9).toBeCloseTo(1.5, 6);
+  });
+
+  it('remains backwards-compatible when opening is omitted', () => {
+    const door = Door({ key: 'd1', width: 90, height: 210, thickness: 20, at: [100, 0, 0] });
+    const wall = resolve(
+      Wall({ key: 'w1', length: 400, height: 270, thickness: 20, voids: [door] })
+    );
+    const opening = wall.children[0];
+    const fill = opening?.children[0];
+    expect(opening?.geometry.structuralHash).toBe(fill?.geometry.structuralHash);
+    expect(opening?.localGeometry?.structuralHash).toBe(fill?.localGeometry?.structuralHash);
+    expect(opening?.localTransforms).toEqual([]);
+    expect(opening?.worldTransforms).toEqual(fill?.worldTransforms);
+  });
+
+  it("throws when 'opening' is declared without role: 'fill' or is not a function", () => {
+    expect(() =>
+      family('BadOpening', () => el('Box', { size: [10, 10, 10] }), {
+        opening: () => el('Box', { size: [10, 20, 10] }),
+      })
+    ).toThrow(/brepjs-families:.*opening.*role: 'fill'/);
+    expect(() =>
+      family('NonFnOpening', () => el('Box', { size: [10, 10, 10] }), {
+        role: 'fill',
+        opening: 'not-a-fn' as unknown as () => Element,
+      })
+    ).toThrow(/brepjs-families:.*opening.*function/);
+  });
+
+  it('throws when an opening cutter resolves to a Group with children', () => {
+    const GroupCutterFill = family<{ readonly width: number }>(
+      'GroupCutterFill',
+      (p) => el('Box', { size: [p.width, 100, 1000] }),
+      {
+        role: 'fill',
+        opening: (p) => el('Group', {}, [el('Box', { size: [p.width, 300, 1000] })]),
+      }
+    );
+    expect(() =>
+      resolve(
+        Wall({
+          key: 'w1',
+          length: 3000,
+          thickness: 300,
+          height: 2000,
+          voids: [GroupCutterFill({ key: 'f1', width: 1000 })],
+        })
+      )
+    ).toThrow(/Group children are not cut/);
+  });
+
+  it('uses the opening cutter during pathless projection of nested hosts, while fuse keeps fill geometry', () => {
+    using ev = new csg.Evaluator();
+    const win = WindowWithOpening({
+      width: 1000,
+      height: 1000,
+      depth: 200,
+      wallThickness: 300,
+      at: [1000, 500],
+    });
+    const hostWall = Wall({ length: 3000, thickness: 300, height: 2000, voids: [win] });
+
+    // Projecting the wall pathlessly via `fuse` cuts with the 300 mm opening cutter (1.500 m^3, not 1.600 m^3).
+    const projectedHost = resolve(el('Group', { key: 'outer', fuse: [hostWall] }));
+    expect(vol(unwrap(ev.evaluate(projectedHost.geometry))) / 1e9).toBeCloseTo(1.5, 6);
+
+    // Projecting the wall pathlessly as a nested void leaves only the 300 mm opening volume (0.300 m^3, not 0.200 m^3).
+    const subtractedHost = resolve(
+      el('Box', { key: 'envelope', size: [3000, 300, 2000], voids: [hostWall] })
+    );
+    expect(vol(unwrap(ev.evaluate(subtractedHost.geometry))) / 1e9).toBeCloseTo(0.3, 6);
+
+    // Passing the fill family itself in `fuse` projects its thinner fill solid (0.200 m^3), not the opening cutter.
+    const fusedFill = resolve(el('Group', { key: 'fused', fuse: [win] }));
+    expect(vol(unwrap(ev.evaluate(fusedFill.geometry))) / 1e9).toBeCloseTo(0.2, 6);
+  });
+
+  it('supports composed family cutters, wrapped fill families, and empty Group cutters', () => {
+    using ev = new csg.Evaluator();
+    const CutterBox = family<{ readonly w: number; readonly d: number; readonly h: number }>(
+      'CutterBox',
+      (p) => el('Box', { size: [p.w, p.d, p.h], transform: [tTranslate([1000, 0, 500])] })
+    );
+    const ComposedCutterWindow = family<WindowProps>(
+      'ComposedCutterWindow',
+      (p) =>
+        el('Box', {
+          size: [p.width, p.depth, p.height],
+          transform: [tTranslate([p.at[0], (p.wallThickness - p.depth) / 2, p.at[1]])],
+        }),
+      {
+        role: 'fill',
+        opening: (p) => CutterBox({ w: p.width, d: p.wallThickness, h: p.height }),
+      }
+    );
+    const WrappedWindow = family<WindowProps>('WrappedWindow', (p) => ComposedCutterWindow(p), {
+      role: 'fill',
+    });
+
+    const wrappedWall = resolve(
+      Wall({
+        key: 'w-wrap',
+        length: 3000,
+        thickness: 300,
+        height: 2000,
+        voids: [
+          WrappedWindow({
+            key: 'win',
+            width: 1000,
+            height: 1000,
+            depth: 200,
+            wallThickness: 300,
+            at: [1000, 500],
+          }),
+        ],
+      })
+    );
+    expect(vol(unwrap(ev.evaluate(wrappedWall.geometry))) / 1e9).toBeCloseTo(1.5, 6);
+
+    const SurfaceFill = family<{ readonly width: number }>(
+      'SurfaceFill',
+      (p) => el('Box', { size: [p.width, 50, 1000], transform: [tTranslate([1000, 0, 500])] }),
+      { role: 'fill', opening: () => el('Group', {}) }
+    );
+    const uncutWall = resolve(
+      el('Box', {
+        key: 'w-empty',
+        size: [3000, 300, 2000],
+        transform: [tTranslate([100, 0, 0])],
+        voids: [SurfaceFill({ key: 'sf', width: 1000 })],
+      })
+    );
+    expect(uncutWall.children[0]?.geometry.kind).toBe('Empty');
+    const evaluated = evaluateModel(uncutWall, ev, {}, { shapes: true });
+    expect(evaluated.byKeyPath.has('w-empty/voids:sf')).toBe(false);
+    expect(evaluated.byKeyPath.has('w-empty/voids:sf/fill')).toBe(true);
+    const uncutNode = evaluated.byKeyPath.get('w-empty');
+    expect(uncutNode?.shape && isOk(uncutNode.shape)).toBe(true);
+    if (uncutNode?.shape && isOk(uncutNode.shape)) {
+      expect(vol(uncutNode.shape.value) / 1e9).toBeCloseTo(1.8, 6);
+    }
+  });
 });
