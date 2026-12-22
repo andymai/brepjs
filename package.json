@@ -327,7 +327,7 @@
     "js-yaml": "^4.2.0",
     "markdown-it": "^14.3.3",
     "vitepress": {
-      "vite": "6.4.5"
+      "vite": "6.4.6"
     }
   },
   "allowScripts": {
