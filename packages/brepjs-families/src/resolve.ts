@@ -131,11 +131,27 @@ function renderToIntrinsic(
   return { intrinsic: cur, owner: owner ?? elem, typeName, archetype, semantics, openingSource };
 }
 
-function renderOpeningFrom(openingSource: Element): Element | undefined {
+function isElement(value: unknown): value is Element {
+  if (typeof value !== 'object' || value === null) return false;
+  const candidate = value as Record<string, unknown>;
+  return (
+    (typeof candidate['type'] === 'string' || typeof candidate['type'] === 'function') &&
+    typeof candidate['props'] === 'object' &&
+    candidate['props'] !== null &&
+    !Array.isArray(candidate['props']) &&
+    Array.isArray(candidate['children'])
+  );
+}
+
+function renderOpeningFrom(openingSource: Element, path: string): Element | undefined {
   if (!isFamily(openingSource.type) || openingSource.type.renderOpeningErased === undefined) {
     return undefined;
   }
-  return openingSource.type.renderOpeningErased(renderPropsOf(openingSource));
+  const rendered: unknown = openingSource.type.renderOpeningErased(renderPropsOf(openingSource));
+  if (!isElement(rendered)) {
+    throw new Error(`brepjs-families: opening cutter for '${path}' must return an Element`);
+  }
+  return rendered;
 }
 
 /** Fragments inline: their children join the parent's child list and the
@@ -279,7 +295,7 @@ function desugar(intrinsic: Element, hostPath: string | null): DesugarOut {
         []
       );
       const openingElem =
-        openingSource !== undefined ? renderOpeningFrom(openingSource) : undefined;
+        openingSource !== undefined ? renderOpeningFrom(openingSource, openingPath) : undefined;
       const cutter =
         openingElem !== undefined ? resolveOpeningCutter(openingElem, openingPath) : undefined;
       const opening: ResolvedElement = {
@@ -306,7 +322,7 @@ function desugar(intrinsic: Element, hostPath: string | null): DesugarOut {
     } else if (fillRole) {
       const { intrinsic: fillIntrinsic, openingSource } = renderToIntrinsic(v);
       const openingElem =
-        openingSource !== undefined ? renderOpeningFrom(openingSource) : undefined;
+        openingSource !== undefined ? renderOpeningFrom(openingSource, typeNameOf(v)) : undefined;
       const tool =
         openingElem !== undefined
           ? resolveOpeningCutter(openingElem, typeNameOf(v)).geometry

@@ -1,0 +1,430 @@
+/**
+ * Wall opening cutter extraction: derives the host-local rectangular
+ * `WallOpeningSpec` from a synthesized `Opening` node's cutter IR and
+ * transforms, rejecting empty, non-rectangular, tilted, or partial-depth
+ * cutters rather than silently diverging from the viewport cut.
+ */
+
+import { csg, err, ok, type Result } from 'brepjs';
+import type { ResolvedElement, TransformOp } from 'brepjs-families';
+import { specError, type BimError } from './errors/bimError.js';
+import { frameFromOps } from './familiesFrame.js';
+import {
+  IDENTITY_FRAME,
+  frameFromPlacement,
+  frameInverse,
+  frameMul,
+  rotationFrame,
+  translationFrame,
+  type RigidFrame,
+  type Vec3,
+} from './placementFrame.js';
+import type { WallOpeningSpec } from './types/bimTypes.js';
+
+export interface WallOpeningCutterInput {
+  readonly host: ResolvedElement;
+  readonly opening: ResolvedElement;
+  readonly wallThickness: number;
+}
+
+interface Cuboid {
+  readonly origin: Vec3;
+  readonly edges: readonly [Vec3, Vec3, Vec3];
+}
+
+interface Interval {
+  readonly min: number;
+  readonly max: number;
+}
+
+type Basis = readonly [Vec3, Vec3, Vec3];
+
+const DEFAULT_AXIS_X: Vec3 = [1, 0, 0];
+const DEFAULT_AXIS_Z: Vec3 = [0, 0, 1];
+const ALIGNMENT_TOLERANCE = 1e-6;
+const THICKNESS_TOLERANCE_MM = 1e-6;
+const ZERO_SNAP_TOLERANCE_MM = 1e-9;
+
+/**
+ * Derive a host-local rectangular `WallOpeningSpec` from a synthesized
+ * `Opening` element's cutter geometry and host-local transforms.
+ */
+export function extractWallOpeningSpec(
+  input: WallOpeningCutterInput
+): Result<WallOpeningSpec, BimError> {
+  const { host, opening, wallThickness } = input;
+  if (opening.geometry.kind === 'Empty' || opening.localGeometry?.kind === 'Empty') {
+    return err(
+      specError(
+        'FAMILIES_EMPTY_OPENING_CUTTER',
+        `familiesToBim: opening '${opening.keyPath}' has an empty cutter — IFC wall openings cannot represent a zero-cut fill`
+      )
+    );
+  }
+
+  const basisResult = wallBasisOf(host);
+  if (!basisResult.ok) return basisResult;
+  const basis = basisResult.value;
+
+  const cutterNode = opening.localGeometry ?? opening.geometry;
+  const localFrameResult =
+    opening.localGeometry !== undefined
+      ? cutterLocalFrame(host, opening)
+      : inverseHostWorldFrame(host);
+  if (!localFrameResult.ok) return localFrameResult;
+
+  const unwrapped = unwrapIrNode(cutterNode);
+  if (unwrapped === null) {
+    return unsupportedCutter(
+      opening,
+      'cutter transforms or expressions could not be resolved as a rigid rectangular opening'
+    );
+  }
+  if (unwrapped.base.kind === 'Empty') {
+    return err(
+      specError(
+        'FAMILIES_EMPTY_OPENING_CUTTER',
+        `familiesToBim: opening '${opening.keyPath}' has an empty cutter — IFC wall openings cannot represent a zero-cut fill`
+      )
+    );
+  }
+  const rawCuboid = extractBaseCuboid(unwrapped.base);
+  if (rawCuboid === null) {
+    return unsupportedCutter(
+      opening,
+      `cutter '${unwrapped.base.kind}' is not a rectangular box — IFC wall openings require a rectangular Box cutter`
+    );
+  }
+
+  const totalFrame = frameMul(localFrameResult.value, unwrapped.frame);
+  if (!totalFrame.ok) return totalFrame;
+  const cutterCuboid = transformCuboid(rawCuboid, totalFrame.value);
+
+  if (!isAxisAlignedToBasis(cutterCuboid.edges, basis)) {
+    return unsupportedCutter(
+      opening,
+      'cutter is rotated out of alignment with the host wall frame — IFC wall openings must be axis-aligned to the wall'
+    );
+  }
+
+  const cutterThickness = projectCuboid(cutterCuboid, basis[1]);
+  const wallSpan = wallThicknessInterval(host, basis, wallThickness);
+  if (
+    cutterThickness.min > wallSpan.min + THICKNESS_TOLERANCE_MM ||
+    cutterThickness.max < wallSpan.max - THICKNESS_TOLERANCE_MM
+  ) {
+    return unsupportedCutter(
+      opening,
+      `cutter spans [${roundMm(cutterThickness.min)}, ${roundMm(cutterThickness.max)}] mm across a wall occupying [${roundMm(wallSpan.min)}, ${roundMm(wallSpan.max)}] mm — IFC wall openings must cut through the full wall thickness`
+    );
+  }
+
+  const along = projectCuboid(cutterCuboid, basis[0]);
+  const vertical = projectCuboid(cutterCuboid, basis[2]);
+  return ok({
+    kind: 'WALL_OPENING',
+    width: along.max - along.min,
+    height: vertical.max - vertical.min,
+    offsetAlongWall: snapZero(along.min),
+    offsetFromFloor: snapZero(vertical.min),
+  });
+}
+
+function unsupportedCutter(opening: ResolvedElement, detail: string): Result<never, BimError> {
+  return err(
+    specError(
+      'FAMILIES_UNSUPPORTED_OPENING_CUTTER',
+      `familiesToBim: opening '${opening.keyPath}' ${detail}`
+    )
+  );
+}
+
+function wallBasisOf(host: ResolvedElement): Result<Basis, BimError> {
+  const frame = frameFromPlacement({
+    origin: [0, 0, 0],
+    axisX: host.props['axisX'] === undefined ? DEFAULT_AXIS_X : host.props['axisX'],
+    axisZ: host.props['axisZ'] === undefined ? DEFAULT_AXIS_Z : host.props['axisZ'],
+  });
+  if (!frame.ok) return frame;
+  const m = frame.value.matrix;
+  return ok([
+    [m[0], m[1], m[2]],
+    [m[4], m[5], m[6]],
+    [m[8], m[9], m[10]],
+  ]);
+}
+
+function inverseHostWorldFrame(host: ResolvedElement): Result<RigidFrame, BimError> {
+  const hostFrame = frameFromOps(host.worldTransforms ?? host.localTransforms);
+  if (!hostFrame.ok) return hostFrame;
+  return frameInverse(hostFrame.value);
+}
+
+function cutterLocalFrame(
+  host: ResolvedElement,
+  opening: ResolvedElement
+): Result<RigidFrame, BimError> {
+  const openingWorld = opening.worldTransforms ?? opening.localTransforms;
+  const hostWorld = host.worldTransforms ?? host.localTransforms;
+  if (hasTransformSuffix(openingWorld, hostWorld)) {
+    return frameFromOps(openingWorld.slice(0, openingWorld.length - hostWorld.length));
+  }
+  const openFrame = frameFromOps(openingWorld);
+  if (!openFrame.ok) return openFrame;
+  const hostFrame = frameFromOps(hostWorld);
+  if (!hostFrame.ok) return hostFrame;
+  const invHost = frameInverse(hostFrame.value);
+  if (!invHost.ok) return invHost;
+  return frameMul(invHost.value, openFrame.value);
+}
+
+function hasTransformSuffix(ops: readonly TransformOp[], suffix: readonly TransformOp[]): boolean {
+  if (ops.length < suffix.length) return false;
+  const offset = ops.length - suffix.length;
+  for (let i = 0; i < suffix.length; i++) {
+    const a = ops[offset + i];
+    const b = suffix[i];
+    if (a === undefined || b === undefined || !sameTransformOp(a, b)) return false;
+  }
+  return true;
+}
+
+function sameTransformOp(a: TransformOp, b: TransformOp): boolean {
+  if (a === b) return true;
+  if (a.op !== b.op) return false;
+  if (a.op === 'translate' && b.op === 'translate') return sameVec3(a.v, b.v);
+  if (a.op === 'rotate' && b.op === 'rotate') {
+    return a.angleDeg === b.angleDeg && sameVec3(a.axis, b.axis) && sameVec3(a.at, b.at);
+  }
+  return false;
+}
+
+function sameVec3(a: Vec3 | undefined, b: Vec3 | undefined): boolean {
+  if (a === b) return true;
+  if (a === undefined || b === undefined) return false;
+  return a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
+}
+
+function unwrapIrNode(
+  node: csg.IRNode
+): { readonly base: csg.IRNode; readonly frame: RigidFrame } | null {
+  let cur = node;
+  let frame = IDENTITY_FRAME;
+  for (;;) {
+    if (cur.kind === 'Color') {
+      cur = cur.target;
+      continue;
+    }
+    if (cur.kind === 'Translate') {
+      const vec = constantVec3(cur.vector);
+      if (vec === undefined) return null;
+      const step = translationFrame(vec);
+      if (!step.ok) return null;
+      const composed = frameMul(frame, step.value);
+      if (!composed.ok) return null;
+      frame = composed.value;
+      cur = cur.target;
+      continue;
+    }
+    if (cur.kind === 'Rotate') {
+      const angle = constantScalar(cur.angle);
+      const axis = cur.axis === undefined ? DEFAULT_AXIS_Z : constantVec3(cur.axis);
+      const at: Vec3 | undefined = cur.at === undefined ? [0, 0, 0] : constantVec3(cur.at);
+      if (angle === undefined || axis === undefined || at === undefined) return null;
+      const step = rotationFrame(angle, axis, at);
+      if (!step.ok) return null;
+      const composed = frameMul(frame, step.value);
+      if (!composed.ok) return null;
+      frame = composed.value;
+      cur = cur.target;
+      continue;
+    }
+    return { base: cur, frame };
+  }
+}
+
+function extractBaseCuboid(node: csg.IRNode): Cuboid | null {
+  if (node.kind === 'Box') {
+    const x = constantScalar(node.x);
+    const y = constantScalar(node.y);
+    const z = constantScalar(node.z);
+    if (x === undefined || y === undefined || z === undefined || x <= 0 || y <= 0 || z <= 0) {
+      return null;
+    }
+    return {
+      origin: [0, 0, 0],
+      edges: [
+        [x, 0, 0],
+        [0, y, 0],
+        [0, 0, z],
+      ],
+    };
+  }
+  if (node.kind === 'Extrude' && node.profile.kind === 'Polygon') {
+    return extractRectangularExtrudeCuboid(node.profile.points, node.vector);
+  }
+  return null;
+}
+
+function extractRectangularExtrudeCuboid(
+  pointExprs: readonly csg.Expr[],
+  vectorExpr: csg.Expr
+): Cuboid | null {
+  const extrudeVec = constantVec3(vectorExpr);
+  if (extrudeVec === undefined || vecLength(extrudeVec) <= 0) return null;
+  const pts: Vec3[] = [];
+  for (const expr of pointExprs) {
+    const pt = constantVec3(expr);
+    if (pt === undefined) return null;
+    pts.push(pt);
+  }
+  if (pts.length === 5) {
+    const first = pts[0];
+    const last = pts[4];
+    if (
+      first !== undefined &&
+      last !== undefined &&
+      vecLength(sub(last, first)) <= ALIGNMENT_TOLERANCE
+    ) {
+      pts.pop();
+    }
+  }
+  if (pts.length !== 4) return null;
+  const [p0, p1, p2, p3] = pts as [Vec3, Vec3, Vec3, Vec3];
+  const e1 = sub(p1, p0);
+  const e2 = sub(p3, p0);
+  const e3 = extrudeVec;
+  const l1 = vecLength(e1);
+  const l2 = vecLength(e2);
+  const l3 = vecLength(e3);
+  if (l1 <= 0 || l2 <= 0 || l3 <= 0) return null;
+  const expectedP2 = add(add(p0, e1), e2);
+  if (vecLength(sub(p2, expectedP2)) > ALIGNMENT_TOLERANCE * Math.max(1, l1, l2)) return null;
+  if (
+    Math.abs(dot(e1, e2)) > ALIGNMENT_TOLERANCE * l1 * l2 ||
+    Math.abs(dot(e1, e3)) > ALIGNMENT_TOLERANCE * l1 * l3 ||
+    Math.abs(dot(e2, e3)) > ALIGNMENT_TOLERANCE * l2 * l3
+  ) {
+    return null;
+  }
+  return { origin: p0, edges: [e1, e2, e3] };
+}
+
+function wallThicknessInterval(
+  host: ResolvedElement,
+  basis: Basis,
+  wallThickness: number
+): Interval {
+  let baseNode = host.localGeometry;
+  while (baseNode !== undefined && baseNode.kind === 'CutAll') {
+    baseNode = baseNode.base;
+  }
+  if (baseNode !== undefined) {
+    const unwrapped = unwrapIrNode(baseNode);
+    const rawCuboid = unwrapped === null ? null : extractBaseCuboid(unwrapped.base);
+    if (unwrapped !== null && rawCuboid !== null) {
+      const wallCuboid = transformCuboid(rawCuboid, unwrapped.frame);
+      if (isAxisAlignedToBasis(wallCuboid.edges, basis)) {
+        const span = projectCuboid(wallCuboid, basis[1]);
+        if (Math.abs(span.max - span.min - wallThickness) <= THICKNESS_TOLERANCE_MM) {
+          return span;
+        }
+      }
+    }
+  }
+  return { min: 0, max: wallThickness };
+}
+
+function transformDir(frame: RigidFrame, v: Vec3): Vec3 {
+  const m = frame.matrix;
+  return [
+    m[0] * v[0] + m[4] * v[1] + m[8] * v[2],
+    m[1] * v[0] + m[5] * v[1] + m[9] * v[2],
+    m[2] * v[0] + m[6] * v[1] + m[10] * v[2],
+  ];
+}
+
+function transformPoint(frame: RigidFrame, p: Vec3): Vec3 {
+  const m = frame.matrix;
+  const r = transformDir(frame, p);
+  return [r[0] + m[12], r[1] + m[13], r[2] + m[14]];
+}
+
+function transformCuboid(cuboid: Cuboid, frame: RigidFrame): Cuboid {
+  return {
+    origin: transformPoint(frame, cuboid.origin),
+    edges: [
+      transformDir(frame, cuboid.edges[0]),
+      transformDir(frame, cuboid.edges[1]),
+      transformDir(frame, cuboid.edges[2]),
+    ],
+  };
+}
+
+function isAxisAlignedToBasis(edges: readonly [Vec3, Vec3, Vec3], basis: Basis): boolean {
+  const matched = [false, false, false];
+  for (const edge of edges) {
+    const len = vecLength(edge);
+    if (len <= 0) return false;
+    const comps: readonly [number, number, number] = [
+      Math.abs(dot(edge, basis[0])) / len,
+      Math.abs(dot(edge, basis[1])) / len,
+      Math.abs(dot(edge, basis[2])) / len,
+    ];
+    let best: 0 | 1 | 2 = 0;
+    if (comps[1] > comps[best]) best = 1;
+    if (comps[2] > comps[best]) best = 2;
+    for (let i = 0; i < 3; i++) {
+      if (i !== best && (comps[i] ?? 1) > ALIGNMENT_TOLERANCE) return false;
+    }
+    matched[best] = true;
+  }
+  return matched[0] === true && matched[1] === true && matched[2] === true;
+}
+
+function projectCuboid(cuboid: Cuboid, axis: Vec3): Interval {
+  let min = dot(cuboid.origin, axis);
+  let max = min;
+  for (const edge of cuboid.edges) {
+    const d = dot(edge, axis);
+    if (d < 0) min += d;
+    else max += d;
+  }
+  return { min, max };
+}
+
+function constantScalar(expr: csg.Expr): number | undefined {
+  const folded = csg.foldExpr(expr);
+  return folded.kind === 'NumLit' && Number.isFinite(folded.value) ? folded.value : undefined;
+}
+
+function constantVec3(expr: csg.Expr): Vec3 | undefined {
+  const folded = csg.foldExpr(expr);
+  if (folded.kind !== 'Vec3Lit') return undefined;
+  const [x, y, z] = folded.value;
+  return Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z) ? [x, y, z] : undefined;
+}
+
+function dot(a: Vec3, b: Vec3): number {
+  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+}
+
+function add(a: Vec3, b: Vec3): Vec3 {
+  return [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+}
+
+function sub(a: Vec3, b: Vec3): Vec3 {
+  return [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+}
+
+function vecLength(v: Vec3): number {
+  return Math.hypot(v[0], v[1], v[2]);
+}
+
+function snapZero(value: number): number {
+  return Math.abs(value) <= ZERO_SNAP_TOLERANCE_MM ? 0 : value;
+}
+
+function roundMm(value: number): number {
+  return Math.round(value * 1000) / 1000;
+}

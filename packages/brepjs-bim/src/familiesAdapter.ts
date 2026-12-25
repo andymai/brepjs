@@ -67,6 +67,7 @@ import { specError, type BimError } from './errors/bimError.js';
 import type { FillsOpeningRel } from './types/relationships.js';
 import { disposeBody } from './types/body.js';
 import { prepareFamilyBody } from './familiesBody.js';
+import { extractWallOpeningSpec } from './familiesOpeningCutter.js';
 import { reportedGeometryCleanup } from './geometryCleanupDiagnostics.js';
 import { cleanupReport } from './bodyCleanup.js';
 
@@ -587,6 +588,20 @@ function addOpenings(
   containerId: RecordRef,
   idByKeyPath: Map<string, RecordRef>
 ): Result<void, BimError> {
+  const wallRecord = model.getElement(wallId);
+  if (wallRecord === null || wallRecord.category !== 'WALL' || wallRecord.spec === null) {
+    return err(
+      specError(
+        'FAMILIES_OPENING_HOST_MISSING',
+        `familiesToBim: wall '${host.keyPath}' has no recipe dimensions for opening projection`
+      )
+    );
+  }
+  const wallThickness = wallRecord.spec.thickness;
+  const hostPlacement = authoredPlacement(host);
+  const axisX = hostPlacement.axisX;
+  const axisZ = hostPlacement.axisZ;
+
   for (const opening of host.children) {
     if (opening.archetype !== 'opening') continue;
     const fill = opening.children[0];
@@ -600,13 +615,9 @@ function addOpenings(
     }
     const keyed = requireKeyed(opening);
     if (!keyed.ok) return keyed;
+    const openingSpec = extractWallOpeningSpec({ host, opening, wallThickness });
+    if (!openingSpec.ok) return openingSpec;
     const delta = frameOrigin(requireFrame(frameFromOps(fill.localTransforms)));
-    // Project the frame difference onto the wall's along axis so openings on
-    // rotated walls (axisX from props) land at the right wall-relative offset;
-    // the sill stays the world-Z difference (axisZ is up in v1).
-    const axisX = (host.props['axisX'] as readonly [number, number, number] | undefined) ?? [
-      1, 0, 0,
-    ];
 
     const input = {
       materialName: SPEC_DEFAULTS.materialName,
@@ -614,11 +625,12 @@ function addOpenings(
       ...collectSpecProps(fill),
       wallLocalId: wallId,
       offsetAlongWall: delta[0] * axisX[0] + delta[1] * axisX[1] + delta[2] * axisX[2],
-      offsetFromFloor: delta[2],
+      offsetFromFloor: delta[0] * axisZ[0] + delta[1] * axisZ[1] + delta[2] * axisZ[2],
     };
     const added = addFill(model, fill, input, {
       stableKey: fill.keyPath,
       openingStableKey: opening.keyPath,
+      opening: openingSpec.value,
     });
     if (!added.ok) return added;
     const named = applyAuthoredName(model, added.value, fill);
