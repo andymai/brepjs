@@ -24,7 +24,7 @@ import type { Solid, Face } from 'brepjs';
 import { authorPart } from '../src/authorFns.js';
 import { unfold } from '../src/unfoldFns.js';
 import { fitCylinder, unfoldForeignSolid } from '../src/foreignUnfoldFns.js';
-import { addCutouts, addHole, addPolygonCutout } from '../src/cutoutFns.js';
+import { addCutouts, addPolygonCutout } from '../src/cutoutFns.js';
 import { fromSolid } from '../src/facade.js';
 import type { AuthorSpec } from '../src/authorFns.js';
 import type { SheetMetalPart, UnfoldResult } from '../src/types.js';
@@ -453,17 +453,15 @@ describe('unfoldForeignSolid — a panel with a large opening', () => {
     });
   });
 
-  it('keeps a base with a round opening that touches no grid sample', () => {
-    const part = unwrap(authorPart(spec));
-    const holed = unwrap(addHole(part, 'base', size / 2, size / 2, 98));
-    const foreign = unwrap(unfoldForeignSolid(holed.solid as Solid, { kFactor: rule.kFactor }));
+  it('keeps a flat ring', () => {
+    using disc = cylinder(50, 1);
+    using hole = cylinder(45, 1);
+    using ring = unwrap(cut(disc, hole));
+    const foreign = unwrap(unfoldForeignSolid(ring, { kFactor: rule.kFactor }));
     expect(foreign.warnings).toEqual([]);
-    expect(foreign.report.bends).toHaveLength(1);
-    const strip = (Math.PI / 2) * (rule.innerRadius + rule.kFactor) * size;
-    expect(foreign.pattern.developedArea).toBeCloseTo(
-      2 * size ** 2 - Math.PI * 49 ** 2 + strip,
-      4
-    );
+    expect(foreign.pattern.developedArea).toBeCloseTo(Math.PI * (50 ** 2 - 45 ** 2), 6);
+    expect(foreign.report.totalFlatSize[0]).toBeCloseTo(100, 6);
+    expect(foreign.report.totalFlatSize[1]).toBeCloseTo(100, 6);
   });
 });
 
