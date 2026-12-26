@@ -81,6 +81,7 @@ describe('static server', () => {
     expect(await statusForHost(port, path, `127.0.0.1:${port}`)).toBe(200);
     expect(await statusForHost(port, path, `localhost:${port}`)).toBe(200);
     expect(await statusForHost(port, path, 'localhost:1')).toBe(200);
+    expect(await statusForHost(port, path, `localhost.:${port}`)).toBe(200);
     expect(await statusForHost(port, path, `rebound.example:${port}`)).toBe(403);
     expect(await statusForHost(port, path, 'rebound.example')).toBe(403);
     expect(await statusForHost(port, path, `localhost.rebound.example:${port}`)).toBe(403);

@@ -68,7 +68,7 @@ export function safeJoin(root: string, rel: string): string | null {
  * as its own origin (DNS rebinding). The Host header still carries that name.
  */
 export function isLoopbackHost(host: string | undefined): boolean {
-  return /^(127\.0\.0\.1|localhost)(:\d+)?$/i.test(host ?? '');
+  return /^(127\.0\.0\.1|localhost\.?)(:\d+)?$/i.test(host ?? '');
 }
 
 async function handle(req: IncomingMessage, res: ServerResponse, port: number): Promise<void> {
