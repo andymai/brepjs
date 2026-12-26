@@ -1,0 +1,21 @@
+src/topology/booleanFns.ts
+  s_16e4c3aefa66e5::t_a69729aff2ce74 388-389,453
+tests/booleanFns.test.ts
+  s_16e4c3aefa66e5::t_7645a32c87ebdc 1,318-333
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ac1ac77f412b8865a79f20ec5340a97d19c662fa",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
