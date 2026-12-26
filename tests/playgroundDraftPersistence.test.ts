@@ -75,12 +75,29 @@ describe('playground draft persistence', () => {
     expect(savedCode()).toBe('theirs().mirror()');
   });
 
-  it('restores a draft from the old format and saves it in the new one', async () => {
+  it('saves an undo back to the code that a share link loaded', async () => {
+    const edit = await openAt(shareUrl('theirs()'));
+    edit('theirs()');
+    edit('theirs().mirror()');
+    edit('theirs()');
+    expect(savedCode()).toBe('theirs()');
+  });
+
+  it('restores a draft from the old format and saves it in the new one at once', async () => {
     storage.set(LEGACY_DRAFT_KEY, 'old()');
     await openAt(PLAYGROUND);
-    vi.advanceTimersByTime(500);
+    stop();
     expect((await editorStore()).getState().code).toBe('old()');
     expect(savedCode()).toBe('old()');
     expect(storage.has(LEGACY_DRAFT_KEY)).toBe(false);
+  });
+
+  it('keeps a draft in the old format when the storage is full', async () => {
+    storage.set(LEGACY_DRAFT_KEY, 'old()');
+    localStorage.setItem = () => {
+      throw new Error('QuotaExceededError');
+    };
+    await openAt(PLAYGROUND);
+    expect(storage.get(LEGACY_DRAFT_KEY)).toBe('old()');
   });
 });

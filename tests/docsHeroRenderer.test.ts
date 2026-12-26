@@ -97,5 +97,8 @@ describe('docs hero renderer', () => {
     hero.destroy();
     expect(frames.size).toBe(0);
     expect(disconnect).toHaveBeenCalledTimes(1);
+
+    reportVisible(true);
+    expect(frames.size).toBe(0);
   });
 });

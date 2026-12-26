@@ -74,6 +74,13 @@ describe('playground finder snippet', () => {
     expect(facesFoundPerFace(solid)).toEqual([[0], [1], [2], [3], [4], [5]]);
   });
 
+  it('names the import that a face finder needs', () => {
+    using solid = box(10, 20, 30);
+    for (const face of getFaces(solid)) {
+      expect(faceSnippet(face)).toContain("import normalAt from 'brepjs'");
+    }
+  });
+
   it('finds only the picked face of a cylinder', () => {
     using solid = cylinder(5, 20);
     expect(facesFoundPerFace(solid)).toEqual([[0], [1], [2]]);

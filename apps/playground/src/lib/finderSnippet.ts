@@ -20,7 +20,7 @@ function facingPredicate(normal: readonly [number, number, number]): string | nu
   const axis = normal.findIndex((n) => Math.abs(n) > AXIS_THRESHOLD);
   if (axis === -1) return null;
   const limit = normal[axis] > 0 ? `> ${AXIS_THRESHOLD}` : `< -${AXIS_THRESHOLD}`;
-  return `(face) => normalAt(face)[${axis}] ${limit}`;
+  return `(face) => normalAt(face)[${axis}] ${limit} /* import normalAt from 'brepjs' */`;
 }
 
 /** Build a finder for the faces with this face's surface type, direction and area. */

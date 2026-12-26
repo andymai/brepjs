@@ -5,7 +5,7 @@ const PREVIEW_MODULE = '../packages/brepjs-vscode/src/preview.js';
 const CLI_MODULE = '../packages/brepjs-vscode/src/cli.js';
 
 interface FakeWebview {
-  posted: { type: string; glbUri: string | null }[];
+  posted: { type: string; glbUri?: string | null }[];
   receive(message: { type: string }): void;
 }
 
@@ -73,6 +73,20 @@ describe('vscode preview', () => {
     column?.receive({ type: 'ready' });
     expect(column?.posted).toHaveLength(1);
     expect(column?.posted[0]).toMatchObject({ type: 'update', filePath: 'part.brep.ts' });
+  });
+
+  it('shows a failed verify in a column that opens after it, not the last model', async () => {
+    const preview = await previewManager();
+    preview.update('part.brep.ts', REPORT, '/tmp/part.glb');
+    preview.showLoading('part.brep.ts');
+    preview.showError('syntax error', 'part.brep.ts');
+    preview.openInColumn();
+    const [column] = editor.columns as FakeWebview[];
+
+    column?.receive({ type: 'ready' });
+    expect(column?.posted).toEqual([
+      { type: 'error', message: 'syntax error', filePath: 'part.brep.ts' },
+    ]);
   });
 
   it('gives each result of a part its own model address', async () => {

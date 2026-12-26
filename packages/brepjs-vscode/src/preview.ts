@@ -21,8 +21,9 @@ export class BrepPreviewManager implements vscode.Disposable, vscode.WebviewView
   // Explicit `| undefined` (not `?`) satisfies exactOptionalPropertyTypes when clearing on dispose
   private sidebarView: vscode.WebviewView | undefined;
   private columnPanel: vscode.WebviewPanel | undefined;
-  // Last verify result kept so a view can replay it when it initializes late
-  private lastUpdate: { filePath: string; report: VerifyReport; glbPath: string | null } | undefined;
+  // The message that each view shows now, kept so a view can replay it when it initializes late.
+  // A model address belongs to one webview, so each view makes its own message.
+  private current: ((webview: vscode.Webview) => ToWebview) | undefined;
   private revision = 0;
 
   constructor(private readonly context: vscode.ExtensionContext) {}
@@ -67,13 +68,13 @@ export class BrepPreviewManager implements vscode.Disposable, vscode.WebviewView
     this.context.subscriptions.push(panel);
   }
 
-  // When the webview signals it is ready, replay the last cached result so the
+  // When the webview signals it is ready, replay the current message so the
   // view is not stuck in idle state when it initializes after the first verify
   // (VS Code lazy-initializes sidebar views, and the user can open the column at
   // any time, so the save-triggered verify has often already completed).
   private load(webview: vscode.Webview): void {
     webview.onDidReceiveMessage((msg: { type: string }) => {
-      if (msg.type === 'ready') this.postLastUpdate(webview);
+      if (msg.type === 'ready') this.postCurrent(webview);
     });
     webview.html = getWebviewHtml(webview, this.context.extensionUri);
   }
@@ -81,40 +82,32 @@ export class BrepPreviewManager implements vscode.Disposable, vscode.WebviewView
   // ── Messaging ────────────────────────────────────────────────────────────
 
   showLoading(filePath: string): void {
-    this.post({ type: 'loading', filePath });
+    this.show(() => ({ type: 'loading', filePath }));
   }
 
   showError(message: string, filePath: string): void {
-    this.post({ type: 'error', message, filePath });
+    this.show(() => ({ type: 'error', message, filePath }));
   }
 
   update(filePath: string, report: VerifyReport, glbPath: string | null): void {
-    this.lastUpdate = { filePath, report, glbPath };
-    this.revision++;
-    if (this.sidebarView) this.postLastUpdate(this.sidebarView.webview);
-    if (this.columnPanel) this.postLastUpdate(this.columnPanel.webview);
-  }
-
-  private postLastUpdate(webview: vscode.Webview): void {
-    if (this.lastUpdate === undefined) return;
-    const { filePath, report, glbPath } = this.lastUpdate;
     // Every verify of a part writes the same file, and the webview caches models by URI.
-    const glbUri = glbPath
-      ? webview
-          .asWebviewUri(vscode.Uri.file(glbPath))
-          .with({ query: `version=${this.revision}` })
-          .toString()
-      : null;
-    this.postTo(webview, { type: 'update', glbUri, report, filePath });
+    const query = `version=${++this.revision}`;
+    this.show((webview) => {
+      const glbUri = glbPath
+        ? webview.asWebviewUri(vscode.Uri.file(glbPath)).with({ query }).toString()
+        : null;
+      return { type: 'update', glbUri, report, filePath };
+    });
   }
 
-  private post(message: ToWebview): void {
-    if (this.sidebarView) this.postTo(this.sidebarView.webview, message);
-    if (this.columnPanel) this.postTo(this.columnPanel.webview, message);
+  private show(message: (webview: vscode.Webview) => ToWebview): void {
+    this.current = message;
+    if (this.sidebarView) this.postCurrent(this.sidebarView.webview);
+    if (this.columnPanel) this.postCurrent(this.columnPanel.webview);
   }
 
-  private postTo(webview: vscode.Webview, message: ToWebview): void {
-    void webview.postMessage(message);
+  private postCurrent(webview: vscode.Webview): void {
+    if (this.current) void webview.postMessage(this.current(webview));
   }
 
   dispose(): void {
