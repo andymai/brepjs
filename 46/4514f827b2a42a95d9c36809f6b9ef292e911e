@@ -1,0 +1,35 @@
+apps/playground/src/lib/finderSnippet.ts
+  s_16e4c3aefa66e5::t_69bd33a2664780 23
+packages/brepjs-vscode/webview/Viewer.tsx
+  s_16e4c3aefa66e5::t_82dc690042472c 33,40-43
+apps/playground/src/hooks/useDraftPersistence.ts
+  s_16e4c3aefa66e5::t_69bd33a2664780 6,16-19,22-28,31-33,41,69-70,72,77-78
+apps/docs/.vitepress/theme/components/codeCadRenderer.ts
+  s_16e4c3aefa66e5::t_69bd33a2664780 276-277,279,302
+packages/brepjs-vscode/src/preview.ts
+  s_16e4c3aefa66e5::t_69bd33a2664780 24-26,71,77,85,89,94-100,103-106,109-110
+tests/docsHeroRenderer.test.ts
+  s_16e4c3aefa66e5::t_19608e9b328a6b 100-102
+tests/playgroundDraftPersistence.test.ts
+  s_16e4c3aefa66e5::t_a349c82ef784f8 78-86,89,94-102
+tests/playgroundFinderSnippet.test.ts
+  s_16e4c3aefa66e5::t_5c4a3a17bb5ace 77-83
+tests/vscodePreview.test.ts
+  s_16e4c3aefa66e5::t_992b3b5fb4dcd6 8,78-91
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "464514f827b2a42a95d9c36809f6b9ef292e911e",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
