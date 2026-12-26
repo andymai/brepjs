@@ -33,7 +33,7 @@ import {
   findFacesByTag,
   getBounds,
 } from '@/index.js';
-import type { BooleanOptions } from '@/index.js';
+import type { BooleanOptions, PlaneName } from '@/index.js';
 import type { Shape3D } from '@/core/shapeTypes.js';
 
 beforeAll(async () => {
@@ -527,6 +527,18 @@ describe('section', () => {
     const s = unwrap(result);
     const edges = getEdges(s);
     expect(edges.length).toBe(0);
+  });
+
+  it('returns an Err for a plane name that does not exist', () => {
+    const result = section(box(10, 10, 10), 'QQ' as PlaneName);
+    expect(isErr(result)).toBe(true);
+    expect(unwrapErr(result).code).toBe('UNKNOWN_PLANE');
+  });
+
+  it('returns an Err when it cannot build the cutting face', () => {
+    const result = section(box(10, 10, 10), 'XY', { planeSize: 0 });
+    expect(isErr(result)).toBe(true);
+    expect(unwrapErr(result).code).toBe('SECTION_FAILED');
   });
 
   it('accepts custom planeSize option', () => {
