@@ -5,9 +5,11 @@ import {
   box,
   cylinder,
   cut,
+  draw,
   drawCircle,
   extrude,
   fillet,
+  fuse,
   edgeFinder,
   sketchFace,
   unwrap,
@@ -148,6 +150,49 @@ describe('bore detection (--metrics)', () => {
     using part = unwrap(cut(bracket, pin));
     const m = runChecks(brep, part, { metrics: true }).manufacturability;
     expect(m?.bores?.length).toBe(2);
+  });
+
+  it('keeps aligned holes in two slanted walls as two bores', () => {
+    const slantedWall = (x: number) =>
+      sketchFace(
+        draw([x, 0])
+          .lineTo([x + 2, 0])
+          .lineTo([x + 32, 30])
+          .lineTo([x + 30, 30])
+          .close()
+          .sketchOnPlane('XZ')
+      );
+    using leftFace = slantedWall(0);
+    using rightFace = slantedWall(5);
+    using left = unwrap(extrude(leftFace, [0, 30, 0]));
+    using right = unwrap(extrude(rightFace, [0, 30, 0]));
+    using floor = box(40, 30, 2, { at: [0, 0, -2] });
+    using onFloor = unwrap(fuse(floor, left));
+    using walls = unwrap(fuse(onFloor, right));
+    using pin = cylinder(4, 40, { at: [18, 15, 1] });
+    using part = unwrap(cut(walls, pin));
+    const m = runChecks(brep, part, { metrics: true }).manufacturability;
+    expect(m?.bores?.length).toBe(2);
+  });
+
+  it.each([3, 4])('counts a hole drawn as %i arcs as one bore', (count) => {
+    const at = (angle: number): [number, number] => [
+      20 + 4 * Math.cos(angle),
+      20 + 4 * Math.sin(angle),
+    ];
+    const step = (2 * Math.PI) / count;
+    let pen = draw(at(0));
+    for (let i = 0; i < count; i += 1) {
+      pen = pen.threePointsArcTo(at((i + 1) * step), at((i + 0.5) * step));
+    }
+    using blank = box(40, 40, 10);
+    using circle = sketchFace(pen.close().sketchOnPlane('XY'));
+    using tool = unwrap(extrude(circle, 10));
+    using part = unwrap(cut(blank, tool));
+    const m = runChecks(brep, part, { metrics: true }).manufacturability;
+    expect(m?.bores?.length).toBe(1);
+    expect(m?.bores?.[0]?.radius).toBeCloseTo(4, 3);
+    expect(m?.minRadius).toBeCloseTo(4, 3);
   });
 
   it('keeps the two radii of a counterbore as two bores', () => {

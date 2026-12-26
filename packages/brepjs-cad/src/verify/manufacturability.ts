@@ -1,4 +1,4 @@
-import type { AnyShape, Solid } from 'brepjs';
+import type { AnyShape, Face, Solid } from 'brepjs';
 import type { BrepNs } from './brepjsRuntime.js';
 import type { BodyInfo, BodyRelation, BoreInfo, VerifyManufacturability } from './report.js';
 
@@ -31,8 +31,8 @@ const SUBSTANTIAL_USPAN = 2.5;
 // boss/shaft wall faces away (≈ +1), a bore wall faces in (≈ -1), so 0.5 is a safe split.
 // occt-wasm's surfaceNormal is already orientation-aware, so no manual face-orientation flip.
 const BORE_DOT = 0.5;
-// Two bore faces share an axis and a radius when they agree within this fraction of the radius.
-const SAME_BORE_TOL = 1e-4;
+// Two faces lie on one cylinder when axis and radius agree within this fraction of the radius.
+const SAME_CYLINDER_TOL = 1e-4;
 
 type V3 = readonly [number, number, number];
 const v3sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -161,28 +161,78 @@ function computeBodyRelations(
   return { relations, truncated: false };
 }
 
-/** One concave cylindrical face, with its extent along `bore.axisDir` measured from the world origin. */
-interface BoreFace {
-  readonly bore: BoreInfo;
-  readonly from: number;
-  readonly to: number;
+/** One cylindrical face, with the angle it covers. */
+interface CylinderFace {
+  readonly face: Face;
+  readonly cylinder: BoreInfo;
+  readonly uSpan: number;
+}
+
+function sameCylinder(a: BoreInfo, b: BoreInfo): boolean {
+  const tol = SAME_CYLINDER_TOL * a.radius;
+  if (Math.abs(a.radius - b.radius) > tol) return false;
+  if (1 - Math.abs(v3dot(a.axisDir, b.axisDir)) > SAME_CYLINDER_TOL ** 2) return false;
+  const offset = v3sub(b.axisOrigin, a.axisOrigin);
+  return Math.hypot(...v3sub(offset, v3scale(a.axisDir, v3dot(offset, a.axisDir)))) <= tol;
+}
+
+function readCylinderFace(brep: BrepNs, face: Face): CylinderFace | null {
+  const { faceGeomType, faceAxis, measureCurvatureAtMid, uvBounds, isOk } = brep;
+  try {
+    if (faceGeomType(face) !== 'CYLINDRE') return null;
+    const axis = faceAxis(face);
+    const curvature = measureCurvatureAtMid(face);
+    if (!axis || !isOk(curvature)) return null;
+    const { maxCurvature, minCurvature } = curvature.value;
+    const k = Math.max(Math.abs(maxCurvature), Math.abs(minCurvature));
+    if (k <= 0) return null;
+    const { uMin, uMax } = uvBounds(face);
+    const [ox, oy, oz] = axis.origin;
+    const [dx, dy, dz] = v3unit(axis.direction);
+    const cylinder: BoreInfo = { radius: 1 / k, axisOrigin: [ox, oy, oz], axisDir: [dx, dy, dz] };
+    return { face, cylinder, uSpan: uMax - uMin };
+  } catch {
+    // a kernel hiccup on one face shouldn't drop the rest
+    return null;
+  }
 }
 
 /**
- * True when two faces are arcs of one hole: a profile drawn as several arcs extrudes to one face per
- * arc, all with the same extent. Aligned holes in separate walls share the axis but not the extent.
+ * The faces of one cylinder wall: a profile drawn as several arcs extrudes to one face per arc, and
+ * each pair of neighbours shares a straight edge. Aligned holes in separate walls share no edge, and
+ * two parts of one fillet strip share an arc.
  */
-function sameBore(a: BoreFace, b: BoreFace): boolean {
-  const tol = SAME_BORE_TOL * a.bore.radius;
-  if (Math.abs(a.bore.radius - b.bore.radius) > tol) return false;
-  const d = a.bore.axisDir;
-  const along = v3dot(d, b.bore.axisDir);
-  if (1 - Math.abs(along) > SAME_BORE_TOL ** 2) return false;
-  const offset = v3sub(b.bore.axisOrigin, a.bore.axisOrigin);
-  const radial = v3sub(offset, v3scale(d, v3dot(offset, d)));
-  if (Math.hypot(...radial) > tol) return false;
-  const [from, to] = along > 0 ? [b.from, b.to] : [-b.to, -b.from];
-  return Math.min(a.to, to) - Math.max(a.from, from) > tol;
+function cylinderWalls(brep: BrepNs, faces: readonly CylinderFace[]): CylinderFace[][] {
+  const { sharedEdges, getCurveType } = brep;
+  const touch = (a: CylinderFace, b: CylinderFace): boolean => {
+    if (!sameCylinder(a.cylinder, b.cylinder)) return false;
+    try {
+      return sharedEdges(a.face, b.face).some((edge) => getCurveType(edge) === 'LINE');
+    } catch {
+      return false;
+    }
+  };
+  let walls: CylinderFace[][] = [];
+  for (const face of faces) {
+    const joined = walls.filter((wall) => wall.some((other) => touch(other, face)));
+    walls = [...walls.filter((wall) => !joined.includes(wall)), [...joined.flat(), face]];
+  }
+  return walls;
+}
+
+/** True when the outward material normal of the wall points toward its axis. */
+function isInternal(brep: BrepNs, { face, cylinder }: CylinderFace): boolean {
+  try {
+    // Sample the radial at a uv-mid wall point, not the face centroid — for a full cylinder the
+    // centroid sits ON the axis, where the radial is degenerate and its sign is numerically
+    // random (the recall bug from #1551). normalAt is already orientation-aware on occt-wasm.
+    const p = brep.pointOnSurface(face, 0.5, 0.5);
+    const rel = v3sub(p, cylinder.axisOrigin);
+    const radial = v3unit(v3sub(rel, v3scale(cylinder.axisDir, v3dot(rel, cylinder.axisDir))));
+    return v3dot(v3unit(brep.normalAt(face, p)), radial) < -BORE_DOT;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -194,75 +244,22 @@ function computeCylinderFeatures(
   brep: BrepNs,
   shape: AnyShape
 ): { minRadius?: number; bores: BoreInfo[] } {
-  const {
-    getFaces,
-    faceGeomType,
-    pointOnSurface,
-    normalAt,
-    faceAxis,
-    measureCurvatureAtMid,
-    uvBounds,
-    isOk,
-  } = brep;
-  const boreFaces: BoreFace[] = [];
-  let minRadius: number | undefined;
-  let faces;
+  let faces: Face[];
   try {
-    faces = getFaces(shape);
+    faces = brep.getFaces(shape);
   } catch {
     return { bores: [] };
   }
-  for (const f of faces) {
-    const geom = ((): string | null => {
-      try {
-        return faceGeomType(f);
-      } catch {
-        return null;
-      }
-    })();
-    if (geom !== 'CYLINDRE') continue;
-    const ax = faceAxis(f);
-    if (!ax) continue;
-    const curv = measureCurvatureAtMid(f);
-    if (!isOk(curv)) continue;
-    const k = Math.max(Math.abs(curv.value.maxCurvature), Math.abs(curv.value.minCurvature));
-    if (k <= 0) continue;
-    const radius = 1 / k;
-    // Skip fillet/round strips — only a near-full cylinder is a bore/shaft worth sizing.
-    try {
-      const uv = uvBounds(f);
-      if (uv.uMax - uv.uMin <= SUBSTANTIAL_USPAN) continue;
-    } catch {
-      continue;
-    }
-    minRadius = minRadius === undefined ? radius : Math.min(minRadius, radius);
-    // Internal (bore) test: the outward material normal at the wall points toward the axis.
-    // Sample the radial at a uv-mid wall point, not the face centroid — for a full cylinder the
-    // centroid sits ON the axis, where the radial is degenerate and its sign is numerically
-    // random (the recall bug from #1551). normalAt is already orientation-aware on occt-wasm.
-    try {
-      const o = ax.origin;
-      const d = v3unit(ax.direction);
-      const p = pointOnSurface(f, 0.5, 0.5);
-      const rel = v3sub(p, o);
-      const radial = v3unit(v3sub(rel, v3scale(d, v3dot(rel, d))));
-      const n = v3unit(normalAt(f, p));
-      if (v3dot(n, radial) < -BORE_DOT) {
-        const ends = [pointOnSurface(f, 0.5, 0), pointOnSurface(f, 0.5, 1)].map((q) => v3dot(q, d));
-        const face: BoreFace = {
-          bore: { radius, axisOrigin: [o[0], o[1], o[2]], axisDir: [d[0], d[1], d[2]] },
-          from: Math.min(...ends),
-          to: Math.max(...ends),
-        };
-        if (!boreFaces.some((seen) => sameBore(seen, face))) boreFaces.push(face);
-      }
-    } catch {
-      // a kernel hiccup on one face shouldn't drop the rest
-    }
-  }
+  const read = faces.flatMap((face) => readCylinderFace(brep, face) ?? []);
+  // Skip fillet/round strips — only a near-full cylinder is a bore/shaft worth sizing.
+  const walls = cylinderWalls(brep, read).filter(
+    (wall) => wall.reduce((sum, { uSpan }) => sum + uSpan, 0) > SUBSTANTIAL_USPAN
+  );
+  const firsts = walls.flatMap(([first]) => first ?? []);
+  const radii = firsts.map(({ cylinder }) => cylinder.radius);
   return {
-    ...(minRadius !== undefined ? { minRadius } : {}),
-    bores: boreFaces.map((f) => f.bore),
+    ...(radii.length > 0 ? { minRadius: Math.min(...radii) } : {}),
+    bores: firsts.filter((face) => isInternal(brep, face)).map(({ cylinder }) => cylinder),
   };
 }
 
