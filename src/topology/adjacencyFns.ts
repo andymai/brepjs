@@ -330,6 +330,7 @@ export function adjacentFaces<D extends Dimension>(parent: AnyShape<D>, face: Fa
     const hash = kernel.hashCode(edgeHandle.wrapped, HASH_CODE_MAX);
     const entries = edgeToFaces.get(hash) ?? [];
     for (const entry of entries) {
+      if (!kernel.isSame(entry.edge, edgeHandle.wrapped)) continue;
       if (kernel.isSame(entry.face, face.wrapped)) continue;
       const fHash = kernel.hashCode(entry.face, HASH_CODE_MAX);
       const bucket = seen.get(fHash);
