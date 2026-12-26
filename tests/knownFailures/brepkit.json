@@ -2,7 +2,7 @@
   "kernel": "brepkit",
   "files": {
     "packages/brepjs-sheetmetal/tests/foreignUnfold.test.ts": {
-      "tracking": "andymai/brepkit#2374",
+      "tracking": "andymai/brepkit#3066",
       "tests": [
         "unfoldForeignSolid — a panel in coplanar pieces > joins the first line of a contour flange to the base",
         "unfoldForeignSolid — a panel in coplanar pieces > joins the lead of a jog on xmin to the base",
