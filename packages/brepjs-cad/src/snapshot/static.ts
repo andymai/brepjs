@@ -4,7 +4,7 @@ import { stat } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, normalize, resolve, sep, extname } from 'node:path';
 
-export const SERVER_API_VERSION = 1;
+export const SERVER_API_VERSION = 2;
 const moduleDir = dirname(fileURLToPath(import.meta.url));
 export const VIEWER_DIST = resolve(moduleDir, '../../viewer/dist');
 const MIME: Record<string, string> = {
@@ -63,7 +63,19 @@ export function safeJoin(root: string, rel: string): string | null {
   return abs;
 }
 
+/**
+ * A web page can point its own DNS name at 127.0.0.1 and then read these servers
+ * as its own origin (DNS rebinding). The Host header still carries that name.
+ */
+export function isLoopbackHost(host: string | undefined): boolean {
+  return /^(127\.0\.0\.1|localhost\.?)(:\d+)?$/i.test(host ?? '');
+}
+
 async function handle(req: IncomingMessage, res: ServerResponse, port: number): Promise<void> {
+  if (!isLoopbackHost(req.headers.host)) {
+    res.writeHead(403).end('forbidden');
+    return;
+  }
   const url = new URL(req.url ?? '/', `http://127.0.0.1:${port}`);
   if (url.pathname === '/__cad/server') {
     const d: ServerDescriptor = {
