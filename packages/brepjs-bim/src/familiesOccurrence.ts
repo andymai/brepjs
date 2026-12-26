@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { err, ok, type csg, type Result } from 'brepjs';
 import type {
   OccurrenceIntent,
@@ -5,12 +6,6 @@ import type {
   SurfaceAppearance,
   TypeDefinitionIntent,
 } from 'brepjs-families';
-import {
-  parseIdentityAttributes,
-  parseNonEmptyTrimmedString,
-  parseTypeDefinitionIntent,
-  sameTypeDefinitionIntent,
-} from 'brepjs-families/identity';
 import { specError, type BimError } from './errors/bimError.js';
 import { prepareFamilyBody } from './familiesBody.js';
 import type { RecordRef } from './identity/recordRef.js';
@@ -40,6 +35,70 @@ export interface ResolvedElementIdentity {
   readonly objectType?: string | undefined;
 }
 
+const nonEmptyTrimmedString = z.string().trim().min(1);
+const unitChannel = z.number().finite().min(0).max(1);
+const boundaryAppearanceSchema = z.strictObject({
+  name: nonEmptyTrimmedString.optional(),
+  r: unitChannel,
+  g: unitChannel,
+  b: unitChannel,
+  transparency: unitChannel.optional(),
+});
+const boundaryClassificationRefSchema: z.ZodType<Record<string, unknown>> = z.strictObject({
+  code: nonEmptyTrimmedString,
+  description: z.string().optional(),
+  referenceDescription: z.string().optional(),
+  referenceLocation: z.string().optional(),
+  get parent() {
+    return boundaryClassificationRefSchema.optional();
+  },
+});
+const boundaryClassificationSchema = z.strictObject({
+  system: nonEmptyTrimmedString,
+  code: nonEmptyTrimmedString,
+  description: z.string().optional(),
+  referenceDescription: z.string().optional(),
+  referenceLocation: z.string().optional(),
+  source: nonEmptyTrimmedString.optional(),
+  edition: nonEmptyTrimmedString.optional(),
+  editionDate: z.iso.date().optional(),
+  location: nonEmptyTrimmedString.optional(),
+  systemDescription: nonEmptyTrimmedString.optional(),
+  parent: boundaryClassificationRefSchema.optional(),
+});
+const boundaryDefinitionSchema = z.strictObject({
+  key: nonEmptyTrimmedString,
+  name: nonEmptyTrimmedString,
+  role: nonEmptyTrimmedString.optional(),
+  objectType: nonEmptyTrimmedString.optional(),
+  propertySets: propertySetsSchema.optional(),
+  classifications: z.array(boundaryClassificationSchema).optional(),
+});
+
+function canonicalDataKey(value: unknown): string {
+  return JSON.stringify(value, (_key, item: unknown) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return item;
+    return Object.fromEntries(
+      Object.entries(item)
+        .filter(([, v]) => v !== undefined)
+        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    );
+  });
+}
+
+function sameTypeDefinitionIntent(a: TypeDefinitionIntent, b: TypeDefinitionIntent): boolean {
+  const keyOf = (def: TypeDefinitionIntent): string =>
+    canonicalDataKey([
+      def.key,
+      def.name,
+      def.role,
+      def.objectType,
+      def.propertySets ?? {},
+      [...new Set((def.classifications ?? []).map(canonicalDataKey))].sort(),
+    ]);
+  return keyOf(a) === keyOf(b);
+}
+
 function withKeyPath(error: BimError, keyPath: string): BimError {
   return {
     ...error,
@@ -51,39 +110,89 @@ function withKeyPath(error: BimError, keyPath: string): BimError {
 export function parseElementIdentity(
   el: ResolvedElement
 ): Result<ResolvedElementIdentity, BimError> {
-  const parsed = parseIdentityAttributes(el.attributes);
-  if (!parsed.ok) {
-    const code =
-      parsed.code === 'CONFLICTING_TYPE'
-        ? 'FAMILIES_CONFLICTING_TYPE'
-        : 'FAMILIES_INVALID_IDENTITY';
-    const message =
-      parsed.code === 'CONFLICTING_TYPE'
-        ? `familiesToBim: ${parsed.message} at '${el.keyPath}'`
-        : `familiesToBim: invalid '${parsed.field}' at '${el.keyPath}': ${parsed.message}`;
-    return err(withKeyPath(specError(code, message), el.keyPath));
+  const fail = (code: string, message: string): Result<never, BimError> =>
+    err(withKeyPath(specError(code, message), el.keyPath));
+  const attrs = el.attributes;
+
+  let appearance: SurfaceAppearance | undefined;
+  if (attrs['appearance'] !== undefined) {
+    const parsed = boundaryAppearanceSchema.safeParse(attrs['appearance']);
+    if (!parsed.success) {
+      return fail(
+        'FAMILIES_INVALID_IDENTITY',
+        `familiesToBim: invalid 'appearance' at '${el.keyPath}': ${parsed.error.message}`
+      );
+    }
+    appearance = parsed.data;
+  }
+
+  let definition: TypeDefinitionIntent | undefined;
+  if (attrs['definition'] !== undefined) {
+    const parsed = boundaryDefinitionSchema.safeParse(attrs['definition']);
+    if (!parsed.success) {
+      return fail(
+        'FAMILIES_INVALID_IDENTITY',
+        `familiesToBim: invalid 'definition' at '${el.keyPath}': ${parsed.error.message}`
+      );
+    }
+    definition = parsed.data as TypeDefinitionIntent;
+  }
+
+  const parseStringField = (
+    field: 'definitionKey' | 'tag' | 'description' | 'objectType'
+  ): Result<string | undefined, BimError> => {
+    const raw = attrs[field];
+    if (raw === undefined) return ok(undefined);
+    const parsed = nonEmptyTrimmedString.safeParse(raw);
+    if (!parsed.success) {
+      return fail(
+        'FAMILIES_INVALID_IDENTITY',
+        `familiesToBim: invalid '${field}' at '${el.keyPath}': ${parsed.error.message}`
+      );
+    }
+    return ok(parsed.data);
+  };
+
+  const definitionKey = parseStringField('definitionKey');
+  if (!definitionKey.ok) return definitionKey;
+  const tag = parseStringField('tag');
+  if (!tag.ok) return tag;
+  const description = parseStringField('description');
+  if (!description.ok) return description;
+  const objectType = parseStringField('objectType');
+  if (!objectType.ok) return objectType;
+
+  if (
+    definition !== undefined &&
+    definitionKey.value !== undefined &&
+    definition.key !== definitionKey.value
+  ) {
+    return fail(
+      'FAMILIES_CONFLICTING_TYPE',
+      `familiesToBim: conflicting definition.key ('${definition.key}') and definitionKey ('${definitionKey.value}') at '${el.keyPath}'`
+    );
   }
 
   let classification: ClassificationRef | undefined;
-  if (el.attributes['classification'] !== undefined) {
-    const parsedClassification = ClassificationRefSchema.safeParse(el.attributes['classification']);
+  if (attrs['classification'] !== undefined) {
+    const parsedClassification = ClassificationRefSchema.safeParse(attrs['classification']);
     if (!parsedClassification.success) {
-      return err(
-        withKeyPath(
-          specError(
-            'FAMILIES_INVALID_IDENTITY',
-            `familiesToBim: invalid 'classification' at '${el.keyPath}': ${parsedClassification.error.message}`
-          ),
-          el.keyPath
-        )
+      return fail(
+        'FAMILIES_INVALID_IDENTITY',
+        `familiesToBim: invalid 'classification' at '${el.keyPath}': ${parsedClassification.error.message}`
       );
     }
     classification = parsedClassification.data;
   }
 
   return ok({
-    ...parsed.value,
+    appearance,
     classification,
+    definition,
+    definitionKey: definitionKey.value,
+    tag: tag.value,
+    description: description.value,
+    objectType: objectType.value,
   });
 }
 
@@ -366,19 +475,19 @@ function parseOptionalIntentString(
   value: unknown
 ): Result<string | undefined, BimError> {
   if (value === undefined) return ok(undefined);
-  const parsed = parseNonEmptyTrimmedString(field, value);
-  if (!parsed.ok) {
+  const parsed = nonEmptyTrimmedString.safeParse(value);
+  if (!parsed.success) {
     return err(
       withKeyPath(
         specError(
           'FAMILIES_INVALID_IDENTITY',
-          `familiesToBim: invalid '${field}' at '${keyPath}': ${parsed.message}`
+          `familiesToBim: invalid '${field}' at '${keyPath}': ${parsed.error.message}`
         ),
         keyPath
       )
     );
   }
-  return ok(parsed.value);
+  return ok(parsed.data);
 }
 
 export function projectOccurrence(
@@ -429,19 +538,19 @@ export function projectOccurrence(
 
   let intentDefinition: TypeDefinitionIntent | undefined;
   if (intent.definition !== undefined) {
-    const parsedDef = parseTypeDefinitionIntent(intent.definition);
-    if (!parsedDef.ok) {
+    const parsedDef = boundaryDefinitionSchema.safeParse(intent.definition);
+    if (!parsedDef.success) {
       return err(
         withKeyPath(
           specError(
             'FAMILIES_INVALID_IDENTITY',
-            `familiesToBim: invalid 'definition' at '${element.keyPath}': ${parsedDef.message}`
+            `familiesToBim: invalid 'definition' at '${element.keyPath}': ${parsedDef.error.message}`
           ),
           element.keyPath
         )
       );
     }
-    intentDefinition = parsedDef.value;
+    intentDefinition = parsedDef.data as TypeDefinitionIntent;
   }
 
   if (

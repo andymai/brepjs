@@ -19,7 +19,6 @@ import {
   type IdentityProps,
 } from './element.js';
 import type { EngineeringSemantics } from './engineeringSemantics.js';
-import { sameTypeDefinitionIntent } from './identity.js';
 import type { TypeDefinitionIntent } from './occurrenceIntent.js';
 import { linkOrigin } from './sourceLocation.js';
 
@@ -97,6 +96,30 @@ const PRECEDENCE_IDENTITY_FIELDS = [
   'description',
   'objectType',
 ] as const;
+
+function canonicalDataKey(value: unknown): string {
+  return JSON.stringify(value, (_key, item: unknown) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return item;
+    return Object.fromEntries(
+      Object.entries(item)
+        .filter(([, v]) => v !== undefined)
+        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    );
+  });
+}
+
+function sameTypeDefinitionIntent(a: TypeDefinitionIntent, b: TypeDefinitionIntent): boolean {
+  const keyOf = (def: TypeDefinitionIntent): string =>
+    canonicalDataKey([
+      def.key,
+      def.name,
+      def.role,
+      def.objectType,
+      def.propertySets ?? {},
+      [...new Set((def.classifications ?? []).map(canonicalDataKey))].sort(),
+    ]);
+  return keyOf(a) === keyOf(b);
+}
 
 function extractJsxIdentity(elem: Element, path: string): IdentityProps {
   const out: Record<string, unknown> = {};

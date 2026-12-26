@@ -73,16 +73,6 @@
         "types": "./dist/jsxRuntime.d.ts",
         "default": "./dist/jsxRuntime.cjs"
       }
-    },
-    "./identity": {
-      "import": {
-        "types": "./dist/identity.d.ts",
-        "default": "./dist/identity.js"
-      },
-      "require": {
-        "types": "./dist/identity.d.ts",
-        "default": "./dist/identity.cjs"
-      }
     }
   }
 }

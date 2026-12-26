@@ -1201,14 +1201,11 @@ describe('familiesToBim declarative types, metadata, and surface appearance', ()
       expect(requireType(imported, rf).predefinedType).toBe('FLAT_ROOF');
       expect(requireType(imported, ft).predefinedType).toBe('PAD_FOOTING');
       expect(requireType(imported, pl).predefinedType).toBe('BORED');
-      expect(cw.classifications).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({
-            system: expect.objectContaining({ name: 'Uniclass' }),
-            references: [expect.objectContaining({ code: 'Ss_25_10', name: 'Wall system' })],
-          }),
-        ])
-      );
+      expect(cw.classifications).toHaveLength(1);
+      const cwClass = cw.classifications[0];
+      expect(cwClass?.system?.name).toBe('Uniclass');
+      expect(cwClass?.references).toHaveLength(1);
+      expect(cwClass?.references[0]).toMatchObject({ code: 'Ss_25_10', name: 'Wall system' });
     } finally {
       disposeImportedModel(imported);
     }

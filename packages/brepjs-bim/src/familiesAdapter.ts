@@ -23,7 +23,7 @@ import {
   type DeferredLink,
 } from './familiesOccurrence.js';
 import { authoring } from './model/authoring.js';
-import { IDENTITY_PROPS, type OccurrenceIntent, type ResolvedElement } from 'brepjs-families';
+import type { OccurrenceIntent, ResolvedElement } from 'brepjs-families';
 import { frameFromOps, requireFrame, FrameProjectionError } from './familiesFrame.js';
 import {
   IDENTITY_FRAME,
@@ -110,11 +110,20 @@ const SPEC_DEFAULTS = {
   materialName: 'Default',
 };
 
+// Mirrors IDENTITY_PROPS (minus name/material) plus geometry props so
+// brepjs-bim stays runtime-compatible with published brepjs-families 0.17.x.
 const GEOMETRY_PROPS = new Set<string>([
   'voids',
   'fuse',
   'transform',
-  ...IDENTITY_PROPS.filter((k) => k !== 'name' && k !== 'material'),
+  'psets',
+  'classification',
+  'appearance',
+  'definition',
+  'definitionKey',
+  'tag',
+  'description',
+  'objectType',
 ]);
 
 const SPEC_ROUTES = {
