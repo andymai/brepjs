@@ -707,6 +707,19 @@ describe('unfoldForeignSolid — honest scope (no silently-wrong answer)', () =>
     ).toBe(true);
   });
 
+  it('warns about a narrow frame that no bend joins to the plate', () => {
+    using plate = box(140, 140, 2);
+    using panel = box(100, 2, 100, { at: [70, 70, 52] });
+    using opening = box(94, 2, 94, { at: [70, 70, 52] });
+    using frame = unwrap(cut(panel, opening));
+    using part = unwrap(fuse(plate, frame)) as Solid;
+
+    const { warnings } = unwrap(unfoldForeignSolid(part, { kFactor: 0.5 }));
+    expect(warnings.map((w) => w.message)).toEqual([
+      expect.stringContaining('(100.0×100.0) to flat-0; it is left out of the layout'),
+    ]);
+  });
+
   it('errors clearly on a bare sphere (no planar panels)', () => {
     const sph = sphere(5, { at: [0, 0, 0] });
     const result = unfoldForeignSolid(sph, { kFactor: 0.5 });

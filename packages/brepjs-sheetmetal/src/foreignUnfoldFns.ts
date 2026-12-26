@@ -531,7 +531,7 @@ function pairFlats(
       // skip quietly. A face that is wide in BOTH in-plane directions is a real
       // panel; dropping it means non-uniform thickness or unrecognised topology, so
       // flag it. (Area alone can't tell them apart — a long rim is large by area.)
-      const size = panelSize(fa, thickness);
+      const size = isRim(fa, thickness) ? null : panelSize(fa, thickness);
       if (size !== null) {
         warnings.push({
           code: 'DETECTION_INCOMPLETE',
@@ -628,16 +628,18 @@ interface InPlaneSize {
   short: number;
 }
 
-/**
- * Size of a panel-sized planar face, openings ignored, or `null` for a face that is
- * plate-thin in one in-plane direction. The rim at the open end of a closed profile
- * has an outline as wide as the part, but its material is only a thickness wide.
- */
+/** Size of a panel-sized planar face, openings ignored, or `null` for a narrow face. */
 function panelSize(face: Face, thickness: number): InPlaneSize | null {
-  const material = inPlaneSize(face);
-  if (material.short <= thickness * 2) return null;
-  const outline = outlineSize(face) ?? material;
+  const outline = outlineSize(face) ?? inPlaneSize(face);
   return outline.short > thickness * 4 ? outline : null;
+}
+
+/**
+ * The rim at the open end of a closed profile has an outline as wide as the part, but
+ * its material is only a thickness wide.
+ */
+function isRim(face: Face, thickness: number): boolean {
+  return inPlaneSize(face).short <= thickness * 2;
 }
 
 /** In-plane size of the area that a planar face's outer wire encloses. */
