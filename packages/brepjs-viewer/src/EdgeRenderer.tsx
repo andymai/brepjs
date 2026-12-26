@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useThree, type ThreeEvent } from '@react-three/fiber';
+import { useHoverCursor } from './hoverCursor.js';
 import { useTouchLongPress } from './longPress.js';
 import type { EdgeGroup, EdgeInfo, ScreenPos } from './types.js';
 
@@ -102,15 +103,11 @@ export default function EdgeRenderer({
     [resolveEdge, onEdgeContextMenu]
   );
 
-  const handlePointerOver = useCallback(() => {
-    document.body.style.cursor = 'pointer';
-  }, []);
-  const handlePointerOut = useCallback(() => {
-    document.body.style.cursor = '';
+  const hover = useHoverCursor(pickable, () => {
     longPress.cancel();
     onEdgeHover?.(null);
     lastEdgeId.current = null;
-  }, [onEdgeHover, longPress]);
+  });
 
   // pointermove updates hover each frame so the tooltip tracks the cursor
   // across the same edge. Stop propagation so the underlying face mesh's
@@ -128,18 +125,6 @@ export default function EdgeRenderer({
     },
     [resolveEdge, onEdgeHover, longPress]
   );
-
-  // R3F doesn't synthesize `pointerout` for an object that gets unmounted or
-  // loses its handlers mid-hover (e.g. a new eval drops the previous mesh).
-  // Without this cleanup the body cursor stays `pointer` for the rest of the
-  // session.
-  useEffect(() => {
-    if (!pickable) return;
-    return () => {
-      document.body.style.cursor = '';
-      onEdgeHover?.(null);
-    };
-  }, [pickable, onEdgeHover]);
 
   const raycastLines = useCallback(function (
     this: THREE.LineSegments,
@@ -164,8 +149,8 @@ export default function EdgeRenderer({
         onPointerDown: longPress.start,
         onPointerUp: longPress.cancel,
         onPointerCancel: longPress.cancel,
-        onPointerOver: handlePointerOver,
-        onPointerOut: handlePointerOut,
+        onPointerOver: hover.start,
+        onPointerOut: hover.end,
         onPointerMove: handlePointerMove,
       }
     : {};

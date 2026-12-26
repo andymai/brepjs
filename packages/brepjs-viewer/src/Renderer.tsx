@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import type { ThreeEvent } from '@react-three/fiber';
 import { buildGeometry, findFaceGroupAt } from './geometry.js';
+import { useHoverCursor } from './hoverCursor.js';
 import { useTouchLongPress } from './longPress.js';
 import type { MeshData, FaceInfo, ViewMode, ScreenPos } from './types.js';
 
@@ -32,15 +33,6 @@ export function Renderer({
   );
   const geometry = useMemo(() => buildGeometry(data), [data.position, data.normal, data.index]);
   useEffect(() => () => geometry.dispose(), [geometry]);
-  // R3F doesn't synthesize pointerOut for a mesh that is unmounted or loses its handlers mid-hover
-  // (e.g. a new model replaces this one), so reset the body cursor or it stays `pointer` for the
-  // session.
-  useEffect(() => {
-    if (!pickable) return;
-    return () => {
-      document.body.style.cursor = '';
-    };
-  }, [pickable]);
 
   const faceInfoById = useMemo(() => {
     if (!data.faceInfos) return null;
@@ -97,14 +89,10 @@ export function Renderer({
     },
     [resolveFace, onFaceHover, longPress]
   );
-  const onOver = useCallback(() => {
-    document.body.style.cursor = 'pointer';
-  }, []);
-  const onOut = useCallback(() => {
-    document.body.style.cursor = '';
+  const hover = useHoverCursor(pickable, () => {
     longPress.cancel();
     onFaceHover?.(null);
-  }, [onFaceHover, longPress]);
+  });
 
   const handlers = pickable
     ? {
@@ -113,8 +101,8 @@ export function Renderer({
         onPointerDown: longPress.start,
         onPointerUp: longPress.cancel,
         onPointerCancel: longPress.cancel,
-        onPointerOver: onOver,
-        onPointerOut: onOut,
+        onPointerOver: hover.start,
+        onPointerOut: hover.end,
         onPointerMove: onMove,
       }
     : {};

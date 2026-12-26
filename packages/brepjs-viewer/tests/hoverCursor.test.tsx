@@ -7,11 +7,12 @@ import type { MeshData } from '@/types.js';
 
 vi.mock('@react-three/fiber', () => ({ useThree: () => 1000 }));
 
+const plainEdges = new Float32Array(6);
 const plain: MeshData = {
   position: new Float32Array(9),
   normal: new Float32Array(9),
   index: new Uint32Array([0, 1, 2]),
-  edges: new Float32Array(6),
+  edges: plainEdges,
 };
 const faceGroups = [{ start: 0, count: 3, faceId: 1 }];
 const faceInfos = [
@@ -19,6 +20,8 @@ const faceInfos = [
 ];
 const edgeGroups = [{ start: 0, count: 2, edgeId: 1 }];
 const edgeInfos = [{ edgeId: 1, curveType: 'LINE', length: 1 }];
+const pickableFaces: MeshData = { ...plain, faceGroups, faceInfos };
+const pickableEdges = { edges: plainEdges, edgeGroups, edgeInfos };
 const onHover = vi.fn();
 
 let container: HTMLDivElement;
@@ -30,14 +33,15 @@ function render(element: ReactElement): void {
   });
 }
 
-function hoverModel(): void {
+function sendPointer(type: 'pointerover' | 'pointerout', tag: string): void {
   act(() => {
-    container.firstElementChild?.dispatchEvent(new MouseEvent('pointerover', { bubbles: true }));
+    container.querySelector(tag)?.dispatchEvent(new MouseEvent(type, { bubbles: true }));
   });
 }
 
 beforeEach(() => {
   Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true);
+  onHover.mockClear();
   // react-dom reports the three.js elements as unknown tags.
   vi.spyOn(console, 'error').mockImplementation(() => {});
   container = document.createElement('div');
@@ -56,28 +60,57 @@ afterEach(() => {
 
 describe('hover cursor', () => {
   it('resets when the faces under the pointer stop being pickable', () => {
-    render(<Renderer data={{ ...plain, faceGroups, faceInfos }} onFaceHover={onHover} />);
-    hoverModel();
+    render(<Renderer data={pickableFaces} onFaceHover={onHover} />);
+    sendPointer('pointerover', 'mesh');
     expect(document.body.style.cursor).toBe('pointer');
 
     render(<Renderer data={plain} onFaceHover={onHover} />);
     expect(document.body.style.cursor).toBe('');
+    expect(onHover.mock.calls).toEqual([[null]]);
   });
 
   it('resets when the edges under the pointer stop being pickable', () => {
-    const { edges } = plain;
-    render(
-      <EdgeRenderer
-        edges={edges}
-        edgeGroups={edgeGroups}
-        edgeInfos={edgeInfos}
-        onEdgeHover={onHover}
-      />
-    );
-    hoverModel();
+    render(<EdgeRenderer {...pickableEdges} onEdgeHover={onHover} />);
+    sendPointer('pointerover', 'linesegments');
     expect(document.body.style.cursor).toBe('pointer');
 
-    render(<EdgeRenderer edges={edges} onEdgeHover={onHover} />);
+    render(<EdgeRenderer edges={plainEdges} onEdgeHover={onHover} />);
     expect(document.body.style.cursor).toBe('');
+    expect(onHover.mock.calls).toEqual([[null]]);
+  });
+
+  it('stays on the hovered faces when another model stops being pickable', () => {
+    const models = (secondIsPickable: boolean) => (
+      <>
+        <Renderer data={pickableFaces} onFaceHover={onHover} />
+        <Renderer data={secondIsPickable ? pickableFaces : plain} onFaceHover={onHover} />
+        <EdgeRenderer
+          {...(secondIsPickable ? pickableEdges : { edges: plainEdges })}
+          onEdgeHover={onHover}
+        />
+      </>
+    );
+    render(models(true));
+    sendPointer('pointerover', 'mesh');
+
+    render(models(false));
+    expect(document.body.style.cursor).toBe('pointer');
+    expect(onHover).not.toHaveBeenCalled();
+
+    sendPointer('pointerout', 'mesh');
+    expect(document.body.style.cursor).toBe('');
+  });
+
+  it('stays on a face when the pointer leaves its edge', () => {
+    render(
+      <>
+        <Renderer data={pickableFaces} onFaceHover={onHover} />
+        <EdgeRenderer {...pickableEdges} onEdgeHover={onHover} />
+      </>
+    );
+    sendPointer('pointerover', 'mesh');
+    sendPointer('pointerover', 'linesegments');
+    sendPointer('pointerout', 'linesegments');
+    expect(document.body.style.cursor).toBe('pointer');
   });
 });
