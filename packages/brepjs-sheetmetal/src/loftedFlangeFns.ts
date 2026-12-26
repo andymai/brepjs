@@ -12,9 +12,8 @@ import {
   face,
   fuse,
   isPlanarWire,
-  isSolid,
-  getSolids,
 } from 'brepjs';
+import { BuildScope, normalizeSolid } from './internal.js';
 import type { LoftedFlangeFeature, LoftedFlangeSpec, SheetMetalPart } from './types.js';
 
 type Pt2 = [number, number];
@@ -82,12 +81,15 @@ export function authorLoftedFlange(
   const a3: Vec3[] = spec.profileA.map(([x, y]) => [x, y, 0]);
   const b3: Vec3[] = spec.profileB.map(([x, y]) => [x, y, spec.height]);
 
+  using scope = new BuildScope();
   const solidResult = buildLoftedSolid(spec.id, a3, b3, thickness);
   if (!solidResult.ok) return solidResult;
+  const chute = scope.register(solidResult.value);
 
   const dev = developRuled(a3, b3);
   const loopResult = closedLoopWire(dev.loop);
   if (!loopResult.ok) return loopResult;
+  scope.register(loopResult.value);
 
   const feature: LoftedFlangeFeature = {
     id: spec.id,
@@ -102,24 +104,20 @@ export function authorLoftedFlange(
   if (part.solid === undefined) {
     return ok({
       ...part,
-      solid: solidResult.value,
+      solid: scope.release(chute),
       loftedFlanges: [...(part.loftedFlanges ?? []), feature],
     });
   }
-  const fused = fuse(part.solid, solidResult.value);
+  const fused = fuse(part.solid, chute);
   if (!fused.ok) return fused;
+  const single = normalizeSolid(scope.register(fused.value), scope);
+  if (!single.ok) return single;
 
   return ok({
     ...part,
-    solid: normalize(fused.value),
+    solid: scope.release(single.value),
     loftedFlanges: [...(part.loftedFlanges ?? []), feature],
   });
-}
-
-function normalize(shape: Solid): Solid {
-  if (isSolid(shape)) return shape;
-  const solids = getSolids(shape);
-  return solids.length === 1 ? (solids[0] as Solid) : shape;
 }
 
 /**
@@ -131,6 +129,7 @@ function normalize(shape: Solid): Solid {
  * to sew.
  */
 function buildLoftedSolid(id: string, a: Vec3[], b: Vec3[], thickness: number): Result<Solid> {
+  using scope = new BuildScope();
   let solid: Solid | undefined;
   for (let i = 0; i + 1 < a.length; i += 1) {
     const a0 = a[i];
@@ -142,18 +141,21 @@ function buildLoftedSolid(id: string, a: Vec3[], b: Vec3[], thickness: number): 
     }
     const plate = buildQuadPlate(id, a0, a1, b1, b0, thickness);
     if (!plate.ok) return plate;
+    scope.register(plate.value);
     if (solid === undefined) {
       solid = plate.value;
     } else {
       const fused = fuse(solid, plate.value);
       if (!fused.ok) return fused;
-      solid = normalize(fused.value);
+      const single = normalizeSolid(scope.register(fused.value), scope);
+      if (!single.ok) return single;
+      solid = single.value;
     }
   }
   if (solid === undefined) {
     return err(validationError('LOFTED_EMPTY', `lofted flange '${id}' produced no quads`));
   }
-  return ok(solid);
+  return ok(scope.release(solid));
 }
 
 /**
@@ -165,23 +167,29 @@ function buildLoftedSolid(id: string, a: Vec3[], b: Vec3[], thickness: number): 
  * faceted plate matching the triangulated development.
  */
 function buildQuadPlate(id: string, a0: Vec3, a1: Vec3, b1: Vec3, b0: Vec3, thickness: number): Result<Solid> {
+  using scope = new BuildScope();
   const t1 = buildTrianglePlate(id, a0, a1, b1, thickness);
   if (!t1.ok) return t1;
+  scope.register(t1.value);
   const t2 = buildTrianglePlate(id, a0, b1, b0, thickness);
   if (!t2.ok) return t2;
+  scope.register(t2.value);
   const fused = fuse(t1.value, t2.value);
   if (!fused.ok) return fused;
-  return ok(normalize(fused.value));
+  const single = normalizeSolid(scope.register(fused.value), scope);
+  if (!single.ok) return single;
+  return ok(scope.release(single.value));
 }
 
 /** A flat triangle (p0,p1,p2) extruded by `thickness` along its own normal. */
 function buildTrianglePlate(id: string, p0: Vec3, p1: Vec3, p2: Vec3, thickness: number): Result<Solid> {
-  const e0 = line(p0, p1);
-  const e1 = line(p1, p2);
-  const e2 = line(p2, p0);
+  using scope = new BuildScope();
+  const e0 = scope.register(line(p0, p1));
+  const e1 = scope.register(line(p1, p2));
+  const e2 = scope.register(line(p2, p0));
   const loopResult = wireLoop([e0, e1, e2]);
   if (!loopResult.ok) return loopResult;
-  const loop = loopResult.value;
+  const loop = scope.register(loopResult.value);
   if (!isPlanarWire(loop)) {
     return err(validationError('LOFTED_TRIANGLE_NONPLANAR', `lofted flange '${id}' triangle is not planar`));
   }
@@ -189,9 +197,7 @@ function buildTrianglePlate(id: string, p0: Vec3, p1: Vec3, p2: Vec3, thickness:
   if (!faceResult.ok) return faceResult;
   const n = triangleNormal(p0, p1, p2);
   const dir: Vec3 = [n[0] * thickness, n[1] * thickness, n[2] * thickness];
-  const extruded = extrude(faceResult.value, dir);
-  if (!extruded.ok) return extruded;
-  return ok(normalize(extruded.value));
+  return extrude(scope.register(faceResult.value), dir);
 }
 
 function triangleNormal(p0: Vec3, p1: Vec3, p2: Vec3): Vec3 {
@@ -335,11 +341,12 @@ function closedLoopWire(loop: Pt2[]): Result<Wire> {
   if (deduped.length < 3) {
     return err(validationError('LOFTED_LOOP_TOO_SMALL', `developed loop has ${deduped.length} points, need ≥ 3`));
   }
+  using scope = new BuildScope();
   const edges = [];
   for (let i = 0; i < deduped.length; i += 1) {
     const p = deduped[i] as Pt2;
     const next = deduped[(i + 1) % deduped.length] as Pt2;
-    edges.push(line([p[0], p[1], 0], [next[0], next[1], 0]));
+    edges.push(scope.register(line([p[0], p[1], 0], [next[0], next[1], 0])));
   }
   return wireLoop(edges);
 }

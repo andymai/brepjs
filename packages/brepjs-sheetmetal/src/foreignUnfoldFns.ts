@@ -41,6 +41,7 @@ import type {
   SheetMetalWarning,
 } from './types.js';
 import { developedLength } from './allowanceFns.js';
+import { BuildScope, patternShapes } from './internal.js';
 
 /** Default neutral-axis K-factor for a purely geometric unfold (mid-surface). */
 const DEFAULT_FOREIGN_K = 0.5;
@@ -912,6 +913,7 @@ function layoutForeign(
 
   let developedArea = root.area;
 
+  using scope = new BuildScope();
   const bendReportRows: BendReport['bends'] = [];
   const rects: Rect2[] = [];
   const bendLines: FlatPattern['bendLines'] = [];
@@ -939,6 +941,7 @@ function layoutForeign(
       });
       continue;
     }
+    scope.register(bendLine);
     placed.set(tb.child, placement.child);
 
     rects.push(placement.strip);
@@ -965,6 +968,7 @@ function layoutForeign(
   const bbox = aabb2(rects);
   const outline = buildRectOutline2(bbox);
   if (!outline.ok) return outline;
+  for (const edge of outline.value) scope.register(edge);
   const outlineWire = wireLoop(outline.value);
   if (!outlineWire.ok) return outlineWire;
 
@@ -982,6 +986,7 @@ function layoutForeign(
     bends: bendReportRows,
     totalFlatSize: [bbox.x1 - bbox.x0, bbox.y1 - bbox.y0],
   };
+  for (const shape of patternShapes(pattern)) scope.release(shape);
   return ok({ pattern, report });
 }
 

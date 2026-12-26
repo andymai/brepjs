@@ -1,16 +1,89 @@
-import { type Solid, type Vec3, isSolid, getSolids } from 'brepjs';
-import type { FlatSide } from './types.js';
+import {
+  type Result,
+  type Solid,
+  type Vec3,
+  clone,
+  err,
+  getSolids,
+  isSolid,
+  isValid,
+  ok,
+  validationError,
+} from 'brepjs';
+import type { FlatPattern, FlatSide } from './types.js';
+
+/**
+ * Owns the shapes that a function makes. At the end of the scope it frees each of
+ * them, on an error return also, except those that {@link release} gave to the caller.
+ * Do not register a shape that came in as an argument: that one belongs to the caller.
+ */
+export class BuildScope implements Disposable {
+  private readonly shapes = new Set<Disposable>();
+
+  register<T extends Disposable>(shape: T): T {
+    this.shapes.add(shape);
+    return shape;
+  }
+
+  release<T extends Disposable>(shape: T): T {
+    this.shapes.delete(shape);
+    return shape;
+  }
+
+  [Symbol.dispose](): void {
+    for (const shape of this.shapes) shape[Symbol.dispose]();
+    this.shapes.clear();
+  }
+}
 
 /**
  * OCCT boolean fuse returns a compound wrapping the unioned solid. Extract the
  * single solid so a part's cached shape is a true `Solid` (clean STEP/GLB
  * export); fall back to the compound if the union produced multiple bodies.
+ *
+ * `scope` owns the result. The solid inside a compound belongs to the compound and
+ * goes away with it, so the result is a copy.
  */
-export function normalizeSolid(shape: Solid): Solid {
-  if (isSolid(shape)) return shape;
+export function normalizeSolid(shape: Solid, scope: BuildScope): Result<Solid> {
+  if (isSolid(shape)) return ok(shape);
   const solids = getSolids(shape);
   const only = solids.length === 1 ? solids[0] : undefined;
-  return only ?? shape;
+  if (only === undefined) return ok(shape);
+  const copy = clone(only);
+  if (copy.ok) scope.register(copy.value);
+  return copy;
+}
+
+/** {@link normalizeSolid} that fails with `code` when the shape is not one valid body. */
+export function oneValidBody(
+  shape: Solid,
+  scope: BuildScope,
+  code: string,
+  message: string
+): Result<Solid> {
+  const solid = normalizeSolid(shape, scope);
+  if (!solid.ok) return solid;
+  if (!isValid(solid.value) || getSolids(solid.value).length > 1) {
+    return err(validationError(code, message));
+  }
+  return solid;
+}
+
+/** Each kernel shape that a flat pattern holds. */
+export function patternShapes(pattern: FlatPattern): Disposable[] {
+  return [
+    pattern.outline,
+    ...pattern.bendLines.map((bend) => bend.line),
+    ...pattern.holes,
+    ...pattern.formCuts,
+    ...pattern.formMarkers,
+    ...pattern.formHinges,
+    ...pattern.loftedDevelopments,
+  ];
+}
+
+export function disposePattern(pattern: FlatPattern): void {
+  for (const shape of patternShapes(pattern)) shape[Symbol.dispose]();
 }
 
 /**

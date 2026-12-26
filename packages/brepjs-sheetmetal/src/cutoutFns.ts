@@ -14,15 +14,12 @@ import {
   cutAll,
   cylinder,
   threePointArc,
-  DisposalScope,
-  getSolids,
-  isValid,
   isPlanarWire,
   vecAdd,
   vecScale,
 } from 'brepjs';
 import type { CutoutSpec, CutoutFeature, SheetMetalPart } from './types.js';
-import { normalizeSolid } from './internal.js';
+import { BuildScope, oneValidBody } from './internal.js';
 import { worldFrames, type FlatFrame } from './authorFns.js';
 import { layoutTree, type Frame2, type TreeLayout } from './unfoldFns.js';
 import { featureTree, ROOT_FLAT_ID } from './featureTreeFns.js';
@@ -81,7 +78,7 @@ function punch(part: SheetMetalPart, specs: readonly CutoutSpec[], label: string
   const layout = layoutTree(part, tree, part.baseLength, part.width);
   if (!layout.ok) return layout;
 
-  using scope = new DisposalScope();
+  using scope = new BuildScope();
   const tools: Solid[] = [];
   const features: CutoutFeature[] = [];
   for (const spec of specs) {
@@ -115,19 +112,24 @@ function punch(part: SheetMetalPart, specs: readonly CutoutSpec[], label: string
   const cutResult =
     tools.length === 1 && only !== undefined ? cut(part.solid, only) : cutAll(part.solid, tools);
   if (!cutResult.ok) return cutResult;
-  const solid = normalizeSolid(cutResult.value);
-  if (!isValid(solid) || getSolids(solid).length > 1) {
-    const [first] = specs;
-    const what =
-      specs.length === 1 && first !== undefined
-        ? `${first.kind} on region '${first.region}' severs`
-        : `the ${specs.length} cutouts sever`;
-    return err(
-      validationError('CUTOUT_SEVERED_SOLID', `${label}: ${what} the part into multiple bodies`)
-    );
-  }
+  const [first] = specs;
+  const what =
+    specs.length === 1 && first !== undefined
+      ? `${first.kind} on region '${first.region}' severs`
+      : `the ${specs.length} cutouts sever`;
+  const solid = oneValidBody(
+    scope.register(cutResult.value),
+    scope,
+    'CUTOUT_SEVERED_SOLID',
+    `${label}: ${what} the part into multiple bodies`
+  );
+  if (!solid.ok) return solid;
 
-  return ok({ ...part, solid, cutouts: [...(part.cutouts ?? []), ...features] });
+  return ok({
+    ...part,
+    solid: scope.release(solid.value),
+    cutouts: [...(part.cutouts ?? []), ...features],
+  });
 }
 
 /** Punch a circular hole of `diameter` centred at region-local `(x, y)`. */
@@ -327,7 +329,7 @@ function buildTool(
   local: Pt2[],
   f: FlatFrame,
   thickness: number,
-  scope: DisposalScope
+  scope: BuildScope
 ): Result<Solid> {
   const base = vecAdd(f.origin, vecScale(f.n, -HAIR));
   const toWorld = ([x, y]: Pt2): Vec3 => vecAdd(vecAdd(base, vecScale(f.u, x)), vecScale(f.v, y));
