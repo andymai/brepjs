@@ -15,6 +15,7 @@ import type { KernelAdapter } from '@/kernel/interfaces/index.js';
 import type { Curve2dHandle, BBox2dHandle } from '@/kernel/kernel2dTypes.js';
 import type { Curve2dObj } from '../geometry2d.js';
 import * as bk2d from '../geometry2d.js';
+import { splineThroughPoints2d } from '../bspline2dFit.js';
 import {
   isBrepkitHandle,
   noop,
@@ -120,30 +121,9 @@ export function makeBezier2d(points: [number, number][]): Curve2dHandle {
 
 export function makeBSpline2d(
   points: [number, number][],
-  _options?: Record<string, unknown>
+  options?: { degMax?: number }
 ): Curve2dHandle {
-  // Approximate: use points as control points with uniform knots
-  const n = points.length;
-  const degree = Math.min(3, n - 1);
-  const knots: number[] = [];
-  const mults: number[] = [];
-  knots.push(0);
-  mults.push(degree + 1);
-  const nInternal = n - degree - 1;
-  for (let i = 1; i <= nInternal; i++) {
-    knots.push(i / (nInternal + 1));
-    mults.push(1);
-  }
-  knots.push(1);
-  mults.push(degree + 1);
-  return {
-    __bk2d: 'bspline',
-    poles: [...points],
-    knots,
-    multiplicities: mults,
-    degree,
-    isPeriodic: false,
-  } as Curve2dObj;
+  return splineThroughPoints2d(points, options);
 }
 
 // ═══════════════════════════════════════════════════════════════════════

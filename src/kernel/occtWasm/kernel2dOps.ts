@@ -16,7 +16,7 @@ import {
   asBSpline2d,
   bezierSegments2d,
   fitBSpline2d,
-  interpolateBSpline2d,
+  splineThroughPoints2d,
   subBSpline2d,
 } from '@/kernel/bspline2dFit.js';
 import type { OcctKernelWasm, OcctWasmModule } from './occtWasmTypes.js';
@@ -230,16 +230,7 @@ export function makeBSpline2d(
     smoothing?: [number, number, number] | null;
   }
 ): Curve2dHandle {
-  // Interpolates every point (chord-length parameters), which meets any
-  // Geom2dAPI_PointsToBSpline tolerance. Repeated points would make the
-  // collocation system singular, so consecutive duplicates are dropped.
-  const pts: [number, number][] = [];
-  for (const p of points) {
-    const prev = pts[pts.length - 1];
-    if (!prev || Math.hypot(p[0] - prev[0], p[1] - prev[1]) > 1e-12) pts.push([p[0], p[1]]);
-  }
-  if (pts.length < 2) throw new Error('occt-wasm: makeBSpline2d needs at least 2 distinct points');
-  return c2dWrap(interpolateBSpline2d(pts, options?.degMax ?? 3));
+  return c2dWrap(splineThroughPoints2d(points, options));
 }
 
 // ─── Curve evaluation / metadata ────────────────────────────────────────────

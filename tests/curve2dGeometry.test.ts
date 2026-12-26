@@ -28,6 +28,8 @@ import {
   copyCurve2d,
   splitCurve2d,
 } from '@/2d/curve2dGeometryFns.js';
+import type { Curve2DHandle } from '@/core/curve2dHandle.js';
+import type { Point2D } from '@/2d/lib/definitions.js';
 import { getKernel2D } from '@/kernel/index.js';
 import { unwrap, isOk, isErr } from '@/core/result.js';
 import { makePlane } from '@/core/planeOps.js';
@@ -112,6 +114,41 @@ describe('2D curve constructors', () => {
       ])
     );
     expect(curve.disposed).toBe(false);
+  });
+
+  describe('B-spline through points', () => {
+    const points: Point2D[] = [
+      [0, 0],
+      [3, 5],
+      [7, 3],
+      [10, 0],
+      [14, 6],
+    ];
+    const distanceTo = (curve: Curve2DHandle, point: Point2D) =>
+      unwrap(projectPointOnCurve2d(curve, point))?.distance;
+
+    it('passes through every point', () => {
+      using curve = unwrap(bspline2d(points));
+      for (const p of points) expect(distanceTo(curve, p)).toBeLessThan(1e-6);
+    });
+
+    it('passes through every point when a point is repeated', () => {
+      using curve = unwrap(bspline2d(points.flatMap((p) => [p, p])));
+      for (const p of points) expect(distanceTo(curve, p)).toBeLessThan(1e-6);
+    });
+
+    it('takes its degree from degMax', () => {
+      const midpoints = points.slice(1).map(([x, y], i): Point2D => {
+        const [px, py] = points[i] ?? [0, 0];
+        return [(x + px) / 2, (y + py) / 2];
+      });
+      using polyline = unwrap(bspline2d(points, { degMax: 1 }));
+      using smooth = unwrap(bspline2d(points, { degMax: 3 }));
+      for (const m of midpoints) {
+        expect(distanceTo(polyline, m)).toBeLessThan(1e-6);
+        expect(distanceTo(smooth, m)).toBeGreaterThan(1e-2);
+      }
+    });
   });
 
   it('rejects B-spline with fewer than 2 points', () => {
