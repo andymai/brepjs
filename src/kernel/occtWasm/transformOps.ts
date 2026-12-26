@@ -4,7 +4,7 @@
  * @module
  */
 
-import type { KernelShape, KernelType, ShapeType } from '@/kernel/types.js';
+import type { KernelShape, KernelType } from '@/kernel/types.js';
 import type { TransformEntry } from '@/kernel/interfaces/transformOps.js';
 import type { OcctKernelWasm, OcctWasmModule } from './occtWasmTypes.js';
 import { handle, makeVecDouble, multiplyMatrices4x4, noop, unwrap, wrapResult } from './helpers.js';
@@ -84,15 +84,13 @@ export function transform(
   trsf: KernelType
 ): KernelShape {
   const matrix = toMatrix12(trsf);
-  if (matrix) {
-    const vec = makeVecDouble(Module, matrix);
-    try {
-      return wrapResult(k, k.transform(unwrap(shape), vec));
-    } finally {
-      vec.delete();
-    }
+  if (!matrix) throw new Error('occt-wasm: transform expects a 3x4 or 4x4 matrix');
+  const vec = makeVecDouble(Module, matrix);
+  try {
+    return wrapResult(k, k.transform(unwrap(shape), vec));
+  } finally {
+    vec.delete();
   }
-  return handle(k.getShapeType(unwrap(shape)) as ShapeType, k.copy(unwrap(shape)));
 }
 
 /**
