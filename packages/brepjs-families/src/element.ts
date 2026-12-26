@@ -108,28 +108,51 @@ function isPlainRecord(value: unknown): value is Readonly<Record<string, unknown
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+function isIdentityKeyErrorOnly(list: readonly unknown[]): boolean {
+  if (list.length === 0) return false;
+  return list.every((item) => {
+    if (!isPlainRecord(item) || item['code'] === 'unrecognized_keys') return false;
+    return (
+      Array.isArray(item['path']) &&
+      typeof item['path'][0] === 'string' &&
+      IDENTITY_PROP_SET.has(item['path'][0])
+    );
+  });
+}
+
 function collectUnrecognizedIdentityKeys(issues: readonly unknown[]): Set<string> {
+  if (issues.length === 0) return new Set();
   const keys = new Set<string>();
-  const visit = (list: readonly unknown[]): void => {
-    for (const item of list) {
-      if (!isPlainRecord(item)) continue;
-      if (
-        item['code'] === 'unrecognized_keys' &&
-        Array.isArray(item['path']) &&
-        item['path'].length === 0 &&
-        Array.isArray(item['keys'])
-      ) {
-        for (const k of item['keys']) {
-          if (typeof k === 'string' && IDENTITY_PROP_SET.has(k)) keys.add(k);
-        }
-      } else if (item['code'] === 'invalid_union' && Array.isArray(item['errors'])) {
-        for (const branch of item['errors']) {
-          if (Array.isArray(branch)) visit(branch);
+  for (const item of issues) {
+    if (!isPlainRecord(item)) return new Set();
+    if (
+      item['code'] === 'unrecognized_keys' &&
+      Array.isArray(item['path']) &&
+      item['path'].length === 0 &&
+      Array.isArray(item['keys'])
+    ) {
+      for (const k of item['keys']) {
+        if (typeof k !== 'string' || !IDENTITY_PROP_SET.has(k)) return new Set();
+        keys.add(k);
+      }
+    } else if (item['code'] === 'invalid_union' && Array.isArray(item['errors'])) {
+      const branches = item['errors'].filter(Array.isArray) as readonly (readonly unknown[])[];
+      // If any union branch matched all non-identity props and rejected a
+      // declared identity prop, keep the schema error instead of stripping it.
+      if (branches.some(isIdentityKeyErrorOnly)) return new Set();
+      let matchedBranch = false;
+      for (const branch of branches) {
+        const branchKeys = collectUnrecognizedIdentityKeys(branch);
+        if (branchKeys.size > 0) {
+          matchedBranch = true;
+          for (const k of branchKeys) keys.add(k);
         }
       }
+      if (!matchedBranch) return new Set();
+    } else {
+      return new Set();
     }
-  };
-  visit(issues);
+  }
   return keys;
 }
 
@@ -235,7 +258,11 @@ export interface FamilyOptions<P = unknown, I = P> {
   readonly archetype?: string | undefined;
   /** Target-independent meaning shared by, or derived for, Family Occurrences. */
   readonly semantics?: EngineeringSemantics | ((props: P) => EngineeringSemantics) | undefined;
-  /** Identity-side defaults shared by, or derived for, Family Occurrences. */
+  /** Identity-side defaults shared by, or derived for, Family Occurrences.
+   *  Outer JSX and wrapper layers override `name`, `material`, `psets`,
+   *  `classification`, `appearance`, `tag`, `description`, and `objectType`;
+   *  `definition` and `definitionKey` require non-conflicting agreement across
+   *  all layers. */
   readonly identity?: IdentityProps | ((props: P) => IdentityProps | undefined) | undefined;
   /** Optional Zod schema validated at element construction (the earliest
    *  point with a useful stack). Schema output replaces the props, so
@@ -289,9 +316,8 @@ export function family<P extends object, I extends object = P>(
         );
       }
       out = { ...(parsed.data as Record<string, unknown>) };
-      // Zod strips undeclared keys; identity props are contract, not schema
-      // surface, so they ride past validation (a schema that declares one
-      // keeps its own validated value).
+      // Zod strips undeclared keys; reserved identity props ride past schema
+      // validation and are then validated and trimmed below.
       const raw = rest as Record<string, unknown>;
       for (const k of IDENTITY_PROPS) {
         if (raw[k] !== undefined && out[k] === undefined) out[k] = raw[k];

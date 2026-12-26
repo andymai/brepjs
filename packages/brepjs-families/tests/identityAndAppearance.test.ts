@@ -309,7 +309,7 @@ describe('declarative type identity, occurrence metadata, and appearance', () =>
     );
   });
 
-  it('parses OccurrenceIntent.appearance with trimming and rejects conflicts between OccurrenceIntent and identity props', () => {
+  it('parses OccurrenceIntent metadata and definitions with trimming and rejects conflicts with identity props', () => {
     const Member = family<{ readonly intent: OccurrenceIntent }>(
       'Member',
       () => el('Box', { size: [1000, 100, 100] }),
@@ -323,7 +323,6 @@ describe('declarative type identity, occurrence metadata, and appearance', () =>
           kind: 'occurrence',
           category: '  MEMBER  ',
           metadata: { tag: '  M-1  ', description: '  Strut  ', objectType: '  SteelStrut  ' },
-          appearance: { name: '  Steel  ', r: 0.5, g: 0.5, b: 0.55 },
           definition: { key: '  m-type  ', name: '  Steel Member  ' },
         },
       })
@@ -337,9 +336,22 @@ describe('declarative type identity, occurrence metadata, and appearance', () =>
         description: 'Strut',
         objectType: 'SteelStrut',
       });
-      expect(trimmed.semantics.appearance).toEqual({ name: 'Steel', r: 0.5, g: 0.5, b: 0.55 });
       expect(trimmed.semantics.definition).toEqual({ key: 'm-type', name: 'Steel Member' });
     }
+    // OccurrenceIntent definitions also surface on resolved.attributes.
+    expect(trimmed.attributes.definition).toEqual({ key: 'm-type', name: 'Steel Member' });
+
+    // Static OccurrenceIntent self-conflict fails at family() creation.
+    expect(() =>
+      family('BadIntent', () => el('Box', { size: [100, 100, 100] }), {
+        semantics: {
+          kind: 'occurrence',
+          category: 'MEMBER',
+          definitionKey: 'k1',
+          definition: { key: 'k2', name: 'Mismatched' },
+        },
+      })
+    ).toThrow(/definition\.key must match definitionKey/);
 
     // Matching values across OccurrenceIntent and identity props are accepted.
     expect(() =>
@@ -361,7 +373,6 @@ describe('declarative type identity, occurrence metadata, and appearance', () =>
               description: 'Strut',
               objectType: 'SteelStrut',
             },
-            appearance: { name: 'Steel', r: 0.5, g: 0.5, b: 0.55 },
             definition: { key: 'm-type', name: 'Steel Member' },
           },
         })
@@ -398,16 +409,6 @@ describe('declarative type identity, occurrence metadata, and appearance', () =>
         })
       )
     ).toThrow(/brepjs-families: conflicting 'objectType'/);
-
-    expect(() =>
-      resolve(
-        Member({
-          key: 'c-app',
-          appearance: RED,
-          intent: { kind: 'occurrence', category: 'MEMBER', appearance: BLUE_GLASS },
-        })
-      )
-    ).toThrow(/brepjs-families: conflicting 'appearance'/);
 
     expect(() =>
       resolve(
@@ -601,5 +602,91 @@ describe('declarative type identity, occurrence metadata, and appearance', () =>
     });
     const resolved = resolve(Outer({ key: 'ord' }));
     expect(resolved.attributes.definition?.classifications).toEqual([classA, classB]);
+  });
+
+  it('does not bypass strict z.union branch validation for declared identity props', () => {
+    const rangeUnion = z.union([
+      z.strictObject({ a: z.number().positive(), tag: z.string().min(5).optional() }),
+      z.strictObject({ a: z.number().negative() }),
+    ]);
+    const RangeFamily = family<z.output<typeof rangeUnion>, z.input<typeof rangeUnion>>(
+      'RangeFamily',
+      () => el('Box', { size: [100, 100, 100] }),
+      { props: rangeUnion }
+    );
+    expect(() => RangeFamily({ key: 'r-bad', a: 1, tag: 'x' })).toThrow(
+      /invalid props for family 'RangeFamily'/
+    );
+    expect(resolve(RangeFamily({ key: 'r-ok', a: -1, tag: 'W-1' })).attributes.tag).toBe('W-1');
+
+    const supersetUnion = z.union([
+      z.strictObject({ a: z.string(), b: z.string(), tag: z.string().min(5).optional() }),
+      z.strictObject({ a: z.string() }),
+    ]);
+    const SupersetFamily = family<z.output<typeof supersetUnion>, z.input<typeof supersetUnion>>(
+      'SupersetFamily',
+      () => el('Box', { size: [100, 100, 100] }),
+      { props: supersetUnion }
+    );
+    expect(() => SupersetFamily({ key: 's-bad', a: 'ok', b: 'ok', tag: 'x' })).toThrow(
+      /invalid props for family 'SupersetFamily'/
+    );
+
+    const branchSwitchUnion = z.union([
+      z.strictObject({ a: z.number(), tag: z.string().min(5) }),
+      z.strictObject({ a: z.number(), c: z.number().optional() }),
+    ]);
+    const BranchSwitchFamily = family<
+      z.output<typeof branchSwitchUnion>,
+      z.input<typeof branchSwitchUnion>
+    >('BranchSwitchFamily', () => el('Box', { size: [100, 100, 100] }), {
+      props: branchSwitchUnion,
+    });
+    expect(() => BranchSwitchFamily({ key: 'b-bad', a: 1, tag: 'x' })).toThrow(
+      /invalid props for family 'BranchSwitchFamily'/
+    );
+  });
+
+  it('validates leaf intrinsic identity props and rejects identity on opening cutters and pathless fill voids', () => {
+    const ValidLeaf = family('ValidLeaf', () =>
+      el('Box', { size: [100, 100, 100], appearance: RED, tag: '  LEAF-1  ' })
+    );
+    const resolvedLeaf = resolve(ValidLeaf({ key: 'leaf1' }));
+    expect(resolvedLeaf.attributes.appearance).toEqual(RED);
+    expect(resolvedLeaf.attributes.tag).toBe('LEAF-1');
+
+    const InvalidLeaf = family('InvalidLeaf', () =>
+      el('Box', { size: [100, 100, 100], appearance: { r: 2, g: 0, b: 0 } })
+    );
+    expect(() => resolve(InvalidLeaf({ key: 'leaf-bad' }))).toThrow(
+      /invalid identity prop 'appearance'/
+    );
+
+    const Wall = family<{ readonly voids?: readonly Element[] | undefined }>('Wall', (p) =>
+      el('Box', { size: [3000, 200, 2500], ...(p.voids ? { voids: p.voids } : {}) })
+    );
+    const BadCutterDoor = family('BadCutterDoor', () => el('Box', { size: [900, 60, 2100] }), {
+      role: 'fill',
+      opening: () => el('Box', { size: [900, 200, 2100], appearance: RED }),
+    });
+    expect(() => resolve(Wall({ key: 'w1', voids: [BadCutterDoor({ key: 'd1' })] }))).toThrow(
+      /brepjs-families: projected boolean tool/
+    );
+
+    const FillDoor = family('FillDoor', () => el('Box', { size: [900, 200, 2100] }), {
+      role: 'fill',
+    });
+    const OuterHost = family<{ readonly voids?: readonly Element[] | undefined }>(
+      'OuterHost',
+      (p) => el('Box', { size: [4000, 400, 3000], ...(p.voids ? { voids: p.voids } : {}) })
+    );
+    expect(() =>
+      resolve(
+        OuterHost({
+          key: 'outer',
+          voids: [Wall({ voids: [FillDoor({ appearance: RED })] })],
+        })
+      )
+    ).toThrow(/brepjs-families: projected boolean tool/);
   });
 });

@@ -1,4 +1,3 @@
-import { z } from 'zod';
 import { err, ok, type csg, type Result } from 'brepjs';
 import type {
   OccurrenceIntent,
@@ -6,6 +5,12 @@ import type {
   SurfaceAppearance,
   TypeDefinitionIntent,
 } from 'brepjs-families';
+import {
+  parseIdentityAttributes,
+  parseNonEmptyTrimmedString,
+  parseTypeDefinitionIntent,
+  sameTypeDefinitionIntent,
+} from 'brepjs-families/identity';
 import { specError, type BimError } from './errors/bimError.js';
 import { prepareFamilyBody } from './familiesBody.js';
 import type { RecordRef } from './identity/recordRef.js';
@@ -13,60 +18,12 @@ import { authoring } from './model/authoring.js';
 import type { BimDocument } from './model/bimDocument.js';
 import { decomposeFrame, type RigidFrame } from './placementFrame.js';
 import { propertySetsSchema } from './model/documentSemantics.js';
-import { declaredRole, type BimPropertySets, type BimTypeSpec } from './types/elementSemantics.js';
+import { ClassificationRefSchema } from './specs/materialSpec.js';
+import type { SurfaceStyleSpec } from './specs/styleSpec.js';
 import { bodyClassifications, type BimCategory } from './types/bimTypes.js';
 import { disposeBody } from './types/body.js';
-import type { SurfaceStyleSpec } from './specs/styleSpec.js';
-
-const nonEmptyTrimmedString = z.string().trim().min(1);
-const unitChannel = z.number().finite().min(0).max(1);
-const boundaryAppearanceSchema = z.strictObject({
-  name: nonEmptyTrimmedString.optional(),
-  r: unitChannel,
-  g: unitChannel,
-  b: unitChannel,
-  transparency: unitChannel.optional(),
-});
-const boundaryClassificationRefSchema: z.ZodType<Record<string, unknown>> = z.strictObject({
-  code: nonEmptyTrimmedString,
-  description: z.string().optional(),
-  referenceDescription: z.string().optional(),
-  referenceLocation: z.string().optional(),
-  get parent() {
-    return boundaryClassificationRefSchema.optional();
-  },
-});
-const boundaryClassificationSchema = z.strictObject({
-  system: nonEmptyTrimmedString,
-  code: nonEmptyTrimmedString,
-  description: z.string().optional(),
-  referenceDescription: z.string().optional(),
-  referenceLocation: z.string().optional(),
-  source: nonEmptyTrimmedString.optional(),
-  edition: nonEmptyTrimmedString.optional(),
-  editionDate: z.iso.date().optional(),
-  location: nonEmptyTrimmedString.optional(),
-  systemDescription: z.string().optional(),
-  parent: boundaryClassificationRefSchema.optional(),
-});
-const boundaryDefinitionSchema = z.strictObject({
-  key: nonEmptyTrimmedString,
-  name: nonEmptyTrimmedString,
-  role: nonEmptyTrimmedString.optional(),
-  objectType: nonEmptyTrimmedString.optional(),
-  propertySets: z
-    .record(
-      nonEmptyTrimmedString,
-      z
-        .record(nonEmptyTrimmedString, z.union([z.string(), z.number(), z.boolean()]))
-        .refine(
-          (set) => Object.keys(set).length > 0,
-          'A property set must contain at least one property'
-        )
-    )
-    .optional(),
-  classifications: z.array(boundaryClassificationSchema).optional(),
-});
+import type { ClassificationRef } from './types/classificationTypes.js';
+import { declaredRole, type BimPropertySets, type BimTypeSpec } from './types/elementSemantics.js';
 
 export interface DeferredLink {
   readonly keyPath: string;
@@ -75,6 +32,7 @@ export interface DeferredLink {
 
 export interface ResolvedElementIdentity {
   readonly appearance?: SurfaceAppearance | undefined;
+  readonly classification?: ClassificationRef | undefined;
   readonly definition?: TypeDefinitionIntent | undefined;
   readonly definitionKey?: string | undefined;
   readonly tag?: string | undefined;
@@ -82,114 +40,50 @@ export interface ResolvedElementIdentity {
   readonly objectType?: string | undefined;
 }
 
-function canonicalDataKey(value: unknown): string {
-  return JSON.stringify(value, (_key, item: unknown) => {
-    if (!item || typeof item !== 'object' || Array.isArray(item)) return item;
-    return Object.fromEntries(
-      Object.entries(item)
-        .filter(([, v]) => v !== undefined)
-        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-    );
-  });
+function withKeyPath(error: BimError, keyPath: string): BimError {
+  return {
+    ...error,
+    metadata: { ...error.metadata, keyPath },
+  };
 }
 
-function sameTypeDefinitionIntent(a: TypeDefinitionIntent, b: TypeDefinitionIntent): boolean {
-  const keyOf = (def: TypeDefinitionIntent): string =>
-    canonicalDataKey([
-      def.key,
-      def.name,
-      def.role,
-      def.objectType,
-      def.propertySets ?? {},
-      [...new Set((def.classifications ?? []).map(canonicalDataKey))].sort(),
-    ]);
-  return keyOf(a) === keyOf(b);
-}
-
-function sameAppearance(a: SurfaceAppearance, b: SurfaceAppearance): boolean {
-  return (
-    a.r === b.r &&
-    a.g === b.g &&
-    a.b === b.b &&
-    a.name === b.name &&
-    (a.transparency ?? 0) === (b.transparency ?? 0)
-  );
-}
-
-/** Validate the 6 declarative identity attributes at the BIM projection boundary. */
+/** Validate declarative identity attributes at the BIM projection boundary. */
 export function parseElementIdentity(
   el: ResolvedElement
 ): Result<ResolvedElementIdentity, BimError> {
-  const fail = (code: string, message: string): Result<never, BimError> =>
-    err({ ...specError(code, message), metadata: { keyPath: el.keyPath } });
-  const attrs = el.attributes;
-
-  let appearance: SurfaceAppearance | undefined;
-  if (attrs['appearance'] !== undefined) {
-    const parsed = boundaryAppearanceSchema.safeParse(attrs['appearance']);
-    if (!parsed.success) {
-      return fail(
-        'FAMILIES_INVALID_IDENTITY',
-        `familiesToBim: invalid 'appearance' at '${el.keyPath}': ${parsed.error.message}`
-      );
-    }
-    appearance = parsed.data;
+  const parsed = parseIdentityAttributes(el.attributes);
+  if (!parsed.ok) {
+    const code =
+      parsed.code === 'CONFLICTING_TYPE'
+        ? 'FAMILIES_CONFLICTING_TYPE'
+        : 'FAMILIES_INVALID_IDENTITY';
+    const message =
+      parsed.code === 'CONFLICTING_TYPE'
+        ? `familiesToBim: ${parsed.message} at '${el.keyPath}'`
+        : `familiesToBim: invalid '${parsed.field}' at '${el.keyPath}': ${parsed.message}`;
+    return err(withKeyPath(specError(code, message), el.keyPath));
   }
 
-  let definition: TypeDefinitionIntent | undefined;
-  if (attrs['definition'] !== undefined) {
-    const parsed = boundaryDefinitionSchema.safeParse(attrs['definition']);
-    if (!parsed.success) {
-      return fail(
-        'FAMILIES_INVALID_IDENTITY',
-        `familiesToBim: invalid 'definition' at '${el.keyPath}': ${parsed.error.message}`
+  let classification: ClassificationRef | undefined;
+  if (el.attributes['classification'] !== undefined) {
+    const parsedClassification = ClassificationRefSchema.safeParse(el.attributes['classification']);
+    if (!parsedClassification.success) {
+      return err(
+        withKeyPath(
+          specError(
+            'FAMILIES_INVALID_IDENTITY',
+            `familiesToBim: invalid 'classification' at '${el.keyPath}': ${parsedClassification.error.message}`
+          ),
+          el.keyPath
+        )
       );
     }
-    definition = parsed.data as TypeDefinitionIntent;
-  }
-
-  const parseStringField = (
-    field: 'definitionKey' | 'tag' | 'description' | 'objectType'
-  ): Result<string | undefined, BimError> => {
-    const raw = attrs[field];
-    if (raw === undefined) return ok(undefined);
-    const parsed = nonEmptyTrimmedString.safeParse(raw);
-    if (!parsed.success) {
-      return fail(
-        'FAMILIES_INVALID_IDENTITY',
-        `familiesToBim: invalid '${field}' at '${el.keyPath}': ${parsed.error.message}`
-      );
-    }
-    return ok(parsed.data);
-  };
-
-  const definitionKey = parseStringField('definitionKey');
-  if (!definitionKey.ok) return definitionKey;
-  const tag = parseStringField('tag');
-  if (!tag.ok) return tag;
-  const description = parseStringField('description');
-  if (!description.ok) return description;
-  const objectType = parseStringField('objectType');
-  if (!objectType.ok) return objectType;
-
-  if (
-    definition !== undefined &&
-    definitionKey.value !== undefined &&
-    definition.key !== definitionKey.value
-  ) {
-    return fail(
-      'FAMILIES_CONFLICTING_TYPE',
-      `familiesToBim: conflicting definition.key ('${definition.key}') and definitionKey ('${definitionKey.value}') at '${el.keyPath}'`
-    );
+    classification = parsedClassification.data;
   }
 
   return ok({
-    appearance,
-    definition,
-    definitionKey: definitionKey.value,
-    tag: tag.value,
-    description: description.value,
-    objectType: objectType.value,
+    ...parsed.value,
+    classification,
   });
 }
 
@@ -225,6 +119,94 @@ function isTypeableCategory(category: BimCategory): category is TypeableCategory
   );
 }
 
+/** Pre-validate category-specific identity constraints before allocating bodies. */
+export function validateIdentityForCategory(
+  keyPath: string,
+  category: BimCategory,
+  identity: {
+    readonly tag?: string | undefined;
+    readonly definition?: TypeDefinitionIntent | undefined;
+    readonly definitionKey?: string | undefined;
+    readonly appearance?: SurfaceAppearance | undefined;
+  }
+): Result<void, BimError> {
+  if (category === 'SPACE' && identity.tag !== undefined) {
+    return err(
+      withKeyPath(
+        specError(
+          'FAMILIES_UNSUPPORTED_METADATA',
+          `familiesToBim: '${keyPath}' (SPACE) does not support 'tag' — IfcSpace has no Tag attribute`
+        ),
+        keyPath
+      )
+    );
+  }
+  if (
+    (identity.definition !== undefined || identity.definitionKey !== undefined) &&
+    !isTypeableCategory(category)
+  ) {
+    return err(
+      withKeyPath(
+        specError(
+          'FAMILIES_UNSUPPORTED_TYPE_DEFINITION',
+          `familiesToBim: '${keyPath}' (${category}) does not support shared BIM type definitions`
+        ),
+        keyPath
+      )
+    );
+  }
+  if (category === 'ELEMENT_ASSEMBLY' && identity.appearance !== undefined) {
+    return err(
+      withKeyPath(
+        specError(
+          'FAMILIES_UNSUPPORTED_APPEARANCE',
+          `familiesToBim: '${keyPath}' is a bodyless ElementAssembly and cannot carry appearance — apply appearance to its geometry-bearing children instead`
+        ),
+        keyPath
+      )
+    );
+  }
+  return ok(undefined);
+}
+
+function registerSharedType(
+  model: BimDocument,
+  keyPath: string,
+  category: TypeableCategory,
+  definition: TypeDefinitionIntent,
+  fallbackRole: string | undefined
+): Result<void, BimError> {
+  const inheritedRole = definition.role === undefined ? fallbackRole : undefined;
+  const effectiveRole = definition.role ?? inheritedRole;
+  const declared = model.defineType({
+    category,
+    definitionKey: definition.key,
+    name: definition.name,
+    ...(effectiveRole !== undefined ? { role: effectiveRole } : {}),
+    ...(definition.objectType !== undefined ? { objectType: definition.objectType } : {}),
+    ...(definition.propertySets !== undefined ? { properties: definition.propertySets } : {}),
+    ...(definition.classifications !== undefined
+      ? { classifications: definition.classifications }
+      : {}),
+  });
+  if (!declared.ok) {
+    const message =
+      declared.error.code === 'CONFLICTING_TYPE_DEFINITION' && inheritedRole !== undefined
+        ? `${declared.error.message} (at '${keyPath}', definition '${definition.key}' inherited role '${inheritedRole}' from element predefinedType)`
+        : declared.error.message;
+    return err({
+      ...declared.error,
+      message,
+      metadata: {
+        ...declared.error.metadata,
+        keyPath,
+        ...(inheritedRole !== undefined ? { inferredRole: inheritedRole } : {}),
+      },
+    });
+  }
+  return ok(undefined);
+}
+
 function applySurfaceAppearance(
   model: BimDocument,
   ref: RecordRef,
@@ -232,50 +214,56 @@ function applySurfaceAppearance(
   appearance: SurfaceAppearance
 ): Result<void, BimError> {
   const record = model.getElement(ref);
-  if (record.category === 'ELEMENT_ASSEMBLY') {
-    return err({
-      ...specError(
-        'FAMILIES_UNSUPPORTED_APPEARANCE',
-        `familiesToBim: '${keyPath}' is a bodyless ElementAssembly and cannot carry appearance — apply appearance to its geometry-bearing children instead`
-      ),
-      metadata: { keyPath },
-    });
-  }
   const style = surfaceStyleFromAppearance(appearance);
+  // ADR-0008: CurtainWall is a NONE assembly parent whose generated PLATE/MEMBER
+  // children are not exposed in JSX, so each BODY child receives the style.
   if (record.category === 'CURTAIN_WALL') {
     for (const child of model.getChildren(ref)) {
       const styled = model.setSurfaceStyle(child.localId, style);
-      if (!styled.ok) return styled;
+      if (!styled.ok) return err(withKeyPath(styled.error, keyPath));
     }
     return ok(undefined);
   }
-  return model.setSurfaceStyle(ref, style);
+  const styled = model.setSurfaceStyle(ref, style);
+  return styled.ok ? styled : err(withKeyPath(styled.error, keyPath));
+}
+
+function applyClassifications(
+  model: BimDocument,
+  ref: RecordRef,
+  keyPath: string,
+  classifications: readonly ClassificationRef[]
+): Result<void, BimError> {
+  for (const classification of classifications) {
+    const edge = model.addClassification(classification, [ref]);
+    if (!edge.ok) return err(withKeyPath(edge.error, keyPath));
+  }
+  return ok(undefined);
 }
 
 /**
- * Apply merged occurrence metadata, shared BIM type definition/assignment, and
- * surface appearance for a projected product occurrence in one place.
+ * Apply merged occurrence metadata, shared BIM type definition/assignment,
+ * classifications, and surface appearance for a projected product occurrence.
  */
 export function applyOccurrenceIdentity(
   model: BimDocument,
   ref: RecordRef,
   el: ResolvedElement,
-  links: DeferredLink[]
+  links: DeferredLink[],
+  preParsed?: ResolvedElementIdentity
 ): Result<void, BimError> {
-  const parsed = parseElementIdentity(el);
-  if (!parsed.ok) return parsed;
-  const id = parsed.value;
+  let id: ResolvedElementIdentity;
+  if (preParsed !== undefined) {
+    id = preParsed;
+  } else {
+    const parsed = parseElementIdentity(el);
+    if (!parsed.ok) return parsed;
+    id = parsed.value;
+  }
   const record = model.getElement(ref);
 
-  if (record.category === 'SPACE' && id.tag !== undefined) {
-    return err({
-      ...specError(
-        'FAMILIES_UNSUPPORTED_METADATA',
-        `familiesToBim: '${el.keyPath}' (SPACE) does not support 'tag' — IfcSpace has no Tag attribute`
-      ),
-      metadata: { keyPath: el.keyPath },
-    });
-  }
+  const valid = validateIdentityForCategory(el.keyPath, record.category, id);
+  if (!valid.ok) return valid;
 
   const name = authoredOccurrenceName(el);
   const metadata = {
@@ -286,63 +274,35 @@ export function applyOccurrenceIdentity(
   };
   if (Object.keys(metadata).length > 0) {
     const updated = model.setOccurrence(ref, { metadata });
-    if (!updated.ok) return updated;
+    if (!updated.ok) return err(withKeyPath(updated.error, el.keyPath));
   }
 
   const effectiveKey = id.definition?.key ?? id.definitionKey;
-  if (id.definition !== undefined || effectiveKey !== undefined) {
-    if (!isTypeableCategory(record.category)) {
-      return err({
-        ...specError(
-          'FAMILIES_UNSUPPORTED_TYPE',
-          `familiesToBim: '${el.keyPath}' (${record.category}) does not support shared BIM type definitions`
-        ),
-        metadata: { keyPath: el.keyPath },
-      });
-    }
-    if (id.definition !== undefined) {
-      const inheritedRole = id.definition.role === undefined ? declaredRole(record) : undefined;
-      const effectiveRole = id.definition.role ?? inheritedRole;
-      const declared = model.defineType({
-        category: record.category,
-        definitionKey: id.definition.key,
-        name: id.definition.name,
-        ...(effectiveRole !== undefined ? { role: effectiveRole } : {}),
-        ...(id.definition.objectType !== undefined ? { objectType: id.definition.objectType } : {}),
-        ...(id.definition.propertySets !== undefined
-          ? { properties: id.definition.propertySets }
-          : {}),
-        ...(id.definition.classifications !== undefined
-          ? { classifications: id.definition.classifications }
-          : {}),
-      });
-      if (!declared.ok) {
-        const message =
-          declared.error.code === 'CONFLICTING_TYPE_DEFINITION' && inheritedRole !== undefined
-            ? `${declared.error.message} (at '${el.keyPath}', definition '${id.definition.key}' inherited role '${inheritedRole}' from element predefinedType)`
-            : declared.error.message;
-        return err({
-          ...declared.error,
-          message,
-          metadata: {
-            ...declared.error.metadata,
-            keyPath: el.keyPath,
-            ...(inheritedRole !== undefined ? { inferredRole: inheritedRole } : {}),
-          },
-        });
-      }
-    }
-    if (effectiveKey !== undefined) {
-      links.push({
-        keyPath: el.keyPath,
-        apply: () => model.assignType(ref, effectiveKey),
-      });
-    }
+  if (id.definition !== undefined && isTypeableCategory(record.category)) {
+    const declared = registerSharedType(
+      model,
+      el.keyPath,
+      record.category,
+      id.definition,
+      declaredRole(record)
+    );
+    if (!declared.ok) return declared;
+  }
+  if (effectiveKey !== undefined) {
+    links.push({
+      keyPath: el.keyPath,
+      apply: () => model.assignType(ref, effectiveKey),
+    });
   }
 
   if (id.appearance !== undefined) {
     const styled = applySurfaceAppearance(model, ref, el.keyPath, id.appearance);
     if (!styled.ok) return styled;
+  }
+
+  if (id.classification !== undefined) {
+    const classified = applyClassifications(model, ref, el.keyPath, [id.classification]);
+    if (!classified.ok) return classified;
   }
 
   return ok(undefined);
@@ -395,66 +355,115 @@ export interface ProjectedOccurrence {
   readonly definitionKey?: string | undefined;
 }
 
+export interface ProjectOccurrenceOptions {
+  /** Fallback objectType from a synthesized civil product role (overridden by identity.objectType). */
+  readonly defaultObjectType?: string | undefined;
+}
+
+function parseOptionalIntentString(
+  keyPath: string,
+  field: string,
+  value: unknown
+): Result<string | undefined, BimError> {
+  if (value === undefined) return ok(undefined);
+  const parsed = parseNonEmptyTrimmedString(field, value);
+  if (!parsed.ok) {
+    return err(
+      withKeyPath(
+        specError(
+          'FAMILIES_INVALID_IDENTITY',
+          `familiesToBim: invalid '${field}' at '${keyPath}': ${parsed.message}`
+        ),
+        keyPath
+      )
+    );
+  }
+  return ok(parsed.value);
+}
+
 export function projectOccurrence(
   model: BimDocument,
   element: ResolvedElement,
   intent: OccurrenceIntent,
   frame: RigidFrame,
-  evaluator: csg.Evaluator | undefined
+  evaluator: csg.Evaluator | undefined,
+  options?: ProjectOccurrenceOptions
 ): Result<ProjectedOccurrence, BimError> {
-  const failure = (message: string) =>
-    err({
-      ...specError('FAMILIES_UNSUPPORTED_INTENT', message + ' at ' + element.keyPath),
-      metadata: { keyPath: element.keyPath },
-    });
+  const failure = (message: string, code = 'FAMILIES_UNSUPPORTED_INTENT') =>
+    err(withKeyPath(specError(code, message + ' at ' + element.keyPath), element.keyPath));
+
   const parsedIdentity = parseElementIdentity(element);
   if (!parsedIdentity.ok) return parsedIdentity;
   const identity = parsedIdentity.value;
-  const isExplicitOccurrence = element.semantics?.kind === 'occurrence';
 
-  let intentAppearance: SurfaceAppearance | undefined;
-  if (intent.appearance !== undefined) {
-    const parsedAppearance = boundaryAppearanceSchema.safeParse(intent.appearance);
-    if (!parsedAppearance.success) {
-      return err({
-        ...specError(
-          'FAMILIES_INVALID_IDENTITY',
-          `familiesToBim: invalid 'appearance' at '${element.keyPath}': ${parsedAppearance.error.message}`
-        ),
-        metadata: { keyPath: element.keyPath },
-      });
+  const intentName = parseOptionalIntentString(
+    element.keyPath,
+    'metadata.name',
+    intent.metadata?.name
+  );
+  if (!intentName.ok) return intentName;
+  const intentTag = parseOptionalIntentString(
+    element.keyPath,
+    'metadata.tag',
+    intent.metadata?.tag
+  );
+  if (!intentTag.ok) return intentTag;
+  const intentDescription = parseOptionalIntentString(
+    element.keyPath,
+    'metadata.description',
+    intent.metadata?.description
+  );
+  if (!intentDescription.ok) return intentDescription;
+  const intentObjectType = parseOptionalIntentString(
+    element.keyPath,
+    'metadata.objectType',
+    intent.metadata?.objectType
+  );
+  if (!intentObjectType.ok) return intentObjectType;
+  const intentDefinitionKey = parseOptionalIntentString(
+    element.keyPath,
+    'definitionKey',
+    intent.definitionKey
+  );
+  if (!intentDefinitionKey.ok) return intentDefinitionKey;
+
+  let intentDefinition: TypeDefinitionIntent | undefined;
+  if (intent.definition !== undefined) {
+    const parsedDef = parseTypeDefinitionIntent(intent.definition);
+    if (!parsedDef.ok) {
+      return err(
+        withKeyPath(
+          specError(
+            'FAMILIES_INVALID_IDENTITY',
+            `familiesToBim: invalid 'definition' at '${element.keyPath}': ${parsedDef.message}`
+          ),
+          element.keyPath
+        )
+      );
     }
-    intentAppearance = parsedAppearance.data;
+    intentDefinition = parsedDef.value;
   }
 
   if (
-    intent.metadata?.tag !== undefined &&
+    intentTag.value !== undefined &&
     identity.tag !== undefined &&
-    intent.metadata.tag !== identity.tag
+    intentTag.value !== identity.tag
   ) {
     return failure("Conflicting 'tag' between OccurrenceIntent and identity props");
   }
   if (
-    intent.metadata?.description !== undefined &&
+    intentDescription.value !== undefined &&
     identity.description !== undefined &&
-    intent.metadata.description !== identity.description
+    intentDescription.value !== identity.description
   ) {
     return failure("Conflicting 'description' between OccurrenceIntent and identity props");
   }
   if (
-    isExplicitOccurrence &&
-    intent.metadata?.objectType !== undefined &&
+    intentObjectType.value !== undefined &&
     identity.objectType !== undefined &&
-    intent.metadata.objectType !== identity.objectType
+    intentObjectType.value !== identity.objectType
   ) {
     return failure("Conflicting 'objectType' between OccurrenceIntent and identity props");
-  }
-  if (
-    intentAppearance !== undefined &&
-    identity.appearance !== undefined &&
-    !sameAppearance(intentAppearance, identity.appearance)
-  ) {
-    return failure("Conflicting 'appearance' between OccurrenceIntent and identity props");
   }
 
   const category =
@@ -463,77 +472,56 @@ export function projectOccurrence(
       : bodyClassifications.find((c) => c === intent.category);
   if (!category) return failure('Unsupported category ' + intent.category);
 
-  const intentDefinition = intent.definition;
-  if (intentDefinition && intent.definitionKey && intent.definitionKey !== intentDefinition.key) {
-    return failure('Conflicting type reference');
+  if (
+    intentDefinition !== undefined &&
+    intentDefinitionKey.value !== undefined &&
+    intentDefinitionKey.value !== intentDefinition.key
+  ) {
+    return failure('Conflicting type reference', 'FAMILIES_CONFLICTING_TYPE');
   }
   const typeKeys = [
     intentDefinition?.key,
-    intent.definitionKey,
+    intentDefinitionKey.value,
     identity.definition?.key,
     identity.definitionKey,
   ].filter((k): k is string => k !== undefined);
-  if (new Set(typeKeys).size > 1) return failure('Conflicting type reference');
+  if (new Set(typeKeys).size > 1) {
+    return failure('Conflicting type reference', 'FAMILIES_CONFLICTING_TYPE');
+  }
   if (
     intentDefinition !== undefined &&
     identity.definition !== undefined &&
     !sameTypeDefinitionIntent(intentDefinition, identity.definition)
   ) {
-    return failure('Conflicting type definition');
+    return failure('Conflicting type definition', 'FAMILIES_CONFLICTING_TYPE');
   }
 
   const definition = intentDefinition ?? identity.definition;
   const definitionKey = typeKeys[0];
-  const appearance = intentAppearance ?? identity.appearance;
+  const effectiveTag = identity.tag ?? intentTag.value;
+  const effectiveDescription = identity.description ?? intentDescription.value;
+  const effectiveObjectType =
+    identity.objectType ?? intentObjectType.value ?? options?.defaultObjectType;
+  const effectiveName = authoredOccurrenceName(element) ?? intentName.value;
 
-  if ((definition !== undefined || definitionKey !== undefined) && !isTypeableCategory(category)) {
-    return err({
-      ...specError(
-        'FAMILIES_UNSUPPORTED_TYPE',
-        `familiesToBim: '${element.keyPath}' (${category}) does not support shared BIM type definitions`
-      ),
-      metadata: { keyPath: element.keyPath },
-    });
-  }
-  if (category === 'ELEMENT_ASSEMBLY' && appearance !== undefined) {
-    return err({
-      ...specError(
-        'FAMILIES_UNSUPPORTED_APPEARANCE',
-        `familiesToBim: '${element.keyPath}' is a bodyless ElementAssembly and cannot carry appearance — apply appearance to its geometry-bearing children instead`
-      ),
-      metadata: { keyPath: element.keyPath },
-    });
-  }
+  const valid = validateIdentityForCategory(element.keyPath, category, {
+    tag: effectiveTag,
+    definition,
+    definitionKey,
+    appearance: identity.appearance,
+  });
+  if (!valid.ok) return valid;
 
-  if (definition) {
-    const effectiveRole = definition.role ?? intent.role;
-    const declared = model.defineType({
-      category,
-      definitionKey: definition.key,
-      name: definition.name,
-      ...(effectiveRole !== undefined ? { role: effectiveRole } : {}),
-      ...(definition.objectType !== undefined ? { objectType: definition.objectType } : {}),
-      ...(definition.propertySets !== undefined ? { properties: definition.propertySets } : {}),
-      ...(definition.classifications !== undefined
-        ? { classifications: definition.classifications }
-        : {}),
-    });
+  if (definition !== undefined && isTypeableCategory(category)) {
+    const declared = registerSharedType(model, element.keyPath, category, definition, intent.role);
     if (!declared.ok) return declared;
   }
 
-  const authoredName = authoredOccurrenceName(element);
-  const definedIntentMetadata = Object.fromEntries(
-    Object.entries(intent.metadata ?? {}).filter(([, v]) => v !== undefined)
-  );
   const metadata = {
-    ...(authoredName !== undefined ? { name: authoredName } : {}),
-    ...(identity.tag !== undefined ? { tag: identity.tag } : {}),
-    ...(identity.description !== undefined ? { description: identity.description } : {}),
-    ...(identity.objectType !== undefined ? { objectType: identity.objectType } : {}),
-    ...definedIntentMetadata,
-    ...(!isExplicitOccurrence && identity.objectType !== undefined
-      ? { objectType: identity.objectType }
-      : {}),
+    ...(effectiveName !== undefined ? { name: effectiveName } : {}),
+    ...(effectiveTag !== undefined ? { tag: effectiveTag } : {}),
+    ...(effectiveDescription !== undefined ? { description: effectiveDescription } : {}),
+    ...(effectiveObjectType !== undefined ? { objectType: effectiveObjectType } : {}),
   };
   const properties = occurrenceProperties(element, intent);
   if (!properties.ok) return properties;
@@ -548,7 +536,7 @@ export function projectOccurrence(
     if (element.geometry.kind !== 'Empty' || intent.body || intent.opening)
       return failure('Assembly must be bodyless');
     const assembly = authoring(model).addElementAssembly(
-      { name: intent.metadata?.name ?? authoredName ?? element.keyPath },
+      { name: effectiveName ?? element.keyPath },
       { stableKey: element.keyPath }
     );
     if (!assembly.ok) return assembly;
@@ -601,8 +589,8 @@ export function projectOccurrence(
     }
     ref = 'roof' in added.value ? added.value.roof : added.value;
   }
-  if (appearance !== undefined) {
-    const styled = applySurfaceAppearance(model, ref, element.keyPath, appearance);
+  if (identity.appearance !== undefined) {
+    const styled = applySurfaceAppearance(model, ref, element.keyPath, identity.appearance);
     if (!styled.ok) return styled;
   }
   const material =
@@ -614,9 +602,12 @@ export function projectOccurrence(
     if (!associated.ok) return associated;
   }
 
-  for (const classification of intent.classifications ?? []) {
-    const edge = model.addClassification(classification, [ref]);
-    if (!edge.ok) return edge;
-  }
+  const classifications: ClassificationRef[] = [
+    ...(intent.classifications ?? []),
+    ...(identity.classification !== undefined ? [identity.classification] : []),
+  ];
+  const classified = applyClassifications(model, ref, element.keyPath, classifications);
+  if (!classified.ok) return classified;
+
   return ok({ ref, ...(definitionKey !== undefined ? { definitionKey } : {}) });
 }

@@ -18,7 +18,7 @@ import {
   type ResolvedElement,
 } from 'brepjs-families';
 import { familiesToBim } from '../src/families.js';
-import { toIfc } from '../src/serialize/toIfc.js';
+import { toIfc, toIfcValidated } from '../src/serialize/toIfc.js';
 import { fromIfc } from '../src/import/fromIfc.js';
 import {
   disposeImportedModel,
@@ -70,6 +70,14 @@ const Roof = family<{
   readonly predefinedType?: 'FLAT_ROOF' | 'GABLE_ROOF' | 'NOTDEFINED' | undefined;
   readonly pitch?: number | undefined;
 }>('Roof', (p) => el('Box', { size: [p.length, p.width, p.thickness] }), { archetype: 'roof' });
+
+const Footing = family<{
+  readonly length: number;
+  readonly width: number;
+  readonly thickness: number;
+}>('Footing', (p) => el('Box', { size: [p.length, p.width, p.thickness] }), {
+  archetype: 'footing',
+});
 
 const Pile = family<{
   readonly length: number;
@@ -721,18 +729,22 @@ describe('familiesToBim declarative types, metadata, and surface appearance', ()
     expect(fillErr).toMatchObject({
       ok: false,
       error: {
-        code: 'FAMILIES_UNSUPPORTED_TYPE',
+        code: 'FAMILIES_UNSUPPORTED_TYPE_DEFINITION',
         metadata: { keyPath: 'site-bad/br-bad/sub-bad/ef-bad' },
       },
     });
   });
 
-  it('round-trips OccurrenceIntent appearance and JSX identity props on direct occurrences and ElementAssembly', async () => {
-    const Member = family<{ readonly intent: OccurrenceIntent }>(
-      'Member',
-      () => el('Box', { size: [1000, 120, 120] }),
-      { semantics: (p) => p.intent }
-    );
+  it('round-trips OccurrenceIntent and JSX identity/appearance on direct occurrences and ElementAssembly', async () => {
+    const Member = family<{
+      readonly intent: OccurrenceIntent;
+      readonly defaultStyle?:
+        | { readonly name?: string; readonly r: number; readonly g: number; readonly b: number }
+        | undefined;
+    }>('Member', () => el('Box', { size: [1000, 120, 120] }), {
+      semantics: (p) => p.intent,
+      identity: (p) => (p.defaultStyle ? { appearance: p.defaultStyle } : undefined),
+    });
     const Assembly = family('Assembly', () => el('Group', {}), {
       semantics: { kind: 'occurrence', category: 'ELEMENT_ASSEMBLY' },
     });
@@ -748,10 +760,11 @@ describe('familiesToBim declarative types, metadata, and surface appearance', ()
             description: 'Diagonal brace',
             objectType: 'TubeBrace',
             definitionKey: 'brace-type',
+            defaultStyle: { name: 'Galvanized', r: 0.72, g: 0.75, b: 0.78 },
             intent: {
               kind: 'occurrence',
               category: 'MEMBER',
-              appearance: { name: 'Galvanized', r: 0.72, g: 0.75, b: 0.78 },
+              metadata: { name: 'Intent Fallback Name' },
             },
           }),
           Member({
@@ -1096,8 +1109,10 @@ describe('familiesToBim declarative types, metadata, and surface appearance', ()
         metadata: { name: p.label, tag: p.mark } as unknown as NonNullable<
           OccurrenceIntent['metadata']
         >,
-        appearance: { r: 0.5, g: 0.25, b: 0.1, transparency: 0.00001 },
       }),
+      identity: {
+        appearance: { r: 0.5, g: 0.25, b: 0.1, transparency: 0.00001 },
+      },
     });
 
     const tree = resolve(
@@ -1122,5 +1137,110 @@ describe('familiesToBim declarative types, metadata, and surface appearance', ()
     const style = model.getSurfaceStyle(ref);
     expect(style?.name).toBe('#80401a');
     expect(style?.name).not.toContain('@0');
+  });
+
+  it('supports typed roles on Roof/Footing/Pile with omitted predefinedType, identity classifications, Storey trimmed names, and rejects SPACE tag via OccurrenceIntent', async () => {
+    const ClassifiedWall = family<{
+      readonly length: number;
+      readonly height: number;
+      readonly thickness: number;
+    }>('ClassifiedWall', (p) => Wall(p), {
+      identity: {
+        classification: { system: 'Uniclass', code: 'Ss_25_10', description: 'Wall system' },
+      },
+    });
+    const OccSpace = family('OccSpace', () => el('Box', { size: [3000, 3000, 2700] }), {
+      semantics: { kind: 'occurrence', category: 'SPACE', metadata: { tag: 'SP-1' } },
+    });
+
+    const tree = resolve(
+      Storey({
+        key: 's-roles',
+        name: '   ',
+        children: [
+          Roof({
+            key: 'rf1',
+            length: 4000,
+            width: 3000,
+            thickness: 250,
+            definition: { key: 'roof-flat', name: 'Flat Roof Type', role: 'FLAT_ROOF' },
+          }),
+          Footing({
+            key: 'ft1',
+            length: 1200,
+            width: 1200,
+            thickness: 500,
+            definition: { key: 'footing-pad', name: 'Pad Footing Type', role: 'PAD_FOOTING' },
+          }),
+          Pile({
+            key: 'pl1',
+            length: 5000,
+            profile: { kind: 'CIRCULAR', radius: 250 },
+            definition: { key: 'pile-bored', name: 'Bored Pile Type', role: 'BORED' },
+          }),
+          ClassifiedWall({ key: 'cw1', length: 3000, height: 2700, thickness: 200 }),
+        ],
+      })
+    );
+
+    const projected = unwrap(familiesToBim(tree, { project: PROJECT }));
+    using model = projected.model;
+
+    const storeyRef = requireRef(projected.idByKeyPath, 's-roles');
+    const storeyRecord = model.getElement(storeyRef);
+    expect(storeyRecord.category === 'STOREY' ? storeyRecord.spec.name : '').toBe('s-roles');
+
+    const validated = unwrap(await toIfcValidated(model, { ...META, requireStableKeys: true }));
+    expect(validated.report.issues.filter((i) => i.severity === 'error')).toEqual([]);
+    const imported = unwrap(await fromIfc(validated.bytes, { skipGeometry: true }));
+    try {
+      const rf = findByKeyPath(model, projected.idByKeyPath, imported, 's-roles/rf1');
+      const ft = findByKeyPath(model, projected.idByKeyPath, imported, 's-roles/ft1');
+      const pl = findByKeyPath(model, projected.idByKeyPath, imported, 's-roles/pl1');
+      const cw = findByKeyPath(model, projected.idByKeyPath, imported, 's-roles/cw1');
+      expect(requireType(imported, rf).predefinedType).toBe('FLAT_ROOF');
+      expect(requireType(imported, ft).predefinedType).toBe('PAD_FOOTING');
+      expect(requireType(imported, pl).predefinedType).toBe('BORED');
+      expect(cw.classifications).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            system: expect.objectContaining({ name: 'Uniclass' }),
+            references: [expect.objectContaining({ code: 'Ss_25_10', name: 'Wall system' })],
+          }),
+        ])
+      );
+    } finally {
+      disposeImportedModel(imported);
+    }
+
+    using evaluator = new csg.Evaluator();
+    const spaceTagErr = familiesToBim(
+      resolve(Storey({ key: 's-space', children: [OccSpace({ key: 'sp1' })] })),
+      { project: PROJECT, bodyEvaluator: evaluator }
+    );
+    if (spaceTagErr.ok) spaceTagErr.value.model[Symbol.dispose]();
+    expect(spaceTagErr).toMatchObject({
+      ok: false,
+      error: { code: 'FAMILIES_UNSUPPORTED_METADATA', metadata: { keyPath: 's-space/sp1' } },
+    });
+
+    const storeyClassErr = familiesToBim(
+      resolve(
+        Storey({
+          key: 's-cls',
+          classification: { system: 'Uniclass', code: 'SL_10' },
+          children: [],
+        })
+      ),
+      { project: PROJECT }
+    );
+    if (storeyClassErr.ok) storeyClassErr.value.model[Symbol.dispose]();
+    expect(storeyClassErr).toMatchObject({
+      ok: false,
+      error: {
+        code: 'FAMILIES_UNSUPPORTED_SPATIAL_IDENTITY',
+        metadata: { keyPath: 's-cls' },
+      },
+    });
   });
 });

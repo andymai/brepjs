@@ -4,7 +4,7 @@ import type { csg } from 'brepjs';
 const name = z.string().trim().min(1);
 export const nonEmptyTrimmedString: ZodType<string> = name;
 
-const channel = z.number().min(0).max(1);
+const channel = z.number().finite().min(0).max(1);
 const surfaceAppearance = z.strictObject({
   name: name.optional(),
   r: channel,
@@ -52,39 +52,46 @@ const typeDefinitionIntent = z.strictObject({
 const node = z.custom<csg.IRNode>(
   (v) => typeof v === 'object' && v !== null && 'structuralHash' in v && 'kind' in v
 );
-export const occurrenceIntent = z.strictObject({
-  kind: z.literal('occurrence'),
-  category: name,
-  role: name.optional(),
-  metadata: z
-    .strictObject({
-      name: name.optional(),
-      tag: name.optional(),
-      description: name.optional(),
-      objectType: name.optional(),
-    })
-    .optional(),
-  appearance: surfaceAppearance.optional(),
-  propertySets: sets.optional(),
-  classifications: z.array(classification).optional(),
-  definitionKey: name.optional(),
-  definition: typeDefinitionIntent.optional(),
-  body: z
-    .strictObject({ frame: z.enum(['LOCAL', 'WORLD']), items: z.array(node).min(1) })
-    .optional(),
-  placementParent: name.optional(),
-  container: name.optional(),
-  decomposition: z.strictObject({ kind: z.enum(['aggregate', 'nest']), parent: name }).optional(),
-  opening: z
-    .strictObject({
-      slot: name,
-      frame,
-      sizeX: z.number().positive(),
-      sizeY: z.number().positive(),
-      depth: z.number().positive(),
-    })
-    .optional(),
-});
+export const occurrenceIntent = z
+  .strictObject({
+    kind: z.literal('occurrence'),
+    category: name,
+    role: name.optional(),
+    metadata: z
+      .strictObject({
+        name: name.optional(),
+        tag: name.optional(),
+        description: name.optional(),
+        objectType: name.optional(),
+      })
+      .optional(),
+    propertySets: sets.optional(),
+    classifications: z.array(classification).optional(),
+    definitionKey: name.optional(),
+    definition: typeDefinitionIntent.optional(),
+    body: z
+      .strictObject({ frame: z.enum(['LOCAL', 'WORLD']), items: z.array(node).min(1) })
+      .optional(),
+    placementParent: name.optional(),
+    container: name.optional(),
+    decomposition: z.strictObject({ kind: z.enum(['aggregate', 'nest']), parent: name }).optional(),
+    opening: z
+      .strictObject({
+        slot: name,
+        frame,
+        sizeX: z.number().positive(),
+        sizeY: z.number().positive(),
+        depth: z.number().positive(),
+      })
+      .optional(),
+  })
+  .refine(
+    (v) =>
+      v.definition === undefined ||
+      v.definitionKey === undefined ||
+      v.definition.key === v.definitionKey,
+    { message: 'OccurrenceIntent definition.key must match definitionKey' }
+  );
 
 export interface SurfaceAppearance {
   readonly name?: string | undefined;
@@ -134,7 +141,6 @@ export interface OccurrenceIntent {
     readonly objectType?: string;
     readonly description?: string;
   };
-  readonly appearance?: SurfaceAppearance | undefined;
   readonly propertySets?: PropertySets;
   readonly classifications?: readonly Classification[];
   readonly definitionKey?: string;

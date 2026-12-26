@@ -52,6 +52,8 @@ export default defineConfig({
       ),
       formats: ['es', 'cjs'],
     },
-    rollupOptions: { external: ['brepjs', 'brepjs-families', 'web-ifc', 'zod'] },
+    rollupOptions: {
+      external: ['brepjs', 'brepjs-families', 'brepjs-families/identity', 'web-ifc', 'zod'],
+    },
   },
 });

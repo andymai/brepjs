@@ -116,7 +116,11 @@ interface FamilyOptions<P = unknown, I = P> {
   readonly archetype?: string | undefined;
   /** Target-independent meaning shared by, or derived for, Family Occurrences. */
   readonly semantics?: EngineeringSemantics | ((props: P) => EngineeringSemantics) | undefined;
-  /** Identity-side defaults shared by, or derived for, Family Occurrences. */
+  /** Identity-side defaults shared by, or derived for, Family Occurrences.
+   *  Outer JSX and wrapper layers override `name`, `material`, `psets`,
+   *  `classification`, `appearance`, `tag`, `description`, and `objectType`;
+   *  `definition` and `definitionKey` require non-conflicting agreement across
+   *  all layers. */
   readonly identity?: IdentityProps | ((props: P) => IdentityProps | undefined) | undefined;
   /** Optional Zod schema validated at element construction (the earliest
    *  point with a useful stack). Schema output replaces the props, so
@@ -372,7 +376,6 @@ interface OccurrenceIntent {
     readonly objectType?: string;
     readonly description?: string;
   };
-  readonly appearance?: SurfaceAppearance | undefined;
   readonly propertySets?: PropertySets;
   readonly classifications?: readonly Classification[];
   readonly definitionKey?: string;

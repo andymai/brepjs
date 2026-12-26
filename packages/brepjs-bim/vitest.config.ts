@@ -14,6 +14,10 @@ export default defineConfig({
       'brepjs-bim/cobie': resolve(import.meta.dirname, './src/cobie/index.ts'),
       'brepjs-bim': resolve(import.meta.dirname, './src/index.ts'),
       brepjs: resolve(import.meta.dirname, '../../src/index.ts'),
+      'brepjs-families/identity': resolve(
+        import.meta.dirname,
+        '../brepjs-families/src/identity.ts'
+      ),
       'brepjs-families': resolve(import.meta.dirname, '../brepjs-families/src/index.ts'),
     },
   },

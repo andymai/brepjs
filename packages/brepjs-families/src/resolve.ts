@@ -19,7 +19,8 @@ import {
   type IdentityProps,
 } from './element.js';
 import type { EngineeringSemantics } from './engineeringSemantics.js';
-import type { SurfaceAppearance, TypeDefinitionIntent } from './occurrenceIntent.js';
+import { sameTypeDefinitionIntent } from './identity.js';
+import type { TypeDefinitionIntent } from './occurrenceIntent.js';
 import { linkOrigin } from './sourceLocation.js';
 
 export type TransformOp =
@@ -97,40 +98,6 @@ const PRECEDENCE_IDENTITY_FIELDS = [
   'objectType',
 ] as const;
 
-function canonicalDataKey(value: unknown): string {
-  return JSON.stringify(value, (_key, item: unknown) => {
-    if (!item || typeof item !== 'object' || Array.isArray(item)) return item;
-    return Object.fromEntries(
-      Object.entries(item)
-        .filter(([, v]) => v !== undefined)
-        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-    );
-  });
-}
-
-function sameTypeDefinition(a: TypeDefinitionIntent, b: TypeDefinitionIntent): boolean {
-  const keyOf = (def: TypeDefinitionIntent): string =>
-    canonicalDataKey([
-      def.key,
-      def.name,
-      def.role,
-      def.objectType,
-      def.propertySets ?? {},
-      [...new Set((def.classifications ?? []).map(canonicalDataKey))].sort(),
-    ]);
-  return keyOf(a) === keyOf(b);
-}
-
-function sameAppearance(a: SurfaceAppearance, b: SurfaceAppearance): boolean {
-  return (
-    a.r === b.r &&
-    a.g === b.g &&
-    a.b === b.b &&
-    a.name === b.name &&
-    (a.transparency ?? 0) === (b.transparency ?? 0)
-  );
-}
-
 function extractJsxIdentity(elem: Element, path: string): IdentityProps {
   const out: Record<string, unknown> = {};
   for (const key of IDENTITY_PROPS) {
@@ -178,7 +145,7 @@ function mergeIdentityChain(
       agreedKey = sourceKey;
     }
     if (def !== undefined) {
-      if (agreedDefinition !== undefined && !sameTypeDefinition(agreedDefinition, def)) {
+      if (agreedDefinition !== undefined && !sameTypeDefinitionIntent(agreedDefinition, def)) {
         throw new Error(
           `brepjs-families: conflicting type definition for key '${def.key}' at '${path}'`
         );
@@ -189,11 +156,6 @@ function mergeIdentityChain(
 
   for (const layer of ordered) {
     recordTypeSource(layer.definition, layer.definitionKey);
-  }
-  if (agreedDefinition !== undefined) {
-    out['definition'] = agreedDefinition;
-  } else if (agreedKey !== undefined) {
-    out['definitionKey'] = agreedKey;
   }
 
   if (semantics?.kind === 'occurrence') {
@@ -222,15 +184,12 @@ function mergeIdentityChain(
         `brepjs-families: conflicting 'objectType' between OccurrenceIntent and identity props at '${path}'`
       );
     }
-    if (
-      semantics.appearance !== undefined &&
-      out['appearance'] !== undefined &&
-      !sameAppearance(semantics.appearance, out['appearance'] as SurfaceAppearance)
-    ) {
-      throw new Error(
-        `brepjs-families: conflicting 'appearance' between OccurrenceIntent and identity props at '${path}'`
-      );
-    }
+  }
+
+  if (agreedDefinition !== undefined) {
+    out['definition'] = agreedDefinition;
+  } else if (agreedKey !== undefined) {
+    out['definitionKey'] = agreedKey;
   }
 
   return out;
@@ -285,9 +244,7 @@ function renderToIntrinsic(
     archetype ??= cur.type.archetype;
     cur = cur.type.renderErased(renderPropsOf(cur));
   }
-  if (jsxLayers.length === 0) {
-    jsxLayers.push(extractJsxIdentity(elem, path));
-  }
+  jsxLayers.push(extractJsxIdentity(cur, path));
   const attributes = mergeIdentityChain(jsxLayers, optionLayers, semantics, path);
   const hasExplicitProjectedIdentity = jsxLayers.some(
     (layer) =>
@@ -369,23 +326,32 @@ function baseGeometry(intrinsic: Element): csg.IRNode {
   );
 }
 
+function assertNoProjectedToolIdentity(
+  rendered: {
+    readonly hasExplicitProjectedIdentity: boolean;
+    readonly semantics: EngineeringSemantics | undefined;
+  },
+  path: string
+): void {
+  const carriesRejected =
+    rendered.hasExplicitProjectedIdentity ||
+    (rendered.semantics?.kind === 'occurrence' &&
+      (rendered.semantics.definition !== undefined ||
+        rendered.semantics.definitionKey !== undefined));
+  if (carriesRejected) {
+    throw new Error(
+      `brepjs-families: projected boolean tool '${path}' cannot carry appearance, definition, or definitionKey — plain voids, fuse entries, and opening cutters contribute geometry only`
+    );
+  }
+}
+
 /** Identity-free projection: element -> IR only. Used for plain geometry
  *  voids/fuse entries, which contribute a boolean tool but no resolved node. */
 function project(elem: Element, contextPath?: string): csg.IRNode {
   const path = contextPath ?? typeNameOf(elem);
-  const { intrinsic, hasExplicitProjectedIdentity, semantics } = renderToIntrinsic(elem, path);
-  const carriesRejected =
-    hasExplicitProjectedIdentity ||
-    (semantics?.kind === 'occurrence' &&
-      (semantics.appearance !== undefined ||
-        semantics.definition !== undefined ||
-        semantics.definitionKey !== undefined));
-  if (carriesRejected) {
-    throw new Error(
-      `brepjs-families: projected boolean tool '${path}' cannot carry appearance, definition, or definitionKey — plain voids and fuse entries contribute geometry only`
-    );
-  }
-  return desugar(intrinsic, null).geometry;
+  const rendered = renderToIntrinsic(elem, path);
+  assertNoProjectedToolIdentity(rendered, path);
+  return desugar(rendered.intrinsic, null).geometry;
 }
 
 interface DesugarOut {
@@ -402,7 +368,9 @@ interface OpeningCutter {
 }
 
 function resolveOpeningCutter(openingElem: Element, path: string): OpeningCutter {
-  const { intrinsic } = renderToIntrinsic(openingElem, path);
+  const rendered = renderToIntrinsic(openingElem, path);
+  assertNoProjectedToolIdentity(rendered, path);
+  const { intrinsic } = rendered;
   if (intrinsic.children.length > 0) {
     throw new Error(
       `brepjs-families: opening cutter at '${path}' must resolve to Box, Cylinder, Geometry, or an empty Group; Group children are not cut`
@@ -508,13 +476,17 @@ function desugar(intrinsic: Element, hostPath: string | null): DesugarOut {
       hostRelationships.push({ kind: 'Voids', target: openingPath });
       if (opening.geometry.kind !== 'Empty') tools.push(opening.geometry);
     } else if (fillRole) {
-      const { intrinsic: fillIntrinsic, openingSource } = renderToIntrinsic(v);
+      const toolPath = typeNameOf(v);
+      const rendered = renderToIntrinsic(v, toolPath);
+      assertNoProjectedToolIdentity(rendered, toolPath);
       const openingElem =
-        openingSource !== undefined ? renderOpeningFrom(openingSource, typeNameOf(v)) : undefined;
+        rendered.openingSource !== undefined
+          ? renderOpeningFrom(rendered.openingSource, toolPath)
+          : undefined;
       const tool =
         openingElem !== undefined
-          ? resolveOpeningCutter(openingElem, typeNameOf(v)).geometry
-          : desugar(fillIntrinsic, null).geometry;
+          ? resolveOpeningCutter(openingElem, toolPath).geometry
+          : desugar(rendered.intrinsic, null).geometry;
       if (tool.kind !== 'Empty') tools.push(tool);
     } else {
       const toolPath =

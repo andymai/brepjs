@@ -36,6 +36,8 @@ export interface BimTypeDefinition extends BimTypeSpec {
 
 export function declaredRole(element: AnyBimElement): string | undefined {
   if (element.role !== undefined) return element.role;
-  if (element.spec && 'predefinedType' in element.spec) return element.spec.predefinedType;
+  if (element.spec && 'predefinedType' in element.spec) {
+    return element.spec.predefinedType === 'NOTDEFINED' ? undefined : element.spec.predefinedType;
+  }
   return undefined;
 }

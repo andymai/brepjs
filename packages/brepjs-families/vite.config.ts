@@ -10,6 +10,7 @@ export default defineConfig({
       entry: {
         'brepjs-families': 'src/index.ts',
         jsxRuntime: 'src/jsxRuntime.ts',
+        identity: 'src/identity.ts',
       },
       formats: ['es', 'cjs'],
     },

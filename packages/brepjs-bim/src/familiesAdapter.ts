@@ -19,10 +19,11 @@ import {
   parseElementIdentity,
   projectOccurrence,
   trimmedNonEmptyString,
+  validateIdentityForCategory,
   type DeferredLink,
 } from './familiesOccurrence.js';
 import { authoring } from './model/authoring.js';
-import type { OccurrenceIntent, ResolvedElement } from 'brepjs-families';
+import { IDENTITY_PROPS, type OccurrenceIntent, type ResolvedElement } from 'brepjs-families';
 import { frameFromOps, requireFrame, FrameProjectionError } from './familiesFrame.js';
 import {
   IDENTITY_FRAME,
@@ -109,17 +110,11 @@ const SPEC_DEFAULTS = {
   materialName: 'Default',
 };
 
-const GEOMETRY_PROPS = new Set([
+const GEOMETRY_PROPS = new Set<string>([
   'voids',
   'fuse',
   'transform',
-  'psets',
-  'appearance',
-  'definition',
-  'definitionKey',
-  'tag',
-  'description',
-  'objectType',
+  ...IDENTITY_PROPS.filter((k) => k !== 'name' && k !== 'material'),
 ]);
 
 const SPEC_ROUTES = {
@@ -778,6 +773,7 @@ function validateSpatialIdentity(
   if (id.definition !== undefined) unsupported.push('definition');
   if (id.definitionKey !== undefined) unsupported.push('definitionKey');
   if (id.appearance !== undefined) unsupported.push('appearance');
+  if (id.classification !== undefined) unsupported.push('classification');
   if (id.tag !== undefined) unsupported.push('tag');
   if (id.objectType !== undefined) unsupported.push('objectType');
   if (!supportsDescription && id.description !== undefined) unsupported.push('description');
@@ -785,7 +781,7 @@ function validateSpatialIdentity(
     return err({
       ...specError(
         'FAMILIES_UNSUPPORTED_SPATIAL_IDENTITY',
-        `familiesToBim: spatial ${kindLabel} '${el.keyPath}' does not support ${unsupported.join(', ')}`
+        `familiesToBim: ${kindLabel} '${el.keyPath}' does not support ${unsupported.join(', ')}`
       ),
       metadata: { keyPath: el.keyPath },
     });
@@ -1400,18 +1396,21 @@ function projectFamiliesToBim(
     const route = specRoute(effectiveArchetype);
     const civilKind = civilSpatialKind(el);
     const civilBody = civilBodyCategory(el, effectiveArchetype);
+    const directDefaultObjectType =
+      el.semantics?.kind === 'product' &&
+      effectiveArchetype &&
+      !civilBody &&
+      el.semantics.authority !== 'recipe'
+        ? el.semantics.role
+        : undefined;
     const direct: OccurrenceIntent | undefined =
       el.semantics?.kind === 'occurrence'
         ? el.semantics
-        : el.semantics?.kind === 'product' &&
-            effectiveArchetype &&
-            !civilBody &&
-            el.semantics.authority !== 'recipe'
+        : directDefaultObjectType !== undefined && effectiveArchetype
           ? {
               kind: 'occurrence',
               category: effectiveArchetype.toUpperCase(),
               role: String(civilProductSpecInput(el)['predefinedType']),
-              metadata: { objectType: el.semantics.role },
             }
           : undefined;
     if (civilKind !== undefined) {
@@ -1425,7 +1424,7 @@ function projectFamiliesToBim(
       }
       const keyed = requireKeyed(el);
       if (!keyed.ok) return keyed;
-      const spatialDescription = validateSpatialIdentity(el, civilKind, true);
+      const spatialDescription = validateSpatialIdentity(el, `spatial ${civilKind}`, true);
       if (!spatialDescription.ok) return spatialDescription;
       if (el.geometry.kind !== 'Empty') {
         return err(
@@ -1509,7 +1508,9 @@ function projectFamiliesToBim(
         const local = requireFrame(frameMul(requireFrame(frameInverse(state.spatialFrame)), world));
         world = requireFrame(frameMul(parent.value.frame, local));
       }
-      const projected = projectOccurrence(model, el, intent, world, options.bodyEvaluator);
+      const projected = projectOccurrence(model, el, intent, world, options.bodyEvaluator, {
+        defaultObjectType: directDefaultObjectType,
+      });
       if (!projected.ok)
         return err({
           ...projected.error,
@@ -1574,7 +1575,7 @@ function projectFamiliesToBim(
       if (!building.ok) return building;
       const keyed = requireKeyed(el);
       if (!keyed.ok) return keyed;
-      const storeyIdentity = validateSpatialIdentity(el, 'storey', false);
+      const storeyIdentity = validateSpatialIdentity(el, 'spatial storey', false);
       if (!storeyIdentity.ok) return storeyIdentity;
       const elevation = (el.props['elevation'] as number | undefined) ?? 0;
       const storeyPose = requireFrame(
@@ -1583,7 +1584,7 @@ function projectFamiliesToBim(
       const { origin, axisX, axisZ } = decomposeFrame(storeyPose);
       const storeyResult = authoring(model).addStorey(
         {
-          name: el.attributes.name ?? el.keyPath,
+          name: semanticName(el),
           elevation,
           origin: [...origin],
           axisX: [...axisX],
@@ -1625,21 +1626,21 @@ function projectFamiliesToBim(
       if (!keyed.ok) return keyed;
       const earthworksIdentity = parseElementIdentity(el);
       if (!earthworksIdentity.ok) return earthworksIdentity;
-      if (
-        earthworksIdentity.value.definition !== undefined ||
-        earthworksIdentity.value.definitionKey !== undefined
-      ) {
-        return err({
-          ...specError(
-            'FAMILIES_UNSUPPORTED_TYPE',
-            `familiesToBim: '${el.keyPath}' (EARTHWORKS_FILL) does not support shared BIM type definitions`
-          ),
-          metadata: { keyPath: el.keyPath },
-        });
-      }
+      const earthworksValid = validateIdentityForCategory(
+        el.keyPath,
+        'EARTHWORKS_FILL',
+        earthworksIdentity.value
+      );
+      if (!earthworksValid.ok) return earthworksValid;
       const added = addEarthworksFillElement(model, el, bodyEvaluator, state.spatialFrame);
       if (!added.ok) return added;
-      const applied = applyOccurrenceIdentity(model, added.value, el, links);
+      const applied = applyOccurrenceIdentity(
+        model,
+        added.value,
+        el,
+        links,
+        earthworksIdentity.value
+      );
       if (!applied.ok) return applied;
       const contained = model.placeIn(added.value, nextSpatialStructureId);
       if (!contained.ok) return contained;
@@ -1749,7 +1750,7 @@ function projectFamiliesToBim(
         specError('FAMILIES_UNSUPPORTED_TYPE', 'Unsupported Family intent at ' + el.keyPath)
       );
     } else {
-      const unrouted = validateSpatialIdentity(el, 'container', false);
+      const unrouted = validateSpatialIdentity(el, 'unrouted element', false);
       if (!unrouted.ok) return unrouted;
     }
     for (const child of el.children) {
