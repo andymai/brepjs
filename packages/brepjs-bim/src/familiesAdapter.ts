@@ -641,6 +641,16 @@ function addOpenings(
 /** Every element that mints an IFC identity needs an explicit key: an
  *  index-fallback path is order-dependent, which would silently break the
  *  reorder-stable GlobalId contract. */
+/** The first element below `el` with meaning of its own; an Opening is only the link to its fill. */
+function declaredDescendant(el: ResolvedElement): ResolvedElement | undefined {
+  for (const child of el.children) {
+    if (child.semantics || (child.archetype && child.archetype !== 'opening')) return child;
+    const nested = declaredDescendant(child);
+    if (nested) return nested;
+  }
+  return undefined;
+}
+
 function requireKeyed(el: ResolvedElement): Result<void, BimError> {
   if (el.keyed) return ok(undefined);
   return err(
@@ -1680,12 +1690,20 @@ function projectFamiliesToBim(
       // A wall's openings were mapped by addOpenings; a proxy's are baked
       // into its authoritative tessellated body — neither wants the
       // outside-wall rejection on the synthesized Opening child.
-      if (
-        (effectiveArchetype === 'wall' ||
-          (el.semantics?.kind === 'occurrence' && el.semantics.category === 'PROXY')) &&
-        child.archetype === 'opening'
-      )
-        continue;
+      if (child.archetype === 'opening') {
+        if (effectiveArchetype === 'wall') continue;
+        if (el.semantics?.kind === 'occurrence' && el.semantics.category === 'PROXY') {
+          const lost = declaredDescendant(child);
+          if (!lost) continue;
+          return err({
+            ...specError(
+              'FAMILIES_UNSUPPORTED_FILL',
+              `familiesToBim: '${lost.keyPath}' is in a void of the Proxy '${el.keyPath}', which can export the cut but not the element. Host it in a Wall, or remove its archetype and semantics to keep only the cut`
+            ),
+            metadata: { keyPath: lost.keyPath },
+          });
+        }
+      }
       const r = walk(child, {
         spatialStructureId: nextSpatialStructureId,
         civilParent: nextCivilParent,
