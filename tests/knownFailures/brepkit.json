@@ -4,6 +4,20 @@
     "packages/brepjs-sheetmetal/tests/foreignUnfold.test.ts": {
       "tracking": "andymai/brepkit#2374",
       "tests": [
+        "unfoldForeignSolid — a panel in coplanar pieces > joins the first line of a contour flange to the base",
+        "unfoldForeignSolid — a panel in coplanar pieces > joins the lead of a jog on xmin to the base",
+        "unfoldForeignSolid — a panel in coplanar pieces > joins the lead of a jog on ymax to the base",
+        "unfoldForeignSolid — a panel with a large opening > at thickness 1 > keeps a base that is a frame 12 wide",
+        "unfoldForeignSolid — a panel with a large opening > at thickness 1 > keeps a base that is a frame 3 wide",
+        "unfoldForeignSolid — a panel with a large opening > at thickness 1 > keeps a base that is a frame 5 wide",
+        "unfoldForeignSolid — a panel with a large opening > at thickness 1 > keeps a flange that is a frame",
+        "unfoldForeignSolid — a panel with a large opening > at thickness 1 > keeps two frames that share a bend",
+        "unfoldForeignSolid — a panel with a large opening > at thickness 2 > keeps a base that is a frame 12 wide",
+        "unfoldForeignSolid — a panel with a large opening > at thickness 2 > keeps a base that is a frame 3 wide",
+        "unfoldForeignSolid — a panel with a large opening > at thickness 2 > keeps a base that is a frame 5 wide",
+        "unfoldForeignSolid — a panel with a large opening > at thickness 2 > keeps a flange that is a frame",
+        "unfoldForeignSolid — a panel with a large opening > at thickness 2 > keeps two frames that share a bend",
+        "unfoldForeignSolid — a panel with a large opening > keeps a flat ring",
         "unfoldForeignSolid — author→solid→foreign-unfold oracle (reads only the solid) > L-bracket (two perpendicular flanges)",
         "unfoldForeignSolid — author→solid→foreign-unfold oracle (reads only the solid) > U-channel (chain of two opposite flanges)",
         "unfoldForeignSolid — author→solid→foreign-unfold oracle (reads only the solid) > at thickness 1 (inner radius 2) > as authored > 4-sided tray",
@@ -57,8 +71,8 @@
         "unfoldForeignSolid — author→solid→foreign-unfold oracle (reads only the solid) > single 90° bend (one flat + one flange)",
         "unfoldForeignSolid — bend-direction detection > detects a down-fold flange as direction \"down\"",
         "unfoldForeignSolid — bend-direction detection > detects an up-fold flange as direction \"up\"",
-        "unfoldForeignSolid — cylinders through the sheet > reads a part with a round hole and an obround slot without a warning",
-        "unfoldForeignSolid — honest scope (no silently-wrong answer) > warns instead of throwing when a bend axis crosses its flats (a flanged cup)",
+        "unfoldForeignSolid — developed area of a partial layout > counts only the root when a bend axis crosses the flats",
+        "unfoldForeignSolid — developed area of a partial layout > does not count the walls of a slot as wide as the sheet is thick",
         "unfoldForeignSolid — rounded corners on parallel walls > keeps same-axis corner rounds on opposite walls from pairing into a bend",
         "unfoldForeignSolid — thickness detection > detects the sheet thickness and reproduces a thicker part"
       ]
