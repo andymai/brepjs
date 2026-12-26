@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import * as brep from 'brepjs';
+import type { Edge } from 'brepjs';
 import {
   init,
   box,
@@ -140,6 +141,22 @@ describe('bore detection (--metrics)', () => {
     const m = runChecks(brep, part, { metrics: true }).manufacturability;
     expect(m?.bores?.length).toBe(1);
     expect(m?.bores?.[0]?.radius).toBeCloseTo(4, 3);
+  });
+
+  it('frees the edges that it reads to join the arcs of a hole', () => {
+    const read: Edge[] = [];
+    const sharedEdges: typeof brep.sharedEdges = (a, b) => {
+      const edges = brep.sharedEdges(a, b);
+      read.push(...(edges as Edge[]));
+      return edges;
+    };
+    using blank = box(40, 40, 10);
+    using circle = sketchFace(drawCircle(4).sketchOnPlane('XY', [20, 20, 0]));
+    using tool = unwrap(extrude(circle, 10));
+    using part = unwrap(cut(blank, tool));
+    runChecks({ ...brep, sharedEdges }, part, { metrics: true });
+    expect(read.length).toBeGreaterThan(0);
+    expect(read.filter((edge) => !edge.disposed)).toEqual([]);
   });
 
   it('keeps aligned holes in two separate walls as two bores', () => {

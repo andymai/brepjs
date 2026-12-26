@@ -1,4 +1,4 @@
-import type { AnyShape, Face, Solid } from 'brepjs';
+import type { AnyShape, Edge, Face, Solid } from 'brepjs';
 import type { BrepNs } from './brepjsRuntime.js';
 import type { BodyInfo, BodyRelation, BoreInfo, VerifyManufacturability } from './report.js';
 
@@ -206,10 +206,14 @@ function cylinderWalls(brep: BrepNs, faces: readonly CylinderFace[]): CylinderFa
   const { sharedEdges, getCurveType } = brep;
   const touch = (a: CylinderFace, b: CylinderFace): boolean => {
     if (!sameCylinder(a.cylinder, b.cylinder)) return false;
+    let edges: readonly Edge[] = [];
     try {
-      return sharedEdges(a.face, b.face).some((edge) => getCurveType(edge) === 'LINE');
+      edges = sharedEdges(a.face, b.face);
+      return edges.some((edge) => getCurveType(edge) === 'LINE');
     } catch {
       return false;
+    } finally {
+      for (const edge of edges) edge[Symbol.dispose]();
     }
   };
   let walls: CylinderFace[][] = [];
