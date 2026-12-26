@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { isAbsolute, join } from 'node:path';
 import { existsSync } from 'node:fs';
 import { initManifold } from 'brepjs-manifold';
@@ -25,5 +25,17 @@ describe('initManifold', () => {
       cube.delete();
     }
     expect(await initManifold()).toBe(wasm);
+  });
+
+  it('gives calls that overlap the same module, and loads again after a failure', async () => {
+    vi.resetModules();
+    const fresh = await import('brepjs-manifold');
+    const offline = () => {
+      throw new Error('offline');
+    };
+    await expect(fresh.initManifold({ locateFile: offline })).rejects.toThrow('offline');
+
+    const [first, second] = await Promise.all([fresh.initManifold(), fresh.initManifold()]);
+    expect(first === second).toBe(true);
   });
 });
