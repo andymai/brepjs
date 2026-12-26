@@ -1,0 +1,51 @@
+packages/brepjs-sheetmetal/src/authorFns.ts
+  s_16e4c3aefa66e5::t_1fc78a85060315 34,182-183,199,234-235,243,363-364,408-409,416-417,421-422,633,664-665,731-732,735,738,743,763-764,773,790-791
+packages/brepjs-sheetmetal/src/contourFlangeFns.ts
+  s_16e4c3aefa66e5::t_fbdddff3972786 32,102,118,126,157-158,161,179-180,192-193,206,233-234,264,286-287,426-427,430,433,437,449-450,452
+packages/brepjs-sheetmetal/src/cutoutFns.ts
+  s_16e4c3aefa66e5::t_19cd5e4415c4aa 22,81,115-126,128-132,332
+packages/brepjs-sheetmetal/src/facade.ts
+  s_16e4c3aefa66e5::t_7d7d93f10921f7 44,86-92,222,263
+packages/brepjs-sheetmetal/src/foldFns.ts
+  s_16e4c3aefa66e5::t_e700b5634291e2 33,71-75,89-121,233
+packages/brepjs-sheetmetal/src/foreignUnfoldFns.ts
+  s_16e4c3aefa66e5::t_67cab1141c7ed1 44,916,944,971,989
+packages/brepjs-sheetmetal/src/formFns.ts
+  s_16e4c3aefa66e5::t_e36f1ea506bcbc 25,112,115,117-118,125,127-133,156-160,197-198,203-204,209-210,212,214-221,230-234,275,283,287,294,321-323,334,337-340,344-345
+packages/brepjs-sheetmetal/src/hemFns.ts
+  s_16e4c3aefa66e5::t_8ba4d68af34cbb 9,107,124,146,164-165,168
+packages/brepjs-sheetmetal/src/internal.ts
+  s_16e4c3aefa66e5::t_5df18712303758 1-37,43-45,47-48,51-86
+packages/brepjs-sheetmetal/src/jogFns.ts
+  s_16e4c3aefa66e5::t_e3c73380f6a81e 9,107,118,139,162,173,191-192,195
+packages/brepjs-sheetmetal/src/loftedFlangeFns.ts
+  s_16e4c3aefa66e5::t_f38392ee79f647 16,84,87,92,107,111,113-114,118,132,144,150-152,158,170,173,176,179-181,186-189,192,200,344,349
+packages/brepjs-sheetmetal/src/miterFns.ts
+  s_16e4c3aefa66e5::t_e8e655bcf8cc39 21,42-43,45-46,48,161-164,168-171
+packages/brepjs-sheetmetal/src/reliefFns.ts
+  s_16e4c3aefa66e5::t_3888d31509876c 27-29,77-79,81,83-85,87-93,104-108,125-127,177-178,182-188,202,237,289-290,327-328,334-341,451-455,469-470,473-476
+packages/brepjs-sheetmetal/src/tabFns.ts
+  s_16e4c3aefa66e5::t_2c6191e97c1429 18,73-74,76-82,92-96,137,144-145,195,203,207,213
+packages/brepjs-sheetmetal/src/unfoldFns.ts
+  s_16e4c3aefa66e5::t_45d7a0b2a07312 23,71-72,75,80,109,113,117,120,171,390,392,399,407,411,427-428,430,438,443,447,457-458,460,465,483,485-488,513,538-539,541-545,606,623,631,641,649,699,707
+packages/brepjs-sheetmetal/tests/disposal.test.ts
+  s_16e4c3aefa66e5::t_2110ea2398d9f5 1-525
+packages/brepjs-sheetmetal/tests/helpers/nativeArena.ts
+  s_16e4c3aefa66e5::t_01843f5151b10b 1-25
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2cbd3ea1eb3bd632b70c619df78cdc703b5b57e5",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
