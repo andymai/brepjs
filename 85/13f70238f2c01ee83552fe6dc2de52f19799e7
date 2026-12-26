@@ -1,0 +1,23 @@
+src/kernel/brepkit/kernel2dOps.ts
+  s_16e4c3aefa66e5::t_11abcfae7a2bea 430-431,455
+src/kernel/occt/kernel2dOps.ts
+  s_16e4c3aefa66e5::t_879a33ac4650ae 361
+tests/curves.test.ts
+  s_16e4c3aefa66e5::t_efb61b26d2277d 28-30,33,35,252-267,426-436
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8513f70238f2c01ee83552fe6dc2de52f19799e7",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
