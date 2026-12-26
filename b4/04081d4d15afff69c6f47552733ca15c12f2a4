@@ -1,0 +1,19 @@
+packages/brepjs-viewer/src/hoverCursor.ts
+  s_ccb59e9895f492::t_9a0f0c1f53c526 4-6,15-19,22,26-31,40
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b404081d4d15afff69c6f47552733ca15c12f2a4",
+  "prompts": {},
+  "sessions": {
+    "s_ccb59e9895f492": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8d306c84-249b-46d9-9173-e46821ccf9fd",
+        "model": "unknown"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
