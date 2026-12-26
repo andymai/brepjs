@@ -11,8 +11,7 @@ import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const dist = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
-const SITE =
-  /(?:function importOptionalBackend\(specifier\)\s*\{\s*return|const importBackend = \(specifier\) =>)\s*import\(([^)]*)\)/g;
+const SITE = /function importOptionalBackend\(specifier\)\s*\{\s*return\s*import\(([^)]*)\)/g;
 
 const sites = [];
 for (const file of readdirSync(dist)) {
@@ -24,11 +23,10 @@ for (const file of readdirSync(dist)) {
 
 const problems = [];
 const has = (pred) => sites.some(({ file }) => pred(file));
-if (!has((f) => f === 'quick.js')) problems.push('no optional-backend import found in quick.js');
 if (!has((f) => f.endsWith('.cjs'))) {
   problems.push('no optional-backend import found in a .cjs chunk');
 }
-if (!has((f) => f.endsWith('.js') && f !== 'quick.js')) {
+if (!has((f) => f.endsWith('.js'))) {
   problems.push('no optional-backend import found in an ES chunk');
 }
 for (const { file, args } of sites) {

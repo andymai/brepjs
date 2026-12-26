@@ -2,9 +2,17 @@
  * Tests for the init() convenience function.
  */
 
-import { describe, expect, it, beforeAll } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { OcctKernel } from 'occt-wasm';
 import { initKernel, currentKernel } from './setup.js';
 import { init, getKernel } from '@/kernel/index.js';
+
+vi.mock('@/kernel/optionalBackend.js', () => ({
+  importOptionalBackend: (specifier: string) =>
+    specifier === 'occt-wasm'
+      ? import('occt-wasm')
+      : Promise.reject(new Error(`${specifier} is not installed`)),
+}));
 
 beforeAll(async () => {
   await initKernel();
@@ -21,5 +29,64 @@ describe('init()', () => {
     const id = await init();
     const kernel = getKernel();
     expect(kernel.kernelId).toBe(id);
+  });
+});
+
+describe('init() before a kernel is registered', () => {
+  const spyOnLoad = () => vi.spyOn(OcctKernel, 'init');
+  let load: ReturnType<typeof spyOnLoad>;
+
+  beforeEach(() => {
+    vi.resetModules();
+    load = spyOnLoad();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('gives calls that overlap the same kernel', async () => {
+    const fresh = await import('@/kernel/index.js');
+    const calls = [fresh.init(), fresh.init()];
+
+    await Promise.race(calls);
+    const kernel = fresh.getKernel();
+    const box = kernel.makeBox(10, 10, 10);
+    await Promise.all(calls);
+
+    expect(fresh.getKernel().volume(box)).toBeCloseTo(1000, 6);
+    expect(fresh.getKernel() === kernel).toBe(true);
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it('loads again after a load that failed', async () => {
+    const fresh = await import('@/kernel/index.js');
+    load.mockRejectedValueOnce(new Error('offline'));
+
+    const outcomes = await Promise.allSettled([fresh.init(), fresh.init()]);
+    expect(outcomes.map((o) => o.status)).toEqual(['rejected', 'rejected']);
+
+    await expect(fresh.init()).resolves.toBe('occt-wasm');
+    expect(fresh.getKernel().kernelId).toBe('occt-wasm');
+  });
+
+  it('keeps a kernel that the caller registers during the load', async () => {
+    const fresh = await import('@/kernel/index.js');
+    const loaded = await OcctKernel.init();
+    const own = fresh.OcctWasmAdapter.fromKernel(await OcctKernel.init());
+    load.mockResolvedValueOnce(loaded);
+
+    const pending = fresh.init();
+    fresh.registerKernel('occt-wasm', own);
+    await pending;
+
+    expect(fresh.getKernel() === own).toBe(true);
+  });
+
+  it('shares its kernel with brepjs/quick', async () => {
+    const fresh = await import('@/kernel/index.js');
+    await Promise.all([fresh.init(), import('@/quick.js')]);
+
+    expect(load).toHaveBeenCalledTimes(1);
   });
 });

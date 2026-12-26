@@ -47,7 +47,7 @@ Register a `KernelAdapter` under a unique string ID. The first kernel registered
 
 ### `init()`
 
-Auto-detect and initialize the best available kernel. Tries `occt-wasm` (the default kernel) first, then `brepkit-wasm`. Returns a `Promise<string>` with the kernel ID (`'occt-wasm'` or `'brepkit'`). Idempotent: calling it again after a kernel is registered returns the current kernel ID immediately.
+Auto-detect and initialize the best available kernel. Tries `occt-wasm` (the default kernel) first, then `brepkit-wasm`. Returns a `Promise<string>` with the kernel ID (`'occt-wasm'` or `'brepkit'`). Idempotent: calling it again after a kernel is registered returns the current kernel ID immediately. Calls that overlap share one load, and a call after a failed load tries again.
 
 ### `BrepkitAdapter`
 

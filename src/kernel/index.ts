@@ -26,6 +26,7 @@ import {
 const _kernels = new Map<string, KernelAdapter>();
 let _defaultKernelId: string | null = null;
 let _cachedDefault: KernelAdapter | null = null;
+let _loading: Promise<string> | null = null;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- WASM module type gap
 type ManifoldModule = any;
@@ -245,7 +246,8 @@ export function prewarm(): void {
  * `import.meta.url`), so no manual registration is required.
  *
  * Idempotent — calling it again after a kernel is registered is a no-op that
- * returns the current kernel ID immediately.
+ * returns the current kernel ID immediately. Calls that overlap share one load,
+ * and a call after a failed load tries again.
  *
  * @returns The kernel ID that was initialised (`'occt-wasm'`, `'occt'`, or `'brepkit'`).
  * @throws If no kernel package can be imported.
@@ -260,13 +262,22 @@ export function prewarm(): void {
  */
 export async function init(): Promise<string> {
   if (_defaultKernelId) return _defaultKernelId;
+  _loading ??= loadAvailableKernel().finally(() => {
+    _loading = null;
+  });
+  return _loading;
+}
 
+// A shape handle is an id that only its own kernel can read. A kernel that the
+// app registered during a load therefore stays, and the loaded one is dropped.
+async function loadAvailableKernel(): Promise<string> {
   // Try occt-wasm first (the default kernel). Browser-safe: OcctKernel.init()
   // auto-locates its .wasm via import.meta.url.
   try {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- dynamic import of optional peer
     const { OcctKernel } = (await importOptionalBackend('occt-wasm')) as any;
     const kernel = await OcctKernel.init();
+    if (_defaultKernelId) return _defaultKernelId;
     registerKernel('occt-wasm', OcctWasmAdapter.fromKernel(kernel));
     return 'occt-wasm';
   } catch {
@@ -278,6 +289,7 @@ export async function init(): Promise<string> {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- dynamic import of optional peer
     const mod = (await importOptionalBackend('brepjs-opencascade')) as any;
     const oc = await mod.default();
+    if (_defaultKernelId) return _defaultKernelId;
     initFromOC(oc);
     return 'occt';
   } catch {
@@ -289,6 +301,7 @@ export async function init(): Promise<string> {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- dynamic import of optional peer
     const bk = (await importOptionalBackend('brepkit-wasm')) as any;
     if (typeof bk.default === 'function') await bk.default();
+    if (_defaultKernelId) return _defaultKernelId;
     registerKernel('brepkit', new BrepkitAdapter(new bk.BrepKernel()));
     return 'brepkit';
   } catch {
