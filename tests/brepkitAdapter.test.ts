@@ -1324,6 +1324,36 @@ describe('BrepkitAdapter', () => {
     });
   });
 
+  describe('faces that keep their id through a fillet', () => {
+    it('matches the last input face to the output face that replaces it', () => {
+      const normals = [
+        [1, 0, 0],
+        [-1, 0, 0],
+        [0, 1, 0],
+        [0, -1, 0],
+        [0, 0, 1],
+        [0, 0, -1],
+      ];
+      const replacesFace6 = 10;
+      const mock = createMockBrepKernel();
+      mock.getFaceNormal.mockImplementation(
+        ((id: number) => normals[(id === replacesFace6 ? 6 : id) - 1] ?? []) as () => number[]
+      );
+      const adapter = new BrepkitAdapter(mock);
+      const box = adapter.makeBox(1, 1, 1);
+      mock.getSolidFaces.mockImplementation((id) =>
+        id === (box as BrepkitHandle).id ? [1, 2, 3, 4, 5, 6] : [1, 2, 3, 4, 5, replacesFace6]
+      );
+      const edges = adapter.iterShapes(box, 'edge');
+
+      const { evolution } = adapter.filletWithHistory(box, edges, 0.1, [1, 2, 3, 4, 5, 6], 1000);
+
+      expect(evolution.modified.get(6)).toEqual([replacesFace6]);
+      expect(evolution.generated.size).toBe(0);
+      expect(evolution.deleted.size).toBe(0);
+    });
+  });
+
   describe('kernel registry', () => {
     it('can be registered and used via withKernel', () => {
       const mock = createMockBrepKernel();
