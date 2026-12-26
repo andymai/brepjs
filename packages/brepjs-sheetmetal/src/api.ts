@@ -94,7 +94,8 @@ export function unfold(part: SheetMetalPart): Result<UnfoldResult> {
  * Unfold an imported sheet-metal solid that has no feature tree, by detecting its
  * geometry (planar panels + cylindrical bends) numerically. `kFactor` defaults to
  * the mid-surface neutral axis (0.5); supply a known material's K-factor to match
- * its development.
+ * its development. The outline is the rectangle around the pattern, with a
+ * `DEVELOPMENT_APPROXIMATE` warning when the part does not fill it.
  */
 export function unfoldSolid(solid: Solid, opts?: { kFactor?: number }): Result<UnfoldResult> {
   return unfoldForeignSolidFn(solid, opts);
@@ -129,7 +130,10 @@ export function bendRelief(
   return addBendReliefFn(part, flangeId, spec);
 }
 
-/** Add a bend relief to every partial-span bend in the part. */
+/**
+ * Add a bend relief to every partial-span bend in the part. When no bend needs one, the
+ * result is `part` itself, so its solid is the solid of the input.
+ */
 export function autoReliefs(part: SheetMetalPart, spec?: ReliefSpec): Result<SheetMetalPart> {
   return autoBendReliefsFn(part, spec);
 }
@@ -149,7 +153,10 @@ export function addCutout(part: SheetMetalPart, spec: CutoutSpec): Result<SheetM
   return addCutoutFn(part, spec);
 }
 
-/** Punch many cutouts in one boolean cut. Use this for a pattern of cutouts. */
+/**
+ * Punch many cutouts in one boolean cut. Use this for a pattern of cutouts. With no
+ * specs, the result is `part` itself, so its solid is the solid of the input.
+ */
 export function addCutouts(
   part: SheetMetalPart,
   specs: readonly CutoutSpec[]

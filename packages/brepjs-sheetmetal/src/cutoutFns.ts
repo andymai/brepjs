@@ -56,7 +56,8 @@ export function addCutout(part: SheetMetalPart, spec: CutoutSpec): Result<SheetM
  * Punch many cutouts in one boolean cut. The result is the same part that a chain
  * of {@link addCutout} calls gives, with the features recorded in `specs` order,
  * but the cost does not grow with the square of the count. A spec that fails
- * validation fails the whole call, and no cutout is made.
+ * validation fails the whole call, and no cutout is made. With no specs, the result is
+ * `part` itself, so its solid is the solid of the input.
  */
 export function addCutouts(part: SheetMetalPart, specs: readonly CutoutSpec[]): Result<SheetMetalPart> {
   return punch(part, specs, 'addCutouts');

@@ -111,7 +111,9 @@ export function addBendRelief(
 /**
  * Add a bend relief to every partial-span bend (a flange that does not span its
  * full parent edge). Full-span flanges are skipped — they have no mid-edge bend
- * terminus to relieve. Convenience over calling {@link addBendRelief} per flange.
+ * terminus to relieve. Convenience over calling {@link addBendRelief} per flange. When
+ * no flange needs a relief, the result is `part` itself, so its solid is the solid of
+ * the input.
  */
 export function autoBendReliefs(
   part: SheetMetalPart,

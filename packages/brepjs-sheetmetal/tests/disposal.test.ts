@@ -37,6 +37,7 @@ import type {
   FlatPattern,
   SheetMetalPart,
 } from '../src/index.js';
+import { BuildScope } from '../src/internal.js';
 import { leakedShapes } from './helpers/nativeArena.js';
 
 // Only occt-wasm has a counter for the shapes in its arena.
@@ -201,6 +202,22 @@ const operations: Record<string, [() => SheetMetalPart, Operation]> = {
   ],
 };
 
+describe('BuildScope', () => {
+  it('frees the newest shape first, and not the one that it released', () => {
+    const freed: string[] = [];
+    const shape = (name: string) => ({ [Symbol.dispose]: () => void freed.push(name) });
+    {
+      using scope = new BuildScope();
+      scope.register(shape('edge'));
+      const kept = scope.register(shape('part'));
+      scope.register(shape('wire'));
+      scope.register(shape('face'));
+      scope.release(kept);
+    }
+    expect(freed).toEqual(['face', 'wire', 'edge']);
+  });
+});
+
 describeWithArena('an operation keeps only the solid of its result', () => {
   it.each(Object.entries(operations))('%s', (_name, [makePart, operation]) => {
     const part = makePart();
@@ -254,7 +271,9 @@ describeWithArena('an operation keeps only the solid of its result', () => {
   });
 
   it('loftedFlange as the first solid of a part', () => {
-    const empty: SheetMetalPart = { ...flat(), solid: undefined };
+    const base = flat();
+    const empty: SheetMetalPart = { ...base, solid: undefined };
+    free(base);
     expect(
       leakedShapes(() => {
         const chute = unwrap(
@@ -382,7 +401,9 @@ describeWithArena('an unfold keeps only the shapes of its pattern', () => {
 
   it('unfoldSolid', () => {
     const part = corner();
-    const area = unwrap(unfold(part)).pattern.developedArea;
+    const { pattern: authored } = unwrap(unfold(part));
+    const area = authored.developedArea;
+    freePattern(authored);
     const unfoldOnce = () => {
       const { pattern } = unwrap(unfoldSolid(solidOf(part), { kFactor: rule.kFactor }));
       expect(pattern.developedArea).toBeCloseTo(area, 6);

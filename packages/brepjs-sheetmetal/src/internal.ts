@@ -13,8 +13,9 @@ import {
 import type { FlatPattern, FlatSide } from './types.js';
 
 /**
- * Owns the shapes that a function makes. At the end of the scope it frees each of
- * them, on an error return also, except those that {@link release} gave to the caller.
+ * Owns the shapes that a function makes. At the end of the scope it frees each of them,
+ * the newest first, except those that {@link release} gave to the caller. It does so on
+ * an error return also.
  * Do not register a shape that came in as an argument: that one belongs to the caller.
  */
 export class BuildScope implements Disposable {
@@ -31,7 +32,7 @@ export class BuildScope implements Disposable {
   }
 
   [Symbol.dispose](): void {
-    for (const shape of this.shapes) shape[Symbol.dispose]();
+    for (const shape of [...this.shapes].reverse()) shape[Symbol.dispose]();
     this.shapes.clear();
   }
 }
@@ -41,8 +42,9 @@ export class BuildScope implements Disposable {
  * single solid so a part's cached shape is a true `Solid` (clean STEP/GLB
  * export); fall back to the compound if the union produced multiple bodies.
  *
- * `scope` owns the result. The solid inside a compound belongs to the compound and
- * goes away with it, so the result is a copy.
+ * Register `shape` in `scope` before the call. A shape that needs no change comes back
+ * as it is, and this function registers only the copy that it makes. The solid inside a
+ * compound belongs to the compound and goes away with it, so that result is a copy.
  */
 export function normalizeSolid(shape: Solid, scope: BuildScope): Result<Solid> {
   if (isSolid(shape)) return ok(shape);
