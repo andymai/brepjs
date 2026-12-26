@@ -12,7 +12,12 @@ import {
   getFaces,
   tagFaces,
   findFacesByTag,
+  getKernel,
+  registerKernel,
+  withKernel,
 } from '@/index.js';
+import type { KernelAdapter } from '@/index.js';
+import { makeBooleanPipelineOps } from '@/kernel/occt/booleanPipelineOps.js';
 
 beforeAll(async () => {
   await initKernel();
@@ -74,5 +79,22 @@ describe('booleanPipeline', () => {
     ]);
     expect(isOk(result)).toBe(true);
     expect(isShape3D(unwrap(result))).toBe(true);
+  });
+
+  it('runs the steps one by one on an OCCT build without the pipeline class', () => {
+    const withoutPipeline = Object.assign(
+      Object.create(getKernel()),
+      { booleanPipeline: undefined },
+      makeBooleanPipelineOps({})
+    ) as KernelAdapter;
+    registerKernel('occt-without-pipeline', withoutPipeline);
+    const result = withKernel('occt-without-pipeline', () =>
+      booleanPipeline(box(20, 20, 20), [
+        { op: 'fuse', tool: translate(box(10, 20, 20), [20, 0, 0]) },
+        { op: 'cut', tool: translate(box(5, 20, 20), [25, 0, 0]) },
+      ])
+    );
+    expect(result).toMatchObject({ ok: true });
+    expect(unwrap(measureVolume(unwrap(result)))).toBeCloseTo(10000, 3);
   });
 });
