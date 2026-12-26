@@ -275,19 +275,21 @@ export function importSTL(
 ): KernelShape {
   const bytes = typeof data === 'string' ? new TextEncoder().encode(data) : new Uint8Array(data);
   const mod = Module as OcctWasmModule & {
-    FS?: { writeFile(path: string, data: Uint8Array): void };
+    FS?: { writeFile(path: string, data: Uint8Array): void; unlink(path: string): void };
   };
-  if (mod.FS) {
-    mod.FS.writeFile('/tmp/import.stl', bytes);
-  } else {
+  if (!mod.FS) {
     // Fallback: pass as Latin-1 string (works for ASCII STL only)
     const str = Array.from(bytes, (b) => String.fromCharCode(b)).join('');
     const id = k.importStl(str);
     return wrapResult(k, id);
   }
-  // Empty string sentinel — the C++ side reads from /tmp/import.stl
-  const id = k.importStl('');
-  return wrapResult(k, id);
+  mod.FS.writeFile('/tmp/import.stl', bytes);
+  try {
+    // Empty string sentinel — the C++ side reads from /tmp/import.stl
+    return wrapResult(k, k.importStl(''));
+  } finally {
+    mod.FS.unlink('/tmp/import.stl');
+  }
 }
 
 export function exportIGES(
