@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { csg } from 'brepjs';
+import { isIRNode } from './irNode.js';
 
 const name = z.string().trim().min(1);
 const vec = z.tuple([z.number(), z.number(), z.number()]);
@@ -30,9 +31,7 @@ const classification = reference.extend({
   location: name.optional(),
   systemDescription: name.optional(),
 });
-const node = z.custom<csg.IRNode>(
-  (v) => typeof v === 'object' && v !== null && 'structuralHash' in v && 'kind' in v
-);
+const node = z.custom<csg.IRNode>(isIRNode);
 export const occurrenceIntent = z.strictObject({
   kind: z.literal('occurrence'),
   category: name,
