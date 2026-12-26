@@ -92,12 +92,13 @@ describe('playground draft persistence', () => {
     expect(storage.has(LEGACY_DRAFT_KEY)).toBe(false);
   });
 
-  it('keeps a draft in the old format when the storage is full', async () => {
+  it('restores and keeps a draft in the old format when the storage is full', async () => {
     storage.set(LEGACY_DRAFT_KEY, 'old()');
     localStorage.setItem = () => {
       throw new Error('QuotaExceededError');
     };
     await openAt(PLAYGROUND);
+    expect((await editorStore()).getState().code).toBe('old()');
     expect(storage.get(LEGACY_DRAFT_KEY)).toBe('old()');
   });
 });

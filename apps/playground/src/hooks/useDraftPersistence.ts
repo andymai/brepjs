@@ -20,13 +20,17 @@ function saveDraft(draft: Draft): void {
 function readDraft(): Draft | null {
   try {
     const legacy = localStorage.getItem(LEGACY_DRAFT_KEY);
-    if (legacy !== null) {
-      // Save first, so a write that throws leaves the only copy in place.
-      if (legacy && legacy !== DEFAULT_CODE && !localStorage.getItem(DRAFT_KEY)) {
-        saveDraft({ code: legacy, hasUserEdit: true });
+    if (legacy && legacy !== DEFAULT_CODE && !localStorage.getItem(DRAFT_KEY)) {
+      const draft = { code: legacy, hasUserEdit: true };
+      try {
+        saveDraft(draft);
+        localStorage.removeItem(LEGACY_DRAFT_KEY);
+      } catch {
+        // The storage is full: the old key stays the only copy.
       }
-      localStorage.removeItem(LEGACY_DRAFT_KEY);
+      return draft;
     }
+    localStorage.removeItem(LEGACY_DRAFT_KEY);
 
     const parsed = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? '{}') as Partial<Draft>;
     if (typeof parsed.code !== 'string') return null;

@@ -77,7 +77,7 @@ describe('playground finder snippet', () => {
   it('names the import that a face finder needs', () => {
     using solid = box(10, 20, 30);
     for (const face of getFaces(solid)) {
-      expect(faceSnippet(face)).toContain("import normalAt from 'brepjs'");
+      expect(faceSnippet(face)).toContain("import { normalAt } from 'brepjs'");
     }
   });
 
