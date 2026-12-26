@@ -26,5 +26,3 @@
 ### Bug Fixes
 
 - **security:** clear open Dependabot + CodeQL alerts ([#1144](https://github.com/andymai/brepjs/issues/1144)) ([0ac6411](https://github.com/andymai/brepjs/commit/0ac6411e866df0b88e048db52cae550734a20765))
-
-## Changelog
