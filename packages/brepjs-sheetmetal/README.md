@@ -312,7 +312,7 @@ authored path. It reads only the B-rep:
   mid-surface flat. Two antiparallel faces count as opposed only when they face each other (an interior
   point of one projects inside the other), so a flange's end cap and the adjacent flange's inner face, a
   bend radius apart across a corner, never pair. Thickness is detected as the smallest opposed-planar-pair
-  gap.
+  gap. Coplanar flats that meet edge to edge are the pieces of one panel, and the unfold joins them.
 - **Fit bends**: `fitCylinder(face)` recovers a bend's axis + radius + swept angle from sampled points and
   normals. The axis direction is the common perpendicular of the sampled normals (every cylinder normal is
   ⟂ the axis), recovered as the sign-aligned average of cross products of non-parallel normal pairs; the

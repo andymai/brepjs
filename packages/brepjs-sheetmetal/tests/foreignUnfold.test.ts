@@ -7,6 +7,7 @@ import {
   cut,
   cutAll,
   fuse,
+  rotate,
   translate,
   simplify,
   fillet,
@@ -25,6 +26,8 @@ import { authorPart } from '../src/authorFns.js';
 import { unfold } from '../src/unfoldFns.js';
 import { fitCylinder, unfoldForeignSolid } from '../src/foreignUnfoldFns.js';
 import { addCutouts, addPolygonCutout } from '../src/cutoutFns.js';
+import { authorContourFlange } from '../src/contourFlangeFns.js';
+import { jog } from '../src/jogFns.js';
 import { fromSolid } from '../src/facade.js';
 import type { AuthorSpec } from '../src/authorFns.js';
 import type { SheetMetalPart, UnfoldResult } from '../src/types.js';
@@ -465,6 +468,75 @@ describe('unfoldForeignSolid — a panel with a large opening', () => {
   });
 });
 
+describe('unfoldForeignSolid — a panel in coplanar pieces', () => {
+  const flat = () =>
+    unwrap(authorPart({ thickness: 1, base: { length: 60, width: 40 }, flanges: [] }));
+
+  function expectSameAsAuthored(part: SheetMetalPart): void {
+    const authored = unwrap(unfold(part));
+    const foreign = unwrap(unfoldForeignSolid(part.solid as Solid, { kFactor: rule.kFactor }));
+    const outline = getBounds(authored.pattern.outline);
+    const authoredSize = [outline.xMax - outline.xMin, outline.yMax - outline.yMin];
+    const byLength = (sizes: number[]) => [...sizes].sort((a, b) => a - b);
+
+    expect(foreign.warnings).toEqual([]);
+    expect(foreign.pattern.developedArea).toBeCloseTo(authored.pattern.developedArea, 6);
+    expect(foreign.report.bends).toHaveLength(authored.pattern.bendLines.length);
+    const foreignSize = byLength(foreign.report.totalFlatSize);
+    byLength(authoredSize).forEach((side, i) => {
+      expect(foreignSize[i]).toBeCloseTo(side, 6);
+    });
+  }
+
+  it.each(['xmin', 'ymax'] as const)('joins the lead of a jog on %s to the base', (side) => {
+    expectSameAsAuthored(
+      unwrap(jog(flat(), { region: 'base', side, position: 8, offsetHeight: 20, rule }))
+    );
+  });
+
+  it('joins the first line of a contour flange to the base', () => {
+    expectSameAsAuthored(
+      unwrap(
+        authorContourFlange(flat(), {
+          id: 'step',
+          side: 'xmax',
+          rule,
+          profile: [
+            { kind: 'line', length: 10 },
+            { kind: 'arc', radius: 2, angleDeg: 90, direction: 'up' },
+            { kind: 'line', length: 20 },
+            { kind: 'arc', radius: 2, angleDeg: 90, direction: 'down' },
+            { kind: 'line', length: 15 },
+          ],
+        })
+      )
+    );
+  });
+
+  it('gives a bend between the pieces and a flange its two flats', () => {
+    using left = box(30, 40, 1, { at: [15, 20, 0.5] });
+    using right = box(30, 40, 1, { at: [45, 20, 0.5] });
+    const { solid: bracket } = unwrap(
+      authorPart({
+        thickness: 1,
+        base: { length: 60, width: 40 },
+        flanges: [{ id: 'f', length: 20, angleDeg: 90, rule, side: 'ymax' }],
+      })
+    );
+    using whole = bracket as Solid;
+    using cutter = box(60, 40, 1, { at: [30, 20, 0.5] });
+    using flangeOnly = unwrap(cut(whole, cutter));
+    using withLeft = unwrap(fuse(flangeOnly, left));
+    using split = unwrap(fuse(withLeft, right));
+
+    const expected = unwrap(unfoldForeignSolid(whole, { kFactor: rule.kFactor }));
+    const result = unwrap(unfoldForeignSolid(split, { kFactor: rule.kFactor }));
+    expect(result.warnings).toEqual([]);
+    expect(result.report.bends).toHaveLength(1);
+    expect(result.pattern.developedArea).toBeCloseTo(expected.pattern.developedArea, 6);
+  });
+});
+
 describe('unfoldForeignSolid — developed area of a partial layout', () => {
   it('counts only the root when a bend axis crosses the flats', () => {
     using hat = flangedCup();
@@ -485,6 +557,28 @@ describe('unfoldForeignSolid — developed area of a partial layout', () => {
     expect(result.pattern.developedArea).toBeCloseTo((1200 + 1170) / 2, 6);
     expect(result.warnings.map((warning) => warning.code)).toEqual(['DETECTION_INCOMPLETE']);
     expect(result.warnings[0]?.message).toMatch(/left out of the layout/);
+  });
+
+  it('does not call the bend of a left-out group a seam', () => {
+    using plate = box(100, 100, 1);
+    const { solid } = unwrap(
+      authorPart({
+        thickness: 1,
+        base: { length: 40, width: 30 },
+        flanges: [{ id: 'f', length: 20, angleDeg: 90, rule, side: 'ymax' }],
+      })
+    );
+    using bracket = solid as Solid;
+    using upright = rotate(bracket, 90, { axis: [1, 0, 0] });
+    using standing = translate(upright, [20, 50, 1]);
+    using welded = unwrap(fuse(plate, standing));
+
+    const result = unwrap(unfoldForeignSolid(welded, { kFactor: rule.kFactor }));
+    expect(result.report.bends).toHaveLength(0);
+    expect(result.warnings.map((warning) => warning.message)).toEqual([
+      expect.stringMatching(/^no bend joins flat-\d+ .* left out of the layout/),
+      expect.stringMatching(/^no bend joins flat-\d+ .* left out of the layout/),
+    ]);
   });
 
   it('does not count the walls of a slot as wide as the sheet is thick', () => {

@@ -288,11 +288,14 @@ function angularExtent(pts: [number, number][], cx: number, cy: number): number 
 // Foreign-solid unfold
 // ---------------------------------------------------------------------------
 
-/** A detected flat panel: a pair of large parallel planar faces a thickness apart. */
+/**
+ * A detected flat panel: a pair of large parallel planar faces a thickness apart, or
+ * several coplanar pairs that meet edge to edge.
+ */
 interface DetectedFlat {
   id: string;
-  /** The two parallel planar faces (outer + inner) of the panel. */
-  faces: [Face, Face];
+  /** The two parallel planar faces (outer + inner) of each piece of the panel. */
+  pieces: [Face, Face][];
   /** Mid-surface plane normal (unit). */
   normal: Vec3;
   /** Centroid of the mid-surface. */
@@ -375,7 +378,7 @@ export function unfoldForeignSolid(
   if (!thicknessResult.ok) return thicknessResult;
   const thickness = thicknessResult.value;
 
-  const flats = pairFlats(planar, thickness, warnings);
+  const flats = joinPieces(pairFlats(planar, thickness, warnings));
   if (flats.length === 0) {
     return err(
       validationError('NO_FLATS', 'no planar panel pairs detected; not a recognizable sheet-metal solid')
@@ -563,7 +566,7 @@ function pairFlats(
     }
     flats.push({
       id: `flat-${flats.length}`,
-      faces: [fa, fb],
+      pieces: [[fa, fb]],
       normal: pa.normal,
       center: vecScale(vecAdd(pa.center, pb.center), 0.5),
       area,
@@ -576,6 +579,48 @@ function pairFlats(
     });
   }
   return flats;
+}
+
+/**
+ * Join the flats that are pieces of one panel. A boolean can leave the seam between two
+ * coplanar bodies in the solid, and then no bend connects the faces on its two sides.
+ */
+function joinPieces(flats: DetectedFlat[]): DetectedFlat[] {
+  const rest = new Set(flats);
+  const joined: DetectedFlat[] = [];
+  for (const first of rest) {
+    rest.delete(first);
+    const group = [first];
+    for (const piece of group) {
+      for (const other of rest) {
+        if (!isSamePanel(piece, other)) continue;
+        rest.delete(other);
+        group.push(other);
+      }
+    }
+    if (group.length === 1) {
+      joined.push(first);
+      continue;
+    }
+    const area = group.reduce((sum, flat) => sum + flat.area, 0);
+    const center = group.reduce<Vec3>(
+      (sum, flat) => vecAdd(sum, vecScale(flat.center, flat.area / area)),
+      [0, 0, 0]
+    );
+    joined.push({ ...first, pieces: group.flatMap((flat) => flat.pieces), center, area });
+  }
+  return joined;
+}
+
+/** Two parallel faces that share an edge lie in one plane. */
+function isSamePanel(a: DetectedFlat, b: DetectedFlat): boolean {
+  if (vecLength(vecCross(a.normal, b.normal)) > GEOM_TOL) return false;
+  return a.pieces.flat().some((fa) => b.pieces.flat().some((fb) => facesShareEdge(fa, fb)));
+}
+
+/** Points on one side of a flat, over all its pieces. */
+function sampleFlat(flat: DetectedFlat): Sample[] {
+  return flat.pieces.flatMap(([side]) => sampleFace(side, 4));
 }
 
 interface InPlaneSize {
@@ -767,13 +812,15 @@ function buildBendGraph(
  */
 function goesThroughFlat(bend: DetectedBend, flat: DetectedFlat): boolean {
   if (Math.abs(vecDot(bend.fit.axisDir, flat.normal)) <= 0.99) return false;
-  return flat.faces.every((ff) => bend.faces.some((bf) => facesShareEdge(bf, ff)));
+  return flat.pieces.some((sides) =>
+    sides.every((side) => bend.faces.some((bf) => facesShareEdge(bf, side)))
+  );
 }
 
 /** True if any of the bend's faces shares an edge with either face of the flat. */
 function bendTouchesFlat(bend: DetectedBend, flat: DetectedFlat): boolean {
   for (const bf of bend.faces) {
-    for (const ff of flat.faces) {
+    for (const ff of flat.pieces.flat()) {
       if (facesShareEdge(bf, ff)) return true;
     }
   }
@@ -866,7 +913,7 @@ function layoutForeign(
   }
 
   for (const e of graph.edges) {
-    if (treeEdges.has(e)) continue;
+    if (treeEdges.has(e) || !visited.has(e.flats[0])) continue;
     warnings.push({
       code: 'SEAM_CUT',
       message: `closed profile: bend '${e.bend.id}' becomes a seam cut`,
@@ -876,8 +923,8 @@ function layoutForeign(
 
   for (const [i, flat] of flats.entries()) {
     if (visited.has(i)) continue;
-    const size = panelSize(flat.faces[0], thickness);
-    if (size === null) continue;
+    const size = flat.pieces.map(([side]) => panelSize(side, thickness)).find((s) => s !== null);
+    if (size === undefined) continue;
     warnings.push({
       code: 'DETECTION_INCOMPLETE',
       message: `no bend joins ${flat.id} (${size.long.toFixed(1)}×${size.short.toFixed(1)}) to ${flats[rootIndex]?.id}; it is left out of the layout and the developed area`,
@@ -1029,7 +1076,7 @@ function planeBasis(normal: Vec3, axis: Vec3): { along: Vec3; out: Vec3 } {
 
 /** AABB rectangle of a placed flat in 2D (mapping its mid-surface sample corners). */
 function flatRect2(p: PlacedFlat): Rect2 {
-  const samples = sampleFace(p.flat.faces[0], 4);
+  const samples = sampleFlat(p.flat);
   const pts2 = samples.map((s) => mapPoint(p, s.point));
   return rectFrom(pts2);
 }
@@ -1122,7 +1169,7 @@ function projectToPlane(p: Vec3, n: Vec3, o: Vec3): Vec3 {
  * the parent footprint rather than the fit's arbitrary axial origin.
  */
 function parentFootprintCentreAlong(parent: PlacedFlat, axisInPlane: Vec3, axisRef: Vec3): Vec3 {
-  const samples = sampleFace(parent.flat.faces[0], 4);
+  const samples = sampleFlat(parent.flat);
   let min = Infinity;
   let max = -Infinity;
   for (const s of samples) {
@@ -1137,7 +1184,7 @@ function parentFootprintCentreAlong(parent: PlacedFlat, axisInPlane: Vec3, axisR
 
 /** In-plane run extent of a flat along `out` (perpendicular to the bend axis). */
 function inPlaneRun(flat: DetectedFlat, out: Vec3): number {
-  const samples = sampleFace(flat.faces[0], 4);
+  const samples = sampleFlat(flat);
   let min = Infinity;
   let max = -Infinity;
   for (const s of samples) {
@@ -1160,7 +1207,7 @@ function runDirectionAway(flat: DetectedFlat, out: Vec3, axisOrigin: Vec3): Vec3
  * the in-plane bounds so `(P−o3)·a ∈ [0, span]` and `(P−o3)·b ∈ [0, runLen]`.
  */
 function childNearCorner(flat: DetectedFlat, axis: Vec3, run: Vec3): Vec3 {
-  const samples = sampleFace(flat.faces[0], 4);
+  const samples = sampleFlat(flat);
   let minAxis = Infinity;
   let minRun = Infinity;
   for (const s of samples) {
