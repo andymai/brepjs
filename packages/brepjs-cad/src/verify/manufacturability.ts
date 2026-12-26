@@ -31,6 +31,8 @@ const SUBSTANTIAL_USPAN = 2.5;
 // boss/shaft wall faces away (≈ +1), a bore wall faces in (≈ -1), so 0.5 is a safe split.
 // occt-wasm's surfaceNormal is already orientation-aware, so no manual face-orientation flip.
 const BORE_DOT = 0.5;
+// Two bore faces share an axis and a radius when they agree within this fraction of the radius.
+const SAME_BORE_TOL = 1e-4;
 
 type V3 = readonly [number, number, number];
 const v3sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -159,6 +161,30 @@ function computeBodyRelations(
   return { relations, truncated: false };
 }
 
+/** One concave cylindrical face, with its extent along `bore.axisDir` measured from the world origin. */
+interface BoreFace {
+  readonly bore: BoreInfo;
+  readonly from: number;
+  readonly to: number;
+}
+
+/**
+ * True when two faces are arcs of one hole: a profile drawn as several arcs extrudes to one face per
+ * arc, all with the same extent. Aligned holes in separate walls share the axis but not the extent.
+ */
+function sameBore(a: BoreFace, b: BoreFace): boolean {
+  const tol = SAME_BORE_TOL * a.bore.radius;
+  if (Math.abs(a.bore.radius - b.bore.radius) > tol) return false;
+  const d = a.bore.axisDir;
+  const along = v3dot(d, b.bore.axisDir);
+  if (1 - Math.abs(along) > SAME_BORE_TOL ** 2) return false;
+  const offset = v3sub(b.bore.axisOrigin, a.bore.axisOrigin);
+  const radial = v3sub(offset, v3scale(d, v3dot(offset, d)));
+  if (Math.hypot(...radial) > tol) return false;
+  const [from, to] = along > 0 ? [b.from, b.to] : [-b.to, -b.from];
+  return Math.min(a.to, to) - Math.max(a.from, from) > tol;
+}
+
 /**
  * Cylindrical features: the smallest substantial cylinder radius (bore/shaft; fillet strips excluded
  * by angular extent) and the internal bores (concave, detected by an outward-normal-vs-radial test).
@@ -178,13 +204,13 @@ function computeCylinderFeatures(
     uvBounds,
     isOk,
   } = brep;
-  const bores: BoreInfo[] = [];
+  const boreFaces: BoreFace[] = [];
   let minRadius: number | undefined;
   let faces;
   try {
     faces = getFaces(shape);
   } catch {
-    return { bores };
+    return { bores: [] };
   }
   for (const f of faces) {
     const geom = ((): string | null => {
@@ -222,13 +248,22 @@ function computeCylinderFeatures(
       const radial = v3unit(v3sub(rel, v3scale(d, v3dot(rel, d))));
       const n = v3unit(normalAt(f, p));
       if (v3dot(n, radial) < -BORE_DOT) {
-        bores.push({ radius, axisOrigin: [o[0], o[1], o[2]], axisDir: [d[0], d[1], d[2]] });
+        const ends = [pointOnSurface(f, 0.5, 0), pointOnSurface(f, 0.5, 1)].map((q) => v3dot(q, d));
+        const face: BoreFace = {
+          bore: { radius, axisOrigin: [o[0], o[1], o[2]], axisDir: [d[0], d[1], d[2]] },
+          from: Math.min(...ends),
+          to: Math.max(...ends),
+        };
+        if (!boreFaces.some((seen) => sameBore(seen, face))) boreFaces.push(face);
       }
     } catch {
       // a kernel hiccup on one face shouldn't drop the rest
     }
   }
-  return { ...(minRadius !== undefined ? { minRadius } : {}), bores };
+  return {
+    ...(minRadius !== undefined ? { minRadius } : {}),
+    bores: boreFaces.map((f) => f.bore),
+  };
 }
 
 /** Orchestrate the deterministic metrics for a verified shape. Never throws (caller wraps too). */

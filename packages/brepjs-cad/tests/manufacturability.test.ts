@@ -1,6 +1,18 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import * as brep from 'brepjs';
-import { init, box, cylinder, cut, fillet, edgeFinder, unwrap, compound } from 'brepjs';
+import {
+  init,
+  box,
+  cylinder,
+  cut,
+  drawCircle,
+  extrude,
+  fillet,
+  edgeFinder,
+  sketchFace,
+  unwrap,
+  compound,
+} from 'brepjs';
 import { runChecks } from '@/verify/checks.js';
 import { emptyReport } from '@/verify/report.js';
 import { digestMetrics, formatDigest } from '../bench/metrics.js';
@@ -116,6 +128,36 @@ describe('bore detection (--metrics)', () => {
     const m = runChecks(brep, plate, { metrics: true }).manufacturability;
     expect(m?.bores?.length).toBe(4);
     expect(m?.minRadius).toBeCloseTo(2, 1);
+  });
+
+  it('counts a hole drawn as two arcs as one bore', () => {
+    using blank = box(40, 40, 10);
+    using circle = sketchFace(drawCircle(4).sketchOnPlane('XY', [20, 20, 0]));
+    using tool = unwrap(extrude(circle, 10));
+    using part = unwrap(cut(blank, tool));
+    const m = runChecks(brep, part, { metrics: true }).manufacturability;
+    expect(m?.bores?.length).toBe(1);
+    expect(m?.bores?.[0]?.radius).toBeCloseTo(4, 3);
+  });
+
+  it('keeps aligned holes in two separate walls as two bores', () => {
+    using blank = box(40, 40, 30);
+    using slot = box(20, 40, 30, { at: [20, 20, 20] });
+    using bracket = unwrap(cut(blank, slot));
+    using pin = cylinder(4, 40, { at: [0, 20, 20], axis: [1, 0, 0] });
+    using part = unwrap(cut(bracket, pin));
+    const m = runChecks(brep, part, { metrics: true }).manufacturability;
+    expect(m?.bores?.length).toBe(2);
+  });
+
+  it('keeps the two radii of a counterbore as two bores', () => {
+    using blank = box(40, 40, 10);
+    using hole = cylinder(3, 10, { at: [20, 20, 0] });
+    using recess = cylinder(6, 4, { at: [20, 20, 6] });
+    using drilled = unwrap(cut(blank, hole));
+    using part = unwrap(cut(drilled, recess));
+    const m = runChecks(brep, part, { metrics: true }).manufacturability;
+    expect(m?.bores?.map((b) => Math.round(b.radius)).sort()).toEqual([3, 6]);
   });
 });
 
