@@ -273,12 +273,17 @@ export function mountCodeCad(
     render();
   }
 
+  const visibility = new IntersectionObserver((entries) => {
+    cancelAnimationFrame(raf);
+    if (entries.at(-1)?.isIntersecting) raf = requestAnimationFrame(tick);
+  });
+
   if (reduceMotion) {
     showStep(data.frames.length - 1, false);
     controls.addEventListener('change', render);
     render();
   } else {
-    raf = requestAnimationFrame(tick);
+    visibility.observe(canvas);
   }
 
   return {
@@ -291,6 +296,7 @@ export function mountCodeCad(
     },
     setColorScheme: applyColorScheme,
     destroy(): void {
+      visibility.disconnect();
       cancelAnimationFrame(raf);
       controls.dispose();
       ro.disconnect();
