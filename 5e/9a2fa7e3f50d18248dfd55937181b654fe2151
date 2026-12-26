@@ -1,0 +1,27 @@
+benchmarks/kernel-comparison.bench.test.ts
+  s_16e4c3aefa66e5::t_25b911b109efd6 43,306,333-334
+.github/workflows/ci.yml
+  s_16e4c3aefa66e5::t_577ae6f14e06ff 27,600-601,681-693
+.husky/pre-commit
+  s_16e4c3aefa66e5::t_965c794740edf8 31
+package-lock.json
+  s_16e4c3aefa66e5::t_1531d563118a75 15117
+release-please-config.json
+  s_16e4c3aefa66e5::t_2b3be6b563e5ed 29-36,48-52,60-67,73-80,86-93,99-106,112-119,125-132
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5e9a2fa7e3f50d18248dfd55937181b654fe2151",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
