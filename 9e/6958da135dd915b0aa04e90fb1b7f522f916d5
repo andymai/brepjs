@@ -1,0 +1,23 @@
+packages/brepjs-cad/src/preview/server.ts
+  s_16e4c3aefa66e5::t_e4718541434814 3,78-83
+packages/brepjs-cad/src/snapshot/static.ts
+  s_16e4c3aefa66e5::t_86152ec173628f 2-3,43,50,52-56,80-84,90-94,142-145
+packages/brepjs-cad/tests/snapshot/static.test.ts
+  s_16e4c3aefa66e5::t_b47641901ff6a7 2,93-117,145-155
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9e6958da135dd915b0aa04e90fb1b7f522f916d5",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
