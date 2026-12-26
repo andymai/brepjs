@@ -1064,6 +1064,17 @@ describe('BrepkitAdapter', () => {
       expect(adapter.iterShapes(result.visible.outline, 'edge')).toHaveLength(2);
     });
 
+    it.each(['{', 'null', '{}'])('draws no edge when the kernel answers %s', (answer) => {
+      const mock = Object.assign(createMockBrepKernel(), { projectEdges: vi.fn(() => answer) });
+      const adapter = new BrepkitAdapter(mock);
+      const box = adapter.makeBox(1, 1, 1);
+
+      const result = adapter.projectEdges(box, [...view[0]], [...view[1]], [...view[2]]);
+
+      expect(adapter.iterShapes(result.visible.outline, 'edge')).toEqual([]);
+      expect(adapter.iterShapes(result.hidden.outline, 'edge')).toEqual([]);
+    });
+
     it('refuses a shape that holds no solid', () => {
       const mock = Object.assign(createMockBrepKernel(), { projectEdges: vi.fn(projectSolid) });
       const adapter = new BrepkitAdapter(mock);
@@ -1073,6 +1084,20 @@ describe('BrepkitAdapter', () => {
         'needs a solid or a compound of solids'
       );
       expect(mock.projectEdges).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('NURBS queries', () => {
+    it.each(['{', 'null', ''])('return null when the kernel answers "%s"', (answer) => {
+      const mock = Object.assign(createMockBrepKernel(), {
+        getNurbsCurveData: vi.fn(() => answer),
+        getNurbsSurfaceDataParity: vi.fn(() => answer),
+      });
+      const adapter = new BrepkitAdapter(mock);
+      const box = adapter.makeBox(1, 1, 1);
+
+      expect(adapter.getNurbsCurveData?.(adapter.iterShapes(box, 'edge')[0])).toBeNull();
+      expect(adapter.getNurbsSurfaceData?.(adapter.iterShapes(box, 'face')[0])).toBeNull();
     });
   });
 
