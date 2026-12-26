@@ -21,6 +21,14 @@ import {
   unwrap,
   castShape,
   isFace,
+  uvBounds,
+  pointOnSurface,
+  curveStartPoint,
+  curveEndPoint,
+  sketchRectangle,
+  translate,
+  type Edge,
+  type Solid,
 } from '@/index.js';
 import {
   curvesAsEdgesOnFace,
@@ -36,6 +44,7 @@ import {
 } from '@/2d/curves.js';
 import { Curve2D } from '@/2d/lib/index.js';
 import { getKernel } from '@/kernel/index.js';
+import type { KernelType } from '@/kernel/types.js';
 import { skipIfDiverges } from './helpers/kernelDivergences.js';
 
 beforeAll(async () => {
@@ -161,6 +170,91 @@ describe('curvesAsEdgesOnFace', () => {
       expect(cylData?.isDirect).toBe(true);
     }
   );
+
+  describe('bounds scale mode covers the whole face', () => {
+    const unitSquare = () => {
+      const kernel = getKernel();
+      return [
+        new Curve2D(kernel.makeLine2d(0, 0, 1, 0)),
+        new Curve2D(kernel.makeLine2d(1, 0, 1, 1)),
+        new Curve2D(kernel.makeLine2d(1, 1, 0, 1)),
+        new Curve2D(kernel.makeLine2d(0, 1, 0, 0)),
+      ];
+    };
+
+    const cylinderSide = (shape: Solid) =>
+      getFaces(shape).find((f) => getKernel().surfaceType(f.wrapped) === 'cylinder')!;
+
+    const expectExtent = (edges: Edge[], expected: number[]) => {
+      const lo = [Infinity, Infinity, Infinity];
+      const hi = [-Infinity, -Infinity, -Infinity];
+      for (const e of edges) {
+        const { lines } = meshEdges(e, { tolerance: 1e-3, angularTolerance: 0.05 });
+        for (let i = 0; i < lines.length; i++) {
+          lo[i % 3] = Math.min(lo[i % 3]!, lines[i]!);
+          hi[i % 3] = Math.max(hi[i % 3]!, lines[i]!);
+        }
+      }
+      expected.forEach((v, i) => {
+        expect([...lo, ...hi][i]).toBeCloseTo(v, 2);
+      });
+    };
+
+    it('on a cylinder', () => {
+      const edges = unwrap(
+        curvesAsEdgesOnFace(unitSquare(), cylinderSide(cylinder(5, 10)), 'bounds')
+      );
+
+      expectExtent(edges, [-5, -5, 0, 5, 5, 10]);
+    });
+
+    it('on a cylinder whose axial range does not start at zero', () => {
+      const cutter = translate(box(20, 20, 20), [-10, -10, -16]);
+      const face = cylinderSide(unwrap(cut(cylinder(5, 10), cutter)));
+      expect(uvBounds(face).vMin).toBeCloseTo(4, 6);
+
+      const edges = unwrap(curvesAsEdgesOnFace(unitSquare(), face, 'bounds'));
+
+      expectExtent(edges, [-5, -5, 4, 5, 5, 10]);
+    });
+
+    it('on a half cylinder whose angular range does not start at zero', (ctx) => {
+      skipIfDiverges(ctx, 'curves.trimmedFaceUvBounds');
+      const cutter = translate(box(20, 20, 20), [0, -10, -5]);
+      const face = cylinderSide(unwrap(cut(cylinder(5, 10), cutter)));
+      expect(uvBounds(face).uMin).toBeCloseTo(Math.PI / 2, 6);
+
+      const edges = unwrap(curvesAsEdgesOnFace(unitSquare(), face, 'bounds'));
+
+      expectExtent(edges, [-5, -5, 0, 0, 5, 10]);
+    });
+
+    it('keeps the proportions of the sketch on a cylinder', () => {
+      const face = cylinderSide(cylinder(5, 10));
+
+      const line = new Curve2D(getKernel().makeLine2d(0.2, 0.1, 0.2, 0.7));
+      const edge = unwrap(curvesAsEdgesOnFace([line], face, 'bounds'))[0]!;
+
+      const [start, end] = [pointOnSurface(face, 0.2, 0.1), pointOnSurface(face, 0.2, 0.7)];
+      curveStartPoint(edge).forEach((v, i) => {
+        expect(v).toBeCloseTo(start[i]!, 6);
+      });
+      curveEndPoint(edge).forEach((v, i) => {
+        expect(v).toBeCloseTo(end[i]!, 6);
+      });
+    });
+
+    it('on a planar face whose UV range does not start at zero', (ctx) => {
+      skipIfDiverges(ctx, 'curves.trimmedFaceUvBounds');
+      const face = sketchRectangle(10, 6).face();
+      expect(uvBounds(face).uMin).toBeCloseTo(-5, 6);
+      expect(uvBounds(face).vMin).toBeCloseTo(-3, 6);
+
+      const edges = unwrap(curvesAsEdgesOnFace(unitSquare(), face, 'bounds'));
+
+      expectExtent(edges, [-5, -3, 0, 5, 3, 0]);
+    });
+  });
 
   it('returns error for unsupported face type with original scale', () => {
     // A torus face is neither planar nor cylindrical — should fail with original scale
@@ -306,6 +400,28 @@ describe('transformCurves', () => {
     const transformed = transformCurves([curve], t);
     expect(transformed.length).toBe(1);
     expect(transformed[0]).toBeInstanceOf(Curve2D);
+  });
+
+  it('applies a product of transformations from right to left', () => {
+    const kernel = getKernel();
+    const point = (t: KernelType) => {
+      const line = new Curve2D(kernel.makeLine2d(1, 2, 3, 2));
+      return transformCurves([line], t)[0]!.firstPoint;
+    };
+    const factors = () => [
+      translationTransform2d([10, 20]),
+      stretchTransform2d(4, [1, 0]),
+      rotateTransform2d(Math.PI / 2),
+      scaleTransform2d(3, [1, 1]),
+      mirrorTransform2d([1, 0], [0, 5], 'axis'),
+    ];
+
+    const product = kernel.createIdentityGTrsf2d();
+    for (const f of factors()) kernel.multiplyGTrsf2d(product, f);
+
+    // mirror (1, 8), scale (1, 22), rotate (-22, 1), stretch (-88, 1), translate (-78, 21)
+    expect(point(product)[0]).toBeCloseTo(-78, 6);
+    expect(point(product)[1]).toBeCloseTo(21, 6);
   });
 
   it('clones curves when transformation is null', () => {

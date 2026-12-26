@@ -165,33 +165,16 @@ export function curvesAsEdgesOnFace(
   }
 
   if (scale === 'bounds') {
-    transformation = kernel.createIdentityGTrsf2d();
+    // The rightmost factor applies first: scale [0, 1] to the UV range, then move it to the minimum.
+    transformation = translationTransform2d([bounds.uMin, bounds.vMin]);
     try {
-      kernel.setGTrsf2dTranslationPart(transformation, 0, 0); // ensure identity state
+      const uStretch = stretchTransform2d(bounds.uMax - bounds.uMin, [1, 0]);
+      kernel.multiplyGTrsf2d(transformation, uStretch);
+      uStretch.delete();
 
-      // Apply u-axis affinity
-      const uAffinity = kernel.createAffinityGTrsf2d(0, 0, 0, 1, bounds.uMax - bounds.uMin);
-      kernel.multiplyGTrsf2d(transformation, uAffinity);
-      uAffinity.delete();
-
-      if (bounds.uMin !== 0) {
-        const trans = kernel.createIdentityGTrsf2d();
-        kernel.setGTrsf2dTranslationPart(trans, -bounds.uMin, 0);
-        kernel.multiplyGTrsf2d(transformation, trans);
-        trans.delete();
-      }
-
-      // Apply v-axis affinity
-      const vAffinity = kernel.createAffinityGTrsf2d(0, 0, 1, 0, bounds.vMax - bounds.vMin);
-      kernel.multiplyGTrsf2d(transformation, vAffinity);
-      vAffinity.delete();
-
-      if (bounds.vMin !== 0) {
-        const trans = kernel.createIdentityGTrsf2d();
-        kernel.setGTrsf2dTranslationPart(trans, 0, -bounds.vMin);
-        kernel.multiplyGTrsf2d(transformation, trans);
-        trans.delete();
-      }
+      const vStretch = stretchTransform2d(bounds.vMax - bounds.vMin, [0, 1]);
+      kernel.multiplyGTrsf2d(transformation, vStretch);
+      vStretch.delete();
     } catch (e) {
       transformation.delete();
       throw e;
