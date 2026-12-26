@@ -638,9 +638,6 @@ function addOpenings(
   return ok(undefined);
 }
 
-/** Every element that mints an IFC identity needs an explicit key: an
- *  index-fallback path is order-dependent, which would silently break the
- *  reorder-stable GlobalId contract. */
 /** The first element below `el` with meaning of its own; an Opening is only the link to its fill. */
 function declaredDescendant(el: ResolvedElement): ResolvedElement | undefined {
   for (const child of el.children) {
@@ -651,6 +648,9 @@ function declaredDescendant(el: ResolvedElement): ResolvedElement | undefined {
   return undefined;
 }
 
+/** Every element that mints an IFC identity needs an explicit key: an
+ *  index-fallback path is order-dependent, which would silently break the
+ *  reorder-stable GlobalId contract. */
 function requireKeyed(el: ResolvedElement): Result<void, BimError> {
   if (el.keyed) return ok(undefined);
   return err(
