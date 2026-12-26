@@ -24,6 +24,17 @@ function Model({ uri }: { uri: string }) {
     });
   }, [gltf, material]);
 
+  // Each verify has its own uri, so the loader cache would keep every model of the session.
+  useEffect(
+    () => () => {
+      useLoader.clear(GLTFLoader, uri);
+      gltf.scene.traverse((child) => {
+        if (child instanceof Mesh) child.geometry.dispose();
+      });
+    },
+    [gltf, uri],
+  );
+
   return <primitive object={gltf.scene} />;
 }
 
