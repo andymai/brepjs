@@ -12,17 +12,14 @@ vi.mock('three', async (importOriginal) => ({
   },
 }));
 
-vi.mock('three-stdlib', async () => {
-  const { Vector3 } = await import('three');
-  return {
-    OrbitControls: class {
-      target = new Vector3();
-      addEventListener = vi.fn();
-      update = vi.fn();
-      dispose = vi.fn();
-    },
-  };
-});
+vi.mock('three-stdlib', () => ({
+  OrbitControls: class {
+    target = { set: vi.fn() };
+    addEventListener = vi.fn();
+    update = vi.fn();
+    dispose = vi.fn();
+  },
+}));
 
 const DATA = { program: '', bounds: { lo: [0, 0, 0], hi: [1, 1, 1] }, frames: [] };
 
