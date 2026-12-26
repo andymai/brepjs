@@ -10,7 +10,7 @@ pyparsing==3.3.2
 pydantic==2.13.4
 SQLAlchemy==2.0.52
 python-dotenv==1.2.3
-Django==6.1
+Django==6.1.4
 pyspellchecker==0.9.0
 pydot==4.0.1
 mpmath==1.4.1

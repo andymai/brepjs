@@ -444,10 +444,11 @@ describe('intrinsic vocabulary', () => {
     expect(() => resolve(Bad({ key: 'b' }))).toThrow(/requires a csg IR node/);
   });
 
-  it('Geometry with a node of an unknown kind throws with a clear message', () => {
-    const Bad = family('Bad', () =>
-      el('Geometry', { node: { kind: 'Bogus', structuralHash: 1n } })
-    );
+  it.each([
+    ['of an unknown kind', 'Bogus'],
+    ['without its operand', 'Translate'],
+  ])('Geometry with a node %s throws with a clear message', (_, kind) => {
+    const Bad = family('Bad', () => el('Geometry', { node: { kind, structuralHash: 1n } }));
     expect(() => resolve(Bad({ key: 'b' }))).toThrow(/requires a csg IR node/);
   });
 
