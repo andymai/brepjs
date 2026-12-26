@@ -10,7 +10,7 @@ import { type Result, ok, err, andThen } from '@/core/result.js';
 import { validationError, kernelError } from '@/core/errors.js';
 import { DisposalScope } from '@/core/disposal.js';
 import type { Dimension, ClosedWire, Edge, Face, OrientedFace } from '@/core/shapeTypes.js';
-import { createEdge, createFace, isFace } from '@/core/shapeTypes.js';
+import { createEdge, createFace, disposeResultShape, isFace } from '@/core/shapeTypes.js';
 import type { PlanarFace, PlanarWire } from '@/core/validityTypes.js';
 import { isPlanarFace } from '@/core/validityTypes.js';
 import { cast } from './cast.js';
@@ -34,6 +34,7 @@ export function makeFace<D extends Dimension = '3D'>(
       using plainFace = createFace<D>(faceShape);
       const withHoles = addHolesInFace(plainFace, holes);
       if (!isPlanarFace(withHoles)) {
+        disposeResultShape(withHoles);
         return err(
           validationError(
             'FACE_NOT_PLANAR',
@@ -45,6 +46,7 @@ export function makeFace<D extends Dimension = '3D'>(
     }
     const face = createFace<D>(faceShape);
     if (!isPlanarFace(face)) {
+      disposeResultShape(face);
       return err(
         validationError(
           'FACE_NOT_PLANAR',

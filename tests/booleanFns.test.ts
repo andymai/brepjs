@@ -529,8 +529,8 @@ describe('section', () => {
     expect(edges.length).toBe(0);
   });
 
-  it('returns an Err for a plane name that does not exist', () => {
-    const result = section(box(10, 10, 10), 'QQ' as PlaneName);
+  it.each(['QQ', 'constructor'])('returns an Err for the plane name "%s"', (name) => {
+    const result = section(box(10, 10, 10), name as PlaneName);
     expect(isErr(result)).toBe(true);
     expect(unwrapErr(result).code).toBe('UNKNOWN_PLANE');
   });

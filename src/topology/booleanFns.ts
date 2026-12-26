@@ -1104,11 +1104,12 @@ function booleanPipelineFallback(
   }
 ): Result<Shape3D> {
   let current: Shape3D = base;
-  const boolOpts: BooleanOptions & { unsafe: true } = {
-    ...(options?.optimisation ? { optimisation: options.optimisation } : {}),
-    unsafe: true,
-  };
-  for (const step of steps) {
+  for (const [i, step] of steps.entries()) {
+    const boolOpts: BooleanOptions & { unsafe: true } = {
+      ...(options?.optimisation ? { optimisation: options.optimisation } : {}),
+      simplify: i === steps.length - 1,
+      unsafe: true,
+    };
     // Each step replaces the running shape; release the previous intermediate
     // once it is consumed (never the caller's base), also when the step fails.
     let r: Result<Shape3D>;

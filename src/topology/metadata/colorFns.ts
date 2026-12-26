@@ -73,13 +73,14 @@ export function parseColor(input: ColorInput): Color {
     const r = parseInt(hex.slice(0, 2), 16) / 255;
     const g = parseInt(hex.slice(2, 4), 16) / 255;
     const b = parseInt(hex.slice(4, 6), 16) / 255;
-    return [r, g, b, 1];
+    const a = hex.length === 8 ? parseInt(hex.slice(6, 8), 16) / 255 : 1;
+    return [r, g, b, a];
   }
   const rgba: Color =
     input.length === 3
       ? [input[0], input[1], input[2], 1]
       : [input[0], input[1], input[2], input[3]];
-  if (!rgba.every(Number.isFinite)) {
+  if (input.length > 4 || !rgba.every(Number.isFinite)) {
     throw new TypeError(`Color [${input.join(', ')}] needs 3 or 4 finite numbers`);
   }
   return rgba;

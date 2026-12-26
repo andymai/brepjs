@@ -12,6 +12,7 @@ import {
   getFaceColor,
   getFaces,
 } from '@/index.js';
+import type { ColorInput } from '@/index.js';
 import { hasColorMetadata } from '@/topology/metadata/colorFns.js';
 
 beforeAll(async () => {
@@ -30,9 +31,18 @@ describe('shape colors', () => {
     expect(c?.[3]).toBeCloseTo(1, 1);
   });
 
-  it.each(['#f80', 'FF8800', '#ff880080'])('reads the hex color %s', (hex) => {
+  it.each([
+    ['#f80', 1],
+    ['FF8800', 1],
+    ['#ff880080', 0x80 / 255],
+  ])('reads the hex color %s with alpha %d', (hex, alpha) => {
     const c = getShapeColor(colorShape(box(10, 10, 10), hex));
-    expect(c).toEqual([1, 0x88 / 255, 0, 1]);
+    expect(c).toEqual([1, 0x88 / 255, 0, alpha]);
+  });
+
+  it('throws a TypeError for a tuple of 5 numbers', () => {
+    const five = [1, 0, 0, 1, 1] as unknown as ColorInput;
+    expect(() => colorShape(box(10, 10, 10), five)).toThrow(TypeError);
   });
 
   it.each(['red', '#zz0000', '#ff00'])('throws a TypeError for the color "%s"', (bad) => {

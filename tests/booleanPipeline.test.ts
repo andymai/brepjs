@@ -96,5 +96,6 @@ describe('booleanPipeline', () => {
     );
     expect(result).toMatchObject({ ok: true });
     expect(unwrap(measureVolume(unwrap(result)))).toBeCloseTo(10000, 3);
+    expect(getFaces(unwrap(result))).toHaveLength(6);
   });
 });

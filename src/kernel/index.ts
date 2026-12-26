@@ -286,6 +286,7 @@ async function loadAvailableKernel(): Promise<string> {
   } catch {
     // occt-wasm not available, try brepjs-opencascade
   }
+  if (_defaultKernelId) return _defaultKernelId;
 
   // Fallback: brepjs-opencascade (legacy default kernel)
   try {
@@ -298,6 +299,7 @@ async function loadAvailableKernel(): Promise<string> {
   } catch {
     // OCCT not available, try brepkit
   }
+  if (_defaultKernelId) return _defaultKernelId;
 
   // Fallback: brepkit
   try {

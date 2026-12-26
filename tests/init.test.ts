@@ -8,10 +8,11 @@ import { initKernel, currentKernel } from './setup.js';
 import { init, getKernel } from '@/kernel/index.js';
 
 vi.mock('@/kernel/optionalBackend.js', () => ({
-  importOptionalBackend: (specifier: string) =>
+  importOptionalBackend: vi.fn((specifier: string) =>
     specifier === 'occt-wasm'
       ? import('occt-wasm')
-      : Promise.reject(new Error(`${specifier} is not installed`)),
+      : Promise.reject(new Error(`${specifier} is not installed`))
+  ),
 }));
 
 beforeAll(async () => {
@@ -95,6 +96,8 @@ describe('init() before a kernel is registered', () => {
 
     await expect(Promise.all(calls)).resolves.toEqual(['occt-wasm', 'occt-wasm']);
     expect(fresh.getKernel() === own).toBe(true);
+    const { importOptionalBackend } = await import('@/kernel/optionalBackend.js');
+    expect(vi.mocked(importOptionalBackend).mock.calls).toEqual([['occt-wasm']]);
   });
 
   it('shares its kernel with brepjs/quick', async () => {
