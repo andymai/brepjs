@@ -217,13 +217,16 @@ export function transformWithEvolution(
   hashUpperBound: number
 ): OperationResult {
   const transformer = new oc.BRepBuilderAPI_Transform_2(shape, trsf, true, false);
-  const resultShape = transformer.Shape();
-  const evolution =
-    inputFaceHashes.length === 0
-      ? EMPTY_EVOLUTION
-      : buildEvolution(oc, transformer, shape, inputFaceHashes, hashUpperBound);
-  transformer.delete();
-  return { shape: resultShape, evolution };
+  try {
+    const resultShape = transformer.Shape();
+    const evolution =
+      inputFaceHashes.length === 0
+        ? EMPTY_EVOLUTION
+        : buildEvolution(oc, transformer, shape, inputFaceHashes, hashUpperBound);
+    return { shape: resultShape, evolution };
+  } finally {
+    transformer.delete();
+  }
 }
 
 /**
@@ -238,7 +241,7 @@ export function booleanWithEvolution(
   simplify: boolean,
   diagnostics?: BooleanDiagnostics
 ): DiagnosticOperationResult {
-  if (simplify) boolOp.SimplifyResult(true, true, 1e-3);
+  if (simplify && !diagnostics?.hasErrors) boolOp.SimplifyResult(true, true, 1e-3);
   const resultShape = boolOp.Shape();
   const evolution = buildEvolution(oc, boolOp, inputShapes, inputFaceHashes, hashUpperBound);
   return {
