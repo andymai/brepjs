@@ -101,6 +101,30 @@ describe('hover cursor', () => {
     expect(document.body.style.cursor).toBe('');
   });
 
+  it('stays when the next segment of an edge starts before the last one ends', () => {
+    render(<EdgeRenderer {...pickableEdges} onEdgeHover={onHover} />);
+    sendPointer('pointerover', 'linesegments');
+    sendPointer('pointerover', 'linesegments');
+    sendPointer('pointerout', 'linesegments');
+    expect(document.body.style.cursor).toBe('pointer');
+    expect(onHover).not.toHaveBeenCalled();
+
+    sendPointer('pointerout', 'linesegments');
+    expect(document.body.style.cursor).toBe('');
+    expect(onHover.mock.calls).toEqual([[null]]);
+  });
+
+  it('ends the hover when the pointer leaves faces that were not pickable for a moment', () => {
+    render(<Renderer data={pickableFaces} onFaceHover={onHover} />);
+    sendPointer('pointerover', 'mesh');
+    render(<Renderer data={plain} onFaceHover={onHover} />);
+    render(<Renderer data={pickableFaces} onFaceHover={onHover} />);
+    onHover.mockClear();
+
+    sendPointer('pointerout', 'mesh');
+    expect(onHover.mock.calls).toEqual([[null]]);
+  });
+
   it('stays on a face when the pointer leaves its edge', () => {
     render(
       <>
