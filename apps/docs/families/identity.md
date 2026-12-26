@@ -74,7 +74,7 @@ interface ResolvedElement {
   readonly keyed: boolean; // explicit key on this element?
   readonly geometry: csg.IRNode; // the content-addressed recipe
   readonly props: Readonly<Record<string, unknown>>; // pre-desugared invocation props
-  readonly attributes: Readonly<Record<string, unknown>>; // psets, material, classification
+  readonly attributes: Readonly<Record<string, unknown>>; // name, psets, material, classification, appearance, definition, definitionKey, tag, description, objectType
   readonly relationships: readonly Relationship[]; // Contains / Voids / Fills
   readonly children: readonly ResolvedElement[];
 }
@@ -83,7 +83,7 @@ interface ResolvedElement {
 Two fields deserve emphasis:
 
 - **`props` are the invocation props, pre-desugaring.** An adapter that needs parameters (IFC's extruded-solid path cannot recover `length` from baked geometry) reads them here, exactly as the author wrote them, after any [schema validation](/families/props-and-validation) applied defaults.
-- **`attributes` are captured, not rendered.** `psets`, `material`, and `classification` props are lifted off the element before render, so identity-side data structurally cannot reach the geometry hash.
+- **`attributes` are captured, not rendered.** The 10 reserved identity props (`name`, `psets`, `material`, `classification`, `appearance`, `definition`, `definitionKey`, `tag`, `description`, and `objectType`) are lifted off the element before render so identity-side data structurally cannot reach the geometry hash. Rename any custom family prop that collides with these names.
 
 ## Where an element was authored
 

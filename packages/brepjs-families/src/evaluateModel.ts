@@ -9,12 +9,13 @@
  */
 
 import type { csg, Result, AnyShape, Dimension, ShapeMesh, MeshOptions } from 'brepjs';
+import type { IdentityProps } from './element.js';
 import type { Relationship, ResolvedElement } from './resolve.js';
 
 export interface EvaluatedNode {
   readonly keyPath: string;
   readonly type: string;
-  readonly attributes: Readonly<Record<string, unknown>>;
+  readonly attributes: Readonly<IdentityProps & Record<string, unknown>>;
   readonly relationships: readonly Relationship[];
   /** Borrowed from the Evaluator's mesh cache — do not mutate. */
   readonly mesh: Result<ShapeMesh>;

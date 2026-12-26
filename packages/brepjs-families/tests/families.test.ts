@@ -880,6 +880,53 @@ describe('independent opening cutters for fill-role families', () => {
     ).toThrow(/Group children are not cut/);
   });
 
+  it('throws when an untyped opening cutter callback does not return an Element', () => {
+    const UndefinedCutterFill = family<{ readonly width: number }>(
+      'UndefinedCutterFill',
+      (p) => el('Box', { size: [p.width, 100, 1000] }),
+      {
+        role: 'fill',
+        opening: (() => undefined) as unknown as () => Element,
+      }
+    );
+    const NullCutterFill = family<{ readonly width: number }>(
+      'NullCutterFill',
+      (p) => el('Box', { size: [p.width, 100, 1000] }),
+      {
+        role: 'fill',
+        opening: (() => null) as unknown as () => Element,
+      }
+    );
+
+    expect(() =>
+      resolve(
+        Wall({
+          key: 'w1',
+          length: 3000,
+          thickness: 300,
+          height: 2000,
+          voids: [UndefinedCutterFill({ key: 'f1', width: 1000 })],
+        })
+      )
+    ).toThrow(/brepjs-families: opening cutter for 'w1\/voids:f1' must return an Element/);
+
+    expect(() =>
+      resolve(
+        el('Group', {
+          key: 'outer',
+          fuse: [
+            Wall({
+              length: 3000,
+              thickness: 300,
+              height: 2000,
+              voids: [NullCutterFill({ width: 1000 })],
+            }),
+          ],
+        })
+      )
+    ).toThrow(/brepjs-families: opening cutter for 'NullCutterFill' must return an Element/);
+  });
+
   it('uses the opening cutter during pathless projection of nested hosts, while fuse keeps fill geometry', () => {
     using ev = new csg.Evaluator();
     const win = WindowWithOpening({

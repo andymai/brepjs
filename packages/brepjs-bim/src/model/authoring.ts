@@ -2,7 +2,11 @@ import { z } from 'zod';
 import type { FrameInput } from '../placementFrame.js';
 import type { AuthoredBodyInput, BimDocument } from './bimDocument.js';
 import { snapshotData as captureRecipe } from './documentGraph.js';
-import { wallOpeningFrame, slabOpeningFrame } from '../elementFns/openingFrames.js';
+import {
+  wallOpeningFrame,
+  wallFillerFrameInOpening,
+  slabOpeningFrame,
+} from '../elementFns/openingFrames.js';
 import { realizeFlights, bindFlightItems } from './flightBody.js';
 import { stairFlightToSolid } from '../elementFns/stairFns.js';
 import { rampFlightToSolid } from '../elementFns/rampFns.js';
@@ -1106,6 +1110,8 @@ export class BimAuthoring {
             snapshot.offsetFromFloor,
             snapshot.offsetAlongWall,
           ].every(Number.isFinite) ||
+          snapshot.width <= 0 ||
+          snapshot.height <= 0 ||
           snapshot.offsetAlongWall < 0 ||
           snapshot.offsetFromFloor < 0
         )
@@ -1133,20 +1139,15 @@ export class BimAuthoring {
           );
         const keyCheck = this.#checkOpeningKeys(identity);
         if (!keyCheck.ok) return keyCheck;
-        if (snapshot.offsetAlongWall + snapshot.width > wall.spec.length) {
-          return err(specError(`${category}_EXCEEDS_WALL_BOUNDS`, 'Filler exceeds wall length'));
-        }
-        if (snapshot.offsetFromFloor + snapshot.height > wall.spec.height) {
-          return err(specError(`${category}_EXCEEDS_WALL_BOUNDS`, 'Filler exceeds wall height'));
-        }
+        const resolvedOpening = resolveWallOpeningSpec(
+          category,
+          snapshot,
+          identity?.opening,
+          wall.spec
+        );
+        if (!resolvedOpening.ok) return resolvedOpening;
         const wallThickness = wall.spec.thickness;
-        const openingSpec: WallOpeningSpec = {
-          kind: 'WALL_OPENING',
-          width: snapshot.width,
-          height: snapshot.height,
-          offsetAlongWall: snapshot.offsetAlongWall,
-          offsetFromFloor: snapshot.offsetFromFloor,
-        };
+        const openingSpec = resolvedOpening.value;
 
         const openingPlacement = capturePlacement({
           kind: 'LOCAL_FRAME',
@@ -1187,6 +1188,12 @@ export class BimAuthoring {
           },
           command
         );
+        const fillerFrame = wallFillerFrameInOpening(snapshot, openingSpec);
+        const fillerPlacement =
+          fillerFrame === undefined
+            ? ok(Object.freeze({ ...identityPlacement, relativeTo: openingId }))
+            : capturePlacement({ kind: 'LOCAL_FRAME', frame: fillerFrame }, openingId);
+        if (!fillerPlacement.ok) return fillerPlacement;
         const filler = this.#fillerBody(command, snapshot, options?.solids);
         if (!filler.ok) return filler;
         const fillerId = this.#access.makeElement(
@@ -1194,7 +1201,7 @@ export class BimAuthoring {
           {
             category,
             representation: 'BODY',
-            placement: Object.freeze({ ...identityPlacement, relativeTo: openingId }),
+            placement: fillerPlacement.value,
             spec: snapshot,
             geometry: filler.value,
           },
@@ -1357,6 +1364,67 @@ export class BimAuthoring {
       return ok(openingId);
     });
   }
+}
+
+const OPENING_BOUNDS_TOLERANCE_MM = 1e-6;
+
+function resolveWallOpeningSpec(
+  category: 'DOOR' | 'WINDOW',
+  filler: Pick<WallOpeningSpec, 'width' | 'height' | 'offsetAlongWall' | 'offsetFromFloor'>,
+  override: WallOpeningSpec | undefined,
+  wall: Pick<WallSpec, 'length' | 'height'>
+): Result<WallOpeningSpec, BimError> {
+  if (filler.offsetAlongWall + filler.width > wall.length + OPENING_BOUNDS_TOLERANCE_MM) {
+    return err(specError(`${category}_EXCEEDS_WALL_BOUNDS`, 'Filler exceeds wall length'));
+  }
+  if (filler.offsetFromFloor + filler.height > wall.height + OPENING_BOUNDS_TOLERANCE_MM) {
+    return err(specError(`${category}_EXCEEDS_WALL_BOUNDS`, 'Filler exceeds wall height'));
+  }
+  if (override === undefined) {
+    return ok({
+      kind: 'WALL_OPENING',
+      width: filler.width,
+      height: filler.height,
+      offsetAlongWall: filler.offsetAlongWall,
+      offsetFromFloor: filler.offsetFromFloor,
+    });
+  }
+  const opening = captureRecipe(override);
+  if (opening.kind !== 'WALL_OPENING') {
+    return err(
+      specError('UNSUPPORTED_OPENING_DEFINITION', 'Only rectangular wall openings are supported')
+    );
+  }
+  if (
+    ![opening.width, opening.height, opening.offsetAlongWall, opening.offsetFromFloor].every(
+      Number.isFinite
+    ) ||
+    opening.width <= 0 ||
+    opening.height <= 0 ||
+    opening.offsetAlongWall < 0 ||
+    opening.offsetFromFloor < 0
+  ) {
+    return err(specError('INVALID_OPENING', 'Invalid opening dimensions or offsets'));
+  }
+  if (opening.offsetAlongWall + opening.width > wall.length + OPENING_BOUNDS_TOLERANCE_MM) {
+    return err(specError('OPENING_EXCEEDS_WALL_BOUNDS', 'Opening exceeds wall length'));
+  }
+  if (opening.offsetFromFloor + opening.height > wall.height + OPENING_BOUNDS_TOLERANCE_MM) {
+    return err(specError('OPENING_EXCEEDS_WALL_BOUNDS', 'Opening exceeds wall height'));
+  }
+  if (
+    filler.offsetAlongWall < opening.offsetAlongWall - OPENING_BOUNDS_TOLERANCE_MM ||
+    filler.offsetAlongWall + filler.width >
+      opening.offsetAlongWall + opening.width + OPENING_BOUNDS_TOLERANCE_MM ||
+    filler.offsetFromFloor < opening.offsetFromFloor - OPENING_BOUNDS_TOLERANCE_MM ||
+    filler.offsetFromFloor + filler.height >
+      opening.offsetFromFloor + opening.height + OPENING_BOUNDS_TOLERANCE_MM
+  ) {
+    return err(
+      specError(`${category}_EXCEEDS_OPENING_BOUNDS`, 'Filler exceeds its opening bounds')
+    );
+  }
+  return ok(opening);
 }
 
 function wallOpeningSolid(body: Body): Result<ValidSolid, BimError> {
