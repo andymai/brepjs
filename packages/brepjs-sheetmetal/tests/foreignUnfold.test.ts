@@ -5,6 +5,7 @@ import {
   sphere,
   box,
   cut,
+  cutAll,
   fuse,
   translate,
   simplify,
@@ -23,9 +24,10 @@ import type { Solid, Face } from 'brepjs';
 import { authorPart } from '../src/authorFns.js';
 import { unfold } from '../src/unfoldFns.js';
 import { fitCylinder, unfoldForeignSolid } from '../src/foreignUnfoldFns.js';
-import { addCutouts } from '../src/cutoutFns.js';
+import { addCutouts, addHole, addPolygonCutout } from '../src/cutoutFns.js';
 import { fromSolid } from '../src/facade.js';
 import type { AuthorSpec } from '../src/authorFns.js';
+import type { SheetMetalPart, UnfoldResult } from '../src/types.js';
 
 beforeAll(async () => {
   await initKernel();
@@ -39,6 +41,20 @@ function cylindricalFace(solid: Solid): Face | undefined {
     if (t.ok && t.value === 'CYLINDRE') return f;
   }
   return undefined;
+}
+
+/**
+ * The wall is a coaxial cylinder pair a thickness apart joining the cup's base to its
+ * flange, but its axis runs along both flats' normals, so it has no straight bend line.
+ */
+function flangedCup(): Solid {
+  using wallOuter = cylinder(10, 9);
+  using wallInner = cylinder(9, 9, { at: [0, 0, 1] });
+  using cup = unwrap(cut(wallOuter, wallInner));
+  using flangeDisc = cylinder(15, 1, { at: [0, 0, 9] });
+  using flangeHole = cylinder(9, 1, { at: [0, 0, 9] });
+  using flange = unwrap(cut(flangeDisc, flangeHole));
+  return unwrap(fuse(cup, flange));
 }
 
 describe('fitCylinder — accuracy vs a known primitive', () => {
@@ -382,6 +398,152 @@ describe('unfoldForeignSolid — cylinders through the sheet', () => {
   });
 });
 
+describe('unfoldForeignSolid — a panel with a large opening', () => {
+  const size = 100;
+  const spec: AuthorSpec = {
+    thickness: 1,
+    base: { length: size, width: size },
+    flanges: [{ id: 'f', length: size, angleDeg: 90, rule, side: 'xmax' }],
+  };
+
+  function square(margin: number): [number, number][] {
+    const far = size - margin;
+    return [
+      [margin, margin],
+      [far, margin],
+      [far, far],
+      [margin, far],
+    ];
+  }
+
+  function expectSameAsAuthored(part: SheetMetalPart): UnfoldResult {
+    const authored = unwrap(unfold(part));
+    const foreign = unwrap(unfoldForeignSolid(part.solid as Solid, { kFactor: rule.kFactor }));
+    expect(foreign.warnings).toEqual([]);
+    expect(foreign.report.bends).toHaveLength(authored.report.bends.length);
+    expect(foreign.pattern.developedArea).toBeCloseTo(authored.pattern.developedArea, 6);
+    const ascending = (p: readonly [number, number]) => [...p].sort((a, b) => a - b);
+    const [short, long] = ascending(foreign.report.totalFlatSize);
+    const [authoredShort, authoredLong] = ascending(authored.report.totalFlatSize);
+    expect(short).toBeCloseTo(authoredShort ?? 0, 6);
+    expect(long).toBeCloseTo(authoredLong ?? 0, 6);
+    return foreign;
+  }
+
+  describe.each([1, 2])('at thickness %s', (thickness) => {
+    it.each([12, 5, 3])('keeps a base that is a frame %s wide', (margin) => {
+      const part = unwrap(authorPart({ ...spec, thickness }));
+      const foreign = expectSameAsAuthored(unwrap(addPolygonCutout(part, 'base', square(margin))));
+
+      const opening = (size - 2 * margin) ** 2;
+      const strip = (Math.PI / 2) * (rule.innerRadius + rule.kFactor * thickness) * size;
+      expect(foreign.pattern.developedArea).toBeCloseTo(2 * size ** 2 - opening + strip, 6);
+      expect(foreign.report.bends).toHaveLength(1);
+    });
+
+    it('keeps a flange that is a frame', () => {
+      const part = unwrap(authorPart({ ...spec, thickness }));
+      expectSameAsAuthored(unwrap(addPolygonCutout(part, 'f', square(5))));
+    });
+
+    it('keeps two frames that share a bend', () => {
+      const part = unwrap(authorPart({ ...spec, thickness }));
+      const base = unwrap(addPolygonCutout(part, 'base', square(5)));
+      expectSameAsAuthored(unwrap(addPolygonCutout(base, 'f', square(3))));
+    });
+  });
+
+  it('keeps a base with a round opening that touches no grid sample', () => {
+    const part = unwrap(authorPart(spec));
+    const holed = unwrap(addHole(part, 'base', size / 2, size / 2, 98));
+    const foreign = unwrap(unfoldForeignSolid(holed.solid as Solid, { kFactor: rule.kFactor }));
+    expect(foreign.warnings).toEqual([]);
+    expect(foreign.report.bends).toHaveLength(1);
+    const strip = (Math.PI / 2) * (rule.innerRadius + rule.kFactor) * size;
+    expect(foreign.pattern.developedArea).toBeCloseTo(
+      2 * size ** 2 - Math.PI * 49 ** 2 + strip,
+      4
+    );
+  });
+});
+
+describe('unfoldForeignSolid — developed area of a partial layout', () => {
+  it('counts only the root when a bend axis crosses the flats', () => {
+    using hat = flangedCup();
+    const result = unwrap(unfoldForeignSolid(hat, { kFactor: 0.5 }));
+    expect(result.report.bends).toHaveLength(0);
+    expect(result.report.totalFlatSize[0]).toBeCloseTo(30, 6);
+    // The annular flange (outer radius 15) is the only flat in the layout.
+    const [outerSide, innerSide] = [10, 9].map((r) => Math.PI * (15 ** 2 - r ** 2));
+    expect(result.pattern.developedArea).toBeCloseTo(((outerSide ?? 0) + (innerSide ?? 0)) / 2, 4);
+  });
+
+  it('leaves out a panel that no bend reaches, and says so', () => {
+    using floor = box(40, 30, 1);
+    using wall = box(1, 30, 20, { at: [0.5, 15, 11] });
+    using corner = unwrap(fuse(floor, wall));
+    const result = unwrap(unfoldForeignSolid(corner, { kFactor: 0.5 }));
+    // The floor is 40 × 30 below and 39 × 30 above, where the wall stands on it.
+    expect(result.pattern.developedArea).toBeCloseTo((1200 + 1170) / 2, 6);
+    expect(result.warnings.map((warning) => warning.code)).toEqual(['DETECTION_INCOMPLETE']);
+    expect(result.warnings[0]?.message).toMatch(/left out of the layout/);
+  });
+
+  it('does not count the walls of a slot as wide as the sheet is thick', () => {
+    const part = unwrap(
+      authorPart({
+        thickness: 1,
+        base: { length: 60, width: 40 },
+        flanges: [{ id: 'f', length: 20, angleDeg: 90, rule, side: 'xmax' }],
+      })
+    );
+    const slotted = unwrap(
+      addCutouts(part, [{ kind: 'slot', region: 'base', x: 30, y: 20, length: 20, width: 1 }])
+    );
+    const authored = unwrap(unfold(slotted));
+    const foreign = unwrap(unfoldForeignSolid(slotted.solid as Solid, { kFactor: rule.kFactor }));
+    expect(foreign.warnings).toEqual([]);
+    expect(foreign.pattern.developedArea).toBeCloseTo(authored.pattern.developedArea, 6);
+  });
+});
+
+describe('unfoldForeignSolid — panel-sized faces at another thickness', () => {
+  function onBase(wall: Solid): Solid {
+    using base = box(140, 60, 1);
+    using placed = translate(wall, [20, 20, 1]);
+    return unwrap(fuse(base, placed));
+  }
+
+  function wallWarnings(solid: Solid): string[] {
+    return unwrap(unfoldForeignSolid(solid, { kFactor: 0.5 }))
+      .warnings.map((w) => w.message)
+      .filter((m) => m.includes('panel-sized planar face'));
+  }
+
+  it('gives a slotted wall the same warning as a plain one', () => {
+    using plain = box(100, 3, 40);
+    using scope = new DisposalScope();
+    const slots = Array.from({ length: 10 }, (_, i) =>
+      scope.register(box(80, 5, 1, { at: [50, 1.5, 4 + 3.5 * i] }))
+    );
+    using slotted = unwrap(cutAll(plain, slots)) as Solid;
+    using plainPart = onBase(plain);
+    using slottedPart = onBase(slotted);
+
+    const expected = wallWarnings(plainPart);
+    expect(expected).toHaveLength(2);
+    expect(expected[0]).toContain('(100.0×40.0)');
+    expect(wallWarnings(slottedPart)).toEqual(expected);
+  });
+
+  it('keeps the open ends of a closed tube quiet', () => {
+    using outer = box(60, 60, 100);
+    using inner = box(58, 58, 100, { at: [30, 30, 50] });
+    using tube = unwrap(cut(outer, inner)) as Solid;
+    expect(wallWarnings(tube)).toEqual([]);
+  });
+});
+
 describe('unfoldForeignSolid — a cylinder that does not go through the sheet', () => {
   it('keeps the warning for a boss on one face of a plate', () => {
     using scope = new DisposalScope();
@@ -441,17 +603,7 @@ describe('unfoldForeignSolid — honest scope (no silently-wrong answer)', () =>
   });
 
   it('warns instead of throwing when a bend axis crosses its flats (a flanged cup)', () => {
-    // The wall is a coaxial cylinder pair a thickness apart joining the cup's base
-    // to its flange, but its axis runs along both flats' normals, so there is no
-    // straight bend line to lay out.
-    using wallOuter = cylinder(10, 9);
-    using wallInner = cylinder(9, 9, { at: [0, 0, 1] });
-    using cup = unwrap(cut(wallOuter, wallInner));
-    using flangeDisc = cylinder(15, 1, { at: [0, 0, 9] });
-    using flangeHole = cylinder(9, 1, { at: [0, 0, 9] });
-    using flange = unwrap(cut(flangeDisc, flangeHole));
-    using hat = unwrap(fuse(cup, flange));
-
+    using hat = flangedCup();
     const result = unfoldForeignSolid(hat, { kFactor: 0.5 });
     expect(result.ok).toBe(true);
     if (!result.ok) return;

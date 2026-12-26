@@ -324,7 +324,9 @@ authored path. It reads only the B-rep:
   thickness, and overlap along the axis, so matching corner rounds or holes on two parallel walls stay
   apart.
 - **Build the bend graph** (flats = nodes; a bend connects the two flats it shares edges with), take a
-  spanning tree from a root flat, and turn non-tree bends into seam cuts (`SEAM_CUT`, warned).
+  spanning tree from a root flat, and turn non-tree bends into seam cuts (`SEAM_CUT`, warned). The root is
+  in the group of bend-joined flats with the largest area. A panel that no bend joins to the root is left out
+  of the layout and of `developedArea`, and gives a `DETECTION_INCOMPLETE` warning.
 - **Unfold** by walking the tree, replacing each cylindrical region with a developed strip of length
   `developedLength(angle, thickness, { innerRadius, kFactor })`. Because a foreign solid carries no material
   K-factor, the default is the **mid-surface neutral axis (K = 0.5)**; pass `{ kFactor }` to match a known

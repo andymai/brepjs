@@ -16,6 +16,11 @@ import {
   measureArea,
   measureDistance,
   measureLength,
+  outerWire,
+  isPlanarWire,
+  curvePointAt,
+  curveTangentAt,
+  face as planarFace,
   vertex,
   getBounds,
   isValid,
@@ -43,6 +48,8 @@ const DEFAULT_FOREIGN_K = 0.5;
 const FIT_RESIDUAL_TOL = 1e-2;
 /** Absolute tolerance for matching parallel planes / coincident geometry. */
 const GEOM_TOL = 1e-4;
+/** Inset from an outer edge to a point inside the face; a point this far outside fails {@link GEOM_TOL}. */
+const EDGE_INSET = GEOM_TOL * 10;
 
 /** A fitted cylinder recovered numerically from a face's sampled points + normals. */
 export interface FittedCylinder {
@@ -400,8 +407,25 @@ function describePlanar(face: Face): PlanarFace {
       candidates.push(pointOnSurface(face, (i + 0.5) / n, (j + 0.5) / n));
     }
   }
-  const interior = candidates.filter((p) => liesOnFace(face, p));
-  return { face, normal: faceNormal(face), center, interior };
+  const normal = faceNormal(face);
+  const onFace = candidates.filter((p) => liesOnFace(face, p));
+  const interior = onFace.length > 0 ? onFace : pointsInsideOuterEdges(face, normal);
+  return { face, normal, center, interior };
+}
+
+/**
+ * Points just inside the middle of each outer edge of a planar face. A large opening
+ * can swallow every grid sample of a face, but it leaves material along the outline.
+ */
+function pointsInsideOuterEdges(face: Face, normal: Vec3): Vec3[] {
+  using outline = outerWire(face);
+  return getEdges(outline)
+    .flatMap((edge) => {
+      const mid = curvePointAt(edge, 0.5);
+      const across = vecScale(vecNormalize(vecCross(normal, curveTangentAt(edge, 0.5))), EDGE_INSET);
+      return [vecAdd(mid, across), vecSub(mid, across)];
+    })
+    .filter((p) => liesOnFace(face, p));
 }
 
 /** True if `point` (already on the face's surface) lies within the face's trimmed boundary. */
@@ -503,8 +527,8 @@ function pairFlats(
       // skip quietly. A face that is wide in BOTH in-plane directions is a real
       // panel; dropping it means non-uniform thickness or unrecognised topology, so
       // flag it. (Area alone can't tell them apart — a long rim is large by area.)
-      const size = inPlaneSize(fa);
-      if (size.short > thickness * 4) {
+      const size = panelSize(fa, thickness);
+      if (size !== null) {
         warnings.push({
           code: 'DETECTION_INCOMPLETE',
           message: `a panel-sized planar face (${size.long.toFixed(1)}×${size.short.toFixed(1)}) has no opposite face at the sheet thickness ${thickness.toFixed(3)}; omitted (possible non-uniform thickness)`,
@@ -553,13 +577,40 @@ function pairFlats(
   return flats;
 }
 
+interface InPlaneSize {
+  long: number;
+  short: number;
+}
+
+/**
+ * Size of a panel-sized planar face, openings ignored, or `null` for a face that is
+ * plate-thin in one in-plane direction. The rim at the open end of a closed profile
+ * has an outline as wide as the part, but its material is only a thickness wide.
+ */
+function panelSize(face: Face, thickness: number): InPlaneSize | null {
+  const material = inPlaneSize(face);
+  if (material.short <= thickness * 2) return null;
+  const outline = outlineSize(face) ?? material;
+  return outline.short > thickness * 4 ? outline : null;
+}
+
+/** In-plane size of the area that a planar face's outer wire encloses. */
+function outlineSize(face: Face): InPlaneSize | null {
+  using wire = outerWire(face);
+  if (!isPlanarWire(wire)) return null;
+  const enclosed = planarFace(wire);
+  if (!enclosed.ok) return null;
+  using filled = enclosed.value;
+  return inPlaneSize(filled);
+}
+
 /**
  * In-plane size of a planar face: the sides of the rectangle with the same area
  * and perimeter. Unlike a world-axis bounding box it ignores orientation, and a
  * strip of width w along any path (a merged side face tracing the whole bent
  * profile) measures w wide.
  */
-function inPlaneSize(face: Face): { long: number; short: number } {
+function inPlaneSize(face: Face): InPlaneSize {
   const area = measureArea(face);
   let perimeter = 0;
   let measured = area.ok;
@@ -741,12 +792,44 @@ interface ForeignLayout {
 }
 
 /**
+ * The first flat of the bend-joined group with the largest total area. The two walls
+ * of a slot or of a narrow frame also pass for a flat when they are about a thickness
+ * apart, and such a sliver can come before the panels in the face order.
+ */
+function pickRoot(flats: DetectedFlat[], adjacency: Map<number, BendGraphEdge[]>): number {
+  const seen = new Set<number>();
+  let root = 0;
+  let largest = 0;
+  for (const start of flats.keys()) {
+    if (seen.has(start)) continue;
+    seen.add(start);
+    const group = [start];
+    let area = 0;
+    for (const i of group) {
+      area += flats[i]?.area ?? 0;
+      for (const next of (adjacency.get(i) ?? []).flatMap((e) => e.flats)) {
+        if (seen.has(next)) continue;
+        seen.add(next);
+        group.push(next);
+      }
+    }
+    if (area > largest + GEOM_TOL) {
+      largest = area;
+      root = start;
+    }
+  }
+  return root;
+}
+
+/**
  * Lay out detected flats into the developed plane. A spanning tree over the bend
- * graph (BFS from flat 0) places each flat as a rectangle and each tree bend as a
+ * graph (BFS from {@link pickRoot}) places each flat as a rectangle and each tree bend as a
  * developed strip; non-tree bends become seam cuts (warned). The developed area
- * is the sum of flat mid-surface areas plus each developed-strip area, computed
- * directly from detected geometry. Bend direction is read from the cylinder
- * centre relative to the parent flat's outward normal.
+ * is the sum of the placed flats' mid-surface areas plus each developed-strip area,
+ * computed directly from detected geometry. A flat that no chain of bends joins to
+ * the root has no place in the layout, so it is left out of both (warned if it is
+ * panel-sized). Bend direction is read from the cylinder centre relative to the
+ * parent flat's outward normal.
  */
 function layoutForeign(
   flats: DetectedFlat[],
@@ -762,10 +845,11 @@ function layoutForeign(
     adjacency.get(e.flats[1])?.push(e);
   }
 
-  const visited = new Set<number>([0]);
+  const rootIndex = pickRoot(flats, adjacency);
+  const visited = new Set<number>([rootIndex]);
   const treeEdges = new Set<BendGraphEdge>();
   const treeBends: { edge: BendGraphEdge; parent: number; child: number }[] = [];
-  const queue: number[] = [0];
+  const queue: number[] = [rootIndex];
   while (queue.length > 0) {
     const cur = queue.shift();
     if (cur === undefined) break;
@@ -789,6 +873,16 @@ function layoutForeign(
     });
   }
 
+  for (const [i, flat] of flats.entries()) {
+    if (visited.has(i)) continue;
+    const size = panelSize(flat.faces[0], thickness);
+    if (size === null) continue;
+    warnings.push({
+      code: 'DETECTION_INCOMPLETE',
+      message: `no bend joins ${flat.id} (${size.long.toFixed(1)}×${size.short.toFixed(1)}) to ${flats[rootIndex]?.id}; it is left out of the layout and the developed area`,
+    });
+  }
+
   // Each bend's strip width = the bend cylinder's axial extent (its span).
   const bendSpan = new Map<DetectedBend, number>();
   for (const e of graph.edges) bendSpan.set(e.bend, bendAxialExtent(e.bend));
@@ -800,13 +894,13 @@ function layoutForeign(
   // in-plane basis, so the bend line, edges and develop-out direction are all
   // derived in 3D then mapped to 2D — keeping signs/edges consistent. The root is
   // laid at the origin; a child is placed past its developed strip, out from the
-  // shared bend line. The developed AREA is geometry-exact (Σ flat mid-surface
+  // shared bend line. The developed AREA is geometry-exact (Σ placed-flat mid-surface
   // areas + Σ developed-strip areas).
   const placed = new Map<number, PlacedFlat>();
-  const root = flats[0] as DetectedFlat;
+  const root = flats[rootIndex] as DetectedFlat;
   const rootAxis = treeBends[0]?.edge.bend.fit.axisDir ?? perpBasis(root.normal).e1;
   const rootBasis = planeBasis(root.normal, rootAxis);
-  placed.set(0, {
+  placed.set(rootIndex, {
     flat: root,
     a: rootBasis.along,
     b: rootBasis.out,
@@ -816,13 +910,12 @@ function layoutForeign(
     b2: [0, 1],
   });
 
-  let developedArea = 0;
-  for (const f of flats) developedArea += f.area;
+  let developedArea = root.area;
 
   const bendReportRows: BendReport['bends'] = [];
   const rects: Rect2[] = [];
   const bendLines: FlatPattern['bendLines'] = [];
-  rects.push(flatRect2(placed.get(0) as PlacedFlat));
+  rects.push(flatRect2(placed.get(rootIndex) as PlacedFlat));
 
   for (const tb of treeBends) {
     const bend = tb.edge.bend;
@@ -841,7 +934,7 @@ function layoutForeign(
     if (bendLine === null) {
       warnings.push({
         code: 'DETECTION_INCOMPLETE',
-        message: `bend '${bend.id}' has no length along ${parent.id} (zero span, or an axis that crosses the flat instead of lying in it); ${child.id} and the flats beyond it are left out of the layout`,
+        message: `bend '${bend.id}' has no length along ${parent.id} (zero span, or an axis that crosses the flat instead of lying in it); ${child.id} and the flats beyond it are left out of the layout and the developed area`,
         featureId: bend.id,
       });
       continue;
@@ -857,7 +950,7 @@ function layoutForeign(
       direction,
       inward: [-placement.outDir2[0], -placement.outDir2[1]],
     });
-    developedArea += dev.value * span;
+    developedArea += child.area + dev.value * span;
 
     bendReportRows.push({
       id: bend.id,
