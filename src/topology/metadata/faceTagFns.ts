@@ -23,7 +23,7 @@ const tagMetadataStore = new WeakMap<object, Map<string, Record<string, unknown>
 
 /** O(1) check whether a shape has any face tags attached. */
 export function hasFaceTags(shape: AnyShape<Dimension>): boolean {
-  return shapeTagStore.has(shape.wrapped);
+  return Boolean(shapeTagStore.get(shape.wrapped)?.size);
 }
 
 function getTagMap(shape: AnyShape<Dimension>): Map<string, Set<number>> {

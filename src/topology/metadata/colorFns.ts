@@ -32,7 +32,7 @@ const faceColorStore = new WeakMap<object, Map<number, Color>>();
 
 /** O(1) check whether a shape has any color metadata (shape or face level). */
 export function hasColorMetadata(shape: AnyShape<Dimension>): boolean {
-  return shapeColorStore.has(shape.wrapped) || faceColorStore.has(shape.wrapped);
+  return shapeColorStore.has(shape.wrapped) || Boolean(faceColorStore.get(shape.wrapped)?.size);
 }
 
 function getFaceColorMap(shape: AnyShape<Dimension>): Map<number, Color> {

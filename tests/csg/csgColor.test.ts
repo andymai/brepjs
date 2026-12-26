@@ -134,6 +134,8 @@ describe('Color node', () => {
     expect(isOk(fromJSON(envelope))).toBe(false);
     envelope.root.color = [0.5, -0.1, 0, 1];
     expect(isOk(fromJSON(envelope))).toBe(false);
+    envelope.root.color = Object.assign(new Array<number>(4), { 0: 1, 1: 0, 3: 1 });
+    expect(isOk(fromJSON(envelope))).toBe(false);
   });
 
   it('fromJSON accepts all released envelope versions and rejects future ones', () => {
