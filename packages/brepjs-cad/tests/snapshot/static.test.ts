@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
+import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -8,6 +9,7 @@ import {
   type StaticServer,
   type ServerDescriptor,
 } from '../../src/snapshot/static.js';
+import { startPreviewServer } from '../../src/preview/server.js';
 
 let server: StaticServer;
 let modelRoot: string;
@@ -24,7 +26,23 @@ afterEach(async () => {
 const enc = encodeURIComponent;
 async function get(path: string) {
   const r = await fetch(`http://127.0.0.1:${server.port}${path}`);
-  return { status: r.status, body: await r.text(), contentType: r.headers.get('content-type') ?? undefined };
+  return {
+    status: r.status,
+    body: await r.text(),
+    contentType: r.headers.get('content-type') ?? undefined,
+  };
+}
+
+// fetch does not let a caller set the Host header.
+function statusForHost(port: number, path: string, host: string): Promise<number | undefined> {
+  return new Promise((resolve, reject) => {
+    request({ host: '127.0.0.1', port, path, headers: { host } }, (res) => {
+      res.resume();
+      resolve(res.statusCode);
+    })
+      .on('error', reject)
+      .end();
+  });
 }
 
 describe('static server', () => {
@@ -56,5 +74,29 @@ describe('static server', () => {
     // (200 when viewer/dist is built, 404 when not — never 403.)
     const { status } = await get(`/?dir=${enc(modelRoot)}&file=sub/part.step`);
     expect(status).not.toBe(403);
+  });
+  it('serves a model only to a loopback Host', async () => {
+    const path = `/__model/sub/part.step?dir=${enc(modelRoot)}`;
+    const { port } = server;
+    expect(await statusForHost(port, path, `127.0.0.1:${port}`)).toBe(200);
+    expect(await statusForHost(port, path, `localhost:${port}`)).toBe(200);
+    expect(await statusForHost(port, path, 'localhost:1')).toBe(200);
+    expect(await statusForHost(port, path, `rebound.example:${port}`)).toBe(403);
+    expect(await statusForHost(port, path, 'rebound.example')).toBe(403);
+    expect(await statusForHost(port, path, `localhost.rebound.example:${port}`)).toBe(403);
+  });
+});
+
+describe('preview server', () => {
+  it('serves the model only to a loopback Host', async () => {
+    const preview = await startPreviewServer(new ArrayBuffer(4));
+    const { port } = preview;
+    try {
+      expect(await statusForHost(port, '/__preview/model', `127.0.0.1:${port}`)).toBe(200);
+      expect(await statusForHost(port, '/__preview/model', `localhost:${port}`)).toBe(200);
+      expect(await statusForHost(port, '/__preview/model', `rebound.example:${port}`)).toBe(403);
+    } finally {
+      await preview.close();
+    }
   });
 });
