@@ -129,15 +129,17 @@ export default function EdgeRenderer({
     [resolveEdge, onEdgeHover, longPress]
   );
 
-  // R3F doesn't synthesize `pointerout` for an object that gets unmounted
-  // mid-hover (e.g. a new eval drops the previous mesh). Without this
-  // cleanup the body cursor stays `pointer` for the rest of the session.
+  // R3F doesn't synthesize `pointerout` for an object that gets unmounted or
+  // loses its handlers mid-hover (e.g. a new eval drops the previous mesh).
+  // Without this cleanup the body cursor stays `pointer` for the rest of the
+  // session.
   useEffect(() => {
+    if (!pickable) return;
     return () => {
       document.body.style.cursor = '';
       onEdgeHover?.(null);
     };
-  }, [onEdgeHover]);
+  }, [pickable, onEdgeHover]);
 
   const raycastLines = useCallback(function (
     this: THREE.LineSegments,
