@@ -1,0 +1,25 @@
+packages/brepjs-viewer/src/hoverCursor.ts
+  s_16e4c3aefa66e5::t_12018531f8868f 1-35
+packages/brepjs-viewer/src/Renderer.tsx
+  s_16e4c3aefa66e5::t_12018531f8868f 5,92,95,104-105
+packages/brepjs-viewer/tests/hoverCursor.test.tsx
+  s_16e4c3aefa66e5::t_12018531f8868f 10,15,23-24,36,38,44,63-64,69,73-91,93-96,98,100,103-115
+packages/brepjs-viewer/src/EdgeRenderer.tsx
+  s_16e4c3aefa66e5::t_12018531f8868f 4,106,110,152-153
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fd47cfe54c4cc8fd87acf6bbfc081fa7a0367191",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
