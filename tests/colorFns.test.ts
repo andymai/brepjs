@@ -30,6 +30,18 @@ describe('shape colors', () => {
     expect(c?.[3]).toBeCloseTo(1, 1);
   });
 
+  it.each(['#f80', 'FF8800', '#ff880080'])('reads the hex color %s', (hex) => {
+    const c = getShapeColor(colorShape(box(10, 10, 10), hex));
+    expect(c).toEqual([1, 0x88 / 255, 0, 1]);
+  });
+
+  it.each(['red', '#zz0000', '#ff00'])('throws a TypeError for the color "%s"', (bad) => {
+    const b = box(10, 10, 10);
+    expect(() => colorShape(b, bad)).toThrow(TypeError);
+    expect(() => colorFaces(b, getFaces(b), bad)).toThrow(TypeError);
+    expect(hasColorMetadata(b)).toBe(false);
+  });
+
   it('assigns color with RGB tuple (alpha defaults to 1)', () => {
     const b = box(10, 10, 10);
     const colored = colorShape(b, [1, 0, 0]);

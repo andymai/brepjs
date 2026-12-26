@@ -213,22 +213,23 @@ function findElements(xml: string, tagName: string): Array<{ tag: string; body: 
   return elements;
 }
 
-/** Parse a hex color string like #RRGGBB or #RRGGBBAA into [r,g,b,a] floats. */
-function parseHexColor(hex: string): [number, number, number, number] {
+/** Parse a hex color string like #RRGGBB or #RRGGBBAA into [r,g,b,a] floats, or null if it is neither. */
+function parseHexColor(hex: string): Rgba | null {
   const h = hex.startsWith('#') ? hex.slice(1) : hex;
+  if (!/^(?:[\da-f]{6}|[\da-f]{8})$/i.test(h)) return null;
   const r = parseInt(h.slice(0, 2), 16) / 255;
   const g = parseInt(h.slice(2, 4), 16) / 255;
   const b = parseInt(h.slice(4, 6), 16) / 255;
-  const a = h.length >= 8 ? parseInt(h.slice(6, 8), 16) / 255 : 1;
+  const a = h.length === 8 ? parseInt(h.slice(6, 8), 16) / 255 : 1;
   return [r, g, b, a];
 }
 
 /**
  * Build a combined resource map from colorgroup and basematerials blocks.
- * Returns: Map<resourceId, Array<[r,g,b,a]>>
+ * Returns: Map<resourceId, Array<[r,g,b,a] | null>>, null for a color that is not valid.
  */
-function parseResourceColors(xml: string): Map<number, Array<[number, number, number, number]>> {
-  const resources = new Map<number, Array<[number, number, number, number]>>();
+function parseResourceColors(xml: string): Map<number, Array<Rgba | null>> {
+  const resources = new Map<number, Array<Rgba | null>>();
 
   // Parse <colorgroup> blocks
   let searchPos = 0;
@@ -248,7 +249,7 @@ function parseResourceColors(xml: string): Map<number, Array<[number, number, nu
     if (idStr === undefined) continue;
     const resourceId = parseInt(idStr, 10);
 
-    const colorArr: Array<[number, number, number, number]> = [];
+    const colorArr: Array<Rgba | null> = [];
     for (const colorTag of findTags(cgBlock, 'color')) {
       const ca = parseTagAttrs(colorTag);
       const colorVal = ca['color'];
@@ -277,7 +278,7 @@ function parseResourceColors(xml: string): Map<number, Array<[number, number, nu
     if (idStr === undefined) continue;
     const resourceId = parseInt(idStr, 10);
 
-    const colorArr: Array<[number, number, number, number]> = [];
+    const colorArr: Array<Rgba | null> = [];
     for (const baseTag of findTags(bmBlock, 'base')) {
       const ba = parseTagAttrs(baseTag);
       const displayColor = ba['displaycolor'];
@@ -297,7 +298,7 @@ function parseResourceColors(xml: string): Map<number, Array<[number, number, nu
 function parseMesh(
   body: string,
   objectAttrs: Record<string, string>,
-  resourceColors: Map<number, Rgba[]>
+  resourceColors: Map<number, Array<Rgba | null>>
 ): ParsedMesh {
   const vertices: Vec3[] = [];
   const triangles: Array<[number, number, number]> = [];

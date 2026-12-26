@@ -21,7 +21,7 @@ import {
   CSG_VERSION,
 } from '@/csg/index.js';
 import { isOk, unwrap, measureVolume } from '@/index.js';
-import { getShapeColor, hasColorMetadata } from '@/topology/metadata/colorFns.js';
+import { getShapeColor, hasColorMetadata, type ColorInput } from '@/topology/metadata/colorFns.js';
 import { isShape3D, type AnyShape, type Dimension } from '@/core/shapeTypes.js';
 
 beforeAll(async () => {
@@ -105,6 +105,17 @@ describe('Color node', () => {
       expect(isOk(back)).toBe(true);
       expect(unwrap(back).structuralHash).toBe(node.structuralHash);
     }
+  });
+
+  it.each<[ColorInput]>([
+    ['#zz0000'],
+    ['#1g0000'],
+    ['red'],
+    [''],
+    [[Number.NaN, 0, 0]],
+    [[1, 0, 0, Number.POSITIVE_INFINITY]],
+  ])('throws a TypeError for the color %j', (input) => {
+    expect(() => color(box(1, 2, 3), input)).toThrow(TypeError);
   });
 
   it('clamps out-of-range tuple components to canonical RGBA', () => {

@@ -48,10 +48,18 @@ function getFaceColorMap(shape: AnyShape<Dimension>): Map<number, Color> {
 // Color parsing
 // ---------------------------------------------------------------------------
 
+const HEX_COLOR = /^#?(?:[\da-f]{3}|[\da-f]{6}|[\da-f]{8})$/i;
+
 /** Parse any accepted color input into canonical RGBA (exported so content-
- *  addressed consumers can canonicalize before hashing). */
+ *  addressed consumers can canonicalize before hashing).
+ *
+ * @throws TypeError if the string is not a hex color or a component is not finite.
+ */
 export function parseColor(input: ColorInput): Color {
   if (typeof input === 'string') {
+    if (!HEX_COLOR.test(input)) {
+      throw new TypeError(`Color "${input}" is not a hex string such as "#ff8800"`);
+    }
     let hex = input.startsWith('#') ? input.slice(1) : input;
     if (hex.length === 3) {
       hex =
@@ -67,10 +75,14 @@ export function parseColor(input: ColorInput): Color {
     const b = parseInt(hex.slice(4, 6), 16) / 255;
     return [r, g, b, 1];
   }
-  if (input.length === 3) {
-    return [input[0], input[1], input[2], 1];
+  const rgba: Color =
+    input.length === 3
+      ? [input[0], input[1], input[2], 1]
+      : [input[0], input[1], input[2], input[3]];
+  if (!rgba.every(Number.isFinite)) {
+    throw new TypeError(`Color [${input.join(', ')}] needs 3 or 4 finite numbers`);
   }
-  return [input[0], input[1], input[2], input[3]];
+  return rgba;
 }
 
 // ---------------------------------------------------------------------------
@@ -80,6 +92,8 @@ export function parseColor(input: ColorInput): Color {
 /**
  * Set a whole-shape color (stored externally via WeakMap).
  * Returns the same shape reference.
+ *
+ * @throws TypeError if `color` is not a hex string or a tuple of finite numbers.
  */
 export function colorShape<T extends AnyShape<Dimension>>(shape: T, color: ColorInput): T {
   shapeColorStore.set(shape.wrapped, parseColor(color));
@@ -89,6 +103,8 @@ export function colorShape<T extends AnyShape<Dimension>>(shape: T, color: Color
 /**
  * Set per-face colors on a shape.
  * Returns the same shape reference.
+ *
+ * @throws TypeError if `color` is not a hex string or a tuple of finite numbers.
  */
 export function colorFaces<T extends AnyShape<Dimension>>(
   shape: T,
