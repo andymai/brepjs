@@ -1,0 +1,27 @@
+packages/brepjs-families/src/irNode.ts
+  s_16e4c3aefa66e5::t_e31faa4eaf86fe 1-12
+packages/brepjs-families/src/occurrenceIntent.ts
+  s_16e4c3aefa66e5::t_32eacf366b8534 3,34
+packages/brepjs-families/src/resolve.ts
+  s_16e4c3aefa66e5::t_a36e385cea7f22 15
+packages/brepjs-families/tests/engineeringSemantics.test.ts
+  s_16e4c3aefa66e5::t_df1341732a31f0 2,71-73,108-116,133-140,256-269
+packages/brepjs-families/tests/families.test.ts
+  s_16e4c3aefa66e5::t_c617f4a170dd13 447-453
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "975aab1567583c801bb58bfd9848b9c31edae4bb",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
