@@ -57,11 +57,17 @@ const RecipeWall = family<WallProps>(
   'Wall',
   (p) => {
     const alongY = (p.axisX ?? [1, 0, 0])[1] !== 0;
-    return el('Box', {
-      size: alongY ? [p.thickness, p.length, p.height] : [p.length, p.thickness, p.height],
-      voids: p.voids ?? [],
-      transform: p.transform ?? [],
-    });
+    return alongY
+      ? el('Geometry', {
+          node: csg.translate(csg.box(p.thickness, p.length, p.height), [-p.thickness, 0, 0]),
+          voids: p.voids ?? [],
+          transform: p.transform ?? [],
+        })
+      : el('Box', {
+          size: [p.length, p.thickness, p.height],
+          voids: p.voids ?? [],
+          transform: p.transform ?? [],
+        });
   },
   { archetype: 'wall' }
 );
@@ -401,7 +407,7 @@ describe('wall opening cutter alignment (#2845)', () => {
       (p) =>
         el('Box', {
           size: p.alongY ? [200, p.width, p.height] : [p.width, 200, p.height],
-          transform: [tTranslate(p.alongY ? [50, p.at[0], p.at[1]] : [p.at[0], 50, p.at[1]])],
+          transform: [tTranslate(p.alongY ? [-250, p.at[0], p.at[1]] : [p.at[0], 50, p.at[1]])],
         }),
       {
         role: 'fill',
@@ -414,7 +420,7 @@ describe('wall opening cutter alignment (#2845)', () => {
               : [p.width + 200, 300, p.height + 200],
             transform: [
               tTranslate(
-                p.alongY ? [0, p.at[0] - 150, p.at[1] - 50] : [p.at[0] - 150, 0, p.at[1] - 50]
+                p.alongY ? [-300, p.at[0] - 150, p.at[1] - 50] : [p.at[0] - 150, 0, p.at[1] - 50]
               ),
             ],
           }),
@@ -535,15 +541,29 @@ describe('wall opening cutter alignment (#2845)', () => {
       const spfOpening = await readEmittedOpening(bytes, opening.guid);
       expect(spfOpening.widthMm).toBeCloseTo(1200, 3);
       expect(spfOpening.heightMm).toBeCloseTo(1200, 3);
+      expect(spfOpening.worldOrigin[0]).toBeCloseTo(3700, 3);
+      expect(spfOpening.worldOrigin[1]).toBeCloseTo(1500, 3);
+      expect(spfOpening.worldOrigin[2]).toBeCloseTo(1050, 3);
 
       const imported = unwrap(await fromIfc(bytes));
       try {
         const impWall = imported.elements.find((e) => e.guid === wall?.guid);
         const impWin = imported.elements.find((e) => e.guid === win?.guid);
         expect((impWall?.geometry.volumeMm3 ?? 0) / 1e9).toBeCloseTo(1.368, 3);
+        const wallSolid = impWall?.geometry.solids[0];
         const winSolid = impWin?.geometry.solids[0];
-        if (!winSolid) throw new Error('Missing imported alongY window solid');
+        if (!wallSolid || !winSolid) throw new Error('Missing imported alongY solids');
+        expectBoundsClose(getBounds(wallSolid), {
+          xMin: 3700,
+          xMax: 4000,
+          yMin: 0,
+          yMax: 3000,
+          zMin: 0,
+          zMax: 2000,
+        });
         expectBoundsClose(getBounds(winSolid), {
+          xMin: 3700,
+          xMax: 3800,
           yMin: 1050,
           yMax: 2050,
           zMin: 500,
@@ -1118,5 +1138,263 @@ describe('wall opening cutter alignment (#2845)', () => {
         offsetFromFloor: 0,
       },
     });
+  });
+
+  it('rejects grazing cutters within tolerance and negative filler dimensions', () => {
+    const GrazingCutter = family<{ readonly width: number; readonly height: number }>(
+      'GrazingCutter',
+      (p) =>
+        el('Box', {
+          size: [p.width, 200, p.height],
+          transform: [tTranslate([1000, 50, 500])],
+        }),
+      {
+        role: 'fill',
+        archetype: 'window',
+        opening: () =>
+          el('Box', {
+            size: [1000, 300, 1000],
+            transform: [tTranslate([3000 - 1e-7, 0, 500])],
+          }),
+      }
+    );
+    const grazing = familiesToBim(
+      resolve(
+        Storey({
+          key: 's',
+          items: [
+            RecipeWall({
+              key: 'w',
+              length: 3000,
+              thickness: 300,
+              height: 2000,
+              voids: [GrazingCutter({ key: 'win', width: 1000, height: 1000 })],
+            }),
+          ],
+        })
+      ),
+      { project: PROJECT }
+    );
+    expect(grazing.ok).toBe(false);
+    if (!grazing.ok) expect(grazing.error.code).toBe('FAMILIES_UNSUPPORTED_OPENING_CUTTER');
+
+    using doc = new BimDocument();
+    unwrap(doc.init(PROJECT));
+    const wallId = unwrap(
+      authoring(doc).addWall({
+        length: 3000,
+        height: 2500,
+        thickness: 300,
+        origin: [0, 0, 0],
+        axisX: [1, 0, 0],
+        axisZ: [0, 0, 1],
+        materialName: 'Concrete',
+      })
+    );
+    const badDoor = authoring(doc).addDoorAndCutWall(
+      {
+        wallLocalId: wallId,
+        width: -100,
+        height: 2100,
+        offsetAlongWall: 1000,
+        offsetFromFloor: 0,
+        materialName: 'Timber',
+      },
+      {
+        opening: {
+          kind: 'WALL_OPENING',
+          width: 1000,
+          height: 2100,
+          offsetAlongWall: 1000,
+          offsetFromFloor: 0,
+        },
+      }
+    );
+    expect(badDoor.ok).toBe(false);
+    if (!badDoor.ok) expect(badDoor.error.code).toBe('INVALID_OPENING');
+  });
+
+  it('extracts offsets for Geometry fills, rectangularProfile cutters, and rotated axisX flush fills', () => {
+    const IrFillWindow = family<{ readonly width: number; readonly height: number }>(
+      'IrFillWindow',
+      (p) =>
+        el('Geometry', {
+          node: csg.translate(csg.box(p.width, 200, p.height), [1000, 50, 500]),
+        }),
+      {
+        role: 'fill',
+        archetype: 'window',
+        opening: (p) =>
+          el('Geometry', {
+            node: csg.translate(
+              csg.extrude(csg.rectangularProfile(p.width + 200, 300), [0, 0, p.height + 200]),
+              [1000 + p.width / 2, 150, 400]
+            ),
+          }),
+      }
+    );
+    const OffsetPolyDoor = family<{ readonly width: number; readonly height: number }>(
+      'OffsetPolyDoor',
+      (p) =>
+        el('Geometry', {
+          node: csg.extrude(
+            csg.polygon([
+              [1000, 0, 0],
+              [1000 + p.width, 0, 0],
+              [1000 + p.width, 300, 0],
+              [1000, 300, 0],
+            ]),
+            [0, 0, p.height]
+          ),
+        }),
+      { role: 'fill', archetype: 'door' }
+    );
+
+    const deg45 = Math.PI / 4;
+    const ax45: readonly [number, number, number] = [Math.cos(deg45), Math.sin(deg45), 0];
+    const ay45: readonly [number, number, number] = [-Math.sin(deg45), Math.cos(deg45), 0];
+    const deg15 = (15 * Math.PI) / 180;
+    const ax15: readonly [number, number, number] = [Math.cos(deg15), Math.sin(deg15), 0];
+    const ay15: readonly [number, number, number] = [-Math.sin(deg15), Math.cos(deg15), 0];
+
+    const RotatedAxisWall = family<{
+      readonly length: number;
+      readonly thickness: number;
+      readonly height: number;
+      readonly axisX: readonly [number, number, number];
+      readonly angleDeg: number;
+      readonly voids: readonly Element[];
+    }>(
+      'RotatedAxisWall',
+      (p) =>
+        el('Geometry', {
+          node: csg.rotate(csg.box(p.length, p.thickness, p.height), p.angleDeg),
+          voids: p.voids,
+        }),
+      { archetype: 'wall' }
+    );
+
+    const AxisAlignedFill = family<{
+      readonly width: number;
+      readonly height: number;
+      readonly along: number;
+      readonly axisX: readonly [number, number, number];
+      readonly axisY: readonly [number, number, number];
+      readonly angleDeg: number;
+      readonly yShift: number;
+    }>(
+      'AxisAlignedFill',
+      (p) =>
+        el('Box', {
+          size: [p.width, 200, p.height],
+          transform: [
+            tRotate(p.angleDeg),
+            tTranslate([
+              p.along * p.axisX[0] + p.yShift * p.axisY[0],
+              p.along * p.axisX[1] + p.yShift * p.axisY[1],
+              500,
+            ]),
+          ],
+        }),
+      {
+        role: 'fill',
+        archetype: 'window',
+        opening: (p) =>
+          el('Box', {
+            size: [p.width, 300, p.height],
+            transform: [
+              tRotate(p.angleDeg),
+              tTranslate([p.along * p.axisX[0], p.along * p.axisX[1], 500]),
+            ],
+          }),
+      }
+    );
+
+    const tree = resolve(
+      Storey({
+        key: 's',
+        items: [
+          RecipeWall({
+            key: 'wIr',
+            length: 3000,
+            thickness: 300,
+            height: 2000,
+            voids: [IrFillWindow({ key: 'win', width: 1000, height: 1000 })],
+          }),
+          RecipeWall({
+            key: 'wPoly',
+            length: 3000,
+            thickness: 300,
+            height: 2500,
+            voids: [OffsetPolyDoor({ key: 'door', width: 1000, height: 2100 })],
+          }),
+          RotatedAxisWall({
+            key: 'w45',
+            length: 3000,
+            thickness: 300,
+            height: 2000,
+            axisX: ax45,
+            angleDeg: 45,
+            voids: [
+              AxisAlignedFill({
+                key: 'startFlush',
+                width: 1000,
+                height: 1000,
+                along: 0,
+                axisX: ax45,
+                axisY: ay45,
+                angleDeg: 45,
+                yShift: 50,
+              }),
+            ],
+          }),
+          RotatedAxisWall({
+            key: 'w15',
+            length: 3000,
+            thickness: 300,
+            height: 2000,
+            axisX: ax15,
+            angleDeg: 15,
+            voids: [
+              AxisAlignedFill({
+                key: 'endFlush',
+                width: 1000,
+                height: 1000,
+                along: 2000,
+                axisX: ax15,
+                axisY: ay15,
+                angleDeg: 15,
+                yShift: 50,
+              }),
+            ],
+          }),
+        ],
+      })
+    );
+
+    const projected = unwrap(familiesToBim(tree, { project: PROJECT }));
+    using model = projected.model;
+    const irWin = projected.idByKeyPath.get('s/wIr/voids:win');
+    const polyDoor = projected.idByKeyPath.get('s/wPoly/voids:door');
+    const flush45 = projected.idByKeyPath.get('s/w45/voids:startFlush');
+    const flush15 = projected.idByKeyPath.get('s/w15/voids:endFlush');
+    if (!irWin || !polyDoor || !flush45 || !flush15) throw new Error('Missing projected openings');
+    expect(model.getElement(irWin)).toMatchObject({
+      spec: { width: 1200, height: 1200, offsetAlongWall: 900, offsetFromFloor: 400 },
+    });
+    expect(model.getElement(polyDoor)).toMatchObject({
+      spec: { width: 1000, height: 2100, offsetAlongWall: 1000, offsetFromFloor: 0 },
+    });
+    expect(model.getElement(flush45)).toMatchObject({
+      spec: { width: 1000, height: 1000, offsetAlongWall: 0, offsetFromFloor: 500 },
+    });
+    const flush15El = model.getElement(flush15);
+    if (flush15El?.category !== 'OPENING' || flush15El.spec.kind !== 'WALL_OPENING') {
+      throw new Error('Expected WALL_OPENING for flush15');
+    }
+    expect(flush15El.spec.width).toBeCloseTo(1000, 9);
+    expect(flush15El.spec.height).toBeCloseTo(1000, 9);
+    expect(flush15El.spec.offsetAlongWall).toBeCloseTo(2000, 9);
+    expect(flush15El.spec.offsetFromFloor).toBeCloseTo(500, 9);
   });
 });

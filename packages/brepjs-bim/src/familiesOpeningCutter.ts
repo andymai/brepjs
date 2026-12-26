@@ -5,15 +5,16 @@
  * cutters rather than silently diverging from the viewport cut.
  */
 
-import { csg, err, ok, type Result } from 'brepjs';
+import { csg, err, ok, vecAdd, vecDot, vecLength, vecSub, type Result } from 'brepjs';
 import type { ResolvedElement, TransformOp } from 'brepjs-families';
 import { specError, type BimError } from './errors/bimError.js';
-import { frameFromOps } from './familiesFrame.js';
+import { frameFromOps, requireFrame } from './familiesFrame.js';
 import {
   IDENTITY_FRAME,
   frameFromPlacement,
   frameInverse,
   frameMul,
+  frameOrigin,
   rotationFrame,
   translationFrame,
   type RigidFrame,
@@ -44,7 +45,7 @@ const DEFAULT_AXIS_X: Vec3 = [1, 0, 0];
 const DEFAULT_AXIS_Z: Vec3 = [0, 0, 1];
 const ALIGNMENT_TOLERANCE = 1e-6;
 const THICKNESS_TOLERANCE_MM = 1e-6;
-const ZERO_SNAP_TOLERANCE_MM = 1e-9;
+const ZERO_SNAP_TOLERANCE_MM = 1e-6;
 
 /**
  * Derive a host-local rectangular `WallOpeningSpec` from a synthesized
@@ -131,7 +132,10 @@ export function extractWallOpeningSpec(
 
   const along = clipToWall(projectCuboid(cutterCuboid, basis[0]), wall.length);
   const vertical = clipToWall(projectCuboid(cutterCuboid, basis[2]), wall.height);
-  if (along.max <= along.min || vertical.max <= vertical.min) {
+  if (
+    along.max - along.min <= THICKNESS_TOLERANCE_MM ||
+    vertical.max - vertical.min <= THICKNESS_TOLERANCE_MM
+  ) {
     return unsupportedCutter(opening, 'cutter does not intersect the wall');
   }
   return ok({
@@ -141,6 +145,46 @@ export function extractWallOpeningSpec(
     offsetAlongWall: along.min,
     offsetFromFloor: vertical.min,
   });
+}
+
+/**
+ * Derive a fill element's host-local offsets along the wall's length and
+ * height axes, matching `extractWallOpeningSpec` when the fill positions its
+ * solid via IR transforms (`csg.translate`, `csg.rotate`) or offset
+ * rectangular extrusions rather than `fill.localTransforms` alone.
+ */
+export function extractWallFillerOffsets(
+  fill: ResolvedElement,
+  axisX: Vec3,
+  axisZ: Vec3
+): { readonly offsetAlongWall: number; readonly offsetFromFloor: number } {
+  const localFrame = requireFrame(frameFromOps(fill.localTransforms));
+  if (fill.localGeometry !== undefined) {
+    const unwrapped = unwrapIrNode(fill.localGeometry);
+    if (unwrapped !== null) {
+      const totalFrame = frameMul(localFrame, unwrapped.frame);
+      if (totalFrame.ok) {
+        const rawCuboid = extractBaseCuboid(unwrapped.base);
+        if (rawCuboid !== null) {
+          const cuboid = transformCuboid(rawCuboid, totalFrame.value);
+          return {
+            offsetAlongWall: snapZero(projectCuboid(cuboid, axisX).min),
+            offsetFromFloor: snapZero(projectCuboid(cuboid, axisZ).min),
+          };
+        }
+        const origin = transformPoint(totalFrame.value, [0, 0, 0]);
+        return {
+          offsetAlongWall: snapZero(vecDot(origin, axisX)),
+          offsetFromFloor: snapZero(vecDot(origin, axisZ)),
+        };
+      }
+    }
+  }
+  const delta = frameOrigin(localFrame);
+  return {
+    offsetAlongWall: snapZero(vecDot(delta, axisX)),
+    offsetFromFloor: snapZero(vecDot(delta, axisZ)),
+  };
 }
 
 function unsupportedCutter(opening: ResolvedElement, detail: string): Result<never, BimError> {
@@ -274,49 +318,66 @@ function extractBaseCuboid(node: csg.IRNode): Cuboid | null {
     };
   }
   if (node.kind === 'Extrude' && node.profile.kind === 'Polygon') {
-    return extractRectangularExtrudeCuboid(node.profile.points, node.vector);
+    const pts: Vec3[] = [];
+    for (const expr of node.profile.points) {
+      const pt = constantVec3(expr);
+      if (pt === undefined) return null;
+      pts.push(pt);
+    }
+    return extractRectangularExtrudeFromPoints(pts, node.vector);
+  }
+  if (
+    node.kind === 'Extrude' &&
+    node.profile.kind === 'Profile' &&
+    node.profile.holes.length === 0
+  ) {
+    const start = constantVec2(node.profile.outline.start);
+    if (start === undefined) return null;
+    const pts: Vec3[] = [start];
+    for (const segment of node.profile.outline.segments) {
+      if (segment.kind !== 'Line') return null;
+      const pt = constantVec2(segment.to);
+      if (pt === undefined) return null;
+      pts.push(pt);
+    }
+    return extractRectangularExtrudeFromPoints(pts, node.vector);
   }
   return null;
 }
 
-function extractRectangularExtrudeCuboid(
-  pointExprs: readonly csg.Expr[],
+function extractRectangularExtrudeFromPoints(
+  points: readonly Vec3[],
   vectorExpr: csg.Expr
 ): Cuboid | null {
   const extrudeVec = constantVec3(vectorExpr);
   if (extrudeVec === undefined || vecLength(extrudeVec) <= 0) return null;
-  const pts: Vec3[] = [];
-  for (const expr of pointExprs) {
-    const pt = constantVec3(expr);
-    if (pt === undefined) return null;
-    pts.push(pt);
-  }
+  const pts = [...points];
   if (pts.length === 5) {
     const first = pts[0];
     const last = pts[4];
     if (
       first !== undefined &&
       last !== undefined &&
-      vecLength(sub(last, first)) <= ALIGNMENT_TOLERANCE
+      vecLength(vecSub(last, first)) <= ALIGNMENT_TOLERANCE
     ) {
       pts.pop();
     }
   }
   if (pts.length !== 4) return null;
   const [p0, p1, p2, p3] = pts as [Vec3, Vec3, Vec3, Vec3];
-  const e1 = sub(p1, p0);
-  const e2 = sub(p3, p0);
+  const e1 = vecSub(p1, p0);
+  const e2 = vecSub(p3, p0);
   const e3 = extrudeVec;
   const l1 = vecLength(e1);
   const l2 = vecLength(e2);
   const l3 = vecLength(e3);
   if (l1 <= 0 || l2 <= 0 || l3 <= 0) return null;
-  const expectedP2 = add(add(p0, e1), e2);
-  if (vecLength(sub(p2, expectedP2)) > ALIGNMENT_TOLERANCE * Math.max(1, l1, l2)) return null;
+  const expectedP2 = vecAdd(vecAdd(p0, e1), e2);
+  if (vecLength(vecSub(p2, expectedP2)) > ALIGNMENT_TOLERANCE * Math.max(1, l1, l2)) return null;
   if (
-    Math.abs(dot(e1, e2)) > ALIGNMENT_TOLERANCE * l1 * l2 ||
-    Math.abs(dot(e1, e3)) > ALIGNMENT_TOLERANCE * l1 * l3 ||
-    Math.abs(dot(e2, e3)) > ALIGNMENT_TOLERANCE * l2 * l3
+    Math.abs(vecDot(e1, e2)) > ALIGNMENT_TOLERANCE * l1 * l2 ||
+    Math.abs(vecDot(e1, e3)) > ALIGNMENT_TOLERANCE * l1 * l3 ||
+    Math.abs(vecDot(e2, e3)) > ALIGNMENT_TOLERANCE * l2 * l3
   ) {
     return null;
   }
@@ -402,9 +463,9 @@ function isAxisAlignedToBasis(edges: readonly [Vec3, Vec3, Vec3], basis: Basis):
     const len = vecLength(edge);
     if (len <= 0) return false;
     const comps: readonly [number, number, number] = [
-      Math.abs(dot(edge, basis[0])) / len,
-      Math.abs(dot(edge, basis[1])) / len,
-      Math.abs(dot(edge, basis[2])) / len,
+      Math.abs(vecDot(edge, basis[0])) / len,
+      Math.abs(vecDot(edge, basis[1])) / len,
+      Math.abs(vecDot(edge, basis[2])) / len,
     ];
     let best: 0 | 1 | 2 = 0;
     if (comps[1] > comps[best]) best = 1;
@@ -418,10 +479,10 @@ function isAxisAlignedToBasis(edges: readonly [Vec3, Vec3, Vec3], basis: Basis):
 }
 
 function projectCuboid(cuboid: Cuboid, axis: Vec3): Interval {
-  let min = dot(cuboid.origin, axis);
+  let min = vecDot(cuboid.origin, axis);
   let max = min;
   for (const edge of cuboid.edges) {
-    const d = dot(edge, axis);
+    const d = vecDot(edge, axis);
     if (d < 0) min += d;
     else max += d;
   }
@@ -433,27 +494,18 @@ function constantScalar(expr: csg.Expr): number | undefined {
   return folded.kind === 'NumLit' && Number.isFinite(folded.value) ? folded.value : undefined;
 }
 
+function constantVec2(expr: csg.Expr): Vec3 | undefined {
+  const folded = csg.foldExpr(expr);
+  if (folded.kind !== 'Vec2Lit') return undefined;
+  const [x, y] = folded.value;
+  return Number.isFinite(x) && Number.isFinite(y) ? [x, y, 0] : undefined;
+}
+
 function constantVec3(expr: csg.Expr): Vec3 | undefined {
   const folded = csg.foldExpr(expr);
   if (folded.kind !== 'Vec3Lit') return undefined;
   const [x, y, z] = folded.value;
   return Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z) ? [x, y, z] : undefined;
-}
-
-function dot(a: Vec3, b: Vec3): number {
-  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-}
-
-function add(a: Vec3, b: Vec3): Vec3 {
-  return [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-}
-
-function sub(a: Vec3, b: Vec3): Vec3 {
-  return [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-}
-
-function vecLength(v: Vec3): number {
-  return Math.hypot(v[0], v[1], v[2]);
 }
 
 function snapZero(value: number): number {

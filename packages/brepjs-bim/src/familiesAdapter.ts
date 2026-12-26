@@ -67,7 +67,7 @@ import { specError, type BimError } from './errors/bimError.js';
 import type { FillsOpeningRel } from './types/relationships.js';
 import { disposeBody } from './types/body.js';
 import { prepareFamilyBody } from './familiesBody.js';
-import { extractWallOpeningSpec } from './familiesOpeningCutter.js';
+import { extractWallFillerOffsets, extractWallOpeningSpec } from './familiesOpeningCutter.js';
 import { reportedGeometryCleanup } from './geometryCleanupDiagnostics.js';
 import { cleanupReport } from './bodyCleanup.js';
 
@@ -617,15 +617,15 @@ function addOpenings(
     if (!keyed.ok) return keyed;
     const openingSpec = extractWallOpeningSpec({ host, opening, wall });
     if (!openingSpec.ok) return openingSpec;
-    const delta = frameOrigin(requireFrame(frameFromOps(fill.localTransforms)));
+    const { offsetAlongWall, offsetFromFloor } = extractWallFillerOffsets(fill, axisX, axisZ);
 
     const input = {
       materialName: SPEC_DEFAULTS.materialName,
       ...stripGeometryProps(fill.props),
       ...collectSpecProps(fill),
       wallLocalId: wallId,
-      offsetAlongWall: delta[0] * axisX[0] + delta[1] * axisX[1] + delta[2] * axisX[2],
-      offsetFromFloor: delta[0] * axisZ[0] + delta[1] * axisZ[1] + delta[2] * axisZ[2],
+      offsetAlongWall,
+      offsetFromFloor,
     };
     const added = addFill(model, fill, input, {
       stableKey: fill.keyPath,

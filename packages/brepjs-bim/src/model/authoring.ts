@@ -1110,6 +1110,8 @@ export class BimAuthoring {
             snapshot.offsetFromFloor,
             snapshot.offsetAlongWall,
           ].every(Number.isFinite) ||
+          snapshot.width <= 0 ||
+          snapshot.height <= 0 ||
           snapshot.offsetAlongWall < 0 ||
           snapshot.offsetFromFloor < 0
         )
@@ -1372,10 +1374,10 @@ function resolveWallOpeningSpec(
   override: WallOpeningSpec | undefined,
   wall: Pick<WallSpec, 'length' | 'height'>
 ): Result<WallOpeningSpec, BimError> {
-  if (filler.offsetAlongWall + filler.width > wall.length) {
+  if (filler.offsetAlongWall + filler.width > wall.length + OPENING_BOUNDS_TOLERANCE_MM) {
     return err(specError(`${category}_EXCEEDS_WALL_BOUNDS`, 'Filler exceeds wall length'));
   }
-  if (filler.offsetFromFloor + filler.height > wall.height) {
+  if (filler.offsetFromFloor + filler.height > wall.height + OPENING_BOUNDS_TOLERANCE_MM) {
     return err(specError(`${category}_EXCEEDS_WALL_BOUNDS`, 'Filler exceeds wall height'));
   }
   if (override === undefined) {
