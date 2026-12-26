@@ -1,0 +1,33 @@
+docs/kernel-swap.md
+  s_16e4c3aefa66e5::t_2581ece698d8b3 50
+knip.config.ts
+  s_16e4c3aefa66e5::t_fd6885a4b48892 22
+scripts/build-quick.js
+  s_16e4c3aefa66e5::t_9229a98817467b 17-19
+scripts/check-dist-backend-imports.mjs
+  s_16e4c3aefa66e5::t_0bb82601a9136c 14,29
+src/kernel/index.ts
+  s_16e4c3aefa66e5::t_7d7612a93f5fe6 29,249-250,265-269,271-273,280,292,304
+src/quick.ts
+  s_16e4c3aefa66e5::t_d815da6b4048c9 1,3
+tests/init.test.ts
+  s_16e4c3aefa66e5::t_9b6aad21faec88 5-6,10-16,34-92
+tests/optionalBackendImport.test.ts
+  s_16e4c3aefa66e5::t_dfbe37cb7c351b 37-47
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f840cc8c3d07dee18fa757ad7413ea0cebb1fd31",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
