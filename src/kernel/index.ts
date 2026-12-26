@@ -277,7 +277,10 @@ async function loadAvailableKernel(): Promise<string> {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- dynamic import of optional peer
     const { OcctKernel } = (await importOptionalBackend('occt-wasm')) as any;
     const kernel = await OcctKernel.init();
-    if (_defaultKernelId) return _defaultKernelId;
+    if (_defaultKernelId) {
+      kernel[Symbol.dispose]();
+      return _defaultKernelId;
+    }
     registerKernel('occt-wasm', OcctWasmAdapter.fromKernel(kernel));
     return 'occt-wasm';
   } catch {
@@ -307,6 +310,8 @@ async function loadAvailableKernel(): Promise<string> {
   } catch {
     // brepkit not available either
   }
+
+  if (_defaultKernelId) return _defaultKernelId;
 
   throw new Error(
     'brepjs: no kernel package found. Install one of:\n' +

@@ -75,11 +75,25 @@ describe('init() before a kernel is registered', () => {
     const loaded = await OcctKernel.init();
     const own = fresh.OcctWasmAdapter.fromKernel(await OcctKernel.init());
     load.mockResolvedValueOnce(loaded);
+    const freed = vi.spyOn(loaded, Symbol.dispose);
 
     const pending = fresh.init();
     fresh.registerKernel('occt-wasm', own);
     await pending;
 
+    expect(fresh.getKernel() === own).toBe(true);
+    expect(freed).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives a kernel that the caller registers when the load fails', async () => {
+    const fresh = await import('@/kernel/index.js');
+    const own = fresh.OcctWasmAdapter.fromKernel(await OcctKernel.init());
+    load.mockRejectedValueOnce(new Error('offline'));
+
+    const calls = [fresh.init(), fresh.init()];
+    fresh.registerKernel('occt-wasm', own);
+
+    await expect(Promise.all(calls)).resolves.toEqual(['occt-wasm', 'occt-wasm']);
     expect(fresh.getKernel() === own).toBe(true);
   });
 
