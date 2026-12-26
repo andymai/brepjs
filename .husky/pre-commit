@@ -28,7 +28,7 @@ wait $PID4 || exit 1
 # package.json/lockfile/vitest-config change as "everything changed", so a
 # manifest-only commit would boot the WASM kernel for the whole suite. CI's
 # test:ci is the full gate regardless.
-if git diff --cached --name-only --diff-filter=ACMR | grep -qE '^(src/|tests/|vitest\.)'; then
+if git diff --cached --name-only --diff-filter=ACMR | grep -qE '^((packages/[^/]+/)?(src|tests)/|vitest\.)'; then
   if [ "${FULL_TESTS:-0}" = "1" ]; then
     npm run test:full
   else
@@ -37,6 +37,15 @@ if git diff --cached --name-only --diff-filter=ACMR | grep -qE '^(src/|tests/|vi
 else
   echo "⏭  No src/ or tests/ changes staged — skipping changed-file tests (CI runs the full suite)."
 fi
+
+# The root vitest project excludes these packages.
+for pkg in $(git diff --cached --name-only --diff-filter=ACMR | grep -oE '^packages/brepjs-(cad|viewer|mesh2solid)/(src|tests)/' | cut -d/ -f2 | sort -u); do
+  if [ "$pkg" = "brepjs-cad" ]; then
+    echo "⏭  $pkg has its own test suite. It needs a build first, so it runs only in CI."
+  else
+    echo "⏭  $pkg has its own test suite: npm test -w $pkg (CI runs it too)."
+  fi
+done
 
 # Tier 3: Non-blocking reminders
 npm run check:readme-reminders
