@@ -26,7 +26,14 @@
       "release-type": "node",
       "changelog-path": "CHANGELOG.md",
       "component": "brepjs-opencascade",
-      "bump-minor-pre-major": true
+      "bump-minor-pre-major": true,
+      "extra-files": [
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['packages/brepjs-opencascade'].version"
+        }
+      ]
     },
     "packages/brepjs-voxel-wasm": {
       "release-type": "node",
@@ -38,6 +45,11 @@
           "type": "toml",
           "path": "Cargo.toml",
           "jsonpath": "$.package.version"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['packages/brepjs-voxel-wasm'].version"
         }
       ]
     },
@@ -45,37 +57,79 @@
       "release-type": "node",
       "changelog-path": "CHANGELOG.md",
       "component": "brepjs-cad",
-      "bump-minor-pre-major": true
+      "bump-minor-pre-major": true,
+      "extra-files": [
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['packages/brepjs-cad'].version"
+        }
+      ]
     },
     "packages/brepjs-bim": {
       "release-type": "node",
       "changelog-path": "CHANGELOG.md",
       "component": "brepjs-bim",
-      "bump-minor-pre-major": true
+      "bump-minor-pre-major": true,
+      "extra-files": [
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['packages/brepjs-bim'].version"
+        }
+      ]
     },
     "packages/brepjs-sheetmetal": {
       "release-type": "node",
       "changelog-path": "CHANGELOG.md",
       "component": "brepjs-sheetmetal",
-      "bump-minor-pre-major": true
+      "bump-minor-pre-major": true,
+      "extra-files": [
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['packages/brepjs-sheetmetal'].version"
+        }
+      ]
     },
     "packages/brepjs-families": {
       "release-type": "node",
       "changelog-path": "CHANGELOG.md",
       "component": "brepjs-families",
-      "bump-minor-pre-major": true
+      "bump-minor-pre-major": true,
+      "extra-files": [
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['packages/brepjs-families'].version"
+        }
+      ]
     },
     "packages/brepjs-mesh2solid": {
       "release-type": "node",
       "changelog-path": "CHANGELOG.md",
       "component": "brepjs-mesh2solid",
-      "bump-minor-pre-major": true
+      "bump-minor-pre-major": true,
+      "extra-files": [
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['packages/brepjs-mesh2solid'].version"
+        }
+      ]
     },
     "packages/create-brepjs": {
       "release-type": "node",
       "changelog-path": "CHANGELOG.md",
       "component": "create-brepjs",
-      "bump-minor-pre-major": true
+      "bump-minor-pre-major": true,
+      "extra-files": [
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['packages/create-brepjs'].version"
+        }
+      ]
     }
   },
   "plugins": [],

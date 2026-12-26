@@ -40,11 +40,7 @@ import { initBenchKernels, benchAll, hasBrepkit, getBrepkitVersion } from './set
 const ALL_RESULTS: BenchResult[] = [];
 
 /** Run benchAll and collect results into both a local array and ALL_RESULTS. */
-async function benchAndCollect(
-  target: BenchResult[],
-  name: string,
-  fn: () => void
-): Promise<void> {
+async function benchAndCollect(target: BenchResult[], name: string, fn: () => void): Promise<void> {
   const result = await benchAll(name, fn);
   collectResults(target, result);
   collectResults(ALL_RESULTS, result);
@@ -307,7 +303,7 @@ afterAll(() => {
   }
 
   // Auto-generate latest.md when at least 2 kernels ran
-  if (ALL_RESULTS.length > 0) {
+  if (new Set(ALL_RESULTS.map((r) => r.kernel)).size >= 2) {
     const sectionDefs = [
       { title: 'Primitives', names: ['makeBox', 'makeCylinder', 'makeSphere'] },
       { title: 'Booleans', names: ['fuse', 'cut', 'intersect'] },
@@ -334,7 +330,8 @@ afterAll(() => {
     const dateStr = new Date().toISOString().slice(0, 10);
     const report = generateReport(nonEmptySections, version, dateStr);
 
-    const dir = typeof __dirname !== 'undefined' ? __dirname : path.dirname(fileURLToPath(import.meta.url));
+    const dir =
+      typeof __dirname !== 'undefined' ? __dirname : path.dirname(fileURLToPath(import.meta.url));
     const outPath = path.resolve(dir, 'results/latest.md');
     fs.writeFileSync(outPath, report, 'utf-8');
     console.log(`\n[benchmark] Report written to ${outPath}`);

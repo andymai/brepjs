@@ -28,7 +28,7 @@ wait $PID4 || exit 1
 # package.json/lockfile/vitest-config change as "everything changed", so a
 # manifest-only commit would boot the WASM kernel for the whole suite. CI's
 # test:ci is the full gate regardless.
-if git diff --cached --name-only --diff-filter=ACMR | grep -qE '^(src/|tests/|vitest\.)'; then
+if git diff --cached --name-only --diff-filter=ACMR | grep -qE '^((packages/[^/]+/)?(src|tests)/|vitest\.)'; then
   if [ "${FULL_TESTS:-0}" = "1" ]; then
     npm run test:full
   else

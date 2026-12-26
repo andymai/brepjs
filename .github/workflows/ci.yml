@@ -24,6 +24,7 @@ jobs:
       voxel: ${{ steps.filter.outputs.voxel }}
       mesh2solid: ${{ steps.filter.outputs.mesh2solid }}
       bim_exchange: ${{ steps.filter.outputs.bim_exchange }}
+      docs: ${{ steps.filter.outputs.docs }}
       release_please: ${{ steps.release-please.outputs.skip }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -596,11 +597,9 @@ jobs:
           done
           cat /tmp/bench-pr-1.txt
       # Fork PRs run with a read-only GITHUB_TOKEN (the job's pull-requests: write
-      # is ignored for public-fork pull_request runs), so posting the comment 403s
-      # and fails the required ci-pass gate. The benchmark still runs on both sides;
-      # only the comment is skipped for forks.
+      # is ignored for public-fork pull_request runs), so a comment there 403s and
+      # fails the required ci-pass gate. A fork gets the table in the job summary.
       - name: Compare results and post PR comment
-        if: github.event.pull_request.head.repo.full_name == github.repository
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
@@ -679,27 +678,19 @@ jobs:
               hasRegression ? `**🔴 Regression detected:** one or more benchmarks regressed >${REGRESSION_THRESHOLD_PCT}%` : 'All benchmarks within tolerance.',
             ].join('\n');
 
-            const comments = await github.paginate(github.rest.issues.listComments, {
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              issue_number: context.issue.number,
-            });
+            await core.summary.addRaw(body).write();
 
-            const existing = comments.find(c => c.body.includes(marker));
-            if (existing) {
-              await github.rest.issues.updateComment({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                comment_id: existing.id,
-                body,
-              });
-            } else {
-              await github.rest.issues.createComment({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                issue_number: context.issue.number,
-                body,
-              });
+            const { owner, repo } = context.repo;
+            const isFork = context.payload.pull_request.head.repo?.full_name !== `${owner}/${repo}`;
+            if (!isFork) {
+              const issue_number = context.issue.number;
+              const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number });
+              const existing = comments.find(c => c.body.includes(marker));
+              if (existing) {
+                await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
+              } else {
+                await github.rest.issues.createComment({ owner, repo, issue_number, body });
+              }
             }
 
             if (hasRegression) {
