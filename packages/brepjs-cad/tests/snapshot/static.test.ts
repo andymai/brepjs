@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
-import { request } from 'node:http';
+import { createServer, request } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -10,6 +11,7 @@ import {
   type ServerDescriptor,
 } from '../../src/snapshot/static.js';
 import { startPreviewServer } from '../../src/preview/server.js';
+import { acquireServer } from '../../src/snapshot/registry.js';
 
 let server: StaticServer;
 let modelRoot: string;
@@ -85,6 +87,21 @@ describe('static server', () => {
     expect(await statusForHost(port, path, `rebound.example:${port}`)).toBe(403);
     expect(await statusForHost(port, path, 'rebound.example')).toBe(403);
     expect(await statusForHost(port, path, `localhost.rebound.example:${port}`)).toBe(403);
+  });
+});
+
+describe('acquireServer', () => {
+  it('does not reuse a server from before the Host check', async () => {
+    const old = createServer((_req, res) => {
+      res.end(JSON.stringify({ app: 'brepjs-viewer', dynamicRoot: true, serverApiVersion: 1 }));
+    });
+    await new Promise<void>((resolve) => old.listen(0, '127.0.0.1', resolve));
+    try {
+      const { port } = old.address() as AddressInfo;
+      await expect(acquireServer({ port })).rejects.toThrow('no free port');
+    } finally {
+      old.close();
+    }
   });
 });
 

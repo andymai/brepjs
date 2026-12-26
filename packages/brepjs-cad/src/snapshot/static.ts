@@ -4,7 +4,7 @@ import { stat } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, normalize, resolve, sep, extname } from 'node:path';
 
-export const SERVER_API_VERSION = 1;
+export const SERVER_API_VERSION = 2;
 const moduleDir = dirname(fileURLToPath(import.meta.url));
 export const VIEWER_DIST = resolve(moduleDir, '../../viewer/dist');
 const MIME: Record<string, string> = {
