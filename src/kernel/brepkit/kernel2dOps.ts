@@ -409,7 +409,6 @@ export function multiplyGTrsf2d(base: KernelType, other: KernelType): void {
 }
 
 export function transformCurve2dGeneral(curve: Curve2dHandle, gtrsf: KernelType): Curve2dHandle {
-  // Apply full affine transform: sample curve, transform points, refit as Bezier
   const c = c2d(curve);
   const m = (gtrsf.m as number[] | undefined) ?? [1, 0, 0, 0, 1, 0, 0, 0, 1];
   const tx = Number(gtrsf.tx) || 0,
@@ -428,8 +427,8 @@ export function transformCurve2dGeneral(curve: Curve2dHandle, gtrsf: KernelType)
     return bk2d.translateCurve2d(c, tx, ty);
   }
   // A similarity (uniform scale, rotation, reflection, translation) maps every
-  // curve kind onto itself, so it is applied exactly; only a true affinity
-  // falls through to the sampled fit below.
+  // curve kind onto itself; only a true affinity can turn a circle into an
+  // ellipse.
   const colLen0 = Math.hypot(m0, m3);
   const colLen1 = Math.hypot(m1, m4);
   const colDot = m0 * m1 + m3 * m4;
@@ -453,16 +452,7 @@ export function transformCurve2dGeneral(curve: Curve2dHandle, gtrsf: KernelType)
     }
     return tx !== 0 || ty !== 0 ? bk2d.translateCurve2d(out, tx, ty) : out;
   }
-  // General affinity: sample, transform, refit as Bezier polyline
-  const bounds = bk2d.curveBounds(c);
-  const N = 20;
-  const pts: [number, number][] = [];
-  for (let i = 0; i <= N; i++) {
-    const t = bounds.first + ((bounds.last - bounds.first) * i) / N;
-    const [px, py] = bk2d.evaluateCurve2d(c, t);
-    pts.push([m0 * px + m1 * py + tx, m3 * px + m4 * py + ty]);
-  }
-  return bk2d.makeBezier2d(pts);
+  return bk2d.affineCurve2d(c, { a: m0, b: m1, c: m3, d: m4, tx, ty });
 }
 
 // ═══════════════════════════════════════════════════════════════════════

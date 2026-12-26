@@ -358,15 +358,7 @@ export function transformCurve2dGeneral(curve: Curve2dHandle, gtrsf: KernelType)
   if (isIdentityMatrix) {
     return g2d.translateCurve2d(c, tx, ty);
   }
-  const bounds = g2d.curveBounds(c);
-  const N = 20;
-  const pts: [number, number][] = [];
-  for (let i = 0; i <= N; i++) {
-    const t = bounds.first + ((bounds.last - bounds.first) * i) / N;
-    const [px, py] = g2d.evaluateCurve2d(c, t);
-    pts.push([m0 * px + m1 * py + tx, m3 * px + m4 * py + ty]);
-  }
-  return g2d.makeBezier2d(pts);
+  return g2d.affineCurve2d(c, { a: m0, b: m1, c: m3, d: m4, tx, ty });
 }
 
 // ═══════════════════════════════════════════════════════════════════════

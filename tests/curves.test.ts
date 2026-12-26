@@ -25,9 +25,14 @@ import {
   pointOnSurface,
   curveStartPoint,
   curveEndPoint,
+  curveIsClosed,
+  curveLength,
+  getBounds,
   sketchRectangle,
   translate,
+  drawCircle,
   type Edge,
+  type Sketch,
   type Solid,
 } from '@/index.js';
 import {
@@ -244,6 +249,22 @@ describe('curvesAsEdgesOnFace', () => {
       });
     });
 
+    it('wraps a circle as an ellipse of half the turn and half the height', () => {
+      const face = cylinderSide(cylinder(5, 10));
+
+      const circle = drawCircle(0.25).translate([0.5, 0.5]);
+      const { wire } = circle.sketchOnFace(face, 'bounds') as Sketch;
+
+      const a = 0.25 * 2 * Math.PI * 5;
+      const b = 0.25 * 10;
+      const h = ((a - b) / (a + b)) ** 2;
+      const ellipsePerimeter = Math.PI * (a + b) * (1 + (3 * h) / (10 + Math.sqrt(4 - 3 * h)));
+      expect(curveIsClosed(wire)).toBe(true);
+      expect(curveLength(wire)).toBeCloseTo(ellipsePerimeter, 2);
+      expect(getBounds(wire).zMin).toBeCloseTo(2.5, 2);
+      expect(getBounds(wire).zMax).toBeCloseTo(7.5, 2);
+    });
+
     it('on a planar face whose UV range does not start at zero', (ctx) => {
       skipIfDiverges(ctx, 'curves.trimmedFaceUvBounds');
       const face = sketchRectangle(10, 6).face();
@@ -400,6 +421,17 @@ describe('transformCurves', () => {
     const transformed = transformCurves([curve], t);
     expect(transformed.length).toBe(1);
     expect(transformed[0]).toBeInstanceOf(Curve2D);
+  });
+
+  it('stretches a circle into an ellipse', () => {
+    const kernel = getKernel();
+    const circle = new Curve2D(kernel.makeCircle2d(0, 0, 10));
+
+    const [ellipse] = transformCurves([circle], stretchTransform2d(2, [1, 0]));
+
+    const { width, height } = curvesBoundingBox([ellipse!]);
+    expect(width).toBeCloseTo(40, 6);
+    expect(height).toBeCloseTo(20, 6);
   });
 
   it('applies a product of transformations from right to left', () => {
