@@ -385,9 +385,8 @@ interface PairwiseNode {
 /**
  * Internal helper for pairwise fuse using index ranges to avoid array allocations.
  *
- * `isFinal` marks the subtree whose output is the overall result; only then does
- * a two-input leaf apply `simplify` (with 3+ inputs the top-level combine already
- * does, but a two-input fuse is a lone leaf with no combine to reapply it).
+ * `isFinal` marks the subtree whose output is the overall result; only its last
+ * fuse (the top-level combine, or a lone two-input leaf) applies `simplify`.
  */
 function fuseAllPairwise(
   shapes: Shape3D[],
@@ -451,7 +450,7 @@ function fuseAllPairwise(
 
     const combined = fuse(left.shape, right.shape, {
       optimisation,
-      simplify,
+      simplify: isFinal ? simplify : false,
       trackEvolution,
       fuzzyValue,
       unsafe: true,

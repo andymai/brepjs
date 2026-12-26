@@ -1,4 +1,4 @@
-import { describe, expect, it, beforeAll } from 'vitest';
+import { describe, expect, it, beforeAll, vi } from 'vitest';
 import { initKernel } from './setup.js';
 import { skipIfDiverges } from './helpers/kernelDivergences.js';
 import {
@@ -313,6 +313,22 @@ describe('boolean edge cases', () => {
       const simplifiedShape = unwrap(simplified);
       expect(unwrap(measureVolume(simplifiedShape))).toBeCloseTo(2000, 0);
       expect(getFaces(simplifiedShape).length).toBeLessThan(getFaces(unwrap(plain)).length);
+    });
+
+    it('pairwise strategy simplifies only the final fuse', () => {
+      const boxes = [0, 10, 20, 30, 40].map((x) => boxAt(x, 0, 0, x + 10, 10, 10));
+      const fuse = vi.spyOn(getKernel(), 'fuseWithHistory');
+      try {
+        unwrap(fuseAll(boxes, { strategy: 'pairwise', simplify: true }));
+        expect(fuse.mock.calls.map((args) => args[4]?.simplify)).toEqual([
+          false,
+          false,
+          false,
+          true,
+        ]);
+      } finally {
+        fuse.mockRestore();
+      }
     });
 
     it('fuseAll with native strategy (default)', () => {
