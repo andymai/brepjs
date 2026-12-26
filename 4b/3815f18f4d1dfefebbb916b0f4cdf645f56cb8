@@ -1,0 +1,25 @@
+src/2d/curves.ts
+  s_16e4c3aefa66e5::t_3e21240c6e47ad 168-169,171-177
+src/kernel/occtWasm/kernel2dOps.ts
+  s_16e4c3aefa66e5::t_c2611c908a35a1 347,352-355,357,360-364,372-387,391,398-401,403-417,421-430,434-441,445-446,450-460,464
+tests/curves.test.ts
+  s_16e4c3aefa66e5::t_637a38f50b6447 24-31,47,174-258,405-426
+tests/helpers/kernelDivergences.ts
+  s_16e4c3aefa66e5::t_c6a334c5b19bd8 288-295
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4b3815f18f4d1dfefebbb916b0f4cdf645f56cb8",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
