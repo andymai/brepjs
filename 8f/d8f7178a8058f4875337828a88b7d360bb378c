@@ -1,0 +1,23 @@
+knip.config.ts
+  s_16e4c3aefa66e5::t_18d8ecf63b8126 26-27,35
+packages/brepjs-voxel/src/index.ts
+  s_16e4c3aefa66e5::t_84657b7b1c95d5 25,34-35,37-43,45,60
+tests/voxelEngineLoad.test.ts
+  s_16e4c3aefa66e5::t_b02f6bc441cef0 1-10
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8fd8f7178a8058f4875337828a88b7d360bb378c",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
