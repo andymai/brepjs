@@ -40,7 +40,11 @@ fi
 
 # The root vitest project excludes these packages.
 for pkg in $(git diff --cached --name-only --diff-filter=ACMR | grep -oE '^packages/brepjs-(cad|viewer|mesh2solid)/(src|tests)/' | cut -d/ -f2 | sort -u); do
-  echo "⏭  $pkg has its own test suite. It needs a build first, so it runs only in CI."
+  if [ "$pkg" = "brepjs-cad" ]; then
+    echo "⏭  $pkg has its own test suite. It needs a build first, so it runs only in CI."
+  else
+    echo "⏭  $pkg has its own test suite: npm test -w $pkg (CI runs it too)."
+  fi
 done
 
 # Tier 3: Non-blocking reminders
