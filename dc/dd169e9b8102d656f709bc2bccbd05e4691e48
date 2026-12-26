@@ -1,0 +1,21 @@
+tests/booleanDiagnostics.test.ts
+  s_16e4c3aefa66e5::t_01ece4a50d653a 1,3-4,46-79,82-90
+tests/parity/roundtrip.test.ts
+  s_16e4c3aefa66e5::t_14b80b1b3ef22b 96,98
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "dcdd169e9b8102d656f709bc2bccbd05e4691e48",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
