@@ -335,5 +335,7 @@ afterAll(() => {
     const outPath = path.resolve(dir, 'results/latest.md');
     fs.writeFileSync(outPath, report, 'utf-8');
     console.log(`\n[benchmark] Report written to ${outPath}`);
+  } else {
+    console.log('\n[benchmark] Fewer than two kernels ran: results/latest.md is not updated');
   }
 });

@@ -38,6 +38,11 @@ else
   echo "⏭  No src/ or tests/ changes staged — skipping changed-file tests (CI runs the full suite)."
 fi
 
+# The root vitest project excludes these packages, and their suites need a build first.
+for pkg in $(git diff --cached --name-only --diff-filter=ACMR | grep -oE '^packages/brepjs-(cad|viewer|mesh2solid)/(src|tests)/' | cut -d/ -f2 | sort -u); do
+  echo "⏭  $pkg has its own test suite, which this hook does not run: npm test -w $pkg (CI runs it)."
+done
+
 # Tier 3: Non-blocking reminders
 npm run check:readme-reminders
 bash scripts/check-function-lookup.sh
