@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.199.2](https://github.com/andymai/brepjs/compare/brepjs-cad-v0.199.1...brepjs-cad-v0.199.2) (2026-12-26)
+
+
+### Bug Fixes
+
+* **cad:** serve the viewer only to a loopback Host ([#2852](https://github.com/andymai/brepjs/issues/2852)) ([bf90dfd](https://github.com/andymai/brepjs/commit/bf90dfd4a0a038dd387490c1322957f64d861dd1))
+
 ## [0.199.1](https://github.com/andymai/brepjs/compare/brepjs-cad-v0.199.0...brepjs-cad-v0.199.1) (2026-12-03)
 
 
