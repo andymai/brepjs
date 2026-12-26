@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll } from 'vitest';
-import { initKernel } from '../../../tests/setup.js';
+import { currentKernel, initKernel } from '../../../tests/setup.js';
 import { type Result, type Solid, getSolids, isValid, measureVolume, unwrap } from 'brepjs';
 import {
   addCutouts,
@@ -38,6 +38,9 @@ import type {
   SheetMetalPart,
 } from '../src/index.js';
 import { leakedShapes } from './helpers/nativeArena.js';
+
+// Only occt-wasm has a counter for the shapes in its arena.
+const describeWithArena = describe.runIf(currentKernel === 'occt-wasm');
 
 beforeAll(async () => {
   await initKernel();
@@ -177,10 +180,7 @@ const operations: Record<string, [() => SheetMetalPart, Operation]> = {
     flat,
     (part) => hem(part, { region: 'base', side: 'ymax', type: 'open', length: 8, gap: 2 }),
   ],
-  jog: [
-    flat,
-    (part) => jog(part, { region: 'base', side: 'xmin', position: 10, offsetHeight: 6 }),
-  ],
+  jog: [flat, (part) => jog(part, { region: 'base', side: 'xmin', position: 10, offsetHeight: 6 })],
   'loftedFlange onto a solid': [
     flat,
     (part) =>
@@ -201,7 +201,7 @@ const operations: Record<string, [() => SheetMetalPart, Operation]> = {
   ],
 };
 
-describe('an operation keeps only the solid of its result', () => {
+describeWithArena('an operation keeps only the solid of its result', () => {
   it.each(Object.entries(operations))('%s', (_name, [makePart, operation]) => {
     const part = makePart();
     const inputVolume = volume(part);
@@ -349,7 +349,7 @@ function featuredPart(): SheetMetalPart {
   }, centredFlange());
 }
 
-describe('an unfold keeps only the shapes of its pattern', () => {
+describeWithArena('an unfold keeps only the shapes of its pattern', () => {
   it('unfold', () => {
     const part = featuredPart();
     expect(
@@ -458,7 +458,7 @@ const failures: Record<string, [() => SheetMetalPart, string, Operation]> = {
   ],
 };
 
-describe('an operation that fails keeps nothing', () => {
+describeWithArena('an operation that fails keeps nothing', () => {
   it.each(Object.entries(failures))('%s', (_name, [makePart, code, operation]) => {
     const part = makePart();
     const volumeBefore = volume(part);
@@ -475,7 +475,9 @@ describe('an operation that fails keeps nothing', () => {
 
   it('author', () => {
     const bad: Record<string, Partial<AuthorSpec>> = {
-      INVALID_FLANGE_LENGTH: { flanges: [flange('east'), flange('west', { side: 'xmin', length: 0 })] },
+      INVALID_FLANGE_LENGTH: {
+        flanges: [flange('east'), flange('west', { side: 'xmin', length: 0 })],
+      },
       UNKNOWN_SEAM_FLAT: {
         flanges: [flange('east')],
         seams: [{ parent: 'east', child: 'ghost', angleDeg: 90, rule }],

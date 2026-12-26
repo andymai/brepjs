@@ -2,7 +2,7 @@ import { getKernel } from '../../../../src/kernel/index.js';
 import { OcctWasmAdapter } from '../../../../src/kernel/occtWasm/occtWasmAdapter.js';
 
 /** Live shapes in the kernel arena, with those that no JavaScript handle can see. */
-export function nativeShapeCount(): number {
+function nativeShapeCount(): number {
   const adapter: unknown = getKernel();
   if (!(adapter instanceof OcctWasmAdapter)) {
     throw new Error('nativeShapeCount needs the occt-wasm kernel');
