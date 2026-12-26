@@ -155,7 +155,8 @@ import { collectInputFaceHashes } from '@/topology/metadata/metadataPropagation.
 import { getFaceOrigins, setShapeOrigin } from '@/topology/metadata/originTrackingFns.js';
 import { checkInterference, checkAllInterferences } from '@/measurement/interferenceFns.js';
 import { DisposalScope } from '@/core/disposal.js';
-import { makeExternalGear } from '@/gear/index.js';
+import { makeExternalGear, makeInternalGear, makePlanetaryGear } from '@/gear/index.js';
+import { makeFace } from '@/topology/surfaceBuilders.js';
 
 const isOcctWasm = (process.env['TEST_KERNEL'] ?? 'occt') === 'occt-wasm';
 let fontLoaded = false;
@@ -1217,6 +1218,43 @@ describe.skipIf(!isOcctWasm)('occt-wasm arena disposal', () => {
         perIterationLeak(() => {
           const r = makeExternalGear({ teeth: 12, moduleSize: 2, thickness: 5 });
           if (isOk(r)) r.value.solid[Symbol.dispose]();
+        })
+      ).toBe(0);
+    });
+
+    it('makeExternalGear with a bore leaks nothing', () => {
+      expect(
+        perIterationLeak(() => {
+          using _s = unwrap(
+            makeExternalGear({ teeth: 12, moduleSize: 2, thickness: 5, bore: 6 })
+          ).solid;
+        })
+      ).toBe(0);
+    });
+
+    it('makeInternalGear leaks nothing', () => {
+      expect(
+        perIterationLeak(() => {
+          using _s = unwrap(makeInternalGear({ teeth: 30, moduleSize: 2, thickness: 5 })).solid;
+        })
+      ).toBe(0);
+    });
+
+    it('makePlanetaryGear leaks nothing', () => {
+      expect(
+        perIterationLeak(() => {
+          const gears = unwrap(makePlanetaryGear({ thickness: 5, sunBore: 6, planetBore: 5 }));
+          disposeAll([gears.sun, gears.ring, ...gears.planets]);
+        }, 3)
+      ).toBe(0);
+    });
+
+    it('makeFace with a hole leaks nothing', () => {
+      using outer = sketchCircle(10).wire;
+      using hole = sketchCircle(4).wire;
+      expect(
+        perIterationLeak(() => {
+          using _f = unwrap(makeFace(outer, [hole]));
         })
       ).toBe(0);
     });

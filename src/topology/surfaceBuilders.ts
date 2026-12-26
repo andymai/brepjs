@@ -31,7 +31,8 @@ export function makeFace<D extends Dimension = '3D'>(
     const faceShape = getKernel().makeFace(wire.wrapped, true);
     if (holes && holes.length > 0) {
       // Add holes using the existing addHolesInFace helper which handles orientation fixing
-      const withHoles = addHolesInFace(createFace<D>(faceShape), holes);
+      using plainFace = createFace<D>(faceShape);
+      const withHoles = addHolesInFace(plainFace, holes);
       if (!isPlanarFace(withHoles)) {
         return err(
           validationError(
