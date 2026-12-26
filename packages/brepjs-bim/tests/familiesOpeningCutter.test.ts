@@ -706,7 +706,7 @@ describe('wall opening cutter alignment (#2845)', () => {
     }
   });
 
-  it('rejects a cutter smaller than the fill aperture or overflowing the wall', () => {
+  it('rejects a cutter smaller than the fill aperture or outside the wall', () => {
     const UndersizedCutter = family<{ readonly width: number; readonly height: number }>(
       'UndersizedCutter',
       (p) =>
@@ -744,8 +744,8 @@ describe('wall opening cutter alignment (#2845)', () => {
     expect(undersized.ok).toBe(false);
     if (!undersized.ok) expect(undersized.error.code).toBe('WINDOW_EXCEEDS_OPENING_BOUNDS');
 
-    const OverflowCutter = family<{ readonly width: number; readonly height: number }>(
-      'OverflowCutter',
+    const OutsideCutter = family<{ readonly width: number; readonly height: number }>(
+      'OutsideCutter',
       (p) =>
         el('Box', {
           size: [p.width, 200, p.height],
@@ -757,11 +757,11 @@ describe('wall opening cutter alignment (#2845)', () => {
         opening: () =>
           el('Box', {
             size: [1200, 300, 1200],
-            transform: [tTranslate([1900, 0, 400])],
+            transform: [tTranslate([3000, 0, 400])],
           }),
       }
     );
-    const overflow = familiesToBim(
+    const outside = familiesToBim(
       resolve(
         Storey({
           key: 's',
@@ -771,15 +771,189 @@ describe('wall opening cutter alignment (#2845)', () => {
               length: 3000,
               thickness: 300,
               height: 2000,
-              voids: [OverflowCutter({ key: 'win', width: 1000, height: 1000 })],
+              voids: [OutsideCutter({ key: 'win', width: 1000, height: 1000 })],
             }),
           ],
         })
       ),
       { project: PROJECT }
     );
-    expect(overflow.ok).toBe(false);
-    if (!overflow.ok) expect(overflow.error.code).toBe('OPENING_EXCEEDS_WALL_BOUNDS');
+    expect(outside.ok).toBe(false);
+    if (!outside.ok) expect(outside.error.code).toBe('FAMILIES_UNSUPPORTED_OPENING_CUTTER');
+  });
+
+  type Vec = readonly [number, number, number];
+  interface CutWindowProps {
+    readonly width: number;
+    readonly height: number;
+    readonly at: Vec;
+    readonly cutSize: Vec;
+    readonly cutAt: Vec;
+  }
+  const CutWindow = family<CutWindowProps>(
+    'CutWindow',
+    (p) => el('Box', { size: [p.width, 100, p.height], transform: [tTranslate(p.at)] }),
+    {
+      role: 'fill',
+      archetype: 'window',
+      opening: (p) => el('Box', { size: p.cutSize, transform: [tTranslate(p.cutAt)] }),
+    }
+  );
+
+  it.each([
+    {
+      label: 'below the floor',
+      at: [1000, 100, 0] as const,
+      cutSize: [1000, 300, 1010] as const,
+      cutAt: [1000, 0, -10] as const,
+      expected: { width: 1000, height: 1000, offsetAlongWall: 1000, offsetFromFloor: 0 },
+    },
+    {
+      label: 'past the wall end and top',
+      at: [2000, 100, 1000] as const,
+      cutSize: [1200, 300, 1200] as const,
+      cutAt: [1900, 0, 900] as const,
+      expected: { width: 1100, height: 1100, offsetAlongWall: 1900, offsetFromFloor: 900 },
+    },
+  ])('clips a cutter that overshoots $label to the wall', ({ at, cutSize, cutAt, expected }) => {
+    const tree = resolve(
+      Storey({
+        key: 's',
+        items: [
+          RecipeWall({
+            key: 'w',
+            length: 3000,
+            thickness: 300,
+            height: 2000,
+            voids: [CutWindow({ key: 'win', width: 1000, height: 1000, at, cutSize, cutAt })],
+          }),
+        ],
+      })
+    );
+    using evaluator = new csg.Evaluator();
+    const viewport = evaluateModel(tree, evaluator, {}, { shapes: true }).byKeyPath.get(
+      's/w'
+    )?.shape;
+    if (!viewport || !isOk(viewport) || !isShape3D(viewport.value)) {
+      throw new Error('Expected 3D viewport wall');
+    }
+    const projected = unwrap(familiesToBim(tree, { project: PROJECT }));
+    using model = projected.model;
+    const wallId = projected.idByKeyPath.get('s/w');
+    const openingId = projected.idByKeyPath.get('s/w/voids:win');
+    if (!wallId || !openingId) throw new Error('Missing projected records');
+    const wall = model.getElement(wallId);
+    if (wall?.category !== 'WALL') throw new Error('Expected a wall');
+    expect(model.getElement(openingId)).toMatchObject({ spec: expected });
+    expect(unwrap(measureVolume(bodySolids(wall.geometry)[0])) / 1e9).toBeCloseTo(
+      unwrap(measureVolume(viewport.value)) / 1e9,
+      5
+    );
+  });
+
+  const FULL_WINDOW = {
+    key: 'win',
+    width: 1000,
+    height: 1000,
+    at: [1000, -50, 500],
+    cutSize: [1000, 300, 1000],
+    cutAt: [1000, -150, 500],
+  } as const;
+
+  it.each([
+    {
+      label: 'a centred wall with a fused pilaster',
+      node: () =>
+        csg.translate(csg.fuse(csg.box(3000, 300, 2000), csg.box(200, 450, 2000)), [0, -150, 0]),
+    },
+    {
+      label: 'a centred wall with a non-rectangular profile',
+      node: () =>
+        csg.extrude(
+          csg.polygon([
+            [0, -150, 0],
+            [3000, -150, 0],
+            [3000, 150, 0],
+            [200, 150, 0],
+            [200, 300, 0],
+            [0, 300, 0],
+          ]),
+          [0, 0, 2000]
+        ),
+    },
+  ])('accepts a full-depth cutter and rejects a shallow one on $label', ({ node }) => {
+    const options = {
+      semantics: civilSemantics({
+        kind: 'product',
+        category: 'wall',
+        role: 'wall',
+        material: 'Concrete',
+        dimensionsMm: { length: 3000, width: 300, height: 2000 },
+      }),
+    };
+    const HostWall = family<{ readonly voids: readonly Element[] }>(
+      'HostWall',
+      (p) => el('Geometry', { node: node(), voids: p.voids }),
+      options
+    );
+    const project = (window: Element) => {
+      const tree = resolve(Storey({ key: 's', items: [HostWall({ key: 'w', voids: [window] })] }));
+      using evaluator = new csg.Evaluator();
+      return familiesToBim(tree, { project: PROJECT, bodyEvaluator: evaluator });
+    };
+
+    const projected = unwrap(project(CutWindow(FULL_WINDOW)));
+    using model = projected.model;
+    const openingId = projected.idByKeyPath.get('s/w/voids:win');
+    if (!openingId) throw new Error('Missing opening');
+    expect(model.getElement(openingId)).toMatchObject({
+      spec: { width: 1000, height: 1000, offsetAlongWall: 1000, offsetFromFloor: 500 },
+    });
+
+    const shallow = project(CutWindow({ ...FULL_WINDOW, cutSize: [1000, 200, 1000] }));
+    expect(shallow.ok).toBe(false);
+    if (!shallow.ok) expect(shallow.error.code).toBe('FAMILIES_UNSUPPORTED_OPENING_CUTTER');
+  });
+
+  it('accepts a full-depth cutter on a Y-running wall with a fused pilaster', () => {
+    const PilasterWall = family<WallProps>(
+      'PilasterWall',
+      (p) =>
+        el('Box', {
+          size: [p.thickness, p.length, p.height],
+          fuse: [el('Box', { size: [p.thickness + 150, 200, p.height] })],
+          voids: p.voids ?? [],
+          transform: [tTranslate([-p.thickness, 0, 0])],
+        }),
+      { archetype: 'wall' }
+    );
+    const YWindow = family<{ readonly width: number; readonly height: number }>(
+      'YWindow',
+      (p) => el('Box', { size: [300, p.width, p.height], transform: [tTranslate([0, 1000, 500])] }),
+      { role: 'fill', archetype: 'window' }
+    );
+    const tree = resolve(
+      Storey({
+        key: 's',
+        items: [
+          PilasterWall({
+            key: 'w',
+            length: 3000,
+            thickness: 300,
+            height: 2000,
+            axisX: [0, 1, 0],
+            voids: [YWindow({ key: 'win', width: 1000, height: 1000 })],
+          }),
+        ],
+      })
+    );
+    const projected = unwrap(familiesToBim(tree, { project: PROJECT }));
+    using model = projected.model;
+    const openingId = projected.idByKeyPath.get('s/w/voids:win');
+    if (!openingId) throw new Error('Missing opening');
+    expect(model.getElement(openingId)).toMatchObject({
+      spec: { width: 1000, height: 1000, offsetAlongWall: 1000, offsetFromFloor: 500 },
+    });
   });
 
   it('supports explicit rough opening specs directly on authoring().addDoorAndCutWall', () => {

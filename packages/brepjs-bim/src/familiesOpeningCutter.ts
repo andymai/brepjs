@@ -19,12 +19,13 @@ import {
   type RigidFrame,
   type Vec3,
 } from './placementFrame.js';
+import type { WallSpec } from './specs/wallSpec.js';
 import type { WallOpeningSpec } from './types/bimTypes.js';
 
 export interface WallOpeningCutterInput {
   readonly host: ResolvedElement;
   readonly opening: ResolvedElement;
-  readonly wallThickness: number;
+  readonly wall: Pick<WallSpec, 'length' | 'height' | 'thickness'>;
 }
 
 interface Cuboid {
@@ -47,12 +48,13 @@ const ZERO_SNAP_TOLERANCE_MM = 1e-9;
 
 /**
  * Derive a host-local rectangular `WallOpeningSpec` from a synthesized
- * `Opening` element's cutter geometry and host-local transforms.
+ * `Opening` element's cutter geometry and host-local transforms. A cutter may
+ * overshoot the wall on any side: the opening is clipped to the wall.
  */
 export function extractWallOpeningSpec(
   input: WallOpeningCutterInput
 ): Result<WallOpeningSpec, BimError> {
-  const { host, opening, wallThickness } = input;
+  const { host, opening, wall } = input;
   if (opening.geometry.kind === 'Empty' || opening.localGeometry?.kind === 'Empty') {
     return err(
       specError(
@@ -108,8 +110,16 @@ export function extractWallOpeningSpec(
   }
 
   const cutterThickness = projectCuboid(cutterCuboid, basis[1]);
-  const wallSpan = wallThicknessInterval(host, basis, wallThickness);
-  if (
+  const wallSpan = wallThicknessInterval(host, basis, wall.thickness);
+  if (wallSpan === undefined) {
+    const cutterDepth = cutterThickness.max - cutterThickness.min;
+    if (cutterDepth < wall.thickness - THICKNESS_TOLERANCE_MM) {
+      return unsupportedCutter(
+        opening,
+        `cutter is ${roundMm(cutterDepth)} mm deep in a ${roundMm(wall.thickness)} mm wall — IFC wall openings must cut through the full wall thickness`
+      );
+    }
+  } else if (
     cutterThickness.min > wallSpan.min + THICKNESS_TOLERANCE_MM ||
     cutterThickness.max < wallSpan.max - THICKNESS_TOLERANCE_MM
   ) {
@@ -119,14 +129,17 @@ export function extractWallOpeningSpec(
     );
   }
 
-  const along = projectCuboid(cutterCuboid, basis[0]);
-  const vertical = projectCuboid(cutterCuboid, basis[2]);
+  const along = clipToWall(projectCuboid(cutterCuboid, basis[0]), wall.length);
+  const vertical = clipToWall(projectCuboid(cutterCuboid, basis[2]), wall.height);
+  if (along.max <= along.min || vertical.max <= vertical.min) {
+    return unsupportedCutter(opening, 'cutter does not intersect the wall');
+  }
   return ok({
     kind: 'WALL_OPENING',
     width: along.max - along.min,
     height: vertical.max - vertical.min,
-    offsetAlongWall: snapZero(along.min),
-    offsetFromFloor: snapZero(vertical.min),
+    offsetAlongWall: along.min,
+    offsetFromFloor: vertical.min,
   });
 }
 
@@ -310,29 +323,51 @@ function extractRectangularExtrudeCuboid(
   return { origin: p0, edges: [e1, e2, e3] };
 }
 
+/**
+ * Locate the wall across its thickness from the host geometry. Returns
+ * `undefined` when no solid matches `wallThickness`, or when several match at
+ * different positions.
+ */
 function wallThicknessInterval(
   host: ResolvedElement,
   basis: Basis,
   wallThickness: number
-): Interval {
-  let baseNode = host.localGeometry;
-  while (baseNode !== undefined && baseNode.kind === 'CutAll') {
-    baseNode = baseNode.base;
-  }
-  if (baseNode !== undefined) {
-    const unwrapped = unwrapIrNode(baseNode);
-    const rawCuboid = unwrapped === null ? null : extractBaseCuboid(unwrapped.base);
-    if (unwrapped !== null && rawCuboid !== null) {
-      const wallCuboid = transformCuboid(rawCuboid, unwrapped.frame);
-      if (isAxisAlignedToBasis(wallCuboid.edges, basis)) {
-        const span = projectCuboid(wallCuboid, basis[1]);
-        if (Math.abs(span.max - span.min - wallThickness) <= THICKNESS_TOLERANCE_MM) {
-          return span;
-        }
-      }
+): Interval | undefined {
+  if (host.localGeometry === undefined) return undefined;
+  let found: Interval | undefined;
+  for (const cuboid of solidCuboids(host.localGeometry, IDENTITY_FRAME)) {
+    if (!isAxisAlignedToBasis(cuboid.edges, basis)) continue;
+    const span = projectCuboid(cuboid, basis[1]);
+    if (Math.abs(span.max - span.min - wallThickness) > THICKNESS_TOLERANCE_MM) continue;
+    if (found !== undefined && Math.abs(found.min - span.min) > THICKNESS_TOLERANCE_MM) {
+      return undefined;
     }
+    found ??= span;
   }
-  return { min: 0, max: wallThickness };
+  return found;
+}
+
+/** Cuboids that add material to `node`: union operands and the bases of cuts. */
+function solidCuboids(node: csg.IRNode, parent: RigidFrame): readonly Cuboid[] {
+  const unwrapped = unwrapIrNode(node);
+  if (unwrapped === null) return [];
+  const composed = frameMul(parent, unwrapped.frame);
+  if (!composed.ok) return [];
+  const frame = composed.value;
+  const { base } = unwrapped;
+  if (base.kind === 'CutAll') return solidCuboids(base.base, frame);
+  if (base.kind === 'Cut') return solidCuboids(base.a, frame);
+  if (base.kind === 'Fuse') return [base.a, base.b].flatMap((n) => solidCuboids(n, frame));
+  if (base.kind === 'FuseAll') return base.shapes.flatMap((n) => solidCuboids(n, frame));
+  const cuboid = extractBaseCuboid(base);
+  return cuboid === null ? [] : [transformCuboid(cuboid, frame)];
+}
+
+function clipToWall(interval: Interval, wallExtent: number): Interval {
+  return {
+    min: Math.max(snapZero(interval.min), 0),
+    max: interval.max > wallExtent ? wallExtent : interval.max,
+  };
 }
 
 function transformDir(frame: RigidFrame, v: Vec3): Vec3 {

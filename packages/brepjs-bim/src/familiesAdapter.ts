@@ -597,7 +597,7 @@ function addOpenings(
       )
     );
   }
-  const wallThickness = wallRecord.spec.thickness;
+  const wall = wallRecord.spec;
   const hostPlacement = authoredPlacement(host);
   const axisX = hostPlacement.axisX;
   const axisZ = hostPlacement.axisZ;
@@ -615,7 +615,7 @@ function addOpenings(
     }
     const keyed = requireKeyed(opening);
     if (!keyed.ok) return keyed;
-    const openingSpec = extractWallOpeningSpec({ host, opening, wallThickness });
+    const openingSpec = extractWallOpeningSpec({ host, opening, wall });
     if (!openingSpec.ok) return openingSpec;
     const delta = frameOrigin(requireFrame(frameFromOps(fill.localTransforms)));
 

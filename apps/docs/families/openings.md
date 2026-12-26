@@ -123,7 +123,7 @@ const insulatedWall = VoidedWall({
 
 Like the fill itself, the cutter is authored in the host's local frame and must resolve to a single geometric intrinsic (or an empty `Group` for no cut). Resolution cuts the host and builds the synthesized `Opening` from the cutter while keeping the fill's own geometry untouched on `/fill`.
 
-In `brepjs-bim`, `familiesToBim` derives the exported `IfcOpeningElement` (and cuts recipe walls) directly from that cutter while keeping the filler at its authored position — so the viewport, recipe-wall IFC, and retained-wall IFC stay aligned, including when the rough opening is larger or offset from the frame. Because IFC wall openings are rectangular through-cuts, `familiesToBim` requires a wall-aligned, full-thickness rectangular `Box` cutter; empty `Group`, partial-depth, non-rectangular, or tilted cutters return a clear export error instead of silently diverging.
+In `brepjs-bim`, `familiesToBim` derives the exported `IfcOpeningElement` (and cuts recipe walls) directly from that cutter while keeping the filler at its authored position — so the viewport, recipe-wall IFC, and retained-wall IFC stay aligned, including when the rough opening is larger or offset from the frame. Because IFC wall openings are rectangular through-cuts, `familiesToBim` requires a wall-aligned, full-thickness rectangular `Box` cutter; empty `Group`, partial-depth, non-rectangular, or tilted cutters return a clear export error instead of silently diverging. The cutter may overshoot the wall on any side: the export clips the opening to the wall.
 
 ## Transforms carry openings
 
