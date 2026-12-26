@@ -1,0 +1,21 @@
+apps/playground/src/workers/cad.worker.ts
+  s_16e4c3aefa66e5::t_64addf4e96bea5 976-994,1011,1021,1024,1027,1030,1033
+tests/playgroundWorkerArena.test.ts
+  s_16e4c3aefa66e5::t_f33a7eb97945a7 1-187
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8d316f3d43e296a0f9f0aba0fd888c389fc023f0",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "unknown"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
