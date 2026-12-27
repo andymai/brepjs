@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.33.4](https://github.com/andymai/brepjs/compare/brepjs-v20.33.3...brepjs-v20.33.4) (2026-12-27)
+
+
+### Bug Fixes
+
+* **manifold:** give ellipses and Bezier curves their own type ([#2892](https://github.com/andymai/brepjs/issues/2892)) ([dde74eb](https://github.com/andymai/brepjs/commit/dde74ebbd0af421488341f1c03991daed9dc3422))
+
 ## [20.33.3](https://github.com/andymai/brepjs/compare/brepjs-v20.33.2...brepjs-v20.33.3) (2026-12-27)
 
 
