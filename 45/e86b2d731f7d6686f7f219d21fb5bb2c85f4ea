@@ -1,0 +1,28 @@
+apps/docs/concepts/topology.md
+  s_31f12b7beaa94d::t_2f9ed135697531 176-177,179,189-196
+llms-full.txt
+  s_31f12b7beaa94d::t_2f9ed135697531 979
+src/core/README.md
+  s_31f12b7beaa94d::t_225f64e035ad74 243
+  s_31f12b7beaa94d::t_2f9ed135697531 193-195,201-203,209-211,217,226-228,239,242,246,256-257,264,290,297,319,348,354,362,430-437,459,626,631,639
+llms.txt
+  s_31f12b7beaa94d::t_2f9ed135697531 988
+apps/docs/migration/replicad.md
+  s_31f12b7beaa94d::t_2f9ed135697531 193
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "45e86b2d731f7d6686f7f219d21fb5bb2c85f4ea",
+  "prompts": {},
+  "sessions": {
+    "s_31f12b7beaa94d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "755f6ddc-b06b-47c6-8de2-1d493e4f2df5",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
