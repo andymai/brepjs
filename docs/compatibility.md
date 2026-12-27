@@ -4,25 +4,25 @@
 
 ## Runtime Environments
 
-| Environment | Tested     | Notes                       |
-| ----------- | ---------- | --------------------------- |
-| Node.js 24  | ✅ Primary | CI tested                   |
-| Node.js 22  | ⚠️         | LTS, untested in CI         |
-| Node.js 20  | ⚠️         | LTS, untested in CI         |
-| Node.js 18  | ⚠️         | Untested, no Symbol.dispose |
-| Deno        | 🔲         | Untested                    |
-| Bun         | 🔲         | Untested                    |
+| Environment | Tested     | Notes                 |
+| ----------- | ---------- | --------------------- |
+| Node.js 24  | ✅ Primary | CI tested             |
+| Node.js 22  | ⚠️         | LTS, untested in CI   |
+| Node.js 20  | ⚠️         | LTS, untested in CI   |
+| Node.js 18  | ⚠️         | End of life, untested |
+| Deno        | 🔲         | Untested              |
+| Bun         | 🔲         | Untested              |
 
 ## Browsers
 
-| Browser         | Status | Notes                                        |
-| --------------- | ------ | -------------------------------------------- |
-| Chrome 117+     | ✅     | Full support                                 |
-| Firefox 115+    | ✅     | Full support                                 |
-| Safari 16.4+    | ✅     | Full support                                 |
-| Edge (Chromium) | ✅     | Same as Chrome                               |
-| Safari < 16.4   | ❌     | No WASM SIMD, which the default kernel needs |
-| IE 11           | ❌     | Not supported                                |
+| Browser       | Status | Notes                                                                        |
+| ------------- | ------ | ---------------------------------------------------------------------------- |
+| Chrome 114+   | ✅     | `occt-wasm` tested on 114                                                    |
+| Firefox 121+  | ✅     | `occt-wasm` tested on 146, not on 121                                        |
+| Safari 17.2+  | ✅     | `occt-wasm` tested on 17.2                                                   |
+| Edge 114+     | ✅     | Same engine as Chrome                                                        |
+| Safari < 17.2 | ❌     | Untested. Safari below 16.4 has no WASM SIMD, which the default kernel needs |
+| IE 11         | ❌     | Not supported                                                                |
 
 ## TypeScript
 
@@ -111,7 +111,7 @@ brepjs requires WebAssembly support:
 | `brepjs-opencascade` | Deprecated OCCT build with one variant, `brepjs_single` | `init()` tries it if `occt-wasm` does not load. `initFromOC()` registers it and makes it the default                      |
 | `brepkit-wasm`       | Alternative kernel with growing operation coverage      | `init()` tries it if no OCCT package loads. `registerKernel()` makes it the default only if no other kernel is registered |
 
-All kernels are optional peer dependencies; install whichever you need. `init()` loads nothing if a kernel is already registered. See [Custom Kernel Guide](./kernel-swap.md) for initialization details and for the Manifold preview kernel.
+All kernels are optional peer dependencies; install whichever you need. If a kernel is already registered and no load is in progress, `init()` returns the ID of the default kernel and loads nothing. See [Custom Kernel Guide](./kernel-swap.md) for initialization details and for the Manifold preview kernel.
 
 ## Known Limitations
 
@@ -141,6 +141,8 @@ if (typeof window !== 'undefined') {
 ```
 
 ## Feature Detection
+
+Do these checks before brepjs loads, because brepjs adds `Symbol.dispose` and `FinalizationRegistry` if the environment has none.
 
 ```typescript
 // Check WASM support

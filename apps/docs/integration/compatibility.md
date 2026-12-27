@@ -23,18 +23,20 @@ CI runs on Node 24. Anything with first-class WASM and ESM support should work; 
 
 | Browser | Minimum version |
 | ------- | --------------- |
-| Chrome  | 113             |
-| Firefox | 113             |
-| Safari  | 16.4            |
-| Edge    | 113             |
+| Chrome  | 114             |
+| Firefox | 121             |
+| Safari  | 17.2            |
+| Edge    | 114             |
 
-The default `occt-wasm` kernel uses WASM SIMD and WASM exception handling, and the brepjs bundles use ECMAScript 2022 syntax. CI runs only the Chrome version that Puppeteer installs, so it does not test these minimum versions.
+These versions come from the [`occt-wasm` README](https://github.com/andymai/occt-wasm#browser-compatibility). The kernel loaded in tests on Chrome 114, Safari 17.2, and Firefox 146. There is no test on Firefox 121. Edge has the same engine as Chrome.
+
+The default `occt-wasm` kernel uses WASM SIMD and WASM exception handling, and the brepjs bundles use ECMAScript 2022 syntax. An older browser that supports all of these can work, but there is no test of it. The brepjs CI runs only the Chrome version that Puppeteer installs, so it does not test these minimum versions.
 
 For mobile:
 
 | Mobile browser          | Status |
 | ----------------------- | ------ |
-| iOS Safari 16.4+        | ✓      |
+| iOS Safari 17.2+        | ✓      |
 | Chrome Android (latest) | ✓      |
 | Samsung Internet        | ✓      |
 
@@ -111,7 +113,7 @@ These are intentional non-goals:
 
 ## Specific known issues
 
-### iOS Safari 16.4 first-paint
+### iOS Safari first-paint
 
 iOS Safari sometimes delays paint while the WASM module compiles in the background. Visible as a "blank canvas for 2 seconds" on first load. Mitigations:
 

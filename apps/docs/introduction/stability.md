@@ -37,13 +37,13 @@ Breaking changes ship under conventional commit prefix `feat!:` or `fix!:` and a
 | Environment                                               | Status                                                                          |
 | --------------------------------------------------------- | ------------------------------------------------------------------------------- |
 | Node.js 24+                                               | Supported (CI tested)                                                           |
-| Modern browsers (Chrome 113+, Firefox 113+, Safari 16.4+) | Supported                                                                       |
+| Modern browsers (Chrome 114+, Firefox 121+, Safari 17.2+) | Supported                                                                       |
 | Cloudflare Workers / Deno                                 | Untested but expected to work, WASM-only                                        |
 | TypeScript 5.9+                                           | Recommended (for `using` syntax and stricter branded types)                     |
 | TypeScript 5.0+                                           | Supported with workarounds (use `DisposalScope` instead of `using`)             |
 | Server-side rendering                                     | Client-only; see [Compatibility](../integration/compatibility) for SSR patterns |
 
-The `using` keyword (TypeScript 5.2+, browsers/Node since 2024) is the recommended way to manage WASM resources. `DisposalScope` is the manual fallback.
+The `using` keyword (TypeScript 5.2+) is the recommended way to manage WASM resources. `DisposalScope` is the manual fallback.
 
 ## Kernel compatibility
 

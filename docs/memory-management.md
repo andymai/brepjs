@@ -32,7 +32,7 @@ All shape handles, `Blueprint`, `Curve2D`, and `BoundingBox2d` implement `Symbol
 
 ### Polyfill
 
-If `Symbol.dispose` is unavailable, brepjs provides a polyfill. Objects will still work but won't auto-dispose. Use `DisposalScope` instead.
+If the environment has no `Symbol.dispose`, brepjs adds it when the library loads. A compiled `using` declaration then disposes of the object at the end of the block. See [Environment Compatibility](#environment-compatibility).
 
 ## DisposalScope
 
@@ -96,24 +96,32 @@ try {
 
 ## Environment Compatibility
 
-| Environment    | Symbol.dispose | FinalizationRegistry | Recommendation          |
-| -------------- | -------------- | -------------------- | ----------------------- |
-| Node.js 20+    | ✅             | ✅                   | Use `using` declaration |
-| Node.js 18-19  | ❌             | ✅                   | Use `DisposalScope`     |
-| Chrome 117+    | ✅             | ✅                   | Use `using` declaration |
-| Firefox 115+   | ✅             | ✅                   | Use `using` declaration |
-| Safari 16.4+   | ✅             | ✅                   | Use `using` declaration |
-| Older browsers | ❌             | ⚠️                   | Use `DisposalScope`     |
+Use the `using` declaration in each environment that brepjs supports. For a target such as `ES2022`, TypeScript and esbuild compile it to code that needs only `Symbol.dispose`, and brepjs adds that symbol if necessary.
+
+The table gives the first version with full support, from [MDN](https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Symbol/dispose#browser_compatibility):
+
+| Environment  | Native `Symbol.dispose` | `FinalizationRegistry` |
+| ------------ | ----------------------- | ---------------------- |
+| Node.js      | 24                      | 14.6                   |
+| Chrome, Edge | 125                     | 84                     |
+| Firefox      | 141                     | 79                     |
+| Safari       | 27.3                    | 14.1                   |
+
+If your compiler does not support `using`, call `scope[Symbol.dispose]()` on a `DisposalScope` in a `finally` block.
 
 ### Checking Support
 
+Do these checks before brepjs loads. When it loads, brepjs adds `Symbol.dispose` if the environment has none. If there is no `FinalizationRegistry`, brepjs logs a warning and adds one that does nothing. After that, both checks are always `true`.
+
 ```typescript
-const hasExplicitDispose = typeof Symbol.dispose === 'symbol';
+const hasNativeDispose = typeof Symbol.dispose === 'symbol';
 const hasFinalizationRegistry = typeof FinalizationRegistry !== 'undefined';
 
 if (!hasFinalizationRegistry) {
   console.warn('FinalizationRegistry unavailable - manual cleanup required');
 }
+
+const { box } = await import('brepjs');
 ```
 
 ## Common Memory Leaks
