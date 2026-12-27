@@ -165,7 +165,7 @@ const part = new Sketcher('XY')
 export default part;
 ```
 
-The chain is similar but each step's input type is checked at compile time. `extrude` requires `OrientedFace`, which `close()` guarantees by construction. If you build a wire and try to skip `close()`, the compiler catches it.
+The chain is similar but each step's input type is checked at compile time. `Sketcher` has no `extrude`, so the compiler stops you if you leave out `close()`. It does not stop `done()`, which leaves the sketch open.
 
 For shapes from outside (STEP imports, deserialized data), use the type guards:
 
@@ -190,7 +190,7 @@ if (isClosedWire(someWire) && isPlanarWire(someWire)) {
 
 ## When to keep Replicad
 
-If you're not running into Replicad's pain points (silent failures, runtime topology errors), there's no urgent reason to switch. brepjs's pitch is: **type safety catches a class of bugs Replicad ships to runtime**. If your codebase has had several "this should not have happened" issues from boolean failures or open wires, brepjs shows them earlier: a boolean returns a `Result`, and `face()` accepts only a `ClosedWire`.
+If you're not running into Replicad's pain points (silent failures, runtime topology errors), there's no urgent reason to switch. brepjs's pitch is: **type safety catches a class of bugs Replicad ships to runtime**. If your codebase has had several "this should not have happened" issues from boolean failures or open wires, brepjs shows them earlier: a boolean returns a `Result`, and `face()` accepts only a wire that is both a `ClosedWire` and a `PlanarWire`.
 
 ## Migration approach
 

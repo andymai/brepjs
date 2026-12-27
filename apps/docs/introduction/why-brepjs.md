@@ -30,7 +30,7 @@ The default unit is millimetres, but brepjs is unit-agnostic. Pick whatever your
 | [Three.js + CSG](https://threejs.org/)          | Mesh                      | CSG hacks        | Standard                 | Yes            |
 | [OpenSCAD](https://openscad.org/)               | CSG tree                  | Exact            | None (custom DSL)        | No             |
 
-The closest peer is Replicad: same kernel family, same code-CAD ethos. brepjs's pitch over Replicad is the type system: you do not need to wonder whether a wire is closed before passing it to `face()`, because `face()` accepts only a `ClosedWire`.
+The closest peer is Replicad: same kernel family, same code-CAD ethos. brepjs's pitch over Replicad is the type system: you do not need to wonder whether a wire is closed before passing it to `face()`, because `face()` accepts only a wire that is both a `ClosedWire` and a `PlanarWire`.
 
 ## Why I built this
 

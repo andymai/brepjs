@@ -68,7 +68,7 @@ To see a part while you write it, use the [playground](https://brepjs.dev/playgr
 
 brepjs came out of my work on [gridfinitylayouttool.com](https://gridfinitylayouttool.com). I needed parametric CAD in the browser. I am not a 3D modeler, but I know TypeScript. [OpenSCAD](https://openscad.org/) does code-first CAD well, but it is outside the JS ecosystem. [replicad](https://replicad.xyz/) proved that OpenCascade works in JS, but I often hit performance limits and had to fight its API.
 
-Neither one had the type safety that I wanted, so type safety is central to brepjs. It uses branded types, `Result<T,E>`, and phantom types that prove invariants at compile time. The wrong kind of shape does not compile.
+Neither one had the type safety that I wanted, so type safety is central to brepjs. It uses branded types, `Result<T,E>`, and phantom types that encode invariants in the type system. The wrong kind of shape does not compile.
 
 brepjs is strongest at exact geometry that you can manufacture, from a single part to a full assembly. Examples are enclosures, brackets, fixtures, gridfinity bins, and machined and molded parts. It does precise booleans, fillets, chamfers, and shells, and it measures real volumes, areas, and clearances. Its solids are watertight and round-trip through STEP. brepjs is not for organic sculpts or dense lattices. For those, use field-based (implicit/voxel) modeling.
 

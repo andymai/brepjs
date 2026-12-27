@@ -405,8 +405,9 @@ type ValidSolid = Solid & { readonly [__valid]: true };
 Functions declare exactly what they need:
 
 ```typescript
-face(wire: ClosedWire): Result<OrientedFace>     // Requires a closed wire
-extrude(face: OrientedFace, height: number): ...  // Requires an oriented face
+face(wire: ClosedWire & PlanarWire): Result<OrientedFace & PlanarFace>  // Requires a closed, planar wire
+extrude(face: OrientedFace & PlanarFace, height: number | Vec3): Result<Solid>  // Requires an oriented, planar face
+extrude(wire: Wire, height: number | Vec3): Result<Shell>  // Also accepts a wire
 ```
 
 Smart constructors and type guards for runtime validation:

@@ -220,9 +220,9 @@ onBeforeUnmount(() => observer?.disconnect());
             >
           </h1>
           <p class="subhead">
-            A real B-Rep kernel in your browser via WASM. A type system that makes invalid geometry
-            uncompilable. And a verify loop that builds the parts an AI agent writes on that kernel
-            and checks them, so you get a valid solid, not just a plausible one.
+            A real B-Rep kernel in your browser via WASM. A type system that stops the wrong kind of
+            shape at compile time. And a verify loop that builds the parts an AI agent writes on
+            that kernel and checks them, so you get a valid solid, not just a plausible one.
           </p>
           <div class="cta-row center">
             <a class="btn-primary" href="/playground" target="_blank" rel="noopener"
@@ -315,11 +315,11 @@ onBeforeUnmount(() => observer?.disconnect());
             <h2>CAD an agent can check.</h2>
             <p class="lead">
               The hard part of AI plus CAD isn't drawing a shape. It's knowing the shape is right.
-              brepjs answers twice: the type system rejects invalid geometry before it runs, and
-              <code>brepjs-cad</code> runs the part on a real kernel and returns a deterministic
-              report with validity, measured dimensions, multi-view snapshots, and a STEP export.
-              Parts are plain TypeScript and the checker is a CLI, so it isn't tied to one agent;
-              there's also an MCP server and a Claude Code skill.
+              brepjs answers twice: the type system rejects the wrong kind of shape before the code
+              runs, and <code>brepjs-cad</code> runs the part on a real kernel and returns a
+              deterministic report with validity, measured dimensions, multi-view snapshots, and a
+              STEP export. Parts are plain TypeScript and the checker is a CLI, so it isn't tied to
+              one agent; there's also an MCP server and a Claude Code skill.
             </p>
           </div>
 
