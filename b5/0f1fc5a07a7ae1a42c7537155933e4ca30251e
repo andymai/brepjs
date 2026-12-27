@@ -1,0 +1,72 @@
+src/core/sizeChecks.ts
+  s_3ff81da459a899::t_5fe1bc73c066b5 1-30
+docs/errors.md
+  s_3ff81da459a899::t_8c2997f6c91dce 111-112,117,120-122,125
+src/operations/compoundOpsFns.ts
+  s_3ff81da459a899::t_5fe1bc73c066b5 13,157-159,166-169,232-233,239-240,258-259,265-266
+tests/extrudeFns.test.ts
+  s_3ff81da459a899::t_b60b9c16def2d3 4,81-111,113
+  s_3ff81da459a899::t_d48021366fcd66 112,114-115
+  s_3ff81da459a899::t_83180581166c45 116-117
+src/operations/extrudeFns.ts
+  s_3ff81da459a899::t_5fe1bc73c066b5 34-35,73-74,91-92,135-136,148,188-189,221-222
+  s_3ff81da459a899::t_91119c7a1d40fe 147
+apps/docs/reference/errors.md
+  s_3ff81da459a899::t_8c2997f6c91dce 80,112,148-152
+  s_3ff81da459a899::t_39fdbbc7541e45 153
+src/core/errors.ts
+  s_3ff81da459a899::t_5fe1bc73c066b5 73,75-77,86,88
+src/operations/sweepFns.ts
+  s_3ff81da459a899::t_49370066c6f07c 30-36,291-292,300-301,321,360-361,429-430,437-438
+  s_3ff81da459a899::t_9df6049ac6be2c 388-390
+src/topology/solidBuilders.ts
+  s_3ff81da459a899::t_5fe1bc73c066b5 123-124,128
+  s_3ff81da459a899::t_49370066c6f07c 9-10,127
+src/topology/evolutionFns.ts
+  s_3ff81da459a899::t_5fe1bc73c066b5 36,302,306,313,397-399,409,413,420,424,494,504-505
+  s_3ff81da459a899::t_72a4b506b3a318 292
+src/topology/modifierFns.ts
+  s_3ff81da459a899::t_49370066c6f07c 85-86
+  s_3ff81da459a899::t_5fe1bc73c066b5 50,92,109,112,248-249,255,298,565-567,578-579,678-681,692-693,751-753,761-766
+  s_3ff81da459a899::t_91119c7a1d40fe 254
+  s_3ff81da459a899::t_72a4b506b3a318 431
+tests/modifierFns.test.ts
+  s_3ff81da459a899::t_d48021366fcd66 74,82,108
+  s_3ff81da459a899::t_91119c7a1d40fe 84-85
+  s_3ff81da459a899::t_b60b9c16def2d3 5,26,75-81,83,86-107
+  s_3ff81da459a899::t_4025f72d0d98ce 109
+tests/compoundOpsFns.test.ts
+  s_3ff81da459a899::t_d48021366fcd66 37,50
+  s_3ff81da459a899::t_b60b9c16def2d3 10,38-49
+  s_3ff81da459a899::t_8458bfb33056f9 51
+tests/evolutionFns.test.ts
+  s_3ff81da459a899::t_b60b9c16def2d3 3,232,234-247
+  s_3ff81da459a899::t_d48021366fcd66 231,233,248
+  s_3ff81da459a899::t_8ddfabc1580ea2 249
+tests/sketchFns.test.ts
+  s_3ff81da459a899::t_b60b9c16def2d3 69-81
+  s_3ff81da459a899::t_d48021366fcd66 4,68,82-83
+  s_3ff81da459a899::t_a9cbdc12a9dd47 84-86
+src/operations/extrudeUtils.ts
+  s_3ff81da459a899::t_5fe1bc73c066b5 68-76
+  s_3ff81da459a899::t_49370066c6f07c 8-12
+tests/helpers/refusedSize.ts
+  s_3ff81da459a899::t_d48021366fcd66 2-25,29-32,34,36,38
+  s_3ff81da459a899::t_b60b9c16def2d3 1,26-28,33,35,37
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b50f1fc5a07a7ae1a42c7537155933e4ca30251e",
+  "prompts": {},
+  "sessions": {
+    "s_3ff81da459a899": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2f061908-73ef-45b6-9ab8-27fa5f94d2fc",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
