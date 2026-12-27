@@ -1,0 +1,380 @@
+docs/decisions/0012-layer3-audit.md
+  s_16e4c3aefa66e5::t_62756a01aefd86 73,128-133,152-153
+src/utils/README.md
+  s_16e4c3aefa66e5::t_62756a01aefd86 11
+docs/errors.md
+  s_16e4c3aefa66e5::t_62756a01aefd86 121
+packages/brepjs-sheetmetal/src/reliefFns.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 27-29,77-79,81,83-85,87-93,104-108,114-116,127-129,179-180,184-190,204,239,291-292,329-330,336-343,453-457,471-472,475-478
+tests/healingFns.test.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 13
+src/kernel/occtWasm/constructionOps.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 596-603
+apps/playground/src/lib/shortcuts.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 73-99
+.github/workflows/publish-opencascade.yml
+  s_16e4c3aefa66e5::t_62756a01aefd86 23-28
+packages/brepjs-cad/vitest.config.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 27
+tests/ikFns.test.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 161-217
+tests/parity/measurement.test.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 16,140-142,161-163
+tests/surfaceFns.test.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 13,18,79-92
+  s_16e4c3aefa66e5::t_6cc9b61280a3a9 93-94
+docs/kernel-conformance.md
+  s_16e4c3aefa66e5::t_62756a01aefd86 53,126
+  s_16e4c3aefa66e5::t_87dc04448b1054 3
+packages/brepjs-sheetmetal/src/loftedFlangeFns.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 16,84,87,92,107,111,113-114,118,132,144,150-152,158,170,173,176,179-181,186-189,192,200,344,349
+packages/brepjs-cad/scripts/smokeStandalone.mjs
+  s_16e4c3aefa66e5::t_62756a01aefd86 14-17,24
+src/kernel/interfaces/surfaceOps.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 120-123
+src/topology/meshFns.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 370-373,381,387,390
+src/topology/modifierFns.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 35,40,47,182-203,211,214,216,223-225,237,788-789,818,831-833,838,841,1154,1159,1161,1170-1181,1185,1189-1194,1196-1200,1202-1259,1261,1263,1265,1269-1271,1279-1280
+tests/gearMath.test.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 433-434
+tests/meshMultiLOD.test.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 2,36-45
+  s_16e4c3aefa66e5::t_9f0d2ae1a3266a 46
+.claude/commands/eval-skill.md
+  s_16e4c3aefa66e5::t_62756a01aefd86 10,64,83
+tests/parity/helpers.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 26-36,47
+  s_16e4c3aefa66e5::t_8d8ea42ef469de 25
+tests/voxelField.test.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 16,300-307
+  s_16e4c3aefa66e5::t_8ba622efed54ef 308-309
+packages/brepjs-sheetmetal/src/types.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 554-555
+tests/brepkitAdapter.test.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 2296-2310,2472-2532
+  s_16e4c3aefa66e5::t_8cf18f69f7540e 2533
+.github/workflows/publish-brepjs-sheetmetal.yml
+  s_16e4c3aefa66e5::t_62756a01aefd86 25-30
+apps/docs/reference/errors.md
+  s_16e4c3aefa66e5::t_62756a01aefd86 168-174
+packages/brepjs-bim/tests/familiesRoundTrip.test.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 21,105-115
+tests/helpers/kernelDivergences.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 47-51,65-69,784-788
+benchmarks/step-io.bench.test.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 13-32,47,57-59,77-82,90,99
+packages/brepjs-cad/viewer/tests/screenshotApi.test.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 1,20,28,38
+.github/workflows/publish-brepjs-cad.yml
+  s_16e4c3aefa66e5::t_62756a01aefd86 25-30
+.claude/skills/git-pr-workflow/SKILL.md
+  s_16e4c3aefa66e5::t_62756a01aefd86 72
+src/topology/metadata/metadataPropagation.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 115-131
+  s_16e4c3aefa66e5::t_5e64c0e4c83314 114
+tests/booleanFns.test.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 318-336
+.github/workflows/docs.yml
+  s_16e4c3aefa66e5::t_62756a01aefd86 39
+tests/helpers/playgroundExampleEval.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 179,182-185
+src/topology/apiTypes.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 98
+packages/brepjs-sheetmetal/package.json
+  s_16e4c3aefa66e5::t_62756a01aefd86 3
+tests/brepkitExtended.test.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 43,47-64,178-179,602-604
+tests/modifierFns.test.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 38,40-49,56,771-782,806-820,911-1015
+  s_16e4c3aefa66e5::t_c816acdc9a0ab0 1016
+tests/nurbsFns.test.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 3,13,15-16,19,26-27,29-35,40-41,43-49,82-83,85-86,89-90,92-93,96,98-122,125-173
+.github/workflows/publish-brepjs-mesh2solid.yml
+  s_16e4c3aefa66e5::t_62756a01aefd86 29-34
+apps/docs/package.json
+  s_16e4c3aefa66e5::t_62756a01aefd86 15
+apps/playground/src/components/playground/ViewerPanel.tsx
+  s_16e4c3aefa66e5::t_62756a01aefd86 361
+tests/occtWasmCurveOps.test.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 112-117
+tests/svgPathRegression.test.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 14,40-53
+  s_16e4c3aefa66e5::t_0ad95cd6d80078 54-55
+src/utils/objText.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 1-56
+packages/brepjs-sheetmetal/src/internal.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 1-38,44-47,49-50,53-88
+apps/docs/.vitepress/theme/components/codeCadRenderer.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 18
+packages/brepjs-sheetmetal/src/api.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 97-98,133-136,156-159
+.husky/pre-commit
+  s_16e4c3aefa66e5::t_62756a01aefd86 25,27,31-34
+packages/brepjs-sheetmetal/src/authorFns.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 34,182-183,199,234-235,243,363-364,408-409,416-417,421-422,633,664-665,731-732,735,738,743,763-764,773,790-791
+src/kernel/occtWasm/curveOps.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 167
+packages/brepjs-sheetmetal/tests/disposal.test.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 1-548
+src/kernel/occt/modifierOps.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 401,405
+tests/checkBoolean.test.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 1-51
+tests/autoHeal.test.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 20-22,172-245,250,253
+tests/parity/curves.test.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 19,163,180-181,211,248,261
+tests/docsHeroRenderer.test.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 15
+src/topology/healingFns.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 171,202,243-271
+packages/brepjs-sheetmetal/src/facade.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 44,86-92,222,256-259,264-267,269
+.claude/skills/ci-triage/SKILL.md
+  s_16e4c3aefa66e5::t_62756a01aefd86 14,16,24,83,85,133
+packages/brepjs-sheetmetal/src/jogFns.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 9,107,118,139,162,173,191-192,195
+src/kernel/occtWasm/occtWasmAdapter.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 61,1830,2166-2168
+src/topology/booleanFns.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 26-32,90
+tests/manifoldVariableFillet.test.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 1-63
+tests/gearFns.test.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 156-164,169-173
+apps/playground/src/hooks/useKeyboardShortcuts.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 2,25-29
+packages/brepjs-sheetmetal/src/foreignUnfoldFns.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 2,7,13-14,23-29,50,58-64,166-167,287-288,290-293,295-298,300-321,328,331-332,337,339-340,352-358,368-370,419-449,451-462,472,485-488,491-527,534-539,543-544,546-575,577-582,587-589,591-632,635-656,658-659,662-678,683-687,689-721,725-734,736-745,748,750-751,754,757-758,765-769,771-800,802-850,852-982,987-1020,1030-1031,1034-1049,1053-1072,1075-1076,1079,1089,1092-1101,1103-1118,1120,1122-1126,1142-1144,1160,1175-1180,1185-1209,1212-1214,1218-1220,1223-1227,1229-1232,1242-1255,1259-1301,1306,1308-1312,1328-1329,1332,1348,1356-1371,1380,1383,1386,1396-1397,1399,1403,1415,1420,1425,1437-1439,1454-1466,1482,1484-1489,1529,1531-1538,1551-1557,1565-1572,1574,1576-1582,1586-1587,1591-1592,1598,1608-1609,1613-1615,1617-1629,1631-1632,1691
+src/utils/vec3.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 2
+tests/curve2dOps.test.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 10,26,32,574-582
+  s_16e4c3aefa66e5::t_429132889197b2 583-585
+tests/wasmArenaDisposal.test.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 110-112,683,687-688,695-709,733,906-913,946-976,1102-1104,1108,1111-1116,1605-1626,1647-1677
+.github/workflows/publish-create-brepjs.yml
+  s_16e4c3aefa66e5::t_62756a01aefd86 25-30
+benchmarks/metadata-propagation.bench.test.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 16-24,59,62,64
+tests/parity/transforms.test.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 31,77-87,260,285
+src/sketching/README.md
+  s_16e4c3aefa66e5::t_62756a01aefd86 18-35
+tests/meshFns.test.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 84,152-165,260
+packages/brepjs-cad/package.json
+  s_16e4c3aefa66e5::t_62756a01aefd86 3
+tests/init.test.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 168-210
+packages/brepjs-sheetmetal/src/miterFns.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 21,42-43,45-46,48,161-164,168-171
+src/topology/nurbsFns.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 7-8,18-19
+src/2d/lib/svgPath.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 110
+src/kernel/brepkit/helpers.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 571
+packages/brepjs-sheetmetal/src/unfoldFns.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 23,71-72,75,80,109,113,117,120,171,390,392,399,407,411,427-428,430,438,443,447,457-458,460,465,483,485-488,513,538-539,541-545,606,623,631,641,649,699,707
+src/io/objExportFns.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 7,26
+.claude/commands/heal-skill.md
+  s_16e4c3aefa66e5::t_62756a01aefd86 18,21,27-28,84
+tests/errorSuggestions.test.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 10-21,95-97
+tests/svgPath.test.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 105
+tests/booleanSimplify.test.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 18-20,26-28
+packages/brepjs-cad/src/snapshot/shoot.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 2
+tests/occtWasmAdapter.test.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 52-85
+src/kernel/occt/historyOps.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 244,246,258-259,271,298,304,307,415
+packages/brepjs-sheetmetal/src/foldFns.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 33,71-75,89-121,233
+packages/brepjs-sheetmetal/README.md
+  s_16e4c3aefa66e5::t_62756a01aefd86 311-319,331-334,339-342,350-351
+vercel.json
+  s_16e4c3aefa66e5::t_62756a01aefd86 37,48
+src/operations/ikFns.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 56-60,328-330,345-354,380-382
+.github/workflows/ci.yml
+  s_16e4c3aefa66e5::t_62756a01aefd86 53
+packages/brepjs-cad/CHANGELOG.md
+  s_16e4c3aefa66e5::t_62756a01aefd86 3-9
+tests/batchExtractors.test.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 1,7,14,21-22,26-29,42-76
+  s_16e4c3aefa66e5::t_58905a93acce94 77-78
+tests/curve2dGeometry.test.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 243
+tests/playgroundShortcuts.test.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 1-46
+packages/brepjs-sheetmetal/src/hemFns.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 9,107,124,146,164-165,168
+tests/geometry2dTransforms.test.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 20-22,125-154
+  s_16e4c3aefa66e5::t_0f34a71bcc16a3 155-156
+packages/brepjs-sheetmetal/CHANGELOG.md
+  s_16e4c3aefa66e5::t_62756a01aefd86 3-9
+packages/brepjs-cad/bench/pushScorecard.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 17-21
+scripts/ensure-wasm.sh
+  s_16e4c3aefa66e5::t_62756a01aefd86 28-29,39-46
+tests/draftFns.test.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 73-83,142-157
+  s_16e4c3aefa66e5::t_c23a2017240fb1 158-160
+apps/playground/src/components/playground/OutputPanel.tsx
+  s_16e4c3aefa66e5::t_62756a01aefd86 43,58,82,124
+packages/brepjs-sheetmetal/src/tabFns.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 18,73-74,76-82,92-96,137,144-145,195,203,207,213
+tests/2d.test.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 11,34,489-510
+  s_16e4c3aefa66e5::t_f1c12a724fc826 511
+packages/brepjs-sheetmetal/tests/foreignUnfold.test.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 1,4,9,11,17,24-33,36-43,46,52-85,96-114,215,218-221,245-249,288-303,305-320,322-337,339-358,429-432,460,469-1203,1263,1275-1287,1331-1333
+tests/brepkitBezierLift.test.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 3,9-10,94-112
+  s_16e4c3aefa66e5::t_0cc0e48cb02f86 113
+tests/sweepFns.test.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 100-103
+.claude/skills/companion-packages/SKILL.md
+  s_16e4c3aefa66e5::t_62756a01aefd86 73-82
+tests/occtWasmLegacyBuilds.test.ts
+  s_16e4c3aefa66e5::t_87dc04448b1054 7-8,386
+  s_16e4c3aefa66e5::t_62756a01aefd86 40,387-397
+  s_16e4c3aefa66e5::t_13988f47d50f04 398-399
+packages/brepjs-bim/src/ifc-writer/tessellationWriter.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 19
+src/kernel/occtWasm/occtWasmTypes.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 104-128,689-690
+src/kernel/manifold/topologyOps.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 67-77,79-81
+.claude/skills/release-publishing/SKILL.md
+  s_16e4c3aefa66e5::t_62756a01aefd86 33-41,51
+.github/workflows/publish-brepjs-families.yml
+  s_16e4c3aefa66e5::t_62756a01aefd86 25-30
+apps/docs/.vitepress/theme/components/Landing.vue
+  s_16e4c3aefa66e5::t_62756a01aefd86 688-696,1588-1594
+src/core/errors.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 74
+src/kernel/occt/advancedOps.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 220-222
+.github/actions/require-release-ref/action.yml
+  s_16e4c3aefa66e5::t_62756a01aefd86 1-23
+.claude/skills/writing-tests/references/multi-kernel.md
+  s_16e4c3aefa66e5::t_62756a01aefd86 98
+src/kernel/occt/kernel2dOps.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 164,684,688-690
+tests/occtHistoryOps.test.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 50
+.github/workflows/publish-brepjs-viewer.yml
+  s_16e4c3aefa66e5::t_62756a01aefd86 25-30
+tests/knownFailures/brepkit.json
+  s_16e4c3aefa66e5::t_62756a01aefd86 5,7-26,81-89,99
+tests/evolutionFns.test.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 163
+src/kernel/occtWasm/surfaceOps.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 7-14,43-88
+  s_16e4c3aefa66e5::t_9d4c487068243d 89
+tests/loftFns.test.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 15,20,73-98
+  s_16e4c3aefa66e5::t_6deaf0c8e7969f 99
+packages/brepjs-cad/src/verify/manufacturability.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 284-285
+src/kernel/occtWasm/measureOps.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 177-178
+packages/brepjs-sheetmetal/src/cutoutFns.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 22,59-60,82,116-127,129-133,333
+packages/brepjs-sheetmetal/src/contourFlangeFns.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 32,102,118,126,157-158,161,179-180,192-193,206,233-234,264,286-287,426-427,430,433,437,449-450,452
+src/operations/extrudeFns.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 194-201
+.claude/skills/debugging-geometry/references/healing.md
+  s_16e4c3aefa66e5::t_62756a01aefd86 17
+packages/brepjs-cad/skills/brepjs-polish/references/design-polish.md
+  s_16e4c3aefa66e5::t_62756a01aefd86 61-62
+packages/brepjs-cad/tests/manufacturability.test.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 3,14,30-37,89-103,162,178,198,203-204,230,274
+packages/brepjs-cad/scripts/packedFilename.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 1-11
+src/operations/loftFns.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 55-70,78-79,100-101,246-249
+tests/boolean2dRegression.test.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 54,56-57,133,337-338,349-350,361-362
+tests/sweepSketchOrientation.test.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 65-66,68-74
+packages/brepjs-cad/skills/brepjs-implement/references/gears.md
+  s_16e4c3aefa66e5::t_62756a01aefd86 150-157
+tests/extrudeFns.test.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 1,24,112-128
+  s_16e4c3aefa66e5::t_35bc3ab201ae69 129-130
+src/operations/roofFns.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 13,267,269,275,280
+src/kernel/brepkit/kernel2dOps.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 151-157,161-163,182-183,365-366,374,376,743,747
+package.json
+  s_16e4c3aefa66e5::t_62756a01aefd86 3,290
+src/2d/curve2dGeometryFns.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 20,50
+.github/workflows/release-please.yml
+  s_16e4c3aefa66e5::t_62756a01aefd86 9,188-191
+packages/brepjs-sheetmetal/src/formFns.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 25,112,115,117-118,125,127-133,156-160,197-198,203-204,209-210,212,214-221,230-234,275,283,287,294,321-323,334,337-340,344-345
+tests/parity/README.md
+  s_16e4c3aefa66e5::t_62756a01aefd86 61-63
+packages/brepjs-cad/skills/brepjs-implement/examples/spur-gear.brep.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 35-36
+src/core/kernelErrorTranslation.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 90-93
+tests/shapeRefIntegration.test.ts
+  s_16e4c3aefa66e5::t_87dc04448b1054 334,347,350
+  s_16e4c3aefa66e5::t_62756a01aefd86 25-26,42-46,60,79,82,85,88-89,92,126,138,141-142,171,200,224,245,262,276,279,283-287,301,314,317,321-324
+CHANGELOG.md
+  s_16e4c3aefa66e5::t_62756a01aefd86 3-45
+src/kernel/brepkit/modifierOps.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 453
+packages/brepjs-cad/tests/pushScorecard.test.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 1-39
+apps/playground/scripts/smoke.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 34
+src/kernel/occtWasm/ioOps.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 17,307-312,392
+src/kernel/index.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 286-290,300-301,312-313,320-321,326-327,336-337
+src/kernel/occt/sweepOps.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 13,245-251
+packages/brepjs-cad/tests/packedFilename.test.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 1-18
+.release-please-manifest.json
+  s_16e4c3aefa66e5::t_62756a01aefd86 2,5,7
+src/voxel/fieldFns.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 6,107-111,169
+packages/brepjs-sheetmetal/tests/helpers/nativeArena.ts
+  s_16e4c3aefa66e5::t_62756a01aefd86 1-25
+.github/workflows/publish-brepjs-bim.yml
+  s_16e4c3aefa66e5::t_62756a01aefd86 25-30
+package-lock.json
+  s_16e4c3aefa66e5::t_28c3e39034d46d 3,9,57,99,15117,15380
+packages/brepjs-cad/src/verify/report.ts
+  s_16e4c3aefa66e5::t_111e5d952658cc 48,126-129
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "050acb852d011daa5a421fc32c94e6d421fa5966",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
