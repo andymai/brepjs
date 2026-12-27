@@ -231,7 +231,7 @@ npm run test:full        # Full suite with coverage thresholds
 | Branches   | **71%**   |
 | Lines      | **88%**   |
 
-Coverage does not block a PR. The `coverage` job in CI runs only on a push to `main`, and it does not fail the CI run. The pre-commit hook measures coverage only when you set `FULL_TESTS=1`.
+The coverage of the root suite does not block a PR. The `coverage` job in CI runs only on a push to `main` that changes code, and it does not fail the CI run. The pre-commit hook measures coverage only when you set `FULL_TESTS=1`. `brepjs-bim` has its own thresholds in `packages/brepjs-bim/vitest.config.ts`, and the `packages-bim` job fails a PR that is below them.
 
 **If coverage drops below threshold:**
 
@@ -239,7 +239,7 @@ Coverage does not block a PR. The `coverage` job in CI runs only on a push to `m
 2. Remove untested code (may be dead code)
 3. Consider if code is intentionally untested (e.g., emergency fallbacks)
 
-**Note:** Pre-commit runs changed tests only for speed; CI runs the full test suite without coverage.
+**Note:** Pre-commit runs changed tests only for speed. When a PR changes code, CI runs the full test suite without coverage.
 
 ## Pull Request Process
 

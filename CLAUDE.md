@@ -47,7 +47,7 @@ Monorepo packages:
 
 ## Git hooks
 
-- **Pre-commit**: lint-staged (ESLint + Prettier + pattern checker) + typecheck (src and tests) + boundary check (parallel), then changed-file tests if `src/` or `tests/` files are staged (no coverage thresholds). Set `FULL_TESTS=1` for full coverage run
+- **Pre-commit**: lint-staged (ESLint + Prettier + pattern checker) + typecheck (src and tests) + boundary check (parallel), then changed-file tests (no coverage thresholds) if you stage a new, changed or renamed file under `src/` or `tests/` (at the root or in a package), or a root `vitest.*` file. `FULL_TESTS=1` always runs the full suite with coverage instead
 - **Pre-push**: `knip` (unused-code detection) only. The full test suite is **not** run on push — CI's sharded `test` job (`test:ci`) is the full gate, and pre-commit already runs changed-file tests
 - Bypass: `--no-verify` (not recommended)
 

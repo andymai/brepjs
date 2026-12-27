@@ -23,8 +23,8 @@ The `changes` job path-filters into the outputs `code`, `site`, `voxel`, `mesh2s
 | `build`                                    | `npm run build` + `docs:api` + function-lookup staleness gate                                                | PR+push, `code`                    |
 | `site-build`                               | `npm run build:site`, the exact build command of Vercel (playground, mesh-to-solid page and docs site)       | PR+push, `site`                    |
 | `packages-viewer` / `-sheetmetal` / `-bim` | typecheck+lint+test+build per workspace (root `build` first for `-sheetmetal`/`-bim`; viewer builds no root) | PR+push, `code`                    |
-| `packages-families` / `-mesh2solid`        | root `build` first, then typecheck+lint+test+build per workspace                                             | PR+push, `code`                    |
-| `packages-create`                          | `create-brepjs` tests, with an install from the npm registry (`SCAFFOLD_SMOKE=1`)                            | PR+push, `code`                    |
+| `packages-families` / `-mesh2solid`        | root `build`, then typecheck+lint+test+build (`-families` builds first; `-mesh2solid` also builds its app)   | PR+push, `code`                    |
+| `packages-create`                          | `create-brepjs` tests, with a smoke test of the published starter (`SCAFFOLD_SMOKE=1`)                       | PR+push, `code`                    |
 | `packages-verify` (brepjs-cad)             | build root+viewer+families+bim, then typecheck+lint+build+test, `eval`, `smoke`, `smoke:standalone`          | PR+push, `code`                    |
 | `bim-exchange`                             | packs the IFC producer, then checks its files with independent validators                                    | PR+push, `bim_exchange` only       |
 | `voxel-wasm-rust`                          | `cargo test` + `cargo clippy -D warnings`                                                                    | PR+push, `voxel` only              |
@@ -37,7 +37,9 @@ The `changes` job path-filters into the outputs `code`, `site`, `voxel`, `mesh2s
 | `size`                                     | size-limit-action                                                                                            | **PR-only**                        |
 | `benchmark`                                | compare vs main, 25% regression threshold                                                                    | **PR-only**                        |
 
-Consequence: a **PR** failure can never come from `coverage` (push-only); a **main-only** failure can never come from `size`/`benchmark` (PR-only).
+Consequence: a **PR** failure can never come from `coverage` (push-only); a **main-only** failure can never come from `size`/`benchmark` (PR-only). All three also need `code`.
+
+Two jobs run the smoke test in `packages/create-brepjs/tests/scaffold.test.ts`. `packages-create` uses the published starter (`create-brepjs@latest`), so it does not run a template change of the PR. `packages-verify` uses the template of the PR, with the packed `brepjs-bim` and `brepjs-cad`.
 
 Concurrency: `ci-${{ github.ref }}`, `cancel-in-progress` on non-main refs only (`concurrency` in `ci.yml`).
 
@@ -127,13 +129,14 @@ Expected during a release train: while the **root** brepjs release PR (branch `r
 
 - **`coverage` red on main**: informational only (`continue-on-error`, push-only, out of `ci-pass`). Not a gate. The thresholds are in `vitest.config.ts`.
 - **benchmark "main install failed" warning**: `continue-on-error` on the main-baseline install so a broken main can't deadlock the PR that fixes it (`Install main branch dependencies` step of the `benchmark` job). The PR's own benchmark still runs; only the comparison is skipped.
-- **benchmark shows a small change**: shared runners vary run-to-run. The job alternates 5 rounds of PR and main, and fails only above `REGRESSION_THRESHOLD_PCT` (25%).
+- **benchmark shows a small change**: shared runners vary run-to-run. The job alternates 5 rounds of PR and main. A slower result fails the job only when its median ratio is above `REGRESSION_THRESHOLD_PCT` (25%). An error in a PR round also fails the job.
 - **held release PRs**: opencascade always held; leaves held while root is open. See above.
 - **`skipped` jobs**: a skipped `needs` result passes `ci-pass` — only `failure`/`cancelled` fail it.
 
 ## Blind spots — things CI never runs
 
-- **`alwaysExclude` tests never execute in any CI project** (`vitest.config.ts`): `tests/brepkit-adapter.test.ts`, `tests/brepkit-validation.test.ts`, `tests/kernel-agreement.test.ts`, `tests/io-stress.test.ts`, plus `benchmarks/` (the `benchmark` job runs only `regression.bench.test.ts`), the cad/viewer/mesh2solid packages (own jobs), the `create-brepjs` templates, `apps/`, and worktree dirs. They rot silently — run them locally when touching that code. For the four test files, see "Excluded suites" in `writing-tests/references/multi-kernel.md`.
+- **No CI job runs these `alwaysExclude` files** (`vitest.config.ts`): `tests/brepkit-adapter.test.ts`, `tests/brepkit-validation.test.ts`, `tests/kernel-agreement.test.ts`, `tests/io-stress.test.ts`, and each `*.bench.test.ts` file in `benchmarks/` except `regression.bench.test.ts`. They rot silently, so run them locally when you touch that code. For the four test files, see "Excluded suites" in `writing-tests/references/multi-kernel.md`.
+- **The other `alwaysExclude` entries are not blind spots**: `packages-verify`, `packages-viewer` and `packages-mesh2solid` run the tests of `brepjs-cad`, `brepjs-viewer` and `brepjs-mesh2solid`. `packages-verify` also runs the test of the `create-brepjs` template. `apps/` has no test files. The worktree and `node_modules` dirs are not repo code.
 - **The `occt` and `manifold` projects never run in CI**: the gates are occt-wasm (`test`) and brepkit (`test-brepkit`). Run `npm run test:occt` or `npx vitest run --project manifold` locally when touching those adapters.
 - **`test-brepkit` skips the docs snippets**: it does not run `docs:extract-tests`, so `tests/docs/extracted.test.ts` runs on occt-wasm only.
 - **No job runs ESLint on apps/playground**: `site-build` gates its types, its examples' types and its bundle, and `tests/playground*.test.ts` run in the `test` job. See `playground-examples`.

@@ -81,13 +81,15 @@ See the **release-publishing** skill for the operator playbook on cutting and re
 | brepjs-bim                         | `packages-bim`: typecheck, lint, test, IDS conformance, build; `bim-exchange`: IFC checks              |
 | brepjs-mesh2solid                  | `packages-mesh2solid`: typecheck, lint, test, build; `mesh2solid-engine-rust`: cargo test + clippy     |
 | brepjs-families                    | `packages-families`: build, typecheck, lint, test                                                      |
-| create-brepjs                      | `packages-create`: test, with an install from the npm registry                                         |
+| create-brepjs                      | `packages-create`: test, published starter smoke; `packages-verify`: local template smoke              |
 | brepjs-voxel-wasm                  | `voxel-wasm-rust`: cargo test + clippy (path-filtered on `packages/brepjs-voxel-wasm/**`)              |
 | apps/playground                    | `site-build` (path-filtered; runs the Vercel build), and `tests/playground*.test.ts` in the `test` job |
 | apps/mesh2solid                    | `packages-mesh2solid`: typecheck and build                                                             |
 | apps/docs                          | `site-build`, and `docs-tests` or `test` for the doc snippets                                          |
 | brepjs-manifold, brepjs-voxel (TS) | no job of their own; the root `test` job runs `manifoldInit.test.ts` and `voxelEngineLoad.test.ts`     |
 | brepjs-vscode                      | **no CI job** — changes here are ungated; run its checks manually                                      |
+
+Each job also needs its path filter from the `changes` job. `site-build`, `bim-exchange`, `voxel-wasm-rust`, `mesh2solid-engine-rust` and `docs-tests` have their own filters. All other jobs in the table use `code`.
 
 Two consequences worth internalizing: root `npm run validate` does **not** cover satellites (run `npm run <script> --workspace=<name>` directly when touching one), and `brepjs-vscode` rots silently — verify it manually before relying on it.
 

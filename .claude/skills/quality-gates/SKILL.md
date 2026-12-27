@@ -30,7 +30,9 @@ step N before step N+1 is reachable. On success it prints `=== All checks passed
 Pre-commit (`.husky/pre-commit`) runs the four Tier 1 checks **in parallel**
 (lint-staged, `typecheck`, `check:boundaries:staged`, `typecheck:tests`), so
 their output interleaves — read carefully to attribute an error to the right gate.
-Tier 2 skips the tests when no `src/`, `tests/`, or root `vitest.*` file is staged.
+Tier 2 runs the tests only when you stage a new, changed or renamed file under
+`src/` or `tests/` (at the root or in a package), or a root `vitest.*` file.
+`FULL_TESTS=1` always runs the full suite.
 For hook anatomy, `FULL_TESTS=1`, pre-push, commit-msg, and `--no-verify`, see the
 **git-pr-workflow** skill. (Note: `scripts/pre-commit-help.sh` prints "coverage
 thresholds enforced at push time" — that line is stale; pre-push runs only knip.)
@@ -152,8 +154,9 @@ belongs and how to restructure to fix a violation, see **architecture-navigation
 ## Not gated locally (surfaces only in CI)
 
 - **Coverage**: `test` runs `--changed` (changed files, no coverage); `test:full` runs
-  the whole suite with `--coverage`. Thresholds run on **main pushes only**,
-  `continue-on-error` — informational, never a PR gate. See **writing-tests**.
+  the whole suite with `--coverage`. The root thresholds run on **main pushes only**,
+  `continue-on-error` — informational, never a PR gate. The `brepjs-bim` thresholds are
+  a PR gate (`packages-bim`). See **writing-tests**.
 - **Full test suite**: the sharded CI `test` job (`test:ci`, no coverage) runs
   everything on occt-wasm, and the `test-brepkit` job runs the suite again on brepkit
   without the docs examples. Pre-commit runs `--changed` only.

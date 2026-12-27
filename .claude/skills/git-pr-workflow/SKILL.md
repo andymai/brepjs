@@ -30,7 +30,7 @@ Hooks are managed by husky (`core.hooksPath` → `.husky/_`, installed by the `p
 - `npm run check:boundaries:staged` — the staged variant (`scripts/check-layer-boundaries.sh --staged`), not plain `check:boundaries`. On failure, see the architecture-navigation skill.
 - `npm run typecheck:tests` — the type check of `tests/`. `npm run validate` does not run it.
 
-**Tier 2:** `npm run test` — changed-file tests on the occt-wasm kernel, no coverage thresholds (`vitest run --project occt-wasm --changed`). The hook skips the tests when no staged path is under `src/` or `tests/` (at the root or in a package) and no root `vitest.*` file is staged. With `FULL_TESTS=1`, it always runs `npm run test:full` (full suite with coverage) instead. The tests of `brepjs-cad`, `brepjs-viewer`, and `brepjs-mesh2solid` are not in the root suite, so the hook prints a reminder and does not run them. Test failures: see the writing-tests skill.
+**Tier 2:** `npm run test` — changed-file tests on the occt-wasm kernel, no coverage thresholds (`vitest run --project occt-wasm --changed`). The hook runs the tests only when you stage a new, changed or renamed file under `src/` or `tests/` (at the root or in a package), or a root `vitest.*` file. With `FULL_TESTS=1`, it always runs `npm run test:full` (full suite with coverage) instead. The tests of `brepjs-cad`, `brepjs-viewer`, and `brepjs-mesh2solid` are not in the root suite, so the hook does not run them. It prints a reminder when you stage a file under the `src/` or `tests/` of one of these packages. Test failures: see the writing-tests skill.
 
 **Tier 3 (non-blocking, always exit 0):**
 
@@ -39,9 +39,9 @@ Hooks are managed by husky (`core.hooksPath` → `.husky/_`, installed by the `p
 
 Before committing multi-file changes, prefer `npm run validate` (typecheck → lint → boundaries → format:check → changed tests) and read its output — do not commit on a partially green tree.
 
-Bypass with `git commit --no-verify` only as a last resort. CI runs most of these gates again on the full tree, so a bypassed failure moves to the PR. Two hook steps have no copy in CI: ESLint on the root `tests/`, and Prettier on Markdown and `*.config.ts` files.
+Bypass with `git commit --no-verify` only as a last resort. When a PR matches the `code` filter in `ci.yml`, CI runs most of these gates again on the full tree, so a bypassed failure moves to the PR. Two hook steps have no copy in CI: ESLint on the root `tests/`, and Prettier on Markdown and `*.config.ts` files.
 
-Note: `scripts/pre-commit-help.sh` says that coverage thresholds are enforced "at push time". That is wrong: pre-push runs only knip. In CI, the thresholds run only in the `coverage` job, which runs on a push to `main` and does not block. Locally, they run only in `npm run test:full`.
+Note: `scripts/pre-commit-help.sh` says that coverage thresholds are enforced "at push time". That is wrong: pre-push runs only knip. In CI, the root thresholds run only in the `coverage` job. It needs a push to `main` that changes code, and it does not block. Locally, they run only in `npm run test:full`. `brepjs-bim` has its own thresholds, and the `packages-bim` job fails a PR that is below them.
 
 ## commit-msg and pre-push
 
