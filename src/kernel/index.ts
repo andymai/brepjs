@@ -265,7 +265,8 @@ export function prewarm(): void {
  * ```
  */
 export async function init(): Promise<string> {
-  if (_defaultKernelId) return _defaultKernelId;
+  const isReady = _loading === null || !needsExactKernel();
+  if (_defaultKernelId && isReady) return _defaultKernelId;
   _loading ??= loadAvailableKernel().finally(() => {
     _loading = null;
   });

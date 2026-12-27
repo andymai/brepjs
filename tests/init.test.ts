@@ -109,6 +109,18 @@ describe('init() before a kernel is registered', () => {
     expect(exact.volume(exact.makeBox(10, 10, 10))).toBeCloseTo(1000, 6);
   });
 
+  it('waits for the load when a mesh kernel is registered between two calls', async () => {
+    const fresh = await import('@/kernel/index.js');
+    const other = await meshKernel(fresh);
+
+    const pending = fresh.init();
+    fresh.registerKernel('manifold', other);
+
+    await expect(fresh.init()).resolves.toBe('manifold');
+    expect(fresh.getKernel('occt-wasm').kernelId).toBe('occt-wasm');
+    await pending;
+  });
+
   it('adds the loaded kernel when a mesh kernel has only an exact kernel that it cannot use', async () => {
     const fresh = await import('@/kernel/index.js');
     const other = await meshKernel(fresh);
