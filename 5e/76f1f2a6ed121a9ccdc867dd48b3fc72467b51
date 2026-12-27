@@ -1,0 +1,27 @@
+src/topology/healingFns.ts
+  s_9e43767fa2d393::t_886996adeb28be 161
+apps/docs/reference/glossary.md
+  s_9e43767fa2d393::t_ef4bf61dbb1c47 12
+apps/docs/concepts/types.md
+  s_9e43767fa2d393::t_ef4bf61dbb1c47 198
+apps/playground/src/types/brepjs-ambient.d.ts
+  s_9e43767fa2d393::t_f8b0dc374f9cf8 5873
+apps/docs/advanced/healing.md
+  s_9e43767fa2d393::t_ef4bf61dbb1c47 35
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5e76f1f2a6ed121a9ccdc867dd48b3fc72467b51",
+  "prompts": {},
+  "sessions": {
+    "s_9e43767fa2d393": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "51cc2d02-221c-4490-8459-ce64f55925ac",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
