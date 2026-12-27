@@ -454,7 +454,8 @@ export class BaseSketcher2d {
   }
 
   protected _closeSketch(): void {
-    if (!samePoint(this.pointer, this.firstPoint)) {
+    // The kernels join two edge ends that are at most this far apart.
+    if (!samePoint(this.pointer, this.firstPoint, 1e-7)) {
       this.lineTo(this.firstPoint);
     }
   }

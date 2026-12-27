@@ -125,6 +125,36 @@ it('keeps a wire closed in another wire, and does not close a gap', () => {
   });
 });
 
+it('joins edges at either end, and keeps each edge of a wire with a gap', () => {
+  if (!haveManifold) return;
+  withKernel('manifold', () => {
+    const k = getKernel();
+    const [a, b, c] = TRIANGLE as [Pt, Pt, Pt];
+    const edges = [k.makeLineEdge(b, a), k.makeLineEdge(b, c), k.makeLineEdge(c, a)];
+    const loop = k.makeWire(edges);
+    const square: Pt[] = [
+      [0, 0, 0],
+      [1, 0, 0],
+      [1, 1, 0],
+      [0, 1, 0],
+    ];
+    const sides = square.map((p, i) => k.makeLineEdge(p, square[(i + 1) % 4] as Pt));
+    const gapFirst = k.makeWire([sides[0], sides[2], sides[3]]);
+    try {
+      expect([loop, gapFirst].map((wire) => k.curveIsClosed(wire))).toEqual([true, false]);
+      expect(k.iterShapes(loop, 'edge')).toHaveLength(3);
+      const face = k.makeFace(loop);
+      const prism = k.extrude(face, [0.8, -0.6, 0], 5);
+      expect(k.volume(prism)).toBeCloseTo(250, 6);
+      for (const shape of [face, prism]) k.dispose(shape);
+      // Three sides, and the line across the gap.
+      expect(k.iterShapes(gapFirst, 'edge')).toHaveLength(4);
+    } finally {
+      for (const shape of [...edges, ...sides, loop, gapFirst]) k.dispose(shape);
+    }
+  });
+});
+
 it('classifies construction profiles, a solid and its native subshapes', () => {
   if (!haveManifold) return;
   withKernel('manifold', () => {

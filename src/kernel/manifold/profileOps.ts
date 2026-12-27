@@ -167,28 +167,32 @@ function coincident(a: Vec3, b: Vec3): boolean {
 }
 
 /**
- * Chain edge polylines head-to-tail into one ring (flipping as needed). `joined` says if each one
- * starts where the last one ends, `endsMeet` if the last end is the first start.
+ * Chain edge polylines head-to-tail into one path (flipping as needed). `joined` says if each one
+ * starts where the last one ends, `endsMeet` if the path ends at its start point. `ring` is the
+ * path without that second start point.
  */
-function chainEdges(edgePts: Pts[]): { ring: Pts; joined: boolean; endsMeet: boolean } {
-  const first = edgePts[0];
-  if (!first) return { ring: [], joined: true, endsMeet: false };
-  const ring: Pts = [...first];
+function chainEdges(edgePts: Pts[]): { path: Pts; ring: Pts; joined: boolean; endsMeet: boolean } {
+  const [first, ...rest] = edgePts.filter((pts) => pts.length > 0);
+  if (!first) return { path: [], ring: [], joined: true, endsMeet: false };
+  const path: Pts = [...first];
+  const second = rest[0];
+  if (second) {
+    const ends = [at3(second, 0), at3(second, second.length - 1)];
+    const meets = (p: Vec3): boolean => ends.some((end) => coincident(end, p));
+    if (!meets(at3(path, path.length - 1)) && meets(at3(path, 0))) path.reverse();
+  }
   let joined = true;
-  for (let i = 1; i < edgePts.length; i++) {
-    let pts = edgePts[i] ?? [];
-    if (pts.length === 0) continue;
-    const end = at3(ring, ring.length - 1);
+  for (let pts of rest) {
+    const end = at3(path, path.length - 1);
     const startsAtEnd = coincident(at3(pts, 0), end);
     const endsAtEnd = coincident(at3(pts, pts.length - 1), end);
     if (!startsAtEnd && endsAtEnd) pts = [...pts].reverse();
     const startSame = coincident(at3(pts, 0), end);
     joined &&= startSame;
-    for (let k = startSame ? 1 : 0; k < pts.length; k++) ring.push(at3(pts, k));
+    for (let k = startSame ? 1 : 0; k < pts.length; k++) path.push(at3(pts, k));
   }
-  const endsMeet = ring.length > 1 && coincident(at3(ring, 0), at3(ring, ring.length - 1));
-  if (endsMeet) ring.pop();
-  return { ring, joined, endsMeet };
+  const endsMeet = path.length > 1 && coincident(at3(path, 0), at3(path, path.length - 1));
+  return { path, ring: endsMeet ? path.slice(0, -1) : path, joined, endsMeet };
 }
 
 /** Project a planar 3D ring onto its own plane → 2D outline + world frame. */
@@ -338,8 +342,8 @@ export function makeProfileBuilders(module: ManifoldModule): ProfileBuilders {
   }
 
   function wireFrom(items: KernelShape[]): KernelShape {
-    const { ring, joined, endsMeet } = chainEdges(items.map((e) => ringOrPts(e)));
-    // The ring does not show a gap in a wire that is a piece of this one.
+    const { path, ring, joined, endsMeet } = chainEdges(items.map((e) => ringOrPts(e)));
+    // The path does not show a gap in a wire that is a piece of this one.
     const hasGap = !joined || items.some(wireHasGap);
     // Record the projected 2D outline + frame on the wire too, so loft/sweep
     // (which read profileCrossSection from a wire, not a face) work directly.
@@ -348,7 +352,13 @@ export function makeProfileBuilders(module: ManifoldModule): ProfileBuilders {
       PLACEHOLDER,
       makeNode(
         'profileWire',
-        { ring, closed: endsMeet && !hasGap, ...(hasGap && { hasGap }), ...frame },
+        // Only a closed wire has an edge from its last point back to its first.
+        {
+          ring: hasGap ? path : ring,
+          closed: endsMeet && !hasGap,
+          ...(hasGap && { hasGap }),
+          ...frame,
+        },
         inputNodes(items)
       )
     ) as KernelShape;
