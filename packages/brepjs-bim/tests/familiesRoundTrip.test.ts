@@ -18,6 +18,7 @@ import {
   disposeImportedModel,
   type ImportedElement,
   type ImportedModel,
+  type ImportedSpatialNode,
 } from '../src/import/importedModel.js';
 import {
   buildSampleBuilding,
@@ -101,14 +102,17 @@ describe('families IFC round trip', () => {
   });
 
   it('spatial containment survives: walls sit in their storey', () => {
-    const storeys = imported.elements.length; // spatial nodes live in the tree, not elements
-    expect(storeys).toBeGreaterThan(0);
-    const wall = byGuid.get(guidOf('office/ground/south'));
-    const slabFirst = byGuid.get(guidOf('office/first/floor'));
-    expect(wall?.spatialStructureExpressId).toBeDefined();
-    expect(slabFirst?.spatialStructureExpressId).toBeDefined();
-    // Ground-floor wall and first-floor slab live in different storeys.
-    expect(wall?.spatialStructureExpressId).not.toBe(slabFirst?.spatialStructureExpressId);
+    const nodes = (root: ImportedSpatialNode | null): ImportedSpatialNode[] =>
+      root ? [root, ...root.children.flatMap(nodes)] : [];
+    const [ground, first] = KEY_PATHS.storeys.map((path) =>
+      nodes(imported.spatialTree).find((node) => node.guid === guidOf(path))
+    );
+    expect(ground?.expressId).toBeDefined();
+    expect(first?.expressId).toBeDefined();
+    const storeyOf = (path: string) => byGuid.get(guidOf(path))?.spatialStructureExpressId;
+    for (const wall of KEY_PATHS.walls) expect(storeyOf(wall), wall).toBe(ground?.expressId);
+    expect(storeyOf('office/ground/floor')).toBe(ground?.expressId);
+    expect(storeyOf('office/first/floor')).toBe(first?.expressId);
   });
 
   it('wall and slab volumes match the families-evaluated shapes', () => {
