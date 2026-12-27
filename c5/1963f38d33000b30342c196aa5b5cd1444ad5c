@@ -1,0 +1,41 @@
+README.md
+  s_a951c81833ea64::t_8e8f566e684f16 47,71
+apps/docs/reference/decisions.md
+  s_a951c81833ea64::t_8e8f566e684f16 106
+apps/docs/concepts/topology.md
+  s_a951c81833ea64::t_8e8f566e684f16 22,153,201
+apps/docs/.vitepress/theme/components/Landing.vue
+  s_a951c81833ea64::t_8e8f566e684f16 284,289,292-294,661
+apps/docs/compare/brepjs-vs-replicad.md
+  s_a951c81833ea64::t_8e8f566e684f16 25
+apps/docs/getting-started/cheat-sheet.md
+  s_a951c81833ea64::t_8e8f566e684f16 224
+apps/docs/concepts/brep-vs-mesh.md
+  s_a951c81833ea64::t_8e8f566e684f16 97
+apps/docs/.vitepress/config.ts
+  s_a951c81833ea64::t_8e8f566e684f16 336
+apps/docs/introduction/why-brepjs.md
+  s_a951c81833ea64::t_8e8f566e684f16 3,39,50
+apps/docs/concepts/types.md
+  s_a951c81833ea64::t_8e8f566e684f16 2,6
+apps/docs/migration/replicad.md
+  s_a951c81833ea64::t_8e8f566e684f16 212
+apps/docs/reference/glossary.md
+  s_a951c81833ea64::t_8e8f566e684f16 26
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c51963f38d33000b30342c196aa5b5cd1444ad5c",
+  "prompts": {},
+  "sessions": {
+    "s_a951c81833ea64": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "889115f6-52b7-4a58-b300-1d04500ae35f",
+        "model": "unknown"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
