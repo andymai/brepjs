@@ -600,12 +600,17 @@ function projectionDeflection(bk: BrepkitKernel, solidIds: number[]): number {
   return diag > 0 ? Math.max(diag * 1e-3, 1e-6) : 0.1;
 }
 
-function parseProjection(json: string): ProjectedPolylines {
+function parseJsonOrNull(json: string): unknown {
   try {
-    return JSON.parse(json) as ProjectedPolylines;
+    return JSON.parse(json);
   } catch {
-    return { visible: [], hidden: [] };
+    return null;
   }
+}
+
+function parseProjection(json: string): ProjectedPolylines {
+  const parsed = parseJsonOrNull(json) as Partial<ProjectedPolylines> | null;
+  return { visible: parsed?.visible ?? [], hidden: parsed?.hidden ?? [] };
 }
 
 /** Each solid's edges, hidden wherever any of the solids lies in front of them. */
@@ -698,9 +703,7 @@ export function projectEdges(
  */
 export function getNurbsCurveData(bk: BrepkitKernel, edge: KernelShape): NurbsCurveData | null {
   const edgeId = unwrap(edge, 'edge');
-  const json = bk.getNurbsCurveData(edgeId);
-  if (!json) return null;
-  const data = JSON.parse(json) as {
+  const data = parseJsonOrNull(bk.getNurbsCurveData(edgeId)) as {
     degree: number;
     controlPoints: Array<[number, number, number]>;
     weights: number[];
@@ -708,7 +711,8 @@ export function getNurbsCurveData(bk: BrepkitKernel, edge: KernelShape): NurbsCu
     multiplicities: number[];
     periodic: boolean;
     rational: boolean;
-  };
+  } | null;
+  if (!data) return null;
   return {
     degree: data.degree,
     poles: data.controlPoints,
@@ -728,10 +732,9 @@ export function getNurbsCurveData(bk: BrepkitKernel, edge: KernelShape): NurbsCu
  * distinct knots paired with multiplicities, matching {@link NurbsSurfaceData}.
  */
 export function getNurbsSurfaceData(bk: BrepkitKernel, face: KernelShape): NurbsSurfaceData | null {
-  const data = JSON.parse(
+  return parseJsonOrNull(
     bk.getNurbsSurfaceDataParity(unwrap(face, 'face'))
   ) as NurbsSurfaceData | null;
-  return data;
 }
 
 /** Co-located factory: returns the geometry-query slice of {@link KernelAdapter} bound to `bk`. */

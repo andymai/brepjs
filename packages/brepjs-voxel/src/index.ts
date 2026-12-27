@@ -22,7 +22,7 @@ export type VoxelEngine = Pick<
   | 'version'
 >;
 
-let _engine: VoxelEngine | null = null;
+let engine: Promise<VoxelEngine> | null = null;
 
 /**
  * Load and instantiate the brepjs-voxel-wasm engine for the current environment.
@@ -31,11 +31,18 @@ let _engine: VoxelEngine | null = null;
  * read from the resolved package path, because wasm-bindgen's `web` target
  * cannot `fetch` a `file://` URL.
  *
- * Idempotent — repeated calls return the same engine.
+ * Idempotent — repeated calls return the same engine, and so do calls that
+ * overlap. A call after a failed load tries again.
  */
-export async function loadVoxelEngine(): Promise<VoxelEngine> {
-  if (_engine) return _engine;
+export function loadVoxelEngine(): Promise<VoxelEngine> {
+  engine ??= instantiate().catch((e: unknown) => {
+    engine = null;
+    throw e;
+  });
+  return engine;
+}
 
+async function instantiate(): Promise<VoxelEngine> {
   const isNode = typeof process !== 'undefined' && process.versions?.node != null;
   if (isNode) {
     const { createRequire } = await import('node:module');
@@ -50,7 +57,7 @@ export async function loadVoxelEngine(): Promise<VoxelEngine> {
 
   // The wasm-bindgen module functions operate on the instantiated singleton;
   // referencing them directly (no `this`) yields a clean VoxelEngine.
-  _engine = {
+  return {
     winding_numbers: wasm.winding_numbers,
     points_inside: wasm.points_inside,
     repair_mesh: wasm.repair_mesh,
@@ -64,5 +71,4 @@ export async function loadVoxelEngine(): Promise<VoxelEngine> {
     ScalarField: wasm.ScalarField,
     version: wasm.version,
   };
-  return _engine;
 }

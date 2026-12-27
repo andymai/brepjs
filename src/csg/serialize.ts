@@ -993,8 +993,10 @@ function readChamfer(j: Record<string, unknown>, defs: readonly IRNode[]): Resul
 function readColor(j: Record<string, unknown>, defs: readonly IRNode[]): Result<IRNode> {
   const target = readNode(j['target'], defs);
   if (!target.ok) return target;
-  const c = j['color'];
-  if (!Array.isArray(c) || c.length !== 4 || !c.every((v) => isNumber(v) && v >= 0 && v <= 1)) {
+  const raw = j['color'];
+  // `every` skips the holes of a sparse array, and a copy has none.
+  const c = Array.isArray(raw) && raw.length === 4 ? Array.from<unknown>(raw) : [];
+  if (c.length !== 4 || !c.every((v) => isNumber(v) && v >= 0 && v <= 1)) {
     return bad('Color.color: expected an RGBA array of 4 numbers in [0, 1]');
   }
   return ok(B.color(target.value, [c[0], c[1], c[2], c[3]] as [number, number, number, number]));

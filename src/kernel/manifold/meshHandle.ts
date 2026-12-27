@@ -1,5 +1,6 @@
 import type { KernelAdapter } from '@/kernel/interfaces/index.js';
 import type { KernelShape } from '@/kernel/types.js';
+import { OCCT_KERNEL_IDS } from '@/kernel/capabilities.js';
 import { getKernel } from '@/kernel/index.js';
 import { UnsupportedKernelOperationError } from '@/kernel/unsupported.js';
 import type { OpNode } from './opGraph.js';
@@ -38,14 +39,9 @@ export function asManifoldShape(shape: KernelShape): ManifoldShape | undefined {
   return undefined;
 }
 
-// OCCT-family kernel ids the op-graph can replay onto, in preference order.
-// Both register an OCCT B-rep kernel; `occt-wasm` is the common browser setup
-// (e.g. gridfinity registers only `occt-wasm` alongside `manifold`), so accept
-// it as a fallback rather than hard-requiring the literal `occt` id.
-const OCCT_FAMILY_IDS = ['occt', 'occt-wasm'] as const;
-
+/** The OCCT-family kernel that the op-graph can replay onto. */
 export function resolveOcct(): KernelAdapter | undefined {
-  for (const id of OCCT_FAMILY_IDS) {
+  for (const id of OCCT_KERNEL_IDS) {
     try {
       return getKernel(id);
     } catch {

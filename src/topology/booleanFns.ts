@@ -15,8 +15,14 @@ import type {
   Vertex,
   Wire,
 } from '@/core/shapeTypes.js';
-import { castResultShape, disposeResultShape, getShapeKind, isShape3D } from '@/core/shapeTypes.js';
-import { type Result, ok, err, isErr, unwrap } from '@/core/result.js';
+import {
+  castResultShape,
+  createFace,
+  disposeResultShape,
+  getShapeKind,
+  isShape3D,
+} from '@/core/shapeTypes.js';
+import { type Result, ok, err, isErr } from '@/core/result.js';
 import { validationError, typeCastError, kernelError, BrepErrorCode } from '@/core/errors.js';
 import type { Plane } from '@/core/planeTypes.js';
 import type { PlaneInput } from '@/core/planeTypes.js';
@@ -385,9 +391,8 @@ interface PairwiseNode {
 /**
  * Internal helper for pairwise fuse using index ranges to avoid array allocations.
  *
- * `isFinal` marks the subtree whose output is the overall result; only then does
- * a two-input leaf apply `simplify` (with 3+ inputs the top-level combine already
- * does, but a two-input fuse is a lone leaf with no combine to reapply it).
+ * `isFinal` marks the subtree whose output is the overall result; only its last
+ * fuse (the top-level combine, or a lone two-input leaf) applies `simplify`.
  */
 function fuseAllPairwise(
   shapes: Shape3D[],
@@ -451,7 +456,7 @@ function fuseAllPairwise(
 
     const combined = fuse(left.shape, right.shape, {
       optimisation,
-      simplify,
+      simplify: isFinal ? simplify : false,
       trackEvolution,
       fuzzyValue,
       unsafe: true,
@@ -744,13 +749,13 @@ export function section(
     return err(validationError(BrepErrorCode.NULL_SHAPE_INPUT, 'section: shape is a null shape'));
   }
 
-  const resolvedPlane: Plane = typeof plane === 'string' ? unwrap(resolvePlane(plane)) : plane;
-  const { size, center } = resolveSectionPlacement(shape, resolvedPlane, planeSize);
-  const sectionFace = makeSectionFace(resolvedPlane, size, center);
+  const resolvedPlane = resolvePlane(plane);
+  if (isErr(resolvedPlane)) return resolvedPlane;
 
   try {
-    const kernel = getKernel();
-    const resultOc = kernel.section(shape.wrapped, sectionFace, approximation);
+    const { size, center } = resolveSectionPlacement(shape, resolvedPlane.value, planeSize);
+    using sectionFace = createFace(makeSectionFace(resolvedPlane.value, size, center));
+    const resultOc = getKernel().section(shape.wrapped, sectionFace.wrapped, approximation);
     const wrapped = castResultShape(resultOc);
     return ok(wrapped);
   } catch (e) {
@@ -765,9 +770,6 @@ export function section(
         'The cutting plane may not intersect the shape. Verify plane position relative to shape bounds.'
       )
     );
-  } finally {
-    // `.delete()` is a no-op on arena kernels; dispose reclaims the slot.
-    getKernel().dispose(sectionFace);
   }
 }
 
@@ -1101,11 +1103,12 @@ function booleanPipelineFallback(
   }
 ): Result<Shape3D> {
   let current: Shape3D = base;
-  const boolOpts: BooleanOptions & { unsafe: true } = {
-    ...(options?.optimisation ? { optimisation: options.optimisation } : {}),
-    unsafe: true,
-  };
-  for (const step of steps) {
+  for (const [i, step] of steps.entries()) {
+    const boolOpts: BooleanOptions & { unsafe: true } = {
+      ...(options?.optimisation ? { optimisation: options.optimisation } : {}),
+      simplify: i === steps.length - 1,
+      unsafe: true,
+    };
     // Each step replaces the running shape; release the previous intermediate
     // once it is consumed (never the caller's base), also when the step fails.
     let r: Result<Shape3D>;

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { csg } from 'brepjs';
 import { z } from 'zod';
 import { civilSemantics, el, family, resolve } from '../src/index.js';
 
@@ -67,7 +68,9 @@ describe('Civil Engineering Semantics', () => {
       }
     );
 
-    const occurrence = resolve(EarthFill({ key: 'north-fill', length: 12_000, width: 8_000, height: 750 }));
+    const occurrence = resolve(
+      EarthFill({ key: 'north-fill', length: 12_000, width: 8_000, height: 750 })
+    );
 
     expect(occurrence.semantics).toEqual({
       kind: 'product',
@@ -102,19 +105,15 @@ describe('Civil Engineering Semantics', () => {
   });
 
   it('validates definition-owned semantic resolvers even without an explicit helper call', () => {
-    const Invalid = family(
-      'Invalid',
-      () => el('Box', { size: [1, 1, 1] }),
-      {
-        semantics: () => ({
-          kind: 'product',
-          category: 'earthworks-fill',
-          role: 'embankment',
-          material: 'Earth',
-          dimensionsMm: { length: 1, width: 1, height: 0 },
-        }),
-      }
-    );
+    const Invalid = family('Invalid', () => el('Box', { size: [1, 1, 1] }), {
+      semantics: () => ({
+        kind: 'product',
+        category: 'earthworks-fill',
+        role: 'embankment',
+        material: 'Earth',
+        dimensionsMm: { length: 1, width: 1, height: 0 },
+      }),
+    });
 
     expect(() => resolve(Invalid({ key: 'invalid' }))).toThrow(/dimensionsMm\.height.*positive/i);
   });
@@ -131,18 +130,14 @@ describe('Civil Engineering Semantics', () => {
   });
 
   it('keeps constant semantics owned by the Family definition', () => {
-    const Bridge = family(
-      'Bridge',
-      () => el('Group', {}),
-      {
-        semantics: civilSemantics({
-          kind: 'facility',
-          category: 'bridge',
-          role: 'girder',
-          composition: 'element',
-        }),
-      }
-    );
+    const Bridge = family('Bridge', () => el('Group', {}), {
+      semantics: civilSemantics({
+        kind: 'facility',
+        category: 'bridge',
+        role: 'girder',
+        composition: 'element',
+      }),
+    });
 
     const occurrence = resolve(
       Bridge({
@@ -256,5 +251,19 @@ describe('Civil Engineering Semantics', () => {
     delete (Legacy as { resolveSemanticsErased?: unknown }).resolveSemanticsErased;
 
     expect(resolve(Legacy({ key: 'legacy' })).semantics).toBeUndefined();
+  });
+});
+
+describe('Occurrence intent', () => {
+  it('rejects a body item that is not a csg IR node', () => {
+    const items: unknown = [{ kind: 'Bogus', structuralHash: 1n }];
+    const Member = family('Member', () => el('Box', { size: [1, 1, 1] }), {
+      semantics: () => ({
+        kind: 'occurrence',
+        category: 'MEMBER',
+        body: { frame: 'LOCAL', items: items as readonly [csg.IRNode] },
+      }),
+    });
+    expect(() => resolve(Member({ key: 'm' }))).toThrow(/items/);
   });
 });

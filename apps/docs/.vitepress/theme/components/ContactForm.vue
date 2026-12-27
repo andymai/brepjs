@@ -19,6 +19,8 @@ async function onSubmit(event: Event): Promise<void> {
   // access_key and subject ride along as hidden inputs so the no-JS native
   // POST carries them too; FormData picks them up here without re-appending.
   const data = new FormData(form);
+  // Web3Forms permits `redirect` only for the native POST.
+  data.delete('redirect');
 
   status.value = 'sending';
   errorMessage.value = '';
@@ -52,15 +54,20 @@ async function onSubmit(event: Event): Promise<void> {
 
 <template>
   <div class="contact-card">
-    <div v-if="status === 'ok'" class="contact-success" role="status">
-      <strong>Thanks — message received.</strong>
-      <p>I read every inquiry myself and will get back to you at the email you gave.</p>
+    <div role="status">
+      <div v-if="status === 'ok'" class="contact-success">
+        <strong>Thanks — message received.</strong>
+        <p>I read every inquiry myself and will get back to you at the email you gave.</p>
+      </div>
     </div>
+
+    <!-- Without JS, Web3Forms sends the visitor back to this anchor. -->
+    <p id="message-sent" class="contact-sent">Thanks, I received your message.</p>
 
     <!-- action/method make this a real POST to Web3Forms when JS is off;
          @submit.prevent intercepts and submits via fetch when JS is on. -->
     <form
-      v-else
+      v-if="status !== 'ok'"
       class="contact-form"
       action="https://api.web3forms.com/submit"
       method="POST"
@@ -68,6 +75,7 @@ async function onSubmit(event: Event): Promise<void> {
     >
       <input type="hidden" name="access_key" :value="ACCESS_KEY" />
       <input type="hidden" name="subject" value="brepjs — new message from the site" />
+      <input type="hidden" name="redirect" value="https://brepjs.dev/support#message-sent" />
       <!-- Honeypot: real users never see or fill this. -->
       <input type="checkbox" name="botcheck" class="contact-hp" tabindex="-1" autocomplete="off" />
 
@@ -196,6 +204,17 @@ async function onSubmit(event: Event): Promise<void> {
 .contact-hp {
   position: absolute;
   left: -9999px;
+}
+
+.contact-sent {
+  display: none;
+  margin: 0 0 1rem;
+  font-weight: 600;
+  scroll-margin-top: 6rem;
+}
+
+.contact-sent:target {
+  display: block;
 }
 
 .contact-success strong {

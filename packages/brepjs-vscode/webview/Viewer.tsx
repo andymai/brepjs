@@ -24,10 +24,23 @@ function Model({ uri }: { uri: string }) {
     });
   }, [gltf, material]);
 
+  useEffect(
+    () => () => {
+      gltf.scene.traverse((child) => {
+        if (child instanceof Mesh) child.geometry.dispose();
+      });
+    },
+    [gltf],
+  );
+
   return <primitive object={gltf.scene} />;
 }
 
 export function Viewer({ glbUri }: { glbUri: string }) {
+  // Each verify has its own uri, so the loader cache would keep every model of the session.
+  // Model cannot clear it, because it does not mount when a new uri comes during the load.
+  useEffect(() => () => { useLoader.clear(GLTFLoader, glbUri); }, [glbUri]);
+
   return (
     <Canvas
       camera={{ position: [60, 60, 60], fov: 45 }}
