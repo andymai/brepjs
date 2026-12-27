@@ -23,7 +23,7 @@ Terms used throughout brepjs documentation, in alphabetical order. Where a term 
 
 **Boolean operation**: `fuse` (union), `cut` (subtraction), `intersect` (intersection). The primary composition tool. See [Boolean Operations](../tasks/booleans).
 
-**Branded type**: a TypeScript phantom property attached to a base type to enforce nominal typing. `Edge`, `Wire`, `Face` are all the same JavaScript object shape but cannot be substituted for each other. See [Types That Prove Geometry Is Valid](../concepts/types).
+**Branded type**: a TypeScript phantom property attached to a base type to enforce nominal typing. `Edge`, `Wire`, `Face` are all the same JavaScript object shape but cannot be substituted for each other. See [Types That Stop the Wrong Shape](../concepts/types).
 
 **`BRepCheck`**: OpenCascade's validity checker. `isValid` and `validSolid` run it on the OCCT kernels. See [Tolerance and Validity](../concepts/tolerance).
 

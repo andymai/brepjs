@@ -19,7 +19,7 @@ Compound      collection of any shapes
                            └─ Vertex   point in 3D space
 ```
 
-Each level adds geometric meaning to the level below. An edge is just a curve, but a _closed_ edge loop forms a wire that bounds a face. A face is just a trimmed surface, but a _closed_ set of faces forms a shell that bounds a solid. The brepjs type system encodes these "closed" qualifiers as validity brands; see [Types That Prove Geometry Is Valid](./types).
+Each level adds geometric meaning to the level below. An edge is just a curve, but a _closed_ edge loop forms a wire that bounds a face. A face is just a trimmed surface, but a _closed_ set of faces forms a shell that bounds a solid. The brepjs type system encodes these "closed" qualifiers as validity brands; see [Types That Stop the Wrong Shape](./types).
 
 ## The seven shape kinds
 
@@ -150,7 +150,7 @@ Some brepjs functions accept any shape regardless of level. Two convenience unio
 - `Shape3D`: `Shell | Solid | CompSolid | Compound<'3D'>`. The argument type for "anything 3D".
 - `AnyShape`: `Vertex | Edge | Wire | Face | Shell | Solid | CompSolid | Compound`. Truly anything.
 
-A phantom dimension parameter (`'2D' | '3D'`) prevents mixing 2D drafts with 3D parts at compile time. See [Types That Prove Geometry Is Valid](./types) for the full story.
+A phantom dimension parameter (`'2D' | '3D'`) prevents mixing 2D drafts with 3D parts at compile time. See [Types That Stop the Wrong Shape](./types) for the full story.
 
 ## Querying levels with finders
 
@@ -198,6 +198,6 @@ You start with edges (lines), close them into a wire, the wire becomes a face, t
 
 ## Next steps
 
-- [Types That Prove Geometry Is Valid](./types): the brand-and-validity types that prevent topology bugs at compile time
+- [Types That Stop the Wrong Shape](./types): the brand-and-validity types that prevent topology bugs at compile time
 - [Finders & Queries](../tasks/finders): selecting entities at any level
 - [2D Sketching](../tasks/sketching): building wires and faces fluently

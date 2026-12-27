@@ -103,5 +103,5 @@ The rest are deeper drills into specific subsystems.
 ## Next steps
 
 - [Architecture & Layers](../extending/architecture): the user-facing summary of these decisions
-- [Types That Prove Geometry Is Valid](../concepts/types): the type system the ADRs justify
+- [Types That Stop the Wrong Shape](../concepts/types): the type system the ADRs justify
 - [GitHub repository](https://github.com/andymai/brepjs): for the latest ADRs

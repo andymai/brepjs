@@ -333,7 +333,7 @@ export default defineConfig({
           items: [
             { text: 'B-Rep vs Mesh', link: '/concepts/brep-vs-mesh' },
             { text: 'The Topology Hierarchy', link: '/concepts/topology' },
-            { text: 'Types That Prove Geometry Is Valid', link: '/concepts/types' },
+            { text: 'Types That Stop the Wrong Shape', link: '/concepts/types' },
             { text: 'Result<T,E> and Errors', link: '/concepts/result' },
             { text: 'Kernels & withKernel', link: '/concepts/kernels' },
             { text: 'Tolerance & Validity', link: '/concepts/tolerance' },

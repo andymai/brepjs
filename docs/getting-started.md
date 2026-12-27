@@ -336,7 +336,7 @@ const cw = unwrap(
 if (!isPlanarWire(cw)) throw new Error('profile is not planar'); // narrows to ClosedWire & PlanarWire
 
 const f = unwrap(face(cw)); // face() requires ClosedWire & PlanarWire → OrientedFace
-const s = unwrap(extrude(f, 10)); // extrude() requires OrientedFace → Solid
+const s = unwrap(extrude(f, 10)); // extrude() of an OrientedFace & PlanarFace → Solid
 ```
 
 See [B-Rep Concepts](./concepts.md#validity-types) for how validity types work - `ClosedWire`, `OrientedFace`, `ValidSolid`, smart constructors, and type guards.

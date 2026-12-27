@@ -148,7 +148,7 @@ Layered on top of base types to encode topological invariants at compile time:
 - `PlanarWire<D>`, `PlanarFace<D>`: wire/face proven planar. `face()` requires `ClosedWire & PlanarWire` and returns `OrientedFace & PlanarFace`.
 - `OrientedFace<D>`: face with consistent normal. `extrude()` and `revolve()` require `OrientedFace & PlanarFace`. Both also take an open `Wire` and return a shell.
 - `ManifoldShell` — shell proven to be watertight.
-- `ValidSolid`: solid passing BRepCheck validation. Returned by `box()`, `cylinder()`, etc. Required by `fillet()`, `chamfer()`, `shell()`, `offset()`; `Sketch.extrude()` returns plain `Shape3D`, which they reject at type check.
+- `ValidSolid`: the solid type that `box()`, `cylinder()`, etc. return. They run no check; `validSolid(s)` runs the validity check of the kernel (BRepCheck on the OCCT kernels). Required by `fillet()`, `chamfer()`, `shell()`, `offset()`; `Sketch.extrude()` returns plain `Shape3D`, which they reject at type check.
 
 Smart constructors prove validity at runtime: `closedWire(w)`, `planarWire(w)`, `orientedFace(f)`, `planarFace(f)`, `manifoldShell(s)`, `validSolid(s)` → `Result<T, string>` (check with `isOk`, extract with `unwrap` — there is no `.valid`/`.value` field).
 Type guards narrow in-place: `isClosedWire(w)`, `isPlanarWire(w)`, `isOrientedFace(f)`, `isPlanarFace(f)`, `isManifoldShell(s)`, `isValidSolid(s)`.

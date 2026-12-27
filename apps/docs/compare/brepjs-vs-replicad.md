@@ -11,7 +11,7 @@ This is an honest comparison: where each library fits, and where Replicad is sti
 
 ## In short
 
-- **Reach for brepjs** if you want a TypeScript-first API where invalid geometry is caught at compile time, fallible operations return a `Result` instead of throwing, and — increasingly — if you're authoring parts with an AI agent that needs to check its own output.
+- **Reach for brepjs** if you want a TypeScript-first API where the compiler catches the wrong kind of shape, fallible operations return a `Result` instead of throwing, and — increasingly — if you're authoring parts with an AI agent that needs to check its own output.
 - **Reach for Replicad** if you want a mature, proven library with an established community, a polished in-browser workbench, and the shortest path to your first model. It pioneered code-first CAD in the browser and is an excellent choice.
 
 Both are exact B-Rep, both export STEP, both are open source. Neither is a toy.
@@ -22,7 +22,7 @@ Both are exact B-Rep, both export STEP, both are open source. Neither is a toy.
 | ------------------- | --------------------------------------------------------------------- | ---------------------------------------------- |
 | Geometry            | Exact B-Rep (OpenCascade)                                             | Exact B-Rep (OpenCascade)                      |
 | Language            | TypeScript-first                                                      | TypeScript / JavaScript                        |
-| Type safety         | Branded types; invalid geometry fails to compile                      | Standard TypeScript types                      |
+| Type safety         | Branded types; the wrong kind of shape fails to compile               | Standard TypeScript types                      |
 | Errors              | `Result<T, BrepError>` with codes + suggestions                       | Throws exceptions                              |
 | Runtime             | Browser and Node                                                      | Browser                                        |
 | Kernel              | OpenCascade WASM; pluggable (Rust `brepkit` in development)           | OpenCascade WASM                               |
@@ -36,9 +36,9 @@ The bold rows are the honest summary: brepjs leads on type safety, structured er
 
 ## Where brepjs is different
 
-### Invalid geometry is a compile error
+### The wrong kind of shape is a compile error
 
-brepjs distinguishes `Edge`, `Wire`, and `Face` at the type level, and has the brands `ClosedWire`, `OrientedFace`, and `ValidSolid` for operations that need a closed wire, an oriented face, or a valid solid. An operation like `extrude` requires an `OrientedFace`, so a wire you forgot to close won't type-check. Replicad treats most shapes as a single `Shape` type, so the same mistake reaches runtime.
+brepjs distinguishes `Edge`, `Wire`, and `Face` at the type level, and has the brands `ClosedWire`, `OrientedFace`, and `ValidSolid` for operations that need a closed wire, an oriented face, or a valid solid. An operation like `face` requires a `ClosedWire`, so a `Wire` that you forgot to close won't type-check. Replicad treats most shapes as a single `Shape` type, so the same mistake reaches runtime.
 
 ### Errors are values, not exceptions
 

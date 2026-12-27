@@ -94,5 +94,5 @@ If you want **rendering**, you want a mesh; if you want **manufacturing**, you w
 ## Next steps
 
 - [The Topology Hierarchy](./topology): how B-Rep nests vertex inside edge inside wire inside face inside shell inside solid
-- [Types That Prove Geometry Is Valid](./types): the brand-and-validity type system that catches errors at compile time
+- [Types That Stop the Wrong Shape](./types): the brand-and-validity type system that catches errors at compile time
 - [Three.js Integration](../integration/threejs): meshing your B-Rep for in-browser rendering
