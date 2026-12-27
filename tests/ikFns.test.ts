@@ -158,6 +158,49 @@ function tipAt30(): [number, number, number] {
   return [10 * Math.cos(r), 10 * Math.sin(r), 0];
 }
 
+describe('inverseKinematics — an end-effector that it cannot drive', () => {
+  it('reports a name that is not in the assembly', () => {
+    const result = inverseKinematics(arm2R(), 'link3', { position: [0, 0, 0] });
+
+    expect(result).toEqual({
+      values: {},
+      converged: false,
+      iterations: 0,
+      error: Infinity,
+      reason: 'unknown-end-effector',
+    });
+  });
+
+  it('reports a node that no joint drives', () => {
+    const result = inverseKinematics(arm2R(), 'base', { position: [3, 4, 0] });
+
+    expect(result).toEqual({
+      values: {},
+      converged: false,
+      iterations: 0,
+      error: 5,
+      reason: 'no-driving-joints',
+    });
+  });
+
+  it('does not converge for a fixed node that is already at the target', () => {
+    const result = inverseKinematics(arm2R(), 'base', { position: [0, 0, 0] });
+
+    expect(result.converged).toBe(false);
+    expect(result.reason).toBe('no-driving-joints');
+  });
+
+  it('gives no reason when the solver runs', () => {
+    const far = inverseKinematics(arm2R(), 'link2', { position: [100, 0, 0] }, { tip: TIP });
+    const near = inverseKinematics(arm2R(), 'link2', { position: [16, 0, 0] }, { tip: TIP });
+
+    expect(far.converged).toBe(false);
+    expect(far).not.toHaveProperty('reason');
+    expect(near.converged).toBe(true);
+    expect(near).not.toHaveProperty('reason');
+  });
+});
+
 describe('inverseKinematics — prismatic and multi-DOF', () => {
   it('solves a prismatic slide to a target distance', () => {
     let asm = createAssemblyNode('root');
