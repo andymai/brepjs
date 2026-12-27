@@ -5,7 +5,8 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OcctKernel } from 'occt-wasm';
 import { initKernel, currentKernel } from './setup.js';
-import { init, getKernel } from '@/kernel/index.js';
+import type * as KernelIndex from '@/kernel/index.js';
+import { init, getKernel, type KernelAdapter } from '@/kernel/index.js';
 
 vi.mock('@/kernel/optionalBackend.js', () => ({
   importOptionalBackend: vi.fn((specifier: string) =>
@@ -46,6 +47,12 @@ describe('init() before a kernel is registered', () => {
     vi.restoreAllMocks();
   });
 
+  const meshKernel = async (fresh: typeof KernelIndex) => {
+    const adapter = fresh.OcctWasmAdapter.fromKernel(await OcctKernel.init());
+    const capabilities = { ...adapter.capabilities, exact: false };
+    return Object.create(adapter, { capabilities: { value: capabilities } }) as KernelAdapter;
+  };
+
   it('gives calls that overlap the same kernel', async () => {
     const fresh = await import('@/kernel/index.js');
     const calls = [fresh.init(), fresh.init()];
@@ -71,24 +78,27 @@ describe('init() before a kernel is registered', () => {
     expect(fresh.getKernel().kernelId).toBe('occt-wasm');
   });
 
-  it('keeps a kernel that the caller registers during the load', async () => {
+  it.each(['occt-wasm', 'occt'])(
+    'keeps only the exact kernel that the caller registers as %s during the load',
+    async (id) => {
+      const fresh = await import('@/kernel/index.js');
+      const loaded = await OcctKernel.init();
+      const own = fresh.OcctWasmAdapter.fromKernel(await OcctKernel.init());
+      load.mockResolvedValueOnce(loaded);
+      const freed = vi.spyOn(loaded, Symbol.dispose);
+
+      const pending = fresh.init();
+      fresh.registerKernel(id, own);
+
+      await expect(pending).resolves.toBe(id);
+      expect(fresh.getKernel() === own).toBe(true);
+      expect(freed).toHaveBeenCalledTimes(1);
+    }
+  );
+
+  it('adds the loaded kernel next to a mesh kernel that the caller registers', async () => {
     const fresh = await import('@/kernel/index.js');
-    const loaded = await OcctKernel.init();
-    const own = fresh.OcctWasmAdapter.fromKernel(await OcctKernel.init());
-    load.mockResolvedValueOnce(loaded);
-    const freed = vi.spyOn(loaded, Symbol.dispose);
-
-    const pending = fresh.init();
-    fresh.registerKernel('occt-wasm', own);
-    await pending;
-
-    expect(fresh.getKernel() === own).toBe(true);
-    expect(freed).toHaveBeenCalledTimes(1);
-  });
-
-  it('adds the loaded kernel next to another one that the caller registers', async () => {
-    const fresh = await import('@/kernel/index.js');
-    const other = fresh.OcctWasmAdapter.fromKernel(await OcctKernel.init());
+    const other = await meshKernel(fresh);
 
     const pending = fresh.init();
     fresh.registerKernel('manifold', other);
@@ -99,9 +109,9 @@ describe('init() before a kernel is registered', () => {
     expect(exact.volume(exact.makeBox(10, 10, 10))).toBeCloseTo(1000, 6);
   });
 
-  it('adds a loaded fallback kernel next to another one too', async () => {
+  it('adds a loaded fallback kernel next to a mesh kernel too', async () => {
     const fresh = await import('@/kernel/index.js');
-    const other = fresh.OcctWasmAdapter.fromKernel(await OcctKernel.init());
+    const other = await meshKernel(fresh);
     const { importOptionalBackend } = await import('@/kernel/optionalBackend.js');
     vi.mocked(importOptionalBackend)
       .mockRejectedValueOnce(new Error('occt-wasm is not installed'))
