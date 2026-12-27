@@ -96,7 +96,7 @@ const result = cut(a, b);
 console.log('Overlap?', isOk(result)); // true - cut returns a unchanged
 ```
 
-`cut` with no overlap actually succeeds and returns `a` untouched in OpenCascade's semantics. `intersect` with no overlap returns an empty compound. `fuse` with no overlap returns a compound containing both shapes. What "no overlap" means for your specific code depends on which operation you used.
+`cut` with no overlap actually succeeds and returns `a` untouched in OpenCascade's semantics. On the OCCT kernels, `intersect` with no overlap returns an empty compound, and `fuse` with no overlap returns a compound containing both shapes. On brepkit, that `fuse` returns a solid containing both shapes. What "no overlap" means for your specific code depends on which operation you used.
 
 When you want to _require_ overlap, check the result:
 

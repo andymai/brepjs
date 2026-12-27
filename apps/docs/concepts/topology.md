@@ -141,7 +141,7 @@ const assembly = compound([box(10, 10, 10), sphere(5)]);
 console.log('Compound volume:', unwrap(measureVolume(assembly)).toFixed(2)); // 1523.60
 ```
 
-A `CompSolid` is a set of solids that share faces; a compound of separate solids is still a `Compound`. Compound is the fallback type when an operation can return multiple disconnected pieces (e.g. a boolean that splits a shape in two).
+A `CompSolid` is a set of solids that share faces; a compound of separate solids is still a `Compound`. Compound is the fallback type when an operation can return multiple disconnected pieces (e.g. a boolean that splits a shape in two, on the OCCT kernels).
 
 ## Types that group across levels
 
