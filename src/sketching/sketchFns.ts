@@ -254,7 +254,10 @@ export function sketchLoft(
   const others = Array.isArray(otherSketches) ? otherSketches : [otherSketches];
   const sections = [[sketch] as const, ...others.map(profilePieces)];
   const sketchArray = sections.map(([first]) => first);
-  if (!returnShell) requireClosed(sections.flat());
+  if (!returnShell) {
+    // The holes of a compound sketch belong to its section. The later pieces of a batch do not.
+    requireClosed([...sketchArray, ...others.filter((other) => other instanceof CompoundSketch)]);
+  }
   const shape = unwrap(
     loft(
       sketchArray.map((s) => s.wire),

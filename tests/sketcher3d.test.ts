@@ -248,6 +248,13 @@ describe('Sketcher 3D', () => {
     for (const sketch of [base, open]) sketch.delete();
   });
 
+  it('loftWith() takes only the first sketch of a batch as a section', () => {
+    const open = new Sketcher('XY', 5).hLine(10).vLine(10).done();
+    const batch = new Sketches([sketchRectangle(10, 10, { origin: 5 }), open]);
+    using solid = sketchRectangle(10, 10).loftWith(batch);
+    expect(unwrap(measureVolume(solid))).toBeCloseTo(500, 6);
+  });
+
   it('loftWith() makes a shell from open sketches', () => {
     const base = new Sketcher().hLine(10).vLine(10).done();
     using shell = base.loftWith(new Sketcher('XY', 5).hLine(10).vLine(10).done(), {}, true);
