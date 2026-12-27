@@ -312,7 +312,9 @@ authored path. It reads only the B-rep:
   parallel sides of a panel, a sheet thickness apart, are the mid-surface flat. Two sides pair only when the
   material is between them (their outward normals point away from each other, so the walls of a slot never
   pair) and when they face each other (an interior point of one projects inside the other). Thickness is
-  detected as the depth of the material behind the largest side.
+  detected as the depth of the material behind the largest side whose own material is at least that wide,
+  so the end cap of a short closed profile does not give it. A panel with a pad, a pocket or a wall at
+  another thickness gives a `DETECTION_INCOMPLETE` warning, because the pattern shows it as flat sheet.
 - **Fit bends**: `fitCylinder(face)` recovers a bend's axis + radius + swept angle from sampled points and
   normals. The axis direction is the common perpendicular of the sampled normals (every cylinder normal is
   ⟂ the axis), recovered as the sign-aligned average of cross products of non-parallel normal pairs; the
