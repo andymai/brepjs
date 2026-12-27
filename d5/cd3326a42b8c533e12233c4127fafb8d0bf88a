@@ -1,0 +1,47 @@
+apps/docs/integration/frameworks.md
+  s_dead73573ab7fd::t_2c977c119cee87 231
+  s_dead73573ab7fd::t_84b92aca84bbe1 267
+docs/codebase-map.md
+  s_dead73573ab7fd::t_2c977c119cee87 29
+docs/kernel-swap.md
+  s_dead73573ab7fd::t_2c977c119cee87 106-127,132,140
+docs/compatibility.md
+  s_dead73573ab7fd::t_34375e9696e55e 109-112,122
+  s_dead73573ab7fd::t_84b92aca84bbe1 18
+  s_dead73573ab7fd::t_2c977c119cee87 3,19-25,91-97,107,114,120-121,126-128
+src/kernel/README.md
+  s_dead73573ab7fd::t_2c977c119cee87 30-41,45,47-69
+.claude/skills/adding-operations/SKILL.md
+  s_dead73573ab7fd::t_2c977c119cee87 12
+.claude/skills/architecture-navigation/SKILL.md
+  s_dead73573ab7fd::t_2c977c119cee87 30,97
+.claude/skills/kernel-abstraction/references/adapter-wiring.md
+  s_dead73573ab7fd::t_2c977c119cee87 108
+  s_dead73573ab7fd::t_34375e9696e55e 109-110
+.claude/skills/kernel-abstraction/SKILL.md
+  s_dead73573ab7fd::t_2c977c119cee87 45,92
+apps/docs/integration/compatibility.md
+  s_dead73573ab7fd::t_2c977c119cee87 31,95-99
+docs/architecture.md
+  s_dead73573ab7fd::t_2c977c119cee87 206
+.claude/commands/new-kernel-method.md
+  s_dead73573ab7fd::t_84b92aca84bbe1 19
+  s_dead73573ab7fd::t_2c977c119cee87 6-7,11-16,20,25-26
+  s_dead73573ab7fd::t_34375e9696e55e 21-24
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d5cd3326a42b8c533e12233c4127fafb8d0bf88a",
+  "prompts": {},
+  "sessions": {
+    "s_dead73573ab7fd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b5c77199-c344-4225-b26f-0ed86e2a8dee",
+        "model": "unknown"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
