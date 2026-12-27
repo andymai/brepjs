@@ -124,6 +124,12 @@ Same inversion applied to `CompoundSketch`. The shell-generator helpers
 (`faceFromWires`, `guessFaceFromWires`, `fixWire`, `solidFromShellGenerator`)
 move into `sketchFns.ts`.
 
+`Drawing` was deliberately not inverted in PR 11: its methods are mostly
+trivial delegations to `innerShape` operations, and inverting would
+necessitate exposing `innerShape` publicly (breaking encapsulation) for
+no real reduction in code size. `drawFns.ts` continues as a sugar layer
+for callers who prefer functional style.
+
 ### PR 12: Tighten `Sketch.wire` to `ClosedWire & PlanarWire` (F6)
 
 Promote `Sketch.wire` from `Wire` to `ClosedWire & PlanarWire`, reflecting
@@ -132,12 +138,6 @@ side casts collapse; ~7 casts move to construction sites where the invariant
 is provable. Phantom-type parameter (`Sketch<W>`) was considered but rejected
 for type-system simplicity; the simpler tightening achieves most of the
 value with a clearer mental model.
-
-`Drawing` was deliberately not inverted in PR 11: its methods are mostly
-trivial delegations to `innerShape` operations, and inverting would
-necessitate exposing `innerShape` publicly (breaking encapsulation) for
-no real reduction in code size. `drawFns.ts` continues as a sugar layer
-for callers who prefer functional style.
 
 ### PR 13: This update
 
