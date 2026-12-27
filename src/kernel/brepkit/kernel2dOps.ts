@@ -148,7 +148,13 @@ export function getCurve2dType(curve: Curve2dHandle): string {
 // ═══════════════════════════════════════════════════════════════════════
 
 export function trimCurve2d(curve: Curve2dHandle, start: number, end: number): Curve2dHandle {
-  return { __bk2d: 'trimmed', basis: c2d(curve), tStart: start, tEnd: end } as Curve2dObj;
+  // A copied basis, as in Geom2d_TrimmedCurve, so an in-place reverse can't move this trim.
+  return {
+    __bk2d: 'trimmed',
+    basis: copyCurve2d(curve),
+    tStart: start,
+    tEnd: end,
+  } as Curve2dObj;
 }
 
 export function reverseCurve2d(curve: Curve2dHandle): void {
@@ -733,17 +739,11 @@ export function deserializeCurve2d(data: string): Curve2dHandle {
 // ═══════════════════════════════════════════════════════════════════════
 
 export function splitCurve2d(curve: Curve2dHandle, params: number[]): Curve2dHandle[] {
-  const c = c2d(curve);
-  const bounds = bk2d.curveBounds(c);
+  const bounds = bk2d.curveBounds(c2d(curve));
   const sortedParams = [bounds.first, ...[...params].sort((a, b) => a - b), bounds.last];
   const result: Curve2dHandle[] = [];
   for (let i = 0; i < sortedParams.length - 1; i++) {
-    result.push({
-      __bk2d: 'trimmed',
-      basis: c,
-      tStart: sortedParams[i],
-      tEnd: sortedParams[i + 1],
-    });
+    result.push(trimCurve2d(curve, wasmIndex(sortedParams, i), wasmIndex(sortedParams, i + 1)));
   }
   return result;
 }

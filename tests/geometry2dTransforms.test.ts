@@ -17,6 +17,9 @@ import {
   rotateCurve2d,
   type Curve2dObj,
 } from '@/kernel/geometry2d.js';
+import * as brepkit2d from '@/kernel/brepkit/kernel2dOps.js';
+import * as occt2d from '@/kernel/occt/kernel2dOps.js';
+import * as occtWasm2d from '@/kernel/occtWasm/kernel2dOps.js';
 
 type Pt = [number, number];
 
@@ -117,5 +120,34 @@ describe('mirrorAcrossAxis', () => {
   it('mirrors a trimmed ellipse arc across a diagonal axis', () => {
     const arc = trimmed(makeEllipse2d(2, -1, 5, 2, 0.9), 0.2, 1.5);
     expectCommutes(arc, (c) => mirrorAcrossAxis(c, 0, 1, 3, 2), reflectPt(0, 1, 3, 2));
+  });
+});
+
+describe('a trim is independent of its source curve', () => {
+  const adapters = { brepkit: brepkit2d, occt: occt2d, 'occt-wasm': occtWasm2d };
+
+  it.each(Object.entries(adapters))(
+    'keeps the pieces of a split when the source is reversed (%s)',
+    (_name, ops) => {
+      const circle = ops.makeCircle2d(0, 0, 10, true);
+      const pieces = [
+        ops.trimCurve2d(circle, 0, Math.PI / 2),
+        ...ops.splitCurve2d(circle, [Math.PI / 2]),
+      ];
+      const middles = () => pieces.map((p) => ops.evaluateCurve2d(p, 0.5));
+      const before = middles();
+      ops.reverseCurve2d(circle);
+      expect(middles()).toEqual(before);
+    }
+  );
+
+  it.each(Object.entries(adapters))('trims the shared segment of two lines (%s)', (_name, ops) => {
+    const a = ops.makeLine2d(0, 0, 10, 0);
+    const b = ops.makeLine2d(5, 0, 15, 0);
+    const [shared] = ops.intersectCurves2d(a, b, 1e-9).segments;
+    if (!shared) throw new Error('expected a shared segment');
+    const { first, last } = ops.getCurve2dBounds(shared);
+    const half = ops.trimCurve2d(shared, first, (first + last) / 2);
+    expect(ops.evaluateCurve2d(half, 1)[0]).toBeCloseTo(7.5, 9);
   });
 });
