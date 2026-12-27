@@ -11,6 +11,7 @@ import {
   makeBaseBox,
   measureVolume,
   measureArea,
+  isShell,
   face,
   unwrap,
   unwrapErr,
@@ -240,13 +241,48 @@ describe('Sketcher 3D', () => {
     for (const sketch of [open, ...pieces]) sketch.delete();
   });
 
+  it('loftWith() refuses an open later section', () => {
+    const base = sketchRectangle(10, 10);
+    const open = new Sketcher('XY', 5).hLine(10).vLine(10).done();
+    expect(() => base.loftWith(open)).toThrow('WIRE_NOT_CLOSED');
+    for (const sketch of [base, open]) sketch.delete();
+  });
+
+  it('loftWith() makes a shell from open sketches', () => {
+    const base = new Sketcher().hLine(10).vLine(10).done();
+    using shell = base.loftWith(new Sketcher('XY', 5).hLine(10).vLine(10).done(), {}, true);
+    expect(isShell(shell)).toBe(true);
+    expect(unwrap(measureArea(shell))).toBeCloseTo(100, 6);
+  });
+
   it('a compound sketch refuses an open inner outline', () => {
-    const outer = sketchRectangle(20, 20);
-    const inner = new Sketcher().hLine(4).vLine(4).done();
-    const compound = new CompoundSketch([outer, inner]);
+    const compoundAt = (origin: number, innerIsClosed: boolean) => {
+      const inner = new Sketcher('XY', origin).hLine(4).vLine(4);
+      return new CompoundSketch([
+        sketchRectangle(20, 20, { origin }),
+        innerIsClosed ? inner.close() : inner.done(),
+      ]);
+    };
+    const compound = compoundAt(0, false);
+    const closed = compoundAt(5, true);
     expect(() => compound.face()).toThrow('WIRE_NOT_CLOSED');
     expect(() => compound.extrude(5)).toThrow('WIRE_NOT_CLOSED');
-    compound.delete();
+    expect(() => compound.revolve([0, 1, 0])).toThrow('WIRE_NOT_CLOSED');
+    expect(() => closed.loftWith(compound)).toThrow('WIRE_NOT_CLOSED');
+    for (const sketch of [compound, closed]) sketch.delete();
+  });
+
+  it.each<[string, (batch: Sketches) => unknown]>([
+    ['faces()', (batch) => batch.faces()],
+    ['extrude()', (batch) => batch.extrude(5)],
+    ['revolve()', (batch) => batch.revolve([0, 1, 0])],
+  ])('%s of a batch with an open sketch consumes no sketch', (_name, run) => {
+    const closed = sketchRectangle(10, 10);
+    const batch = new Sketches([closed, new Sketcher().hLine(4).vLine(4).done()]);
+    expect(() => run(batch)).toThrow('WIRE_NOT_CLOSED');
+    using outline = closed.face();
+    expect(unwrap(measureArea(outline))).toBeCloseTo(100, 6);
+    batch.delete();
   });
 
   it('takes a closed outline that touches itself at a corner', () => {

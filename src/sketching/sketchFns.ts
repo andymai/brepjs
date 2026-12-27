@@ -91,8 +91,10 @@ function profilePieces(sketchLike: SketchInterface): [Sketch, ...Array<Sketch | 
 // Sketch operations (canonical implementations)
 // ---------------------------------------------------------------------------
 
-function requireClosed(sketches: ReadonlyArray<Sketch>): void {
-  const openWire = openWireError(sketches.map((s) => s.wire));
+/** Throw `WIRE_NOT_CLOSED` when an outline is open, before an operation consumes a sketch. */
+export function requireClosed(sketches: ReadonlyArray<Sketch | CompoundSketch>): void {
+  const outlines = sketches.flatMap((s) => (s instanceof Sketch ? [s] : s.sketches));
+  const openWire = openWireError(outlines.map((s) => s.wire));
   if (openWire) unwrap(err(openWire));
 }
 
@@ -301,7 +303,7 @@ const holedSweptSolid = (
 
 /** Build a face from a compound sketch (outer boundary with holes). */
 export function compoundSketchFace(sketch: CompoundSketch): OrientedFace & PlanarFace {
-  requireClosed(sketch.sketches);
+  requireClosed([sketch]);
   const baseFace = sketch.outerSketch.face();
   const newFace = addHolesInFace(
     baseFace,
@@ -405,6 +407,7 @@ export function compoundSketchLoft(
       'A compound sketch takes no rails or end conditions; loft each boundary on its own with them'
     );
 
+  requireClosed([sketch, other]);
   const shells: Array<Shell | Face> = sketch.sketches.map((base, cIndex) => {
     const outer = getAtOrThrow(other.sketches, cIndex);
     const loftOpts: LoftOptions = {};
