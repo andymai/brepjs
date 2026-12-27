@@ -1,0 +1,33 @@
+packages/brepjs-bim/tests/phase2Geometry.test.ts
+  s_9c6399a8cd3846::t_48ef00fb1ccda0 159-161,206-227,239-264
+  s_9c6399a8cd3846::t_615c2a0fd422f2 265
+packages/brepjs-bim/scripts/validateIfc.py
+  s_9c6399a8cd3846::t_771c88a2d1b0a9 17,63,66
+packages/brepjs-bim/src/ifc-writer/headerWriter.ts
+  s_9c6399a8cd3846::t_9eba2e0627bd80 102-106,110,124
+packages/brepjs-bim/examples/sample-building-families.ifc
+  s_9c6399a8cd3846::t_39ec89879efeb1 108-341
+packages/brepjs-bim/src/serialize/bodyRepresentation.ts
+  s_9c6399a8cd3846::t_9eba2e0627bd80 7,24-29,92-98,104,109-111,114,117
+packages/brepjs-bim/VALIDATION.md
+  s_9c6399a8cd3846::t_771c88a2d1b0a9 22-23,26-27
+  s_9c6399a8cd3846::t_11d910ce379b92 28
+packages/brepjs-bim/src/serialize/toIfc.ts
+  s_9c6399a8cd3846::t_9eba2e0627bd80 37,393,401-406,411-412
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c22f864f14bc8a67bfea119b313cfaf7d3b6ad9b",
+  "prompts": {},
+  "sessions": {
+    "s_9c6399a8cd3846": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b4493453-27cd-4cdb-b413-f001c7405416",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
