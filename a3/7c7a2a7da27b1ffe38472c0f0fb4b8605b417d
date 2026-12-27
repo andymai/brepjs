@@ -1,0 +1,27 @@
+src/topology/metadata/metadataPropagation.ts
+  s_16e4c3aefa66e5::t_feb1eb0be232c5 114-131
+src/topology/modifierFns.ts
+  s_16e4c3aefa66e5::t_804b35f43cb30b 35,47,1186-1214,1223-1226,1252,1272-1273
+tests/knownFailures/brepkit.json
+  s_16e4c3aefa66e5::t_9f618767af9a27 71
+tests/modifierFns.test.ts
+  s_16e4c3aefa66e5::t_250f8e94dae942 40-45,48-49,956-1004
+tests/wasmArenaDisposal.test.ts
+  s_16e4c3aefa66e5::t_868916282c7116 876-878,882,885-890
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a37c7a2a7da27b1ffe38472c0f0fb4b8605b417d",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
