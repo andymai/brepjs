@@ -454,7 +454,8 @@ export class BaseSketcher2d {
 
     const cornered = buildCornerFunction(radius, mode)(previousCurve, curve);
     disposeConsumedCurves([previousCurve, curve], cornered);
-    const hasNoCorner = cornered.includes(previousCurve) && cornered.includes(curve);
+    const hasNoCorner =
+      cornered.length === 2 && cornered[0] === previousCurve && cornered[1] === curve;
     if (hasNoCorner && !samePoint(this.pointer, this.firstPoint, JOIN_PRECISION)) {
       cornered.splice(1, 0, make2dSegmentCurve(previousCurve.lastPoint, curve.firstPoint));
     }

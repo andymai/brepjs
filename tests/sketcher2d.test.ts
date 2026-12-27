@@ -3,6 +3,7 @@ import { initKernel } from './setup.js';
 import { expectClose, getToleranceFor } from './helpers/kernelDivergences.js';
 import FaceSketcher from '@/sketching/faceSketcher.js';
 import { BlueprintSketcher } from '@/2d/blueprints/blueprintSketcher.js';
+import { make2dSegmentCurve } from '@/2d/lib/makeCurves.js';
 import { Drawing } from '@/sketching/drawing.js';
 import { DisposalScope } from '@/core/disposal.js';
 import { getKernel } from '@/kernel/index.js';
@@ -709,6 +710,21 @@ it.each([5e-8, 5e-7])('a rounded closing corner takes in a gap of %d', (gap) => 
   using solid = sketch.extrude(3);
   expect(isValid(solid)).toBe(true);
   expect(unwrap(measureVolume(solid))).toBeCloseTo(3 * (50 - 1 + Math.PI / 4), 5);
+});
+
+it('closeWithCustomCorner() keeps the line that a callback puts across a small gap', () => {
+  const outline = new BlueprintSketcher([5, 0])
+    .lineTo([10, 0])
+    .lineTo([10, 5])
+    .lineTo([0, 5])
+    .lineTo([0, 0])
+    .lineTo([5 - 5e-7, 0])
+    .closeWithCustomCorner((last, first) => [
+      last,
+      make2dSegmentCurve(last.lastPoint, first.firstPoint),
+      first,
+    ]);
+  expect(outline.curves).toHaveLength(6);
 });
 
 it('closeWithCustomCorner() joins a small gap in the middle of a side', () => {
