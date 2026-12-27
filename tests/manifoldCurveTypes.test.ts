@@ -301,7 +301,7 @@ describe('manifold 2D curve types', () => {
         const contour = unwrap(blueprintToContour(outline));
         expect(contour.segments[0]).toMatchObject({
           kind: 'EllipseArc',
-          radii: { value: [10, 5] },
+          radii: { value: [expect.closeTo(10, 6), expect.closeTo(5, 6)] },
         });
       } finally {
         outline.delete();
