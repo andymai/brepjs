@@ -54,16 +54,16 @@ Full recipes in `references/boolean-failures.md`. Two distinct diagnostic surfac
 - **`checkBoolean(base, tool, op)`** (`src/topology/booleanDiagnosticFns.ts`) is a **pre-flight predictor**: it returns `{ valid, issues }` where issues are only `'null-shape' | 'not-valid'` per operand. It predicts failure; it does not explain a failure after the fact.
 - **`BooleanDiagnostics`** (`{ hasErrors, hasWarnings, messages }`) rides on results/errors when `trackEvolution` is on (default). **`messages` is currently always empty** — OCCT's `Standard_OStream` reporting is not reachable in WASM builds (`src/kernel/types.ts`). Rely on `hasErrors`/`hasWarnings`, not on message text. On `hasErrors` + null result the op retries without evolution tracking; on `hasErrors` + non-null it warns and continues (`booleanFns.ts`).
 
-Boolean ops pre-validate null operands → `NULL_SHAPE_INPUT` before touching the kernel (`booleanFns.ts`). When the result cannot cast to 3D the error names the actual type ("Got COMPOUND instead.", `booleanFns.ts`) — a strong signal the boolean degenerated.
+Boolean ops pre-validate null operands → `NULL_SHAPE_INPUT` before touching the kernel (`booleanFns.ts`). When the result is not a 3D shape, the error names its kind ("Got FACE instead.", `booleanFns.ts`): look for an operand that is not a solid. The kind is never a compound, because a compound result is always `Ok`.
 
 Symptom → cause → fix:
 
-| Symptom                                      | Likely cause                       | Fix                                                                  |
-| -------------------------------------------- | ---------------------------------- | -------------------------------------------------------------------- |
-| `FUSE_*` Err, "Got COMPOUND"                 | operands don't actually overlap    | give a real overlap; for a weld, `fuseAll(shapes, { unsafe: true })` |
-| `BOOLEAN_HAS_ERRORS`                         | coincident/near-tangent faces      | perturb one operand slightly, or set `fuzzyValue`                    |
-| overlapping coplanar / zero-thickness input  | non-manifold input                 | `autoHeal()` operands first (the baked-in FUSE suggestion)           |
-| in-memory checks all pass, STEP writer traps | **#1126 disjoint-fuse corruption** | `fuseAll(shapes, { strategy: 'pairwise' })`                          |
+| Symptom                                       | Likely cause                       | Fix                                                                   |
+| --------------------------------------------- | ---------------------------------- | --------------------------------------------------------------------- |
+| `fuse` gives `Ok`, but the parts are separate | operands share no volume or face   | give a real overlap, until `getSolids(result).length` is 1            |
+| `FUSE_FAILED`/`CUT_FAILED`/`INTERSECT_FAILED` | coincident/near-tangent faces      | perturb one operand slightly, or set `fuzzyValue` (OCCT kernels only) |
+| overlapping coplanar / zero-thickness input   | non-manifold input                 | `autoHeal()` operands first (the baked-in FUSE suggestion)            |
+| in-memory checks all pass, STEP writer traps  | **#1126 disjoint-fuse corruption** | `fuseAll(shapes, { strategy: 'pairwise' })`                           |
 
 **The #1126 export-crash class** is the nastiest: `fuseAll` with the default `strategy: 'native'` (N-way `BRepAlgoAPI_BuilderAlgo`) can silently corrupt certain disjoint inputs so the result passes `isValid`, `validSolid`, `mesh`, `measureArea`, and `getBounds` — yet traps the STEP writer with a `WebAssembly.RuntimeError` that **corrupts the Emscripten heap and poisons the kernel for the rest of the session** (`meshFns.ts`). No known non-trapping check detects it; the only safety nets are the pre-export bounding-box probe (`probeSerializable`, catches _some_ degenerates → `STEP_EXPORT_UNSERIALIZABLE`/`STL_EXPORT_UNSERIALIZABLE` with the offending sub-solid localized) and `exportError` classifying the trap as `*_EXPORT_CRASHED`. The **fix** is `strategy: 'pairwise'` (divide-and-conquer over `BRepAlgoAPI_Fuse`, a different algorithm that is unaffected; `booleanFns.ts`). Tracked upstream at andymai/opencascade.js#3.
 

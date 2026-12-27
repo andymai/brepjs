@@ -49,7 +49,7 @@ advanced; `chamfer` is the fragile exception (prefer `fillet`).
 
 Add `export const expected = { … }` from the brief; the CLI asserts it, catching valid-but-wrong
 sizing. The **only** authorable keys are `volume`, `area`, `bounds`, `tolerancePct` (each optional;
-`tolerancePct` sets the match window) — `TOP_LEVEL_KEYS` in `src/verify/expected.ts:45`. Bounds
+`tolerancePct` sets the match window) — `TOP_LEVEL_KEYS` in `src/verify/expected.ts`. Bounds
 shape is exactly `{ xMin, xMax, yMin, yMax, zMin, zMax }` (any subset) — **not** `{ min, max }` or
 `{ x, y, z }` (a wrong shape reports `EXPECTED_UNKNOWN_KEY`). **`shapeType` is report-only, not
 authorable**: the report tells you whether the part measured as a `solid`/`compound`/etc., but
@@ -118,7 +118,7 @@ length `14` → `xMin=-29`). Compute these from the SAME const that places the g
   build the prism from a primitive when you know you'll `fillet`/`shell` it. (`references/modifiers.md`.)
 - **A loose-`Compound` boolean can't be lifted to `ValidSolid` — fix the boolean, don't lift.** When
   `fuse`/`fuseAll` only touch (don't overlap) they return a `Compound` (`ok:true`), and `isSolid`
-  returns `false` on it (`shapeType()==='compound'`, not `'solid'` — `src/core/shapeTypes.ts:248`).
+  returns `false` on it (`shapeType()==='compound'`, not `'solid'` — `isSolid` in `src/core/shapeTypes.ts`).
   There is **no lift** from a multi-body `Compound` to a `ValidSolid`: `validSolid()` needs one
   `Solid`, so `if (!isSolid(x)) throw …` just throws, and feeding the Compound onward
   `KERNEL_FAILED`s. Make the operands actually overlap and `fuseAll(shapes, { unsafe: true })` so the

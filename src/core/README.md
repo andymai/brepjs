@@ -345,8 +345,8 @@ Thin wrappers that run kernel operations inside `Result<AnyShape>` and handle er
 // Wraps a kernel call; catches exceptions and wraps in BrepError.
 kernelCall(fn: () => OcShape, code: string, message: string, kind?: BrepErrorKind): Result<AnyShape>
 
-// Like kernelCall but returns the raw OcShape (no branded wrapping).
-kernelCallRaw(fn: () => OcShape, code: string, message: string, kind?: BrepErrorKind): Result<OcShape>
+// Like kernelCall but returns the value of fn as it is (no branded wrapping).
+kernelCallRaw<T>(fn: () => T, code: string, message: string, kind?: BrepErrorKind): Result<T>
 
 // Like kernelCall but provides a DisposalScope - for operations that need intermediate kernel objects.
 kernelCallScoped(fn: (scope: DisposalScope) => OcShape, code: string, message: string, kind?: BrepErrorKind): Result<AnyShape>
@@ -542,33 +542,37 @@ type BrepErrorKind =
   | 'MODULE_INIT' // WASM/kernel initialization
   | 'COMPUTATION' // Mathematical computation failures
   | 'IO' // File I/O errors
-  | 'QUERY'; // Query operation failures
+  | 'QUERY' // Query operation failures
+  | 'UNSUPPORTED'; // Capability that the kernel does not have
 
 interface BrepError {
   readonly kind: BrepErrorKind;
   readonly code: string;
   readonly message: string;
+  readonly suggestion?: string;
   readonly cause?: unknown;
+  readonly metadata?: Readonly<Record<string, unknown>>;
 }
 ```
 
 **Constructor Functions:**
 
 ```typescript
-occtError(code, message, cause?): BrepError
-validationError(code, message, cause?): BrepError
-typeCastError(code, message, cause?): BrepError
-sketcherStateError(code, message, cause?): BrepError
-moduleInitError(code, message, cause?): BrepError
-computationError(code, message, cause?): BrepError
-ioError(code, message, cause?): BrepError
-queryError(code, message, cause?): BrepError
+kernelError(code, message, cause?, metadata?, suggestion?): BrepError
+validationError(code, message, cause?, metadata?, suggestion?): BrepError
+typeCastError(code, message, cause?, metadata?, suggestion?): BrepError
+sketcherStateError(code, message, cause?, metadata?, suggestion?): BrepError
+moduleInitError(code, message, cause?, metadata?, suggestion?): BrepError
+computationError(code, message, cause?, metadata?, suggestion?): BrepError
+ioError(code, message, cause?, metadata?, suggestion?): BrepError
+queryError(code, message, cause?, metadata?, suggestion?): BrepError
+unsupportedError(code, message, cause?, metadata?, suggestion?): BrepError
 ```
 
 **Bug Reporting (re-exported from `utils/bug.ts`):**
 
 ```typescript
-bug(message: string): never          // Throws BrepBugError
+bug(location: string, message: string): never  // Throws BrepBugError
 class BrepBugError extends Error
 ```
 

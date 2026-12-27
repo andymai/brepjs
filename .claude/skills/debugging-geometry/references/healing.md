@@ -40,7 +40,7 @@ report = {
 }
 ```
 
-No `sew`/`fixSelfIntersection`/`healSolid` diagnostics because **those passes never executed**. Do not read an `alreadyValid` report as "healing inspected the shape and found nothing." Confirmed by `tests/autoHeal.test.ts` and `:100-105`.
+No `sew`/`fixSelfIntersection`/`healSolid` diagnostics because **those passes never executed**. Do not read an `alreadyValid` report as "healing inspected the shape and found nothing." The test `accepts options with sewTolerance` in `tests/autoHeal.test.ts` covers this case.
 
 ## Escalation ladder
 
@@ -54,13 +54,16 @@ When `autoHeal` leaves `report.isValid === false`:
 
 ## Type-specific healers and their failure codes
 
-`healSolid(solid)` → `Result<ValidSolid>` (`healingFns.ts`) validates the healed result and resolves to one of three outcomes (one success, two errors):
+`healSolid(solid)` → `Result<ValidSolid>` (`healingFns.ts`) validates the healed result. The outcomes after the kernel call:
 
 | Kernel result               | Input state   | Outcome                              |
 | --------------------------- | ------------- | ------------------------------------ |
 | `null`                      | already valid | returns the original solid unchanged |
 | `null`                      | invalid       | `HEAL_NO_EFFECT`                     |
+| non-null, re-check passes   | —             | returns the healed solid             |
 | non-null but re-check fails | —             | `HEAL_SOLID_INCOMPLETE`              |
+| not a solid                 | —             | `HEAL_RESULT_NOT_SOLID`              |
+| the kernel throws           | —             | `HEAL_SOLID_FAILED`                  |
 
 `healSolid` calls `invalidateShapeCache(cast)` because brepkit heals **in-place** and returns the same handle, so the cached `isValid` would otherwise be stale (`healingFns.ts`). Other healers: `healFace`, `healWire(wire, face?)` (`face` gives surface context). The polymorphic `heal(shape)` dispatches solid/face/wire and returns any other type unchanged.
 

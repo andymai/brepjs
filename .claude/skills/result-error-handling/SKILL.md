@@ -45,7 +45,7 @@ Three variants:
 | `kernelCallRaw<T>(fn, code, message, kind?)` | `Result<T>`        | Kernel call returns anything else (string, number, array)                                                                                      |
 | `kernelCallScoped(fn, code, message, kind?)` | `Result<AnyShape>` | `fn(scope)` needs intermediate kernel allocations — the `DisposalScope` is disposed even on the error path (see the memory-and-disposal skill) |
 
-On exception, the error message becomes `` `${message}: ${translated}` `` where `translateKernelError()` (`src/core/kernelErrorTranslation.ts`) maps ~12 cryptic OCCT patterns (BRepAlgoAPI failures, fillet radius too large, degenerate geometry, ...) into actionable text with the original appended as `(kernel: ...)`. Translation applies only when `kind` is `'KERNEL_OPERATION'` (the default). `ERROR_CODE_SUGGESTIONS` in the same file maps a dozen codes (`FUSE_FAILED`, `CUT_FAILED`, `*_NOT_3D`, `SWEEP_FAILED`, `LOFT_FAILED`, `DRAFT_FAILED`, ...) to `suggestion` strings that ride along automatically.
+On exception, the error message becomes `` `${message}: ${translated}` `` where `translateKernelError()` (`src/core/kernelErrorTranslation.ts`) maps ~12 cryptic OCCT patterns (BRepAlgoAPI failures, fillet radius too large, degenerate geometry, ...) into actionable text with the original appended as `(kernel: ...)`. Translation applies only when `kind` is `'KERNEL_OPERATION'` (the default). `ERROR_CODE_SUGGESTIONS` in the same file maps some codes (`FUSE_FAILED`, `CUT_FAILED`, `*_NOT_3D`, `SWEEP_FAILED`, `LOFT_FAILED`, `DRAFT_FAILED`, ...) to `suggestion` strings that ride along automatically.
 
 ### Manual construction: pick the kind-matching constructor
 
@@ -66,13 +66,13 @@ On exception, the error message becomes `` `${message}: ${translated}` `` where 
 Always thread context through:
 
 - **`cause`**: the original exception. Dropping it destroys kernel diagnostics.
-- **`metadata`**: structured context. Real example from `src/topology/modifierFns.ts`:
+- **`metadata`**: structured context. Real example from `filletWithEvolution` in `src/topology/evolutionFns.ts`:
 
 ```ts
 return err(
   kernelError('FILLET_FAILED', `Fillet operation failed: ${raw}`, e, {
     operation: 'fillet',
-    edgeCount: selectedCount,
+    edgeCount: selectedEdges.length,
     radius,
   })
 );
@@ -82,7 +82,7 @@ return err(
 
 ## Error codes
 
-`BrepErrorCode` (`src/core/errors.ts`) is an `as const` catalog of ~124 codes grouped by category, with a matching literal-union type. Use `BrepErrorCode.X` instead of a raw string whenever the code exists — but know two caveats:
+`BrepErrorCode` (`src/core/errors.ts`) is an `as const` catalog of more than 150 codes grouped by category, with a matching literal-union type. Use `BrepErrorCode.X` instead of a raw string whenever the code exists — but know two caveats:
 
 1. `BrepError.code` is typed **`string`**, not the union — a raw-string typo compiles fine. The catalog is advisory; checking it is on the author.
 2. The catalog is **incomplete**: dozens of codes exist in src only as raw string literals (`FILLET_FAILED`, `WIRE_NOT_CLOSED`, `THREAD_INVALID_PITCH`, and whole families). Grep before assuming a code is new.
@@ -110,7 +110,7 @@ To add a new code:
 | Void success                      | `OK` constant (`Ok<Unit>`)                                                 | For operations with nothing to return                                                             |
 | Nullable → Result                 | `fromNullable(value, errorFn)`                                             |                                                                                                   |
 
-The `unwrap()` policy (CLAUDE.md, `docs/getting-started.md`): sanctioned in **tests** (the standard extractor), **scripts/examples**, and internal calls that are **infallible by construction** — e.g. `unwrap(resolvePlane('XY', origin))` in `src/core/planeOps.ts`, where the input is a known-valid literal. Never use it on a user-facing fallible path in production code; use `isOk()`/`match()` there.
+The `unwrap()` policy (CLAUDE.md, `docs/getting-started.md`): sanctioned in **tests** (the standard extractor), **scripts/examples**, and internal calls that are **infallible by construction** — e.g. `unwrap(getSurfaceType(face))` in `faceGeomType` (`src/topology/faceFns.ts`), where `getSurfaceType` has no path that returns `err`. Never use it on a user-facing fallible path in production code; use `isOk()`/`match()` there.
 
 Note the kernel-free subpath `brepjs/core` (`src/core.ts`) exports only a subset of combinators — no `pipeline`, `mapBoth`, `tap`/`tapErr`, `fromNullable`, `or`/`orElse`, `zip`. The full set is on the main `brepjs` entry.
 
@@ -140,6 +140,6 @@ Escape hatches on the wrapper: `.applyResult(fn)` unwraps a user-supplied Result
 - `src/core/result.ts` — the full Result API; short and readable, treat it as the reference.
 - `src/core/errors.ts` — kinds, catalog, constructors, `safeIndex`; ground truth for codes.
 - `src/core/kernelCall.ts` and `src/core/kernelErrorTranslation.ts` — the standard construction path and translation/suggestion tables.
-- `docs/errors.md` — user-facing per-code reference with recovery advice. **Partially stale**: its kind list omits `UNSUPPORTED`, and its code tables drift from `errors.ts` in both directions. When they disagree, `src/core/errors.ts` wins.
+- `docs/errors.md` — user-facing per-code reference with recovery advice. **Not complete**: it has no table for `UNSUPPORTED`, and its tables leave out many codes from `errors.ts`. When they disagree, `src/core/errors.ts` wins.
 - The `adding-operations` skill — the full recipe for a new `*Fns.ts` operation (validate → `err(validationError(...))` → `kernelCall` → `ok`).
 - The `writing-tests` skill — asserting on `Err` results and using `unwrap` in tests.

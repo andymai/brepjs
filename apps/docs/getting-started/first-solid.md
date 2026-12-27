@@ -195,12 +195,12 @@ The two ways failure surfaces:
 
 The most common failures and their typical causes:
 
-| Failure                                          | Likely cause                                                                                                                                                                                     |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `CUT_NOT_3D` (`FUSE_NOT_3D`, `INTERSECT_NOT_3D`) | The boolean didn't produce a solid: an operand is a shell or open surface, or the input is degenerate. For `intersect`, the operands may not overlap. Run `autoHeal(shape)` on the inputs first. |
-| `FILLET_FAILED`                                  | The kernel couldn't build the fillet, usually because the radius is bigger than the local edge geometry can support. Try a smaller radius or fewer edges.                                        |
-| `INVALID_FILLET_RADIUS`                          | The radius is zero or negative.                                                                                                                                                                  |
-| Thrown `brepjs kernel not initialized`           | You called a brepjs function before `init()` / `registerKernel` resolved. This one throws instead of returning a `Result`.                                                                       |
+| Failure                                          | Likely cause                                                                                                                                                                                      |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CUT_NOT_3D` (`FUSE_NOT_3D`, `INTERSECT_NOT_3D`) | The boolean didn't produce a solid: an operand is a shell or open surface, or the input is degenerate. Use solids, and run `autoHeal(shape)` on an operand when `isValid(shape)` returns `false`. |
+| `FILLET_FAILED`                                  | The kernel couldn't build the fillet, usually because the radius is bigger than the local edge geometry can support. Try a smaller radius or fewer edges.                                         |
+| `INVALID_FILLET_RADIUS`                          | The radius is zero or negative, or a `[r1, r2]` pair has a negative value or two zeros.                                                                                                           |
+| Thrown `brepjs kernel not initialized`           | You called a brepjs function before `init()` / `registerKernel` resolved. This one throws instead of returning a `Result`.                                                                        |
 
 [Error Codes](../reference/errors) lists the common codes with recovery patterns.
 

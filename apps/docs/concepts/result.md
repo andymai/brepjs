@@ -97,7 +97,7 @@ The most useful fields:
 - **`code`**: stable across releases. Switch on this for programmatic recovery (`if (e.code === 'FILLET_FAILED')`).
 - **`suggestion`**: when the kernel returns a known failure mode, brepjs adds a one-line suggestion. Surface this to users when you can.
 
-See [Error Codes](../reference/errors) for the full list.
+See [Error Codes](../reference/errors) for the common codes.
 
 ## Recovery patterns
 
@@ -184,6 +184,6 @@ console.log('Final shape produced');
 
 ## Next steps
 
-- [Error Codes](../reference/errors): every error code and its recovery pattern
+- [Error Codes](../reference/errors): the common error codes and their recovery patterns
 - [Healing & Sewing](../advanced/healing): repairing shapes that don't pass `BRepCheck`
 - [Boolean Operations](../tasks/booleans): the most common source of `Result` failures and how to read them
