@@ -1,0 +1,28 @@
+packages/brepjs-bim/src/ifc-writer/assemblyWriter.ts
+  s_ea8d7a4a06f42e::t_607961b46022c6 30
+packages/brepjs-bim/tests/railingFns.test.ts
+  s_ea8d7a4a06f42e::t_607961b46022c6 7-10,147-149,169-170
+packages/brepjs-bim/tests/assemblyWriter.test.ts
+  s_ea8d7a4a06f42e::t_1d70c7fef91f91 4
+packages/brepjs-bim/src/ifc-writer/railingWriter.ts
+  s_ea8d7a4a06f42e::t_607961b46022c6 4
+packages/brepjs-bim/tests/styleWriter.test.ts
+  s_ea8d7a4a06f42e::t_607961b46022c6 12
+  s_ea8d7a4a06f42e::t_1d70c7fef91f91 4
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7f41ee794817c6e16c0a72bab95c8089bb6d80bb",
+  "prompts": {},
+  "sessions": {
+    "s_ea8d7a4a06f42e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "23a04bba-70a4-4fe2-a8bf-cbfd516f43a7",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
