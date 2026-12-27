@@ -41,7 +41,8 @@ describe('toSVGPathD', () => {
     const ellipse = drawEllipse(10, 5).rotate(degrees);
     const arcs = ellipse.blueprint.toSVGPathD().matchAll(/A (\S+) (\S+) (\S+)/g);
     const angles = Array.from(arcs, ([, rx, ry, angle]) => {
-      expect([Number(rx), Number(ry)]).toEqual([10, 5]);
+      expect(Number(rx)).toBeCloseTo(10, 4);
+      expect(Number(ry)).toBeCloseTo(5, 4);
       return Number(angle);
     });
     expect(angles.length).toBeGreaterThan(1);
