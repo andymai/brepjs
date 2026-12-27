@@ -1,0 +1,154 @@
+// @vitest-environment node
+/**
+ * Curve types on the manifold kernel.
+ *
+ * The native 2D curves keep circles, arcs and ellipses in one conic form, so the
+ * type and the conic data must come from the shape of the conic. The names must
+ * be the names of `CurveType`, because the 2D code and the callers match them.
+ */
+import { describe, it, beforeAll, expect } from 'vitest';
+import { initKernel } from './setup.js';
+import { getKernel, getKernel2D } from '@/kernel/index.js';
+import {
+  blueprintToContour,
+  drawCircle,
+  drawEllipse,
+  getCurveType,
+  unwrap,
+  withKernel,
+} from '@/index.js';
+import Blueprint from '@/2d/blueprints/blueprint.js';
+import { Curve2D } from '@/2d/lib/curve2D.js';
+import type { Edge } from '@/core/shapeTypes.js';
+
+beforeAll(async () => {
+  await initKernel('manifold');
+}, 60_000);
+
+/** Radii of each `A` command in the paths, larger one first. */
+function arcRadii(paths: string[] | string[][]): number[][] {
+  return [
+    ...paths
+      .flat()
+      .join(' ')
+      .matchAll(/A ([\d.]+) ([\d.]+)/g),
+  ].map((m) => [Number(m[1]), Number(m[2])].sort((a, b) => b - a));
+}
+
+describe('manifold 2D curve types', () => {
+  it('names each native curve as the other kernels do', () => {
+    withKernel('manifold', () => {
+      const k = getKernel2D();
+      const circle = k.makeCircle2d(0, 0, 5);
+      expect(k.getCurve2dType(k.makeLine2d(0, 0, 1, 0))).toBe('LINE');
+      expect(k.getCurve2dType(circle)).toBe('CIRCLE');
+      expect(k.getCurve2dType(k.scaleCurve2d(circle, 3, 1, 1))).toBe('CIRCLE');
+      expect(k.getCurve2dType(k.makeEllipse2d(0, 0, 10, 5))).toBe('ELLIPSE');
+      expect(k.getCurve2dType(k.makeEllipse2d(0, 0, 5, 5))).toBe('CIRCLE');
+      expect(
+        k.getCurve2dType(
+          k.makeBezier2d([
+            [0, 0],
+            [1, 2],
+            [2, 0],
+          ])
+        )
+      ).toBe('BEZIER_CURVE');
+    });
+  });
+
+  it('reads a circle that a diagonal affinity stretched as an ellipse', () => {
+    withKernel('manifold', () => {
+      const k = getKernel2D();
+      const stretched = k.affinityTransform2d(k.makeCircle2d(1, 2, 10), 0, 0, 1, 1, 2);
+      expect(k.getCurve2dType(stretched)).toBe('ELLIPSE');
+      expect(k.getCurve2dCircleData(stretched)).toBeNull();
+      const data = k.getCurve2dEllipseData(stretched);
+      expect(data?.majorRadius).toBeCloseTo(20, 9);
+      expect(data?.minorRadius).toBeCloseTo(10, 9);
+      // The affinity keeps the [1, 1] axis, so the major axis is at right angles to it.
+      expect(Math.abs(Math.tan(data?.xAxisAngle ?? NaN) + 1)).toBeLessThan(1e-9);
+      expect(data?.isDirect).toBe(true);
+    });
+  });
+
+  it('writes ellipses to SVG with both radii', () => {
+    withKernel('manifold', () => {
+      const plain = arcRadii(drawEllipse(10, 5).toSVGPaths());
+      expect(plain.length).toBeGreaterThan(0);
+      for (const radii of plain) expect(radii).toEqual([10, 5]);
+
+      const skewed = arcRadii(drawCircle(10).stretch(2, [1, 1], [0, 0]).toSVGPaths());
+      expect(skewed.length).toBeGreaterThan(0);
+      for (const radii of skewed) expect(radii).toEqual([20, 10]);
+    });
+  });
+
+  it('offsets an ellipse outward', () => {
+    withKernel('manifold', () => {
+      const { width, height } = drawEllipse(10, 6).offset(0.5).boundingBox;
+      expect(width).toBeCloseTo(21, 3);
+      expect(height).toBeCloseTo(13, 3);
+    });
+  });
+
+  it('bridges a half ellipse to an ellipse segment', () => {
+    withKernel('manifold', () => {
+      const k = getKernel2D();
+      const outline = new Blueprint([
+        new Curve2D(k.makeEllipseArc2d(0, 0, 10, 5, 0, Math.PI)),
+        new Curve2D(k.makeLine2d(-10, 0, 10, 0)),
+      ]);
+      try {
+        const contour = unwrap(blueprintToContour(outline));
+        expect(contour.segments[0]).toMatchObject({
+          kind: 'EllipseArc',
+          radii: { value: [10, 5] },
+        });
+      } finally {
+        outline.delete();
+      }
+    });
+  });
+});
+
+describe('manifold 3D curve types', () => {
+  it('names the bezier and helix edges as CurveType does', () => {
+    withKernel('manifold', () => {
+      const k = getKernel();
+      const bezier = k.makeBezierEdge([
+        [0, 0, 0],
+        [1, 2, 0],
+        [2, 0, 0],
+      ]);
+      const helix = k.makeHelixWire(2, 10, 5);
+      expect(getCurveType({ wrapped: bezier } as unknown as Edge)).toBe('BEZIER_CURVE');
+      expect(k.curveType(helix)).toBe('BSPLINE_CURVE');
+    });
+  });
+
+  it('keeps the straight edges of a B-rep wire as one segment each', () => {
+    const occt = getKernel('occt-wasm');
+    const corners: [number, number, number][] = [
+      [0, 0, 0],
+      [10, 0, 0],
+      [10, 5, 0],
+      [0, 5, 0],
+    ];
+    const edges = corners.map((p, i) =>
+      occt.makeLineEdge(p, corners[(i + 1) % corners.length] ?? p)
+    );
+    const wire = occt.makeWire(edges);
+    withKernel('manifold', () => {
+      const k = getKernel();
+      const face = k.makeFace(wire);
+      if (!face) throw new Error('makeFace gave no face');
+      const prism = k.extrude(face, [0, 0, 1], 3);
+      expect(k.volume(prism)).toBeCloseTo(150, 9);
+      expect(k.iterShapes(prism, 'vertex')).toHaveLength(8);
+      expect(k.mesh(prism, { tolerance: 0.1, angularTolerance: 0.5 }).triangles).toHaveLength(36);
+      k.dispose(prism);
+    });
+    for (const shape of [wire, ...edges]) occt.dispose(shape);
+  });
+});

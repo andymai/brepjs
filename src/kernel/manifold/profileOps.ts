@@ -204,12 +204,12 @@ function frameFromRing(ring: Pts): { outline: Vec2[]; origin: Vec3; xAxis: Vec3;
 
 const OCCT_CURVE_SEGMENTS = 12;
 
-/** Sample an OCCT edge into a polyline (line → endpoints, curve → 24 segments). */
+/** Sample an OCCT edge into a polyline (line → endpoints, curve → OCCT_CURVE_SEGMENTS). */
 function sampleOcctEdge(occt: KernelAdapter, edge: KernelShape): Pts {
   const [t0, t1] = occt.curveParameters(edge);
   let segs = OCCT_CURVE_SEGMENTS;
   try {
-    if (occt.curveType(edge) === 'line') segs = 1;
+    if (occt.curveType(edge) === 'LINE') segs = 1;
   } catch {
     /* unknown curve type → fall back to dense sampling */
   }

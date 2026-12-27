@@ -472,6 +472,33 @@ function conicPoint(c: ConicC, t: number): Vec2 {
   return [c.c[0] + c.u[0] * ct + c.v[0] * st, c.c[1] + c.u[1] * ct + c.v[1] * st];
 }
 
+/** True when the conjugate radii are equal and at right angles, so the conic is a circle. */
+function isCircular(c: ConicC): boolean {
+  const ru = Math.hypot(c.u[0], c.u[1]);
+  const rv = Math.hypot(c.v[0], c.v[1]);
+  const uv = c.u[0] * c.v[0] + c.u[1] * c.v[1];
+  return Math.abs(ru - rv) <= 1e-9 * ru && Math.abs(uv) <= 1e-9 * ru * rv;
+}
+
+/**
+ * Principal axes of a conic. An affine map can leave U and V as conjugate radii
+ * that are not at right angles; turning the parameter by φ, with
+ * tan 2φ = 2 U·V / (|U|² − |V|²), gives the perpendicular pair of the same
+ * ellipse, with the major axis first.
+ */
+function principalAxes(c: ConicC): { major: Vec2; minor: Vec2 } {
+  const uu = c.u[0] * c.u[0] + c.u[1] * c.u[1];
+  const vv = c.v[0] * c.v[0] + c.v[1] * c.v[1];
+  const uv = c.u[0] * c.v[0] + c.u[1] * c.v[1];
+  const phi = Math.atan2(2 * uv, uu - vv) / 2;
+  const cos = Math.cos(phi);
+  const sin = Math.sin(phi);
+  return {
+    major: [c.u[0] * cos + c.v[0] * sin, c.u[1] * cos + c.v[1] * sin],
+    minor: [c.v[0] * cos - c.u[0] * sin, c.v[1] * cos - c.u[1] * sin],
+  };
+}
+
 /** Bezier first derivative B'(t) = n·Σ(P_{i+1}−P_i)·b_{i,n−1}(t). */
 function bezierD1(pts: Vec2[], t: number): Vec2 {
   const n = pts.length - 1;
@@ -604,7 +631,7 @@ function makeNativeKernel2DOps(
     const rv = Math.hypot(c.v[0], c.v[1]);
     const full = Math.abs(Math.abs(c.a1 - c.a0) - 2 * Math.PI) < 1e-9;
     const sense = c.u[0] * c.v[1] - c.u[1] * c.v[0] >= 0;
-    if (Math.abs(ru - rv) < 1e-9 * Math.max(1, ru)) {
+    if (isCircular(c)) {
       if (full) return o.makeCircle2d(c.c[0], c.c[1], ru, sense);
       const p0 = conicPoint(c, c.a0);
       const pm = conicPoint(c, (c.a0 + c.a1) / 2);
@@ -727,7 +754,9 @@ function makeNativeKernel2DOps(
     },
     getCurve2dType: (h) => {
       const c = asC(h);
-      return c.k === 'line' ? 'LINE' : c.k === 'bezier' ? 'BEZIER' : 'CIRCLE';
+      if (c.k === 'line') return 'LINE';
+      if (c.k === 'bezier') return 'BEZIER_CURVE';
+      return isCircular(c) ? 'CIRCLE' : 'ELLIPSE';
     },
     reverseCurve2d: (h) => {
       const c = asC(h);
@@ -934,11 +963,19 @@ function makeNativeKernel2DOps(
 
     getCurve2dCircleData: (h) => {
       const c = asC(h);
-      if (c.k !== 'conic') return null;
-      const ru = Math.hypot(c.u[0], c.u[1]);
-      const rv = Math.hypot(c.v[0], c.v[1]);
-      if (Math.abs(ru - rv) > 1e-6) return null;
-      return { cx: c.c[0], cy: c.c[1], radius: ru, isDirect: true };
+      if (c.k !== 'conic' || !isCircular(c)) return null;
+      return { cx: c.c[0], cy: c.c[1], radius: Math.hypot(c.u[0], c.u[1]), isDirect: true };
+    },
+    getCurve2dEllipseData: (h) => {
+      const c = asC(h);
+      if (c.k !== 'conic' || isCircular(c)) return null;
+      const { major, minor } = principalAxes(c);
+      return {
+        majorRadius: Math.hypot(major[0], major[1]),
+        minorRadius: Math.hypot(minor[0], minor[1]),
+        xAxisAngle: Math.atan2(major[1], major[0]),
+        isDirect: major[0] * minor[1] - major[1] * minor[0] >= 0,
+      };
     },
 
     // --- 2D→3D lift: sample onto the plane, emit a native manifold edge ---
@@ -1046,7 +1083,6 @@ function makeNativeKernel2DOps(
       }
       return out;
     },
-    getCurve2dEllipseData: (c) => occtOr('getCurve2dEllipseData').getCurve2dEllipseData(toOcct(c)),
     getCurve2dBezierPoles: (c) => occtOr('getCurve2dBezierPoles').getCurve2dBezierPoles(toOcct(c)),
     getCurve2dBezierDegree: (c) =>
       occtOr('getCurve2dBezierDegree').getCurve2dBezierDegree(toOcct(c)),
@@ -1083,6 +1119,7 @@ function makeNativeKernel2DOps(
     'mirrorCurve2dAcrossAxis',
     'affinityTransform2d',
     'getCurve2dCircleData',
+    'getCurve2dEllipseData',
     'liftCurve2dToPlane',
   ];
   for (const m of GUARDED) {

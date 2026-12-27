@@ -60,8 +60,8 @@ function bezierAt(points: readonly RVec3[], t: number): Vec3 {
 
 export function descType(d: CurveDesc): string {
   if (d.k === 'line') return 'LINE';
-  if (d.k === 'bezier') return 'BEZIER';
-  if (d.k === 'helix') return 'BSPLINE';
+  if (d.k === 'bezier') return 'BEZIER_CURVE';
+  if (d.k === 'helix') return 'BSPLINE_CURVE';
   return Math.abs(d.rx - d.ry) < 1e-9 * Math.max(1, d.rx) ? 'CIRCLE' : 'ELLIPSE';
 }
 
