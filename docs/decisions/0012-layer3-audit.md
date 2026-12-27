@@ -70,6 +70,7 @@ Move `convertSvgEllipseParams`, `computeArcAngles`, `radianAngle` from
 
 `SketchInterface` co-locates with the implementing class in `sketch.ts`;
 `wrapSketchData{,Array}` move into `sketchFns.ts`. Two files deleted.
+`sketches.ts` stays: it holds the `Sketches` class, which PR 8 changes.
 
 ### PR 5: Extract base sketchers to Layer 2 (F1 + F2)
 
@@ -149,7 +150,7 @@ for callers who prefer functional style.
 - `draw.ts` (542 LOC) → 3 focused files (drawing, pen, factories)
 - `text/textBlueprints.ts` (304 LOC) → 4 focused files
 - `sketcherlib.ts` (564 LOC) → 415 LOC (interface-only)
-- 4 tiny files eliminated (`sketchLib.ts`, `sketchUtils.ts`, plus the L2 moves remove `sketcher2d.ts`)
+- 4 files eliminated (`sketchLib.ts`, `sketchUtils.ts`, plus the L2 moves remove `sketcher2d.ts` and `sketcherlib.ts`)
 - Layer-boundary whitelist removed; `cannedBlueprints.ts` no longer crosses layers
 - `Sketches` return types are now `Compound` instead of `AnyShape`
 - Consume-on-call behaviour of `Sketch` methods now documented in JSDoc
