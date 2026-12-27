@@ -303,8 +303,12 @@ export function exportIGES(
   if (shapes.length === 1) {
     return exportIges(unwrap(shapes[0]));
   }
-  const compound = makeCompound(shapes);
-  return exportIges(unwrap(compound));
+  const compoundId = unwrap(makeCompound(shapes));
+  try {
+    return exportIges(compoundId);
+  } finally {
+    k.release(compoundId);
+  }
 }
 
 export function importIGES(k: OcctKernelWasm, data: string | ArrayBuffer): KernelShape[] {
