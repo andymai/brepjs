@@ -1183,9 +1183,8 @@ function validateFilletRadii(
   return ok([...radii].sort((a, b) => a.param - b.param));
 }
 
-// `isSameShape` is false on manifold also for an edge and itself, so it proves nothing there.
 function isForeignEdge(shape: Shape3D, edge: Edge): boolean {
-  return getEdges(shape).every((own) => isSameShape(own, own) && !isSameShape(own, edge));
+  return !getEdges(shape).some((own) => isSameShape(own, edge));
 }
 
 function buildVariableFillet(
@@ -1229,10 +1228,9 @@ function buildVariableFillet(
  * a radius that runs to 0 keeps the tags and colors only of the faces that the
  * fillet does not change. Before occt-wasm 5.9, that is so for each linear radius.
  *
- * **Cross-kernel note:** occt-wasm and brepkit build a constant radius, or a
- * linear one between a point at 0 and a point at 1, and return
- * `UNSUPPORTED_CAPABILITY` for another profile. The opencascade.js kernel does
- * not implement it.
+ * **Cross-kernel note:** occt-wasm, brepkit and opencascade.js build a constant
+ * radius, or a linear one between a point at 0 and a point at 1, and return
+ * `UNSUPPORTED_CAPABILITY` for another profile.
  */
 export function variableFillet(
   shape: ValidSolid,
@@ -1263,18 +1261,8 @@ export function variableFillet(
       );
     }
     const { shape: result, evolution } = buildVariableFillet(shape, edge, points);
-    const wrapped = castResultShape(result);
-    if (!isShape3D(wrapped)) {
-      disposeResultShape(wrapped);
-      return err(
-        kernelError(
-          BrepErrorCode.VARIABLE_FILLET_FAILED,
-          'Variable-radius fillet did not produce a 3D shape'
-        )
-      );
-    }
-    if (!isSolid(wrapped)) {
-      disposeResultShape(wrapped);
+    const wrapped = soleSolid(castResultShape(result));
+    if (!wrapped) {
       return err(
         kernelError(
           BrepErrorCode.VARIABLE_FILLET_FAILED,

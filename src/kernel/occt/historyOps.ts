@@ -254,11 +254,13 @@ export function filletWithHistory(
   const builder = new oc.BRepFilletAPI_MakeFillet(shape, oc.ChFi3d_FilletShape.ChFi3d_Rational);
   for (const edge of edges) {
     const r = typeof radius === 'function' ? radius(edge) : radius;
+    const downcast = oc.TopoDS_Cast.Edge(edge);
     if (Array.isArray(r)) {
-      builder.Add_3(r[0], r[1], oc.TopoDS_Cast.Edge(edge));
+      builder.Add_3(r[0], r[1], downcast);
     } else {
-      builder.Add_2(r, oc.TopoDS_Cast.Edge(edge));
+      builder.Add_2(r, downcast);
     }
+    downcast.delete();
   }
   const progress = new oc.Message_ProgressRange_1();
   builder.Build(progress);

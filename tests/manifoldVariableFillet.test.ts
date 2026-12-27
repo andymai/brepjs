@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, it, beforeAll, expect } from 'vitest';
 import { initKernel, initOCCT } from './setup.js';
-import { withKernel, box, getEdges, isOk, variableFillet } from '@/index.js';
+import { withKernel, box, getEdges, isErr, isOk, isSameShape, variableFillet } from '@/index.js';
 
 let haveManifold = false;
 beforeAll(async () => {
@@ -27,6 +27,37 @@ describe('manifold variableFillet', () => {
       ]);
       expect(isOk(result)).toBe(true);
       if (isOk(result)) result.value[Symbol.dispose]();
+    });
+  });
+
+  it('refuses an edge of another solid', ({ skip }) => {
+    if (!haveManifold) skip();
+    withKernel('manifold', () => {
+      using solid = box(10, 10, 10);
+      using other = box(10, 10, 10);
+      const [edge] = getEdges(other);
+      if (!edge) throw new Error('no edge');
+      const result = variableFillet(solid, edge, [
+        { param: 0, radius: 2 },
+        { param: 1, radius: 1 },
+      ]);
+      expect(isErr(result)).toBe(true);
+      if (isErr(result)) expect(result.error.code).toBe('VARIABLE_FILLET_FAILED');
+    });
+  });
+
+  it('finds an edge of the solid again, and no other edge', ({ skip }) => {
+    if (!haveManifold) skip();
+    withKernel('manifold', () => {
+      using solid = box(10, 10, 10);
+      const first = getEdges(solid);
+      const again = getEdges(solid);
+      expect(first).toHaveLength(12);
+      first.forEach((edge, i) => {
+        expect(again.map((other) => isSameShape(edge, other))).toEqual(
+          again.map((_, j) => j === i)
+        );
+      });
     });
   });
 });
