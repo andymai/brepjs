@@ -45,7 +45,7 @@ export interface VerifyAssertion {
   passed: boolean;
 }
 
-/** Per-body fingerprint for multi-body / assembly parts. Absent for single-solid parts. */
+/** Per-body fingerprint for multi-body / assembly parts. */
 export interface BodyInfo {
   index: number;
   volume: number;
@@ -123,7 +123,10 @@ export interface VerifyReport {
    * applied. Absent when the part declares no parameters.
    */
   params?: Readonly<Record<string, number | boolean | string>>;
-  /** Per-body breakdown for multi-body parts. Absent unless metrics were requested + bodies > 1. */
+  /**
+   * Per-body breakdown of a multi-body part, and an empty list for a part with no solid. Absent
+   * for a part with one solid, and when metrics were not requested.
+   */
   bodies?: BodyInfo[];
   /** Pairwise body relationships. Absent unless metrics were requested + bodies > 1. */
   bodyRelations?: BodyRelation[];

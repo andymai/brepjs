@@ -1,4 +1,5 @@
 import puppeteer from 'puppeteer';
+import type { ViewMode } from 'brepjs-viewer';
 import { mkdir } from 'node:fs/promises';
 import { resolve, basename, dirname } from 'node:path';
 import { acquireServer, type AcquireOptions } from './registry.js';
@@ -6,7 +7,6 @@ import type { Mark, SectionSpec } from './aiming.js';
 import { CHROME_ARGS, VIEWPORT } from './chrome.js';
 
 export type ViewName = 'iso' | 'front' | 'top' | 'right';
-type ViewMode = 'solid' | 'wireframe' | 'xray';
 /** One capture: a camera view + render mode (+ optional section/marks), written to `<name>.png`. */
 export interface Shot {
   name: string;
