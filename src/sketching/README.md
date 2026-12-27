@@ -15,6 +15,8 @@ graph LR
 
 ## Key Files
 
+The table names the main exports. The files hold the full list.
+
 | File                     | Description                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `sketcher.ts`            | **Sketcher** class for 3D sketching on planes. Constructor takes `Plane` or `PlaneName` with optional origin. Finish: `done()`, `close()`, `closeWithMirror()`. The drawing methods (`lineTo/line/hLine/vLine/polarLine/tangentLine`, `threePointsArcTo/tangentArcTo/sagittaArcTo/bulgeArcTo`, `ellipseTo/halfEllipseTo`, `bezierCurveTo/smoothSplineTo`) come from `BaseSketcher2d` in `src/2d/blueprints/baseSketcher2d.ts`. |
