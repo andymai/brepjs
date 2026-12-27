@@ -187,6 +187,17 @@ describe('manifold 2D curve types', () => {
     });
   });
 
+  it('keeps the start of a whole ellipse that does not start on its major axis', () => {
+    withKernel('manifold', () => {
+      const k = getKernel2D();
+      const arc = k.makeEllipseArc2d(0, 0, 5, 3, Math.PI / 2, (5 * Math.PI) / 2);
+      const offset = k.offsetCurve2d(arc, 1);
+      const [x, y] = k.evaluateCurve2d(offset, k.getCurve2dBounds(offset).first);
+      expect(x).toBeCloseTo(0, 6);
+      expect(y).toBeCloseTo(4, 6);
+    });
+  });
+
   it('loads an arc that an older version saved with a decreasing range', () => {
     withKernel('manifold', () => {
       const k = getKernel2D();

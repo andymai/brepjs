@@ -668,7 +668,9 @@ function makeNativeKernel2DOps(
     if (Math.abs(dotUV) < 1e-9 * Math.max(1, ru * rv)) {
       const xdx = c.u[0] / ru;
       const xdy = c.u[1] / ru;
-      if (full) return o.makeEllipse2d(c.c[0], c.c[1], ru, rv, xdx, xdy, direct);
+      // A whole ellipse of the other kernel always starts on U.
+      const startsOnU = 1 - Math.cos(c.a0) < 1e-12;
+      if (full && startsOnU) return o.makeEllipse2d(c.c[0], c.c[1], ru, rv, xdx, xdy, direct);
       // OCCT measures the angles counter-clockwise from U, also for a mirrored basis.
       const turn = direct ? 1 : -1;
       const [from, to] = [turn * c.a0, turn * c.a1];

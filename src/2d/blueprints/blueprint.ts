@@ -136,20 +136,21 @@ export default class Blueprint implements DrawingInterface {
 
   /** Determine the winding direction of the blueprint via the shoelace formula.
    *
-   * @remarks Uses four points of each curve that is not a line. The result is
-   * cached after the first call.
+   * @remarks Uses four points of each arc of a circle or an ellipse, and
+   * sixteen of each other curve that is not a line. The result is cached after
+   * the first call.
    */
   get orientation(): 'clockwise' | 'counterClockwise' {
     if (this._orientation) return this._orientation;
     if (this._guessedOrientation) return this._guessedOrientation;
 
     const vertices = this.curves.flatMap((c) => {
-      if (c.geomType !== 'LINE') {
-        // Two points are not enough for an outline of one closed curve.
-        const { firstParameter: first, lastParameter: last } = c;
-        return [0, 0.25, 0.5, 0.75].map((f) => c.value(first + f * (last - first)));
-      }
-      return [c.firstPoint];
+      const { geomType } = c;
+      if (geomType === 'LINE') return [c.firstPoint];
+      // Two points are not enough for an outline of one closed curve.
+      const count = geomType === 'CIRCLE' || geomType === 'ELLIPSE' ? 4 : 16;
+      const { firstParameter: first, lastParameter: last } = c;
+      return Array.from({ length: count }, (_, i) => c.value(first + (i / count) * (last - first)));
     });
 
     const approximateArea = vertices

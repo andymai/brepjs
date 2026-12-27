@@ -11,8 +11,12 @@ import {
   rotate2D,
   scale2D,
   mirror2D,
+  draw,
   drawRectangle,
+  drawRoundedRectangle,
   drawCircle,
+  drawSingleCircle,
+  drawSingleEllipse,
   stretch2D,
   sketchOnPlane2D,
   sketchOnFace2D,
@@ -22,6 +26,9 @@ import {
   isOk,
   isErr,
 } from '@/index.js';
+import Blueprint from '@/2d/blueprints/blueprint.js';
+import { Curve2D } from '@/2d/lib/curve2D.js';
+import { getKernel2D } from '@/kernel/index.js';
 
 beforeAll(async () => {
   await initKernel();
@@ -90,17 +97,41 @@ describe('blueprintFns', () => {
   });
 
   describe('getOrientation2D', () => {
-    it('returns CW or CCW for a rectangle', () => {
-      const bp = rect();
-      const ori = getOrientation2D(bp);
-      expect(['clockwise', 'counterClockwise']).toContain(ori);
+    const outlines = [
+      ['a rectangle', 'counterClockwise', () => rect()],
+      ['a rounded rectangle', 'counterClockwise', () => drawRoundedRectangle(10, 20, 3).blueprint],
+      ['a circle of two arcs', 'clockwise', () => drawCircle(5).blueprint],
+      ['a circle of one curve', 'counterClockwise', () => drawSingleCircle(5).blueprint],
+      ['an ellipse of one curve', 'counterClockwise', () => drawSingleEllipse(5, 3).blueprint],
+      [
+        'an arc and its chord',
+        'counterClockwise',
+        () => draw([5, 0]).threePointsArcTo([-5, 0], [0, 5]).close().blueprint,
+      ],
+    ] as const;
+
+    it.each(outlines)('finds the direction of %s and of its mirror image', (_name, way, make) => {
+      const bp = make();
+      const mirrored = mirror2D(bp, [1, 0], [0, 0], 'plane');
+      expect(getOrientation2D(bp)).toBe(way);
+      expect(getOrientation2D(mirrored)).toBe(
+        way === 'clockwise' ? 'counterClockwise' : 'clockwise'
+      );
       bp.delete();
+      mirrored.delete();
     });
 
-    it('returns CW or CCW for a circle', () => {
-      const bp = drawCircle(5).blueprint;
-      const ori = getOrientation2D(bp);
-      expect(['clockwise', 'counterClockwise']).toContain(ori);
+    it('finds the direction of one closed Bezier curve', () => {
+      const poles: [number, number][] = [
+        [0, 0],
+        [2, 3],
+        [-8, -1],
+        [9, 7],
+        [-6, 7],
+        [0, 0],
+      ];
+      const bp = new Blueprint([new Curve2D(getKernel2D().makeBezier2d(poles))]);
+      expect(getOrientation2D(bp)).toBe('counterClockwise');
       bp.delete();
     });
   });
