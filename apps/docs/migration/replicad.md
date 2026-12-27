@@ -190,7 +190,7 @@ if (isClosedWire(someWire) && isPlanarWire(someWire)) {
 
 ## When to keep Replicad
 
-If you're not running into Replicad's pain points (silent failures, runtime topology errors), there's no urgent reason to switch. brepjs's pitch is: **type safety catches a class of bugs Replicad ships to runtime**. If your codebase has had several "this should not have happened" issues from boolean failures or invalid wires reaching `extrude`, brepjs's branded types will catch them.
+If you're not running into Replicad's pain points (silent failures, runtime topology errors), there's no urgent reason to switch. brepjs's pitch is: **type safety catches a class of bugs Replicad ships to runtime**. If your codebase has had several "this should not have happened" issues from boolean failures or open wires, brepjs shows them earlier: a boolean returns a `Result`, and `face()` accepts only a `ClosedWire`.
 
 ## Migration approach
 

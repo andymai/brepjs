@@ -237,7 +237,7 @@ The `Sketcher` constructor accepts a plane name (`'XY'`) or a `Plane`; to sketch
 
 ### Close every sketch before extruding
 
-`extrude` requires a closed wire (it has type `OrientedFace`, which requires `ClosedWire`). Forgetting `.close()` is the most common Sketcher mistake. The compiler does not catch it: `.done()` also returns a `Sketch` with `.extrude`.
+On the OCCT kernels, `.extrude()` on an open sketch can give an invalid solid and no error. The function `extrude` accepts an open `Wire` and gives a `Shell`, not a solid. Forgetting `.close()` is the most common Sketcher mistake. The compiler does not catch it: `.done()` also returns a `Sketch` with `.extrude`.
 
 ### Don't intersect with yourself
 

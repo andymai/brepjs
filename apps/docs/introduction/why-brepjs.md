@@ -9,7 +9,7 @@ description: 'Code-first CAD for JavaScript: exact B-Rep solids, branded types t
 
 **brepjs** is a code-first CAD library for JavaScript. It models real solids (exact mathematical boundaries, not triangle meshes), so booleans are precise, fillets land on real edges, measurements are real numbers, and STEP export round-trips with SolidWorks, Fusion, and FreeCAD. The library is built on top of OpenCascade WASM today and a Rust-based kernel ([brepkit](https://github.com/andymai/brepkit)) tomorrow; the kernel is pluggable behind a small abstraction layer.
 
-The differentiator: brepjs leans on TypeScript's type system to prove geometric invariants at compile time. Branded types separate `Edge` from `Wire` from `Face`. Validity brands like `ClosedWire`, `OrientedFace`, and `ValidSolid` encode topological properties: a wire that forms a loop, a face with a consistent normal, a valid solid. The compiler refuses a shape without the brand that an operation needs. To run the kernel's validity check on a solid, call `validSolid`: see [What `ValidSolid` means](../concepts/tolerance#what-validsolid-means).
+The differentiator: brepjs leans on TypeScript's type system to stop the wrong kind of shape at compile time. Branded types separate `Edge` from `Wire` from `Face`. Validity brands like `ClosedWire`, `OrientedFace`, and `ValidSolid` encode topological properties: a wire that forms a loop, a face with a consistent normal, a valid solid. The compiler refuses a shape without the brand that an operation needs. To run the kernel's validity check on a solid, call `validSolid`: see [What `ValidSolid` means](../concepts/tolerance#what-validsolid-means).
 
 ## What can you build?
 
@@ -30,7 +30,7 @@ The default unit is millimetres, but brepjs is unit-agnostic. Pick whatever your
 | [Three.js + CSG](https://threejs.org/)          | Mesh                      | CSG hacks        | Standard                 | Yes            |
 | [OpenSCAD](https://openscad.org/)               | CSG tree                  | Exact            | None (custom DSL)        | No             |
 
-The closest peer is Replicad: same kernel family, same code-CAD ethos. brepjs's pitch over Replicad is the type system: you do not need to wonder whether a wire is closed before passing it to `face()`, because the compiler already proved it.
+The closest peer is Replicad: same kernel family, same code-CAD ethos. brepjs's pitch over Replicad is the type system: you do not need to wonder whether a wire is closed before passing it to `face()`, because `face()` accepts only a `ClosedWire`.
 
 ## Why I built this
 

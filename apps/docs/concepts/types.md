@@ -1,6 +1,6 @@
 ---
 title: Types That Stop the Wrong Shape
-description: 'Branded types, phantom dimensions, and validity brands prove your geometry compiles only when it is structurally valid.'
+description: 'Branded types, phantom dimensions, and validity brands stop the wrong kind of shape at compile time.'
 ---
 
 # Types That Stop the Wrong Shape
