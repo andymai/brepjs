@@ -63,24 +63,3 @@ export function writeStyledItem(w: IfcWriter, geomItemId: number, styleId: numbe
     Name: null,
   });
 }
-
-/**
- * Emits an IfcPresentationLayerAssignment grouping representation items under a
- * named layer. An empty `itemIds` set is a no-op (IFC requires a non-empty
- * AssignedItems set).
- */
-export function writePresentationLayer(
-  w: IfcWriter,
-  layerName: string,
-  itemIds: readonly number[]
-): void {
-  if (itemIds.length === 0) return;
-  w.writeLine({
-    expressID: w.nextId(),
-    type: WebIFC.IFCPRESENTATIONLAYERASSIGNMENT,
-    Name: w.mkType(WebIFC.IFCLABEL, layerName),
-    Description: null,
-    AssignedItems: itemIds.map((id) => w.ref(id)),
-    Identifier: null,
-  });
-}

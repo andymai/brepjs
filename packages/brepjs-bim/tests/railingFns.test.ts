@@ -4,7 +4,10 @@ import { initKernel } from '../../../tests/setup.js';
 import { railingToSolid } from '../src/elementFns/railingFns.js';
 import { parseRailingSpec } from '../src/specs/railingSpec.js';
 import { IfcWriter } from '../src/ifc-writer/ifcWriter.js';
-import { writeRailingGeometry, writeRailingEntity } from '../src/ifc-writer/railingWriter.js';
+import { writeRailingEntity } from '../src/ifc-writer/railingWriter.js';
+import { writeBodyGeometry, writeBodyPlacement } from '../src/ifc-writer/tessellationWriter.js';
+import { preflightBody } from '../src/serialize/bodyPreflight.js';
+import { recordCounter } from '../src/identity/recordRef.js';
 import { deriveIfcGuidSync, makeElementKey } from '../src/identity/guidDerivation.js';
 import { writeHeader } from '../src/ifc-writer/headerWriter.js';
 import { measureVolume, unwrap } from 'brepjs';
@@ -141,7 +144,9 @@ describe('railing IFC serialization', () => {
     const w = await makeWriter();
     const ids = writeHeader(w, { applicationName: 'test', applicationVersion: '0' });
     using solid = unwrap(railingToSolid(spec));
-    const geom = writeRailingGeometry(w, spec, solid, ids.geomSubContextId, null);
+    const body = unwrap(preflightBody({ localId: recordCounter().next(), solids: [solid] }));
+    const placementId = writeBodyPlacement(w, spec, null);
+    const geom = writeBodyGeometry(w, body, ids.geomSubContextId, placementId);
     const guid = deriveIfcGuidSync(makeElementKey('railingFns-test', 'RAILING', 1));
     writeRailingEntity(
       w,
@@ -161,8 +166,8 @@ describe('railing IFC serialization', () => {
     expect(railing['Representation']).not.toBeNull();
     const pred = (railing['PredefinedType'] as { value?: string } | null | undefined)?.value;
     expect(pred).toBeUndefined();
-    const extrusions = api.GetLineIDsWithType(mid, WebIFC.IFCEXTRUDEDAREASOLID);
-    expect(extrusions.size()).toBe(1);
+    const faceSets = api.GetLineIDsWithType(mid, WebIFC.IFCTRIANGULATEDFACESET);
+    expect(faceSets.size()).toBe(1);
 
     api.CloseModel(mid);
   });

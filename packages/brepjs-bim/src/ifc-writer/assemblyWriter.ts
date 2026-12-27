@@ -27,7 +27,7 @@ export type ElementAssemblyPredefinedTypeIfc =
 /**
  * Emits an IfcElementAssembly grouping container. The assembly itself carries no
  * own geometry by default — parts contribute geometry and are linked via
- * {@link writeRelAggregatesElements} (or {@link writeRelNests} for ordered nesting).
+ * `writeRelAggregates` in `relWriter.ts` (or {@link writeRelNests} for ordered nesting).
  * Pass `productDefinitionShapeId` only when the assembly has an explicit envelope.
  */
 export function writeElementAssemblyEntity(
@@ -58,31 +58,6 @@ export function writeElementAssemblyEntity(
     ...fields,
   });
   return id;
-}
-
-/**
- * Links child elements to an assembly via IfcRelAggregates. Use this for the
- * element-level (non-spatial) decomposition of an IfcElementAssembly into parts.
- * `relatedObjectIds` must be non-empty; an empty set is a no-op.
- */
-export function writeRelAggregatesElements(
-  w: IfcWriter,
-  guid: IfcGuid,
-  ownerHistoryId: number,
-  relatingObjectId: number,
-  relatedObjectIds: readonly number[]
-): void {
-  if (relatedObjectIds.length === 0) return;
-  w.writeLine({
-    expressID: w.nextId(),
-    type: WebIFC.IFCRELAGGREGATES,
-    GlobalId: w.mkType(WebIFC.IFCGLOBALLYUNIQUEID, guid),
-    OwnerHistory: w.ref(ownerHistoryId),
-    Name: null,
-    Description: null,
-    RelatingObject: w.ref(relatingObjectId),
-    RelatedObjects: relatedObjectIds.map((id) => w.ref(id)),
-  });
 }
 
 /**
