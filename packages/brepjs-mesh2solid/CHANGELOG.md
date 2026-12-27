@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.3](https://github.com/andymai/brepjs/compare/brepjs-mesh2solid-v0.3.2...brepjs-mesh2solid-v0.3.3) (2026-12-27)
+
+
+### Bug Fixes
+
+* **mesh2solid:** update quick-xml to 0.41 ([#2923](https://github.com/andymai/brepjs/issues/2923)) ([d725128](https://github.com/andymai/brepjs/commit/d725128948a13ce96f8f4bd2a9775af3802508cc))
+
 ## [0.3.2](https://github.com/andymai/brepjs/compare/brepjs-mesh2solid-v0.3.1...brepjs-mesh2solid-v0.3.2) (2026-12-07)
 
 
