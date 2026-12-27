@@ -1,0 +1,26 @@
+src/kernel/capabilities.ts
+  s_16e4c3aefa66e5::t_24157ad898dc07 68-70
+src/kernel/index.ts
+  s_16e4c3aefa66e5::t_24157ad898dc07 3
+  s_16e4c3aefa66e5::t_912faed627e21e 275-277,282-283,291-292,297,304
+src/kernel/manifold/meshHandle.ts
+  s_16e4c3aefa66e5::t_24157ad898dc07 3,42,44
+tests/init.test.ts
+  s_16e4c3aefa66e5::t_24157ad898dc07 112-139
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "782ad319afba0aa3a1713d78ed8d6900ba98b47e",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
