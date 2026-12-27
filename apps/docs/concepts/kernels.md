@@ -17,6 +17,8 @@ brepjs is not married to OpenCascade. The library sits behind a small abstractio
 
 occt-wasm (OpenCascade compiled to WebAssembly) is the default kernel. `brepjs-opencascade` is an older OpenCascade build with the ID `'occt'`. It is deprecated. brepkit is a drop-in alternative for environments where binary size or performance matters more than the long tail of operations OpenCascade supports.
 
+`init()` does not load Manifold. Load the `manifold-3d` module, call `setup()` on it, and then pass it to `initFromManifold(module)`. Without `setup()`, the first shape operation throws.
+
 ## Selecting a kernel at init
 
 There are three init paths from [Install & Initialize](../getting-started/install). Each picks a kernel:
@@ -90,7 +92,7 @@ This is a real footgun. The pattern checker (`npm run check:patterns`) flags `as
 Three reasons:
 
 1. **Future-proofing.** brepkit may eventually replace the OpenCascade-based default. The abstraction means user code doesn't change when that happens.
-2. **Testing.** The same test suite runs against every kernel. CI runs it on `occt-wasm` and on brepkit. `npm test` runs `occt-wasm`; the other kernels run via `npm run test:occt`, `npm run test:brepkit`, and `npx vitest run --project manifold`. Bugs that show in one kernel and not the other surface when you compare the runs.
+2. **Testing.** The same test suite runs against every kernel. CI runs it on `occt-wasm` and on brepkit. `npm test` runs `occt-wasm`; the other adapters run via `npm run test:occt`, `npm run test:brepkit`, and `npx vitest run --project manifold`. Bugs that show in one kernel and not the other surface when you compare the runs.
 3. **Custom kernels.** If you have your own geometry library, you can implement `KernelAdapter` and plug it in. See [Writing a Custom Kernel](../extending/custom-kernel).
 
 The kernel interface is intentionally minimal: only the methods brepjs actually calls. New methods are added when new operations are added; the interface is segregated by concern (booleans, mesh, IO, etc.) so partial-conformance kernels are possible.

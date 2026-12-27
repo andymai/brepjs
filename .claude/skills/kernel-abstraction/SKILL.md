@@ -62,7 +62,7 @@ Do not conflate them: the runtime flags describe kernel _nature_, the guards des
 Inside adapters, detect optional native features rather than version-checking:
 
 - **WASM-build detection with a resettable cache**: `hasCppMeasurement ??= typeof oc.MeasurementExtractor?.extract === 'function'` in `src/kernel/occt/measureOps.ts`, paired with a `resetMeasureDetectionCache()` that `initFromOC` calls. Any new detection cache must get a reset function registered in `initFromOC` or it leaks state across WASM instances.
-- **Optional-method detection**: `typeof bk.validateSolidDetails === 'function'` (`src/kernel/brepkit/repairOps.ts`), with the method declared _optional_ in `src/kernel/brepkit/brepkitWasmTypes.ts` under a `@future` doc tag. `scripts/sync-brepkit-types.ts` writes the tag and its version. Fall back with a `warnOnce(...)` so degraded behavior is visible exactly once (`kernelBoolean` in `src/kernel/brepkit/booleanOps.ts`).
+- **Optional-method detection**: `typeof bk.validateSolidDetails === 'function'` (`src/kernel/brepkit/repairOps.ts`), with the method declared _optional_ in `src/kernel/brepkit/brepkitWasmTypes.ts` under a `@future` doc tag. `scripts/sync-brepkit-types.ts` writes the tag and its version. Select the fallback by what the caller loses when the method is absent. If the caller can go on without the data, return `null` with no warning, as `validationDetails` in `repairOps.ts` does. If the result is different from what the caller asked for, call `warnOnce(...)` so degraded behavior is visible exactly once, as `kernelBoolean` in `src/kernel/brepkit/booleanOps.ts` does when `fuseWithOptions` is absent.
 
 ## Multi-kernel testing and conformance
 

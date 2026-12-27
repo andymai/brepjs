@@ -74,7 +74,7 @@ export function makeBox(
 }
 ```
 
-Same factory + `satisfies Pick` + `Object.assign` + compile-time guard structure as occt (`src/kernel/brepkit/brepkitAdapter.ts`). If the underlying `brepkit-wasm` method may not exist in the pinned version, declare it _optional_ in `src/kernel/brepkit/brepkitWasmTypes.ts` with a `@future` doc tag and feature-detect at the call site (`typeof bk.validateSolidDetails === 'function'` in `src/kernel/brepkit/repairOps.ts` is the model; `kernelBoolean` in `src/kernel/brepkit/booleanOps.ts` shows the `warnOnce` fallback).
+Same factory + `satisfies Pick` + `Object.assign` + compile-time guard structure as occt (`src/kernel/brepkit/brepkitAdapter.ts`). If the underlying `brepkit-wasm` method may not exist in the pinned version, declare it _optional_ in `src/kernel/brepkit/brepkitWasmTypes.ts` with a `@future` doc tag and feature-detect at the call site (`typeof bk.validateSolidDetails === 'function'` in `src/kernel/brepkit/repairOps.ts` is the model). That call site returns `null` with no warning, because the caller can go on without the data. When the result is different from what the caller asked for, call `warnOnce`, as `kernelBoolean` in `src/kernel/brepkit/booleanOps.ts` does.
 
 ## 4. manifold adapter — build the mesh, record the op-graph node
 
