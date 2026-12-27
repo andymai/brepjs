@@ -109,6 +109,34 @@ describe('init() before a kernel is registered', () => {
     expect(exact.volume(exact.makeBox(10, 10, 10))).toBeCloseTo(1000, 6);
   });
 
+  it('adds the loaded kernel when a mesh kernel has only an exact kernel that it cannot use', async () => {
+    const fresh = await import('@/kernel/index.js');
+    const other = await meshKernel(fresh);
+    const exact = fresh.OcctWasmAdapter.fromKernel(await OcctKernel.init());
+
+    const pending = fresh.init();
+    fresh.registerKernel('manifold', other);
+    fresh.registerKernel('brepkit', exact);
+
+    await expect(pending).resolves.toBe('manifold');
+    expect(fresh.getKernel('occt-wasm').kernelId).toBe('occt-wasm');
+  });
+
+  it('loads the fallback kernel for a mesh kernel that the caller registers before', async () => {
+    const fresh = await import('@/kernel/index.js');
+    const other = await meshKernel(fresh);
+    const { importOptionalBackend } = await import('@/kernel/optionalBackend.js');
+    vi.mocked(importOptionalBackend)
+      .mockRejectedValueOnce(new Error('occt-wasm is not installed'))
+      .mockResolvedValueOnce({ default: () => Promise.resolve({}) });
+
+    const pending = fresh.init();
+    fresh.registerKernel('manifold', other);
+
+    await expect(pending).resolves.toBe('manifold');
+    expect(fresh.getKernel('occt').kernelId).toBe('occt');
+  });
+
   it('adds a loaded fallback kernel next to a mesh kernel too', async () => {
     const fresh = await import('@/kernel/index.js');
     const other = await meshKernel(fresh);

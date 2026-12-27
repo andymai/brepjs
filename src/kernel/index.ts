@@ -1,6 +1,6 @@
 import type { KernelAdapter, KernelInstance } from './types.js';
 import type { Kernel2DCapability } from './kernel2dTypes.js';
-import type { KernelCapabilities } from './capabilities.js';
+import { OCCT_KERNEL_IDS, type KernelCapabilities } from './capabilities.js';
 import type { QualityLevel } from './quality.js';
 import { currentQuality, setQualityState } from './quality.js';
 import { supportsKernel2D } from './kernel2dTypes.js';
@@ -272,14 +272,15 @@ export async function init(): Promise<string> {
   return _loading;
 }
 
-function hasExactKernel(): boolean {
-  return [..._kernels.values()].some((kernel) => kernel.capabilities.exact);
+function needsExactKernel(): boolean {
+  if (OCCT_KERNEL_IDS.some((id) => _kernels.has(id))) return false;
+  return !_defaultKernelId || !_kernels.get(_defaultKernelId)?.capabilities.exact;
 }
 
 // A shape handle is an id that only its own kernel can read. A kernel that the
 // app registered during a load therefore stays the default. The loaded one is
-// added next to a mesh kernel, which needs an exact one, and is dropped when
-// the app registered an exact kernel itself.
+// added next to a mesh kernel, which needs an OCCT one for exact results, and
+// is dropped when the app does not need it.
 async function loadAvailableKernel(): Promise<string> {
   // Try occt-wasm first (the default kernel). Browser-safe: OcctKernel.init()
   // auto-locates its .wasm via import.meta.url.
@@ -287,20 +288,20 @@ async function loadAvailableKernel(): Promise<string> {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- dynamic import of optional peer
     const { OcctKernel } = (await importOptionalBackend('occt-wasm')) as any;
     const kernel = await OcctKernel.init();
-    if (hasExactKernel()) kernel[Symbol.dispose]();
-    else registerKernel('occt-wasm', OcctWasmAdapter.fromKernel(kernel));
+    if (needsExactKernel()) registerKernel('occt-wasm', OcctWasmAdapter.fromKernel(kernel));
+    else kernel[Symbol.dispose]();
     return _defaultKernelId ?? 'occt-wasm';
   } catch {
     // occt-wasm not available, try brepjs-opencascade
   }
-  if (_defaultKernelId) return _defaultKernelId;
+  if (_defaultKernelId && !needsExactKernel()) return _defaultKernelId;
 
   // Fallback: brepjs-opencascade (legacy default kernel)
   try {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- dynamic import of optional peer
     const mod = (await importOptionalBackend('brepjs-opencascade')) as any;
     const oc = await mod.default();
-    if (!hasExactKernel()) registerOC(oc);
+    if (needsExactKernel()) registerOC(oc);
     return _defaultKernelId ?? 'occt';
   } catch {
     // OCCT not available, try brepkit
