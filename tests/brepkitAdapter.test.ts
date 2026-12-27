@@ -2454,6 +2454,42 @@ describe('BrepkitAdapter', () => {
     });
   });
 
+  describe('reverseCurve2d', () => {
+    const adapter = new BrepkitAdapter(createMockBrepKernel());
+
+    it('reverses the multiplicities of a B-spline with its knots', () => {
+      const curve = adapter.deserializeCurve2d(
+        JSON.stringify({
+          __bk2d: 'bspline',
+          poles: [
+            [0, 0],
+            [1, 4],
+            [3, 5],
+            [6, 1],
+            [8, 2],
+            [9, 7],
+            [12, 3],
+          ],
+          knots: [0, 1, 2, 4],
+          multiplicities: [4, 2, 1, 4],
+          degree: 3,
+          isPeriodic: false,
+        })
+      );
+      const samples = [0, 0.5, 1, 1.5, 2, 3, 4];
+      const before = samples.map((t) => adapter.evaluateCurve2d(curve, 4 - t));
+
+      adapter.reverseCurve2d(curve);
+
+      expect(adapter.getCurve2dBSplineData(curve)?.multiplicities).toEqual([4, 1, 2, 4]);
+      samples.forEach((t, i) => {
+        const [x, y] = adapter.evaluateCurve2d(curve, t);
+        expect(x).toBeCloseTo(before[i]?.[0] ?? NaN, 9);
+        expect(y).toBeCloseTo(before[i]?.[1] ?? NaN, 9);
+      });
+    });
+  });
+
   describe('makeArc2dTangent', () => {
     it('produces a correct arc for a quarter-circle', () => {
       const mock = createMockBrepKernel();

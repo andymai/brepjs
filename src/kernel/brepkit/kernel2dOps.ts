@@ -152,54 +152,9 @@ export function trimCurve2d(curve: Curve2dHandle, start: number, end: number): C
 }
 
 export function reverseCurve2d(curve: Curve2dHandle): void {
-  // bk2d curves are plain mutable data (copyCurve2d deep-clones via JSON), so
-  // reverse the parameterization in place: evaluateCurve2d must then traverse
-  // end -> start. Each variant flips however its own parameter maps to the
-  // sweep direction.
-  const c = curve as Curve2dObj;
-  switch (c.__bk2d) {
-    case 'line': {
-      // Origin moves to the far end; direction flips, length is unchanged.
-      const m = c as { ox: number; oy: number; dx: number; dy: number; len: number };
-      m.ox += m.dx * m.len;
-      m.oy += m.dy * m.len;
-      m.dx = -m.dx;
-      m.dy = -m.dy;
-      break;
-    }
-    case 'circle':
-    case 'ellipse': {
-      // A full conic reversed is the opposite sense.
-      const m = c as { sense: boolean };
-      m.sense = !m.sense;
-      break;
-    }
-    case 'trimmed': {
-      // Swap the trim bounds so the linear sweep runs the other way (same
-      // geometric arc, opposite traversal).
-      const m = c as { tStart: number; tEnd: number };
-      [m.tStart, m.tEnd] = [m.tEnd, m.tStart];
-      break;
-    }
-    case 'bezier': {
-      const m = c as { poles: [number, number][] };
-      m.poles = [...m.poles].reverse();
-      break;
-    }
-    case 'bspline': {
-      const m = c as { poles: [number, number][]; knots: number[]; weights?: number[] };
-      m.poles = [...m.poles].reverse();
-      const lo = m.knots[0];
-      const hi = m.knots[m.knots.length - 1];
-      if (lo !== undefined && hi !== undefined) {
-        m.knots = m.knots.map((k) => lo + hi - k).reverse();
-      }
-      if (Array.isArray(m.weights)) m.weights = [...m.weights].reverse();
-      break;
-    }
-    default:
-      break;
-  }
+  // In place (Geom2d_Curve::Reverse): the handle object takes the reversed fields.
+  const c = c2d(curve);
+  Object.assign(c, bk2d.reverseCurve2d(c));
 }
 
 export function copyCurve2d(curve: Curve2dHandle): Curve2dHandle {
