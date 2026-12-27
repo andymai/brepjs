@@ -147,7 +147,7 @@ export default class Blueprint implements DrawingInterface {
       if (c.geomType !== 'LINE') {
         // We just go with a simple approximation here, we should use some extrema
         // points instead, but this is quick (and good enough for now)
-        return [c.firstPoint, c.value(0.5)];
+        return [c.firstPoint, c.value((c.firstParameter + c.lastParameter) / 2)];
       }
       return [c.firstPoint];
     });

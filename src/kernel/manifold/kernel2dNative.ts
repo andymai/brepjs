@@ -472,6 +472,18 @@ function conicPoint(c: ConicC, t: number): Vec2 {
   return [c.c[0] + c.u[0] * ct + c.v[0] * st, c.c[1] + c.u[1] * ct + c.v[1] * st];
 }
 
+/** The ends of the conic, and each point where its tangent is parallel to an axis. */
+function conicExtremes(c: ConicC): Vec2[] {
+  const [lo, hi] = c.a0 <= c.a1 ? [c.a0, c.a1] : [c.a1, c.a0];
+  const pts = [conicPoint(c, lo), conicPoint(c, hi)];
+  for (const i of [0, 1] as const) {
+    const first = Math.atan2(c.v[i], c.u[i]);
+    for (let k = Math.ceil((lo - first) / Math.PI); first + k * Math.PI <= hi; k++)
+      pts.push(conicPoint(c, first + k * Math.PI));
+  }
+  return pts;
+}
+
 /** True when the conjugate radii are equal and at right angles, so the conic is a circle. */
 function isCircular(c: ConicC): boolean {
   const ru = Math.hypot(c.u[0], c.u[1]);
@@ -635,9 +647,9 @@ function makeNativeKernel2DOps(
     const ru = Math.hypot(c.u[0], c.u[1]);
     const rv = Math.hypot(c.v[0], c.v[1]);
     const full = Math.abs(Math.abs(c.a1 - c.a0) - 2 * Math.PI) < 1e-9;
-    const sense = c.u[0] * c.v[1] - c.u[1] * c.v[0] >= 0;
+    const direct = runsCounterClockwise(c);
     if (isCircular(c)) {
-      if (full) return o.makeCircle2d(c.c[0], c.c[1], ru, sense);
+      if (full) return o.makeCircle2d(c.c[0], c.c[1], ru, direct);
       const p0 = conicPoint(c, c.a0);
       const pm = conicPoint(c, (c.a0 + c.a1) / 2);
       const p1 = conicPoint(c, c.a1);
@@ -647,9 +659,11 @@ function makeNativeKernel2DOps(
     if (Math.abs(dotUV) < 1e-9 * Math.max(1, ru * rv)) {
       const xdx = c.u[0] / ru;
       const xdy = c.u[1] / ru;
-      return full
-        ? o.makeEllipse2d(c.c[0], c.c[1], ru, rv, xdx, xdy, sense)
-        : o.makeEllipseArc2d(c.c[0], c.c[1], ru, rv, c.a0, c.a1, xdx, xdy, sense);
+      if (full) return o.makeEllipse2d(c.c[0], c.c[1], ru, rv, xdx, xdy, direct);
+      // OCCT measures the angles counter-clockwise from U, also for a mirrored basis.
+      const turn = c.u[0] * c.v[1] - c.u[1] * c.v[0] >= 0 ? 1 : -1;
+      const [from, to] = [turn * c.a0, turn * c.a1];
+      return o.makeEllipseArc2d(c.c[0], c.c[1], ru, rv, from, to, xdx, xdy, direct);
     }
     return o.makeBSpline2d(sample(c).map((p) => [p[0], p[1]]));
   }
@@ -701,11 +715,12 @@ function makeNativeKernel2DOps(
     },
     makeEllipseArc2d: (cx, cy, maj, min, a0, a1, xdx = 1, xdy = 0, sense = true) => {
       const xl = Math.hypot(xdx, xdy) || 1;
-      const ux = (xdx / xl) * maj;
-      const uy = (xdy / xl) * maj;
-      const vx = (-xdy / xl) * min * (sense ? 1 : -1);
-      const vy = (xdx / xl) * min * (sense ? 1 : -1);
-      return conic([cx, cy], [ux, uy], [vx, vy], a0, a1);
+      const u: Vec2 = [(xdx / xl) * maj, (xdy / xl) * maj];
+      const v: Vec2 = [(-xdy / xl) * min, (xdx / xl) * min];
+      const turn = 2 * Math.PI;
+      const swept = (((sense ? a1 - a0 : a0 - a1) % turn) + turn) % turn;
+      const span = swept < 1e-12 ? turn : swept;
+      return conic([cx, cy], u, v, a0, sense ? a0 + span : a0 - span);
     },
     makeBezier2d: (points) => ({
       __nativeC2d: true,
@@ -926,7 +941,8 @@ function makeNativeKernel2DOps(
       const box = bb as unknown as { min: Vec2; max: Vec2 };
       let pts: Vec2[];
       if (isNative(h)) {
-        pts = sample(asC(h));
+        const c = asC(h);
+        pts = c.k === 'conic' ? conicExtremes(c) : sample(c);
       } else {
         // OCCT curve (e.g. post-boolean blueprint): sample via the OCCT kernel.
         const o = occtOr('addCurveToBBox2d');

@@ -91,6 +91,76 @@ describe('manifold 2D curve types', () => {
     expect(directions('occt-wasm')).toEqual([sense, sense, !sense, !sense]);
   });
 
+  describe.each([
+    ['counter-clockwise', 0.2, 1.2, true],
+    ['clockwise', 0.2, 1.2, false],
+    ['past the X axis', 5, 1, true],
+  ])('an ellipse arc that runs %s', (_name, from, to, sense) => {
+    const arcPoints = (kernel: string, reversed: boolean, offset: number): number[] =>
+      withKernel(kernel, () => {
+        const k = getKernel2D();
+        const arc = k.makeEllipseArc2d(1, 2, 5, 3, from, to, 1, 1, sense);
+        if (reversed) k.reverseCurve2d(arc);
+        const shown = offset === 0 ? arc : k.offsetCurve2d(arc, offset);
+        // The manifold kernel gives an offset curve as an OCCT curve.
+        const reader = offset === 0 ? k : getKernel('occt-wasm');
+        const { first, last } = reader.getCurve2dBounds(shown);
+        return [0, 0.5, 1].flatMap((t) =>
+          reader.evaluateCurve2d(shown, first + (last - first) * t)
+        );
+      });
+
+    it.each([
+      [false, 0],
+      [true, 0],
+      [false, 1],
+      [true, 1],
+    ])('has the points of the OCCT arc (reversed %s, offset %s)', (reversed, offset) => {
+      const expected = arcPoints('occt-wasm', reversed, offset);
+      const actual = arcPoints('manifold', reversed, offset);
+      expect(actual).toHaveLength(6);
+      actual.forEach((value, i) => {
+        expect(value).toBeCloseTo(expected[i] ?? NaN, 6);
+      });
+    });
+  });
+
+  it.each([true, false])('offsets a reversed ellipse to its left (sense %s)', (sense) => {
+    const width = (kernel: string): number =>
+      withKernel(kernel, () => {
+        const k = getKernel2D();
+        const ellipse = k.makeEllipse2d(0, 0, 5, 3, 1, 0, sense);
+        k.reverseCurve2d(ellipse);
+        const box = k.createBoundingBox2d();
+        k.addCurveToBBox2d(box, k.offsetCurve2d(ellipse, 1), 1e-6);
+        const { xMin, xMax } = k.getBBox2dBounds(box);
+        return xMax - xMin;
+      });
+    expect(width('manifold')).toBeCloseTo(width('occt-wasm'), 2);
+  });
+
+  it('gives the exact bounds of a circle, a turned ellipse and an arc', () => {
+    withKernel('manifold', () => {
+      const k = getKernel2D();
+      const bounds = (curve: ReturnType<typeof k.makeCircle2d>): number[] => {
+        const box = k.createBoundingBox2d();
+        k.addCurveToBBox2d(box, curve, 0);
+        const { xMin, yMin, xMax, yMax } = k.getBBox2dBounds(box);
+        return [xMin, yMin, xMax, yMax];
+      };
+      const half = Math.sqrt((5 ** 2 + 3 ** 2) / 2);
+      for (const [curve, expected] of [
+        [k.makeCircle2d(1, 2, 5), [-4, -3, 6, 7]],
+        [k.makeEllipse2d(0, 0, 5, 3, 1, 1), [-half, -half, half, half]],
+        [k.makeEllipseArc2d(0, 0, 5, 3, 0, Math.PI), [-5, 0, 5, 3]],
+      ] as const) {
+        bounds(curve).forEach((value, i) => {
+          expect(value).toBeCloseTo(expected[i] ?? NaN, 9);
+        });
+      }
+    });
+  });
+
   it('writes ellipses to SVG with both radii', () => {
     withKernel('manifold', () => {
       const plain = arcRadii(drawEllipse(10, 5).toSVGPaths());
@@ -108,6 +178,21 @@ describe('manifold 2D curve types', () => {
       const { width, height } = drawEllipse(10, 6).offset(0.5).boundingBox;
       expect(width).toBeCloseTo(21, 3);
       expect(height).toBeCloseTo(13, 3);
+    });
+  });
+
+  it('knows the direction of an outline made of two arcs', () => {
+    withKernel('manifold', () => {
+      const k = getKernel2D();
+      const outline = (sense: boolean) => {
+        const [from, to] = sense ? [Math.PI, 2 * Math.PI] : [Math.PI, 0];
+        return new Blueprint([
+          new Curve2D(k.makeEllipseArc2d(0, 0, 10, 6, from, to, 1, 0, sense)),
+          new Curve2D(k.makeEllipseArc2d(0, 0, 10, 6, to, from, 1, 0, sense)),
+        ]);
+      };
+      expect(outline(true).orientation).toBe('counterClockwise');
+      expect(outline(false).orientation).toBe('clockwise');
     });
   });
 
