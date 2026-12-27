@@ -4,7 +4,11 @@ import type { BimDocument } from '../model/bimDocument.js';
 import type { BimError } from '../errors/bimError.js';
 import type { RecordRef } from '../identity/recordRef.js';
 import type { IfcWriter } from '../ifc-writer/ifcWriter.js';
-import { writeBodyGeometry, type BodyRepresentationIds } from '../ifc-writer/tessellationWriter.js';
+import {
+  writeBodyGeometry,
+  writeWallAxisRepresentation,
+  type BodyRepresentationIds,
+} from '../ifc-writer/tessellationWriter.js';
 import {
   writeSlabGeometry,
   writeBeamGeometry,
@@ -90,12 +94,21 @@ export function prepareBodyEncodings(
   const encoders = new Map<RecordRef, Encode>();
   for (const el of elements) {
     if (el.representation !== 'BODY' || el.category === 'STAIR' || el.category === 'RAMP') continue;
-    const analytic = model.isRecipeQuantityEligible(el.localId) ? analyticEncoding(el) : undefined;
+    const followsRecipe = model.isRecipeQuantityEligible(el.localId);
+    const analytic = followsRecipe ? analyticEncoding(el) : undefined;
     if (analytic) encoders.set(el.localId, analytic);
     else {
       const prepared = preflightBody({ localId: el.localId, solids: el.geometry.solids });
       if (!prepared.ok) return err(prepared.error);
-      encoders.set(el.localId, (w, ctx, p) => writeBodyGeometry(w, prepared.value, ctx, p));
+      // A Wall keeps its spec after a Body replacement, so the spec alone does not prove the length.
+      const axisLengthMm = el.category === 'WALL' && followsRecipe ? el.spec?.length : undefined;
+      encoders.set(el.localId, (w, ctx, p) => {
+        const axisId =
+          axisLengthMm === undefined
+            ? undefined
+            : writeWallAxisRepresentation(w, axisLengthMm, ctx);
+        return writeBodyGeometry(w, prepared.value, ctx, p, axisId);
+      });
     }
   }
   return ok((w, el, ctx, p) => {

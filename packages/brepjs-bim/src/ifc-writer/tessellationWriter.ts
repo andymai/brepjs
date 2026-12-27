@@ -134,7 +134,8 @@ export function writeTessellation(
 export function writePreparedTessellationBody(
   w: IfcWriter,
   items: NonEmpty<PreparedTessellation>,
-  geomSubContextId: number
+  geomSubContextId: number,
+  axisRepresentationId?: number
 ): { readonly productDefinitionShapeId: number; readonly bodyItemIds: readonly number[] } {
   const bodyItemIds = items.map((item) => writePreparedTessellationItem(w, item));
   const shapeRepId = w.nextId();
@@ -153,7 +154,10 @@ export function writePreparedTessellationBody(
     type: WebIFC.IFCPRODUCTDEFINITIONSHAPE,
     Name: null,
     Description: null,
-    Representations: [w.ref(shapeRepId)],
+    Representations: [
+      ...(axisRepresentationId === undefined ? [] : [w.ref(axisRepresentationId)]),
+      w.ref(shapeRepId),
+    ],
   });
   return { productDefinitionShapeId, bodyItemIds };
 }
@@ -187,9 +191,10 @@ export function writeBodyGeometry(
   w: IfcWriter,
   items: NonEmpty<PreparedTessellation>,
   geomSubContextId: number,
-  localPlacementId: number
+  localPlacementId: number,
+  axisRepresentationId?: number
 ): BodyRepresentationIds {
-  const body = writePreparedTessellationBody(w, items, geomSubContextId);
+  const body = writePreparedTessellationBody(w, items, geomSubContextId, axisRepresentationId);
   return { localPlacementId, ...body };
 }
 
