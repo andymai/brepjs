@@ -4,6 +4,8 @@ import { expectClose, getToleranceFor } from './helpers/kernelDivergences.js';
 import FaceSketcher from '@/sketching/faceSketcher.js';
 import { BlueprintSketcher } from '@/2d/blueprints/blueprintSketcher.js';
 import { Drawing } from '@/sketching/drawing.js';
+import { getKernel } from '@/kernel/index.js';
+import { makeNewFaceWithinFace } from '@/topology/surfaceBuilders.js';
 import {
   draw,
   drawRectangle,
@@ -27,8 +29,12 @@ import {
   getFaces,
   measureArea,
   measureVolume,
+  closedWire,
+  line,
   Sketch,
+  threePointArc,
   unwrap,
+  wire,
 } from '@/index.js';
 
 beforeAll(async () => {
@@ -649,6 +655,32 @@ describe('FaceSketcher', () => {
       sketch.delete();
     }
   );
+
+  it('a face on the side of a cylinder leaves its outline as it was', () => {
+    const kernel = getKernel();
+    using rod = cylinder(5, 20);
+    const side = getFaces(rod).find((f) => faceGeomType(f) === 'CYLINDRE')!; // eslint-disable-line @typescript-eslint/no-non-null-assertion
+    using outline = unwrap(
+      wire([
+        threePointArc([5, 0, 5], [3, 4, 5], [0, 5, 5]),
+        line([0, 5, 5], [0, 5, 10]),
+        threePointArc([0, 5, 10], [3, 4, 10], [5, 0, 10]),
+        line([5, 0, 10], [5, 0, 5]),
+      ])
+    );
+    const boundsAFace = () => {
+      const patch = kernel.makeFaceOnSurface(side.wrapped, outline.wrapped);
+      try {
+        return kernel.isValid(patch);
+      } finally {
+        kernel.dispose(patch);
+      }
+    };
+    const before = boundsAFace();
+    using patch = makeNewFaceWithinFace(side, unwrap(closedWire(outline)));
+    expect(isValid(patch)).toBe(true);
+    expect(boundsAFace()).toBe(before);
+  });
 });
 
 describe('tangentArcTo edge cases', () => {

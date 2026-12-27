@@ -70,6 +70,30 @@ describe('manifold profile faces', () => {
   });
 });
 
+it('knows without OCCT if a wire is closed', () => {
+  if (!haveManifold) return;
+  withKernel('manifold', () => {
+    const k = getKernel();
+    const [a, b, c] = TRIANGLE as [Pt, Pt, Pt];
+    const edges = [k.makeLineEdge(a, b), k.makeLineEdge(b, c), k.makeLineEdge(c, a)];
+    const wires = [k.makeWire(edges), k.makeWire(edges.slice(0, 2))];
+    const moved = wires.map((wire) => k.translate(wire, 1, 2, 3));
+    const spies = (['occt', 'occt-wasm'] as const).map((id) =>
+      vi.spyOn(getKernel(id), 'curveIsClosed')
+    );
+    try {
+      for (const pair of [wires, moved]) {
+        expect(pair.map((wire) => k.curveIsClosed(wire))).toEqual([true, false]);
+      }
+      for (const spy of spies) expect(spy).not.toHaveBeenCalled();
+      expect(wires.map((wire) => k.iterShapes(wire, 'edge').length)).toEqual([3, 2]);
+    } finally {
+      for (const spy of spies) spy.mockRestore();
+      for (const shape of [...edges, ...wires, ...moved]) k.dispose(shape);
+    }
+  });
+});
+
 it('classifies construction profiles, a solid and its native subshapes', () => {
   if (!haveManifold) return;
   withKernel('manifold', () => {

@@ -166,10 +166,10 @@ function coincident(a: Vec3, b: Vec3): boolean {
   return length3(sub(a, b)) < EPS_JOIN;
 }
 
-/** Chain edge polylines head-to-tail into one closed ring (flipping as needed). */
-function chainEdges(edgePts: Pts[]): Pts {
+/** Chain edge polylines head-to-tail into one ring (flipping as needed), and say if its ends meet. */
+function chainEdges(edgePts: Pts[]): { ring: Pts; closed: boolean } {
   const first = edgePts[0];
-  if (!first) return [];
+  if (!first) return { ring: [], closed: false };
   const ring: Pts = [...first];
   for (let i = 1; i < edgePts.length; i++) {
     let pts = edgePts[i] ?? [];
@@ -181,8 +181,9 @@ function chainEdges(edgePts: Pts[]): Pts {
     const startSame = coincident(at3(pts, 0), end);
     for (let k = startSame ? 1 : 0; k < pts.length; k++) ring.push(at3(pts, k));
   }
-  if (ring.length > 1 && coincident(at3(ring, 0), at3(ring, ring.length - 1))) ring.pop();
-  return ring;
+  const closed = ring.length > 1 && coincident(at3(ring, 0), at3(ring, ring.length - 1));
+  if (closed) ring.pop();
+  return { ring, closed };
 }
 
 /** Project a planar 3D ring onto its own plane → 2D outline + world frame. */
@@ -223,7 +224,7 @@ function sampleOcctEdge(occt: KernelAdapter, edge: KernelShape): Pts {
 /** Discretize an OCCT wire (from the 2D-delegated blueprint path) into a ring. */
 function discretizeOcctWire(occt: KernelAdapter, wire: KernelShape): Pts {
   const edges = occt.iterShapes(wire, 'edge');
-  return chainEdges(edges.map((e) => sampleOcctEdge(occt, e)));
+  return chainEdges(edges.map((e) => sampleOcctEdge(occt, e))).ring;
 }
 
 export interface ProfileBuilders {
@@ -324,13 +325,13 @@ export function makeProfileBuilders(module: ManifoldModule): ProfileBuilders {
   }
 
   function wireFrom(items: KernelShape[]): KernelShape {
-    const ring = chainEdges(items.map((e) => ringOrPts(e)));
+    const { ring, closed } = chainEdges(items.map((e) => ringOrPts(e)));
     // Record the projected 2D outline + frame on the wire too, so loft/sweep
     // (which read profileCrossSection from a wire, not a face) work directly.
     const frame = ring.length >= 3 ? frameFromRing(ring) : undefined;
     return wrap(
       PLACEHOLDER,
-      makeNode('profileWire', { ring, ...frame }, inputNodes(items))
+      makeNode('profileWire', { ring, closed, ...frame }, inputNodes(items))
     ) as KernelShape;
   }
 

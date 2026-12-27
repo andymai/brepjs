@@ -6,7 +6,7 @@ import { getKernel } from '@/kernel/index.js';
 import type { NurbsSurfaceInput } from '@/kernel/interfaces/builderOps.js';
 
 import type { Vec3 } from '@/core/types.js';
-import { type Result, ok, err, andThen } from '@/core/result.js';
+import { type Result, ok, err, andThen, unwrap } from '@/core/result.js';
 import { type BrepError, validationError, kernelError } from '@/core/errors.js';
 import { DisposalScope } from '@/core/disposal.js';
 import type { Dimension, ClosedWire, Edge, Face, OrientedFace, Wire } from '@/core/shapeTypes.js';
@@ -125,7 +125,12 @@ export function makeNewFaceWithinFace(originFace: Face, wire: ClosedWire): Orien
   const fitted = scope.register(
     createWire(kernel.fixWireOnFace(copy.wrapped, originFace.wrapped, 1e-9))
   );
-  return createFace(kernel.makeFaceOnSurface(originFace.wrapped, fitted.wrapped)) as OrientedFace;
+  const fittedFace = kernel.makeFaceOnSurface(originFace.wrapped, fitted.wrapped);
+  if (kernel.isValid(fittedFace)) return createFace(fittedFace) as OrientedFace;
+  kernel.dispose(fittedFace);
+  return unwrap(
+    err(kernelError('FACE_BUILD_FAILED', 'The outline does not bound a valid face on this surface'))
+  );
 }
 
 /**

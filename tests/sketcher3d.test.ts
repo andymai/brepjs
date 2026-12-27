@@ -3,6 +3,7 @@ import { initKernel } from './setup.js';
 import { skipIfDiverges } from './helpers/kernelDivergences.js';
 import Sketcher from '@/sketching/sketcher.js';
 import type Sketch from '@/sketching/sketch.js';
+import CompoundSketch from '@/sketching/compoundSketch.js';
 import {
   Sketches,
   sketchCircle,
@@ -216,11 +217,36 @@ describe('Sketcher 3D', () => {
       (sketch) => sketch.extrude(5, { extrusionProfile: { profile: 'linear', endFactor: 0.5 } }),
     ],
     ['revolve()', (sketch) => sketch.revolve()],
-    ['loftWith()', (sketch) => sketch.loftWith(new Sketcher('XZ', 5).hLine(10).vLine(10).done())],
   ])('%s refuses an open sketch', (_name, run) => {
     const sketch = new Sketcher('XZ').movePointerTo([5, 0]).hLine(10).vLine(10).done();
     expect(() => run(sketch)).toThrow('WIRE_NOT_CLOSED');
     sketch.delete();
+  });
+
+  it('loftWith() refuses an open sketch and leaves every profile as it was', () => {
+    const open = new Sketcher().hLine(10).vLine(10).done();
+    const pieces = [
+      sketchRectangle(10, 10, { origin: 5 }),
+      sketchCircle(2, { origin: [20, 0, 5] }),
+    ];
+    expect(() => open.loftWith(new Sketches(pieces))).toThrow('WIRE_NOT_CLOSED');
+    for (const [piece, area] of [
+      [pieces[0], 100],
+      [pieces[1], 4 * Math.PI],
+    ] as const) {
+      using outline = piece?.face();
+      expect(outline && unwrap(measureArea(outline))).toBeCloseTo(area, 0);
+    }
+    for (const sketch of [open, ...pieces]) sketch.delete();
+  });
+
+  it('a compound sketch refuses an open inner outline', () => {
+    const outer = sketchRectangle(20, 20);
+    const inner = new Sketcher().hLine(4).vLine(4).done();
+    const compound = new CompoundSketch([outer, inner]);
+    expect(() => compound.face()).toThrow('WIRE_NOT_CLOSED');
+    expect(() => compound.extrude(5)).toThrow('WIRE_NOT_CLOSED');
+    compound.delete();
   });
 
   it('takes a closed outline that touches itself at a corner', () => {

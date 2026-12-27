@@ -334,7 +334,8 @@ const HANDLERS: Readonly<Record<string, ReplayHandler>> = {
   profileWire: (t, p) => {
     const ring = (p['ring'] as Array<readonly [number, number, number]> | undefined) ?? [];
     const edges: KernelShape[] = [];
-    for (let i = 0; i < ring.length; i++) {
+    const count = p['closed'] === false ? ring.length - 1 : ring.length;
+    for (let i = 0; i < count; i++) {
       const a = ring[i] ?? [0, 0, 0];
       const b = ring[(i + 1) % ring.length] ?? a;
       edges.push(t.makeLineEdge([a[0], a[1], a[2]], [b[0], b[1], b[2]]));

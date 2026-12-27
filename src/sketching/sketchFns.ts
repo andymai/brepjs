@@ -71,14 +71,18 @@ export function wrapSketchDataArray(dataArr: SketchData[]): CompoundSketch {
  * are single wires.
  */
 export function asSketch(sketchLike: SketchInterface): Sketch {
-  if (sketchLike instanceof Sketch) return sketchLike;
+  const [first, ...rest] = profilePieces(sketchLike);
+  for (const extra of rest) extra.delete();
+  return first;
+}
+
+/** The pieces of a loft or sweep section. The section is the first one. */
+function profilePieces(sketchLike: SketchInterface): [Sketch, ...Array<Sketch | CompoundSketch>] {
+  if (sketchLike instanceof Sketch) return [sketchLike];
   const pieces = (sketchLike as { sketches?: unknown }).sketches;
   if (Array.isArray(pieces)) {
     const [first, ...rest] = pieces as Array<Sketch | CompoundSketch>;
-    if (first instanceof Sketch) {
-      for (const extra of rest) extra.delete();
-      return first;
-    }
+    if (first instanceof Sketch) return [first, ...rest];
   }
   bug('asSketch', 'Expected a single-wire profile to loft or sweep.');
 }
@@ -245,8 +249,9 @@ export function sketchLoft(
   loftConfig: LoftOptions = {},
   returnShell = false
 ): Shape3D {
-  const others = (Array.isArray(otherSketches) ? otherSketches : [otherSketches]).map(asSketch);
-  const sketchArray = [sketch, ...others];
+  const others = Array.isArray(otherSketches) ? otherSketches : [otherSketches];
+  const sections = [[sketch] as const, ...others.map(profilePieces)];
+  const sketchArray = sections.map(([first]) => first);
   if (!returnShell) requireClosed(sketchArray);
   const shape = unwrap(
     loft(
@@ -256,9 +261,7 @@ export function sketchLoft(
     )
   );
 
-  sketchArray.forEach((s) => {
-    s.delete();
-  });
+  for (const piece of sections.flat()) piece.delete();
   return shape;
 }
 
@@ -298,6 +301,7 @@ const holedSweptSolid = (
 
 /** Build a face from a compound sketch (outer boundary with holes). */
 export function compoundSketchFace(sketch: CompoundSketch): OrientedFace & PlanarFace {
+  requireClosed(sketch.sketches);
   const baseFace = sketch.outerSketch.face();
   const newFace = addHolesInFace(
     baseFace,
