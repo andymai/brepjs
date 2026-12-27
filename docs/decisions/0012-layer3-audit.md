@@ -149,7 +149,7 @@ for callers who prefer functional style.
 - `sketcher2d.ts` (692 LOC) → 4 files, the largest now ~470 LOC
 - `draw.ts` (542 LOC) → 3 focused files (drawing, pen, factories)
 - `text/textBlueprints.ts` (304 LOC) → 4 focused files
-- `sketcherlib.ts` (564 LOC) → 415 LOC (interface-only)
+- `sketcherlib.ts` (564 LOC) → `genericSketcher.ts` (415 LOC, interface-only)
 - 4 files eliminated (`sketchLib.ts`, `sketchUtils.ts`, plus the L2 moves remove `sketcher2d.ts` and `sketcherlib.ts`)
 - Layer-boundary whitelist removed; `cannedBlueprints.ts` no longer crosses layers
 - `Sketches` return types are now `Compound` instead of `AnyShape`
