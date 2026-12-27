@@ -1,0 +1,14 @@
+scripts/ensure-wasm.sh
+  h_b755e1950659f4 28-29,39-42
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1271507a6e63dcbb86ba5a254e2dc73b8cdd20fa",
+  "prompts": {},
+  "humans": {
+    "h_b755e1950659f4": {
+      "author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
