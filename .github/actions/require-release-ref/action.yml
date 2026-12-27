@@ -1,0 +1,23 @@
+name: Require a release ref
+description: Stop a publish that does not run from main or from the release tag of the package. Requires actions/checkout first.
+
+inputs:
+  package:
+    description: Path of the package to publish, relative to the repository root.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        PACKAGE_DIR: ${{ inputs.package }}
+      run: |
+        tag=$(node -p 'const p = JSON.parse(require("fs").readFileSync(`${process.env.PACKAGE_DIR}/package.json`, "utf8")); `${p.name}-v${p.version}`')
+        case "$GITHUB_REF" in
+          refs/heads/main | "refs/tags/$tag") ;;
+          *)
+            echo "::error::$GITHUB_REF cannot publish to npm. Dispatch from main or from the tag $tag."
+            exit 1
+            ;;
+        esac

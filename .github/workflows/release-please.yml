@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       republish:
-        description: 'Republish current main package.json version (skip release-please, run publish-brepjs only)'
+        description: 'Republish the package.json version of main or of the release tag (skip release-please, run publish-brepjs only)'
         required: false
         type: boolean
         default: false
@@ -185,6 +185,10 @@ jobs:
       id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Require main or the release tag
+        uses: ./.github/actions/require-release-ref
+        with:
+          package: .
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
