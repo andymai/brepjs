@@ -6,6 +6,8 @@ export default defineConfig({
   root: import.meta.dirname,
   base: './',
   plugins: [react()],
+  // Hoisted dependencies of drei resolve the React of the workspace root, which is another version.
+  resolve: { dedupe: ['react', 'react-dom'] },
   build: {
     outDir: resolve(import.meta.dirname, '../dist/webview'),
     emptyOutDir: true,

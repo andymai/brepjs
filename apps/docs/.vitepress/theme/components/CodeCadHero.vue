@@ -191,6 +191,7 @@ const completion = ref<{
 } | null>(null);
 const hover = ref<{ sig: string; top: number; left: number } | null>(null);
 
+const unmounted = new AbortController();
 let handle: CodeCadHandle | null = null;
 let timer: ReturnType<typeof setTimeout> | null = null;
 let paused = false;
@@ -355,7 +356,7 @@ onMounted(async () => {
 
   let data: HeroFramesData;
   try {
-    const res = await fetch(withBase('/hero-frames.json'));
+    const res = await fetch(withBase('/hero-frames.json'), { signal: unmounted.signal });
     data = (await res.json()) as HeroFramesData;
   } catch {
     return;
@@ -364,6 +365,7 @@ onMounted(async () => {
 
   try {
     const { mountCodeCad } = await import('./codeCadRenderer');
+    if (unmounted.signal.aborted) return;
     handle = mountCodeCad(canvas, data, { dark: true, reduceMotion: staticView });
   } catch {
     failed.value = true; // no WebGL — the code panel still tells the story
@@ -391,6 +393,7 @@ onMounted(async () => {
 });
 
 onBeforeUnmount(() => {
+  unmounted.abort();
   if (timer) clearTimeout(timer);
   handle?.destroy();
   handle = null;
