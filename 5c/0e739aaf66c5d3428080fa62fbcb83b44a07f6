@@ -1,0 +1,38 @@
+.claude/skills/debugging-geometry/SKILL.md
+  s_a2343cae983baf::t_d03e11a182a168 61-66
+apps/docs/concepts/tolerance.md
+  s_a2343cae983baf::t_d03e11a182a168 34,94
+apps/docs/getting-started/first-solid.md
+  s_a2343cae983baf::t_d03e11a182a168 198-203
+apps/docs/tasks/booleans.md
+  s_a2343cae983baf::t_d03e11a182a168 142
+docs/errors.md
+  s_a2343cae983baf::t_d03e11a182a168 63-94
+apps/docs/reference/errors.md
+  s_a2343cae983baf::t_c2b0178d6f3496 56
+  s_a2343cae983baf::t_d03e11a182a168 54
+docs/getting-started.md
+  s_a2343cae983baf::t_d03e11a182a168 319,385,388
+packages/brepjs-cad/skills/brepjs-implement/references/modifiers.md
+  s_a2343cae983baf::t_d03e11a182a168 46
+packages/brepjs-cad/skills/brepjs-verify/SKILL.md
+  s_a2343cae983baf::t_d03e11a182a168 63-68
+apps/docs/advanced/healing.md
+  s_a2343cae983baf::t_d03e11a182a168 70
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5c0e739aaf66c5d3428080fa62fbcb83b44a07f6",
+  "prompts": {},
+  "sessions": {
+    "s_a2343cae983baf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec8edcb9-2540-4d8e-8fc8-06d080f2b986",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
