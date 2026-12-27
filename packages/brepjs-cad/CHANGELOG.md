@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.199.4](https://github.com/andymai/brepjs/compare/brepjs-cad-v0.199.3...brepjs-cad-v0.199.4) (2026-12-27)
+
+
+### Bug Fixes
+
+* **cad:** report no body for a part without a solid ([#2879](https://github.com/andymai/brepjs/issues/2879)) ([18f0adb](https://github.com/andymai/brepjs/commit/18f0adb4fce985cb2ad0318dd849c5b9f313a07c))
+
 ## [0.199.3](https://github.com/andymai/brepjs/compare/brepjs-cad-v0.199.2...brepjs-cad-v0.199.3) (2026-12-27)
 
 
