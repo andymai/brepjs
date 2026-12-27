@@ -1,0 +1,47 @@
+.claude/skills/playground-examples/SKILL.md
+  s_2b686604ff68c4::t_90d6bbdbabb5c6 67
+CONTRIBUTING.md
+  s_2b686604ff68c4::t_90d6bbdbabb5c6 14,35,54,58,200-202,225,227-232,234,242
+.claude/skills/git-pr-workflow/SKILL.md
+  s_2b686604ff68c4::t_0ce0039bc1c466 31,33,42,44,56,79
+  s_2b686604ff68c4::t_90d6bbdbabb5c6 92
+CLAUDE.md
+  s_2b686604ff68c4::t_90d6bbdbabb5c6 45,50,95-96
+.claude/skills/quality-gates/SKILL.md
+  s_2b686604ff68c4::t_90d6bbdbabb5c6 15-16,18-24
+  s_2b686604ff68c4::t_0ce0039bc1c466 17,30-31,33,130-132
+.claude/skills/architecture-navigation/SKILL.md
+  s_2b686604ff68c4::t_90d6bbdbabb5c6 110
+.claude/skills/writing-tests/SKILL.md
+  s_2b686604ff68c4::t_90d6bbdbabb5c6 27,72,128-137
+.claude/skills/writing-tests/references/multi-kernel.md
+  s_2b686604ff68c4::t_90d6bbdbabb5c6 91-98,102
+.claude/skills/ci-triage/SKILL.md
+  s_2b686604ff68c4::t_90d6bbdbabb5c6 10,20,26-29,31-32,34-35,42,50,54,56,59,61,65,73,97-98,104,108,124,128-130,136
+.claude/skills/companion-packages/references/publish-pipeline.md
+  s_2b686604ff68c4::t_90d6bbdbabb5c6 18
+  s_2b686604ff68c4::t_0ce0039bc1c466 7,25,39
+.claude/skills/release-publishing/SKILL.md
+  s_2b686604ff68c4::t_0ce0039bc1c466 13-14,24-25,27,51,73,75,93,97,100
+  s_2b686604ff68c4::t_90d6bbdbabb5c6 33-41
+.claude/skills/debugging-geometry/references/kernel-divergence.md
+  s_2b686604ff68c4::t_0ce0039bc1c466 29
+.claude/skills/companion-packages/SKILL.md
+  s_2b686604ff68c4::t_90d6bbdbabb5c6 8,19,22,28,33,35,37,41-42,44-45,56-58,66-68,75-92,96-104,110
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "51ee09eedef3e55888ba887e966c3d6bc0846723",
+  "prompts": {},
+  "sessions": {
+    "s_2b686604ff68c4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "df7c039e-071f-4bfc-b3fc-6e744e5e8aae",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
