@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.32.5](https://github.com/andymai/brepjs/compare/brepjs-v20.32.4...brepjs-v20.32.5) (2026-12-27)
+
+
+### Bug Fixes
+
+* **topology:** read the positionOnCurve parameter as a fraction of the curve ([#2870](https://github.com/andymai/brepjs/issues/2870)) ([0c1ae02](https://github.com/andymai/brepjs/commit/0c1ae02a1fbf2e0465b584488628ba47caeb662a))
+
 ## [20.32.4](https://github.com/andymai/brepjs/compare/brepjs-v20.32.3...brepjs-v20.32.4) (2026-12-27)
 
 
