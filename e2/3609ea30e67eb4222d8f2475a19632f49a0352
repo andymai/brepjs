@@ -1,0 +1,29 @@
+.claude/skills/kernel-abstraction/SKILL.md
+  s_fc0b7236525579::t_7c0dd397612bf4 65
+apps/docs/reference/glossary.md
+  s_fc0b7236525579::t_7c0dd397612bf4 14,106
+apps/docs/concepts/kernels.md
+  s_fc0b7236525579::t_7c0dd397612bf4 20-21,95
+tests/parity/README.md
+  s_fc0b7236525579::t_7c0dd397612bf4 4-6
+docs/kernel-swap.md
+  s_fc0b7236525579::t_7c0dd397612bf4 8,209,217,226,244
+.claude/skills/kernel-abstraction/references/adapter-wiring.md
+  s_fc0b7236525579::t_7c0dd397612bf4 77
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e23609ea30e67eb4222d8f2475a19632f49a0352",
+  "prompts": {},
+  "sessions": {
+    "s_fc0b7236525579": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "86af37cc-b855-4df4-981e-a4cf17ce6960",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
