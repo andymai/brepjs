@@ -21,10 +21,17 @@ import {
   curveStartPoint,
   curveEndPoint,
   drawEllipse,
+  bsplineApprox,
+  curvePointAt,
+  extrude,
+  face,
+  line,
+  wireLoop,
+  drawPolysides,
   drawRectangle,
   DisposalScope,
 } from 'brepjs';
-import type { Solid, Face } from 'brepjs';
+import type { Solid, Face, Edge } from 'brepjs';
 import { authorPart } from '../src/authorFns.js';
 import { unfold } from '../src/unfoldFns.js';
 import { fitCylinder, unfoldForeignSolid } from '../src/foreignUnfoldFns.js';
@@ -526,6 +533,33 @@ describe('unfoldForeignSolid — flat size', () => {
     expect(short).toBeCloseTo(reach(30, 50), 6);
   });
 
+  it('finds the higher of two bumps when its top is between the samples', () => {
+    const step = 1 / 24;
+    const bump = (x: number, at: number, height: number) =>
+      height * Math.exp(-(((x - at) / 0.02) ** 2));
+    const points = Array.from({ length: 193 }, (_, i): [number, number] => {
+      const x = i / 192;
+      return [100 * x, 20 + bump(x, 6 * step, 5) + bump(x, 17.5 * step, 6)];
+    });
+    using scope = new DisposalScope();
+    const top = scope.register(
+      unwrap(bsplineApprox(points.map(([x, y]): [number, number, number] => [x, y, 0]))) as Edge
+    );
+    const [first, last] = [curveStartPoint(top), curveEndPoint(top)];
+    const sides = [
+      line(last, [100, 0, 0]),
+      line([100, 0, 0], [0, 0, 0]),
+      line([0, 0, 0], first),
+    ].map((edge) => scope.register(edge));
+    const outline = scope.register(unwrap(wireLoop([top, ...sides])));
+    const base = scope.register(unwrap(face(outline)));
+    const plate = scope.register(unwrap(extrude(base, [0, 0, 1])) as Solid);
+    const highest = Math.max(
+      ...Array.from({ length: 20001 }, (_, i) => curvePointAt(top, i / 20000)[1])
+    );
+    expect(sizeOf(plate)[1]).toBeCloseTo(highest, 4);
+  });
+
   it.each([0, 3, 7, 97, 187])('measures a round blank with its seam at %d°', (angle) => {
     using blank = cylinder(50, 1);
     using turned = rotate(blank, angle);
@@ -765,6 +799,38 @@ describe('unfoldForeignSolid — developed area of a partial layout', () => {
   });
 });
 
+describe('unfoldForeignSolid — a short closed profile', () => {
+  it('reads the sheet and not the end cap, which is larger than each panel', () => {
+    const outer = drawPolysides(104, 6).fillet(3);
+    const inner = drawPolysides(104 - 1 / Math.cos(Math.PI / 6), 6).fillet(2);
+    using tube = outer.cut(inner).sketchOnPlane('XY').extrude(5) as Solid;
+    const flat = 104 - 2 * 3 * Math.tan(Math.PI / 6);
+    const bend = (Math.PI / 3) * 2.5;
+    const result = unwrap(unfoldForeignSolid(tube, { kFactor: 0.5 }));
+    const [long, short] = [...result.report.totalFlatSize].sort((a, b) => b - a);
+    expect(short).toBeCloseTo(5, 6);
+    expect(long).toBeCloseTo(6 * flat + 5 * bend, 6);
+    expect(faults(result).map((w) => w.code)).toEqual(['SEAM_CUT']);
+  });
+});
+
+describe('unfoldForeignSolid — a panel with more than one thickness', () => {
+  function plateWith(pad: number): UnfoldResult {
+    using scope = new DisposalScope();
+    const plate = scope.register(box(40, 30, 1));
+    const block = scope.register(box(10, 10, pad, { at: [20, 15, 1 + pad / 2] }));
+    const solid = scope.register(unwrap(fuse(plate, block)));
+    return unwrap(unfoldForeignSolid(solid, { kFactor: 0.5 }));
+  }
+
+  it('says that the pattern does not show a thin pad', () => {
+    const [fault, ...others] = faults(plateWith(0.4));
+    expect(others).toEqual([]);
+    expect(fault?.code).toBe('DETECTION_INCOMPLETE');
+    expect(fault?.message).toContain('1.400 thick in one part, and the sheet thickness is 1.000');
+  });
+});
+
 describe('unfoldForeignSolid — panel-sized faces at another thickness', () => {
   function onBase(wall: Solid): Solid {
     using base = box(140, 60, 1);
@@ -792,6 +858,32 @@ describe('unfoldForeignSolid — panel-sized faces at another thickness', () => 
     expect(expected).toHaveLength(2);
     expect(expected[0]).toContain('(100.0×40.0)');
     expect(wallWarnings(slottedPart)).toEqual(expected);
+  });
+
+  it('gives a wall in narrow pieces the same warning as a plain one', () => {
+    using scope = new DisposalScope();
+    using plain = box(60, 3, 40);
+    using plainPart = onBase(plain);
+    const pieces = Array.from({ length: 30 }, (_, i) =>
+      scope.register(box(2, 3, 40, { at: [21 + 2 * i, 21.5, 21] }))
+    );
+    const divided = pieces.reduce<Solid>(
+      (part, piece) => scope.register(unwrap(fuse(part, piece, { simplify: false })) as Solid),
+      scope.register(box(140, 60, 1, { at: [70, 30, 0.5] }))
+    );
+    const expected = wallWarnings(plainPart);
+    expect(expected).toHaveLength(2);
+    expect(wallWarnings(divided)).toEqual(expected);
+  });
+
+  it('warns about a frame whose bars are as thin as the sheet', () => {
+    using block = box(100, 3, 100);
+    using opening = box(98, 5, 98, { at: [50, 1.5, 50] });
+    using frame = unwrap(cut(block, opening)) as Solid;
+    using part = onBase(frame);
+    const messages = wallWarnings(part);
+    expect(messages).toHaveLength(2);
+    expect(messages[0]).toContain('(100.0×100.0)');
   });
 
   it('gives a wall with many narrow slots the same warning as a plain one', () => {

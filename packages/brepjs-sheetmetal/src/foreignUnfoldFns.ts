@@ -54,6 +54,8 @@ const DEFAULT_FOREIGN_K = 0.5;
 const FIT_RESIDUAL_TOL = 1e-2;
 /** Absolute tolerance for matching parallel planes / coincident geometry. */
 const GEOM_TOL = 1e-4;
+/** Relative difference in depth above which a panel is not at the sheet thickness. */
+const DEPTH_TOL = 1e-2;
 /** Inset from an outer edge to a point inside the face; a point this far outside fails {@link GEOM_TOL}. */
 const EDGE_INSET = GEOM_TOL * 10;
 
@@ -304,6 +306,8 @@ interface DetectedFlat {
   center: Vec3;
   /** Mid-surface area (mean of the areas of the two sides). */
   area: number;
+  /** Depth of the material between each pair of opposite sides. */
+  depths: number[];
 }
 
 /** A detected bend: a pair of coaxial inner/outer cylindrical faces. */
@@ -529,25 +533,36 @@ function projectsInto(from: PanelSide, onto: PanelSide): boolean {
   );
 }
 
+/** Depth of the material behind a side, to the nearest side that faces it. */
+function depthBehind(sides: PanelSide[], side: PanelSide): number | null {
+  const behind = sides
+    .flatMap((other) => {
+      const depth = slabDepth(side, other);
+      return depth === null ? [] : [{ other, depth }];
+    })
+    .sort((p, q) => p.depth - q.depth)
+    .find(({ other }) => sidesOppose(side, other));
+  return behind?.depth ?? null;
+}
+
 /**
  * Detect the sheet thickness as the depth of the material behind the largest side that
  * has another side behind it. The smallest depth in the part can be a web between two
- * slots, which can be thinner than the sheet.
+ * slots, which can be thinner than the sheet. The end of a short profile can be larger
+ * than each of its panels, but its material is narrower than the depth behind it.
  */
 function detectThickness(sides: PanelSide[]): Result<number> {
   const largestFirst = sides
     .map((side) => ({ side, area: weigh(side.faces).area ?? 0 }))
     .sort((p, q) => q.area - p.area);
+  let narrow: number | null = null;
   for (const { side } of largestFirst) {
-    const behind = sides
-      .flatMap((other) => {
-        const depth = slabDepth(side, other);
-        return depth === null ? [] : [{ other, depth }];
-      })
-      .sort((p, q) => p.depth - q.depth)
-      .find(({ other }) => sidesOppose(side, other));
-    if (behind !== undefined) return ok(behind.depth);
+    const depth = depthBehind(sides, side);
+    if (depth === null) continue;
+    if (materialWidth(side) >= depth * (1 - WIDTH_TOL)) return ok(depth);
+    narrow ??= depth;
   }
+  if (narrow !== null) return ok(narrow);
   return err(
     validationError('NO_THICKNESS', 'could not detect a sheet thickness (no opposed planar pair)')
   );
@@ -576,11 +591,13 @@ function pairSides(
   warnings: SheetMetalWarning[]
 ): DetectedFlat[] {
   const links = new Map<PanelSide, PanelSide[]>(sides.map((side) => [side, []]));
+  const depths = new Map<PanelSide, number>();
   for (const side of sides) {
     const opposite = oppositeSide(sides, side, thickness);
     if (opposite === undefined) continue;
     links.get(side)?.push(opposite);
     links.get(opposite)?.push(side);
+    depths.set(side, slabDepth(side, opposite) ?? thickness);
   }
 
   const flats: DetectedFlat[] = [];
@@ -596,8 +613,11 @@ function pairSides(
         panel.push(next);
       }
     }
-    if (panel.length === 1) warnUnpaired(first, thickness, warnings);
-    else flats.push(flatFrom(`flat-${flats.length}`, panel, warnings));
+    if (panel.length === 1) warnUnpaired(first, sides, thickness, warnings);
+    else {
+      const flat = flatFrom(`flat-${flats.length}`, panel, warnings);
+      flats.push({ ...flat, depths: panel.flatMap((side) => depths.get(side) ?? []) });
+    }
   }
   if (flats.length === 0 && sides.length > 0) {
     warnings.push({
@@ -616,18 +636,38 @@ function pairSides(
  * non-uniform thickness or unrecognised topology, so flag it. (Area alone can't tell
  * them apart: a long rim is large by area.)
  */
-function warnUnpaired(side: PanelSide, thickness: number, warnings: SheetMetalWarning[]): void {
-  for (const { face } of side.faces) {
-    const size = isRim(face, thickness) ? null : panelSize(face, thickness);
-    if (size === null) continue;
-    warnings.push({
-      code: 'DETECTION_INCOMPLETE',
-      message: `a panel-sized planar face (${size.long.toFixed(1)}×${size.short.toFixed(1)}) has no opposite face at the sheet thickness ${thickness.toFixed(3)}; omitted (possible non-uniform thickness)`,
-    });
-  }
+function warnUnpaired(
+  side: PanelSide,
+  sides: PanelSide[],
+  thickness: number,
+  warnings: SheetMetalWarning[]
+): void {
+  const faces = side.faces.map(({ face }) => face);
+  const wide = faces.filter(
+    (face) => !isRim(face, thickness) || isShallow(depthBehind(sides, side), thickness)
+  );
+  const size = joinedPanelSize(faces, thickness) ?? firstPanelSize(wide, thickness);
+  if (size === null) return;
+  warnings.push({
+    code: 'DETECTION_INCOMPLETE',
+    message: `a panel-sized planar face (${size.long.toFixed(1)}×${size.short.toFixed(1)}) has no opposite face at the sheet thickness ${thickness.toFixed(3)}; omitted (possible non-uniform thickness)`,
+  });
 }
 
-function flatFrom(id: string, panel: PanelSide[], warnings: SheetMetalWarning[]): DetectedFlat {
+/**
+ * The walls behind the rim of a closed profile are panels, which the unfold lays out or
+ * reports. Behind a frame on a plate they are too narrow for that, so the frame itself
+ * needs the warning.
+ */
+function isShallow(depth: number | null, thickness: number): boolean {
+  return depth !== null && depth <= thickness * PANEL_RATIO;
+}
+
+function flatFrom(
+  id: string,
+  panel: PanelSide[],
+  warnings: SheetMetalWarning[]
+): Omit<DetectedFlat, 'depths'> {
   const normal = (panel[0] as PanelSide).normal;
   const front = facesTowards(panel, normal);
   const back = facesTowards(panel, vecScale(normal, -1));
@@ -701,15 +741,14 @@ function outlineRange(flat: DetectedFlat, direction: Vec3): Range {
   return range;
 }
 
-const CURVE_STEPS = 24;
+const CURVE_STEPS = 64;
 const GOLDEN = (Math.sqrt(5) - 1) / 2;
 
 /** Highest value on [0, 1] of a coordinate along an edge: at an end, or at a turn of the curve. */
 function highest(value: (t: number) => number, straight: boolean): number {
   if (straight) return Math.max(value(0), value(1));
   const values = Array.from({ length: CURVE_STEPS + 1 }, (_, i) => value(i / CURVE_STEPS));
-  const best = Math.max(...values);
-  const at = values.indexOf(best);
+  const at = (step: number) => values[step] ?? -Infinity;
   const refined = (step: number) => {
     let lo = Math.max(0, step - 1) / CURVE_STEPS;
     let hi = Math.min(CURVE_STEPS, step + 1) / CURVE_STEPS;
@@ -720,9 +759,11 @@ function highest(value: (t: number) => number, straight: boolean): number {
     }
     return value((lo + hi) / 2);
   };
-  // The turn of a closed curve can be on either side of its seam.
-  const near = at === 0 || at === CURVE_STEPS ? [0, CURVE_STEPS] : [at];
-  return Math.max(best, ...near.map(refined));
+  // A turn can be higher than the highest sample when it is between two lower ones.
+  const turns = values
+    .map((_, step) => step)
+    .filter((step) => at(step) >= at(step - 1) && at(step) >= at(step + 1));
+  return Math.max(...values, ...turns.map(refined));
 }
 
 interface InPlaneSize {
@@ -730,29 +771,58 @@ interface InPlaneSize {
   short: number;
 }
 
+/** A face is panel-sized when it is this many times wider than the sheet is thick. */
+const PANEL_RATIO = 4;
+/** Relative tolerance for a width that is measured from an area and a length. */
+const WIDTH_TOL = 1e-3;
+
 /** Size of a panel-sized planar face, openings ignored, or `null` for a narrow face. */
 function panelSize(face: Face, thickness: number): InPlaneSize | null {
-  const outline = outlineSize(face) ?? inPlaneSize(face);
-  return outline.short > thickness * 4 ? outline : null;
+  const outline = outlineSize(face) ?? inPlaneSize([face]);
+  return outline.short > thickness * PANEL_RATIO ? outline : null;
+}
+
+function firstPanelSize(faces: Face[], thickness: number): InPlaneSize | null {
+  return faces.map((face) => panelSize(face, thickness)).find((size) => size !== null) ?? null;
+}
+
+/** Size of a panel that seams divide, also when each piece of it is narrow. */
+function joinedPanelSize(faces: Face[], thickness: number): InPlaneSize | null {
+  if (faces.length === 1) return null;
+  const joined = inPlaneSize(faces);
+  return joined.short > thickness * PANEL_RATIO ? joined : null;
 }
 
 /**
  * The rim at the open end of a closed profile has an outline as wide as the part, but
  * its material is a band between the outline and one large opening, only a thickness
- * wide. Many slots can leave a perforated panel with as little material, so the other
- * openings count as material.
+ * wide.
  */
 function isRim(face: Face, thickness: number): boolean {
-  using outline = outerWire(face);
-  const length = measureLength(outline);
-  const area = measureArea(face);
-  if (!length.ok || !area.ok) return false;
-  const limit = length.value * thickness * (1 + GEOM_TOL);
-  if (area.value > limit) return false;
-  const [whole = 0, opening = 0] = getWires(face)
-    .map(enclosedArea)
-    .sort((a, b) => b - a);
-  return whole - opening <= limit;
+  return bandWidth(face) <= thickness * (1 + WIDTH_TOL);
+}
+
+function materialWidth(side: PanelSide): number {
+  const faces = side.faces.map(({ face }) => face);
+  const joined = faces.length > 1 ? inPlaneSize(faces).short : 0;
+  return Math.max(joined, ...faces.map(bandWidth));
+}
+
+/**
+ * Width of the band between the outline of a face and its largest opening. Many slots
+ * can leave a perforated panel with as little material as a rim, so the other openings
+ * count as material.
+ */
+function bandWidth(face: Face): number {
+  const [outline, opening] = getWires(face)
+    .map((wire) => ({ area: enclosedArea(wire), length: measureLength(wire) }))
+    .sort((a, b) => b.area - a.area);
+  if (outline === undefined || opening === undefined) {
+    return (outlineSize(face) ?? inPlaneSize([face])).short;
+  }
+  if (!outline.length.ok || !opening.length.ok) return Infinity;
+  const middle = (outline.length.value + opening.length.value) / 2;
+  return (outline.area - opening.area) / middle;
 }
 
 /** Area that a planar wire encloses, or 0 when no plane face fits it. */
@@ -772,33 +842,57 @@ function outlineSize(face: Face): InPlaneSize | null {
   const enclosed = planarFace(wire);
   if (!enclosed.ok) return null;
   using filled = enclosed.value;
-  return inPlaneSize(filled);
+  return inPlaneSize([filled]);
 }
 
 /**
- * In-plane size of a planar face: the sides of the rectangle with the same area
- * and perimeter. Unlike a world-axis bounding box it ignores orientation, and a
- * strip of width w along any path (a merged side face tracing the whole bent
- * profile) measures w wide.
+ * In-plane size of a planar face, or of the faces that seams divide it into: the sides
+ * of the rectangle with the same area and perimeter. Unlike a world-axis bounding box it
+ * ignores orientation, and a strip of width w along any path (a merged side face tracing
+ * the whole bent profile) measures w wide.
  */
-function inPlaneSize(face: Face): InPlaneSize {
-  const area = measureArea(face);
-  let perimeter = 0;
-  let measured = area.ok;
-  for (const edge of getEdges(face)) {
-    const len = measureLength(edge);
-    if (len.ok) perimeter += len.value;
-    else measured = false;
-  }
-  if (!measured || !area.ok) {
-    const b = getBounds(face);
-    const ext = [b.xMax - b.xMin, b.yMax - b.yMin, b.zMax - b.zMin].sort((p, q) => q - p);
-    return { long: ext[0] ?? 0, short: ext[1] ?? 0 };
-  }
-  const half = perimeter / 2;
-  const disc = half * half - 4 * area.value;
+function inPlaneSize(faces: Face[]): InPlaneSize {
+  const areas = faces.map((face) => measureArea(face));
+  const lengths = faces.flatMap((face) => getEdges(face).map((edge) => measureLength(edge)));
+  if (![...areas, ...lengths].every((measured) => measured.ok)) return boundsSize(faces);
+  const total = (measured: Result<number>[]) =>
+    measured.reduce((sum, value) => sum + (value.ok ? value.value : 0), 0);
+  const area = total(areas);
+  const half = total(lengths) / 2 - seamLength(faces);
+  const disc = half * half - 4 * area;
   const short = disc > 0 ? (half - Math.sqrt(disc)) / 2 : half / 2;
   return { long: half - short, short };
+}
+
+function boundsSize(faces: Face[]): InPlaneSize {
+  const bounds = faces.map((face) => getBounds(face));
+  const extent = (min: 'xMin' | 'yMin' | 'zMin', max: 'xMax' | 'yMax' | 'zMax') =>
+    Math.max(...bounds.map((b) => b[max])) - Math.min(...bounds.map((b) => b[min]));
+  const [long = 0, short = 0] = [
+    extent('xMin', 'xMax'),
+    extent('yMin', 'yMax'),
+    extent('zMin', 'zMax'),
+  ].sort((p, q) => q - p);
+  return { long, short };
+}
+
+/** Length of the edges that two of the faces share. */
+function seamLength(faces: Face[]): number {
+  const bounds = faces.map((face) => getBounds(face));
+  let length = 0;
+  for (const [i, a] of faces.entries()) {
+    for (const [j, b] of faces.entries()) {
+      const [boundsA, boundsB] = [bounds[i], bounds[j]];
+      if (j <= i || boundsA === undefined || boundsB === undefined) continue;
+      if (!boundsMeet(boundsA, boundsB)) continue;
+      for (const edge of sharedEdges(a, b)) {
+        const measured = measureLength(edge);
+        if (measured.ok) length += measured.value;
+        edge.delete();
+      }
+    }
+  }
+  return length;
 }
 
 interface FittedFace {
@@ -996,6 +1090,20 @@ function facesShareEdge(a: Face, b: Face): boolean {
   return edges.length > 0;
 }
 
+/** A pad, a pocket or a thicker wall is material that a flat pattern does not show. */
+function warnOffThickness(
+  flat: DetectedFlat,
+  thickness: number,
+  warnings: SheetMetalWarning[]
+): void {
+  const other = flat.depths.find((depth) => Math.abs(depth - thickness) > thickness * DEPTH_TOL);
+  if (other === undefined) return;
+  warnings.push({
+    code: 'DETECTION_INCOMPLETE',
+    message: `${flat.id} is ${other.toFixed(3)} thick in one part, and the sheet thickness is ${thickness.toFixed(3)}; the pattern does not show the difference`,
+  });
+}
+
 interface ForeignLayout {
   pattern: FlatPattern;
   report: BendReport;
@@ -1084,12 +1192,16 @@ function layoutForeign(
   }
 
   for (const [i, flat] of flats.entries()) {
-    if (visited.has(i)) continue;
-    const size = flat.sides
-      .flat()
-      .map((face) => panelSize(face, thickness))
-      .find((s) => s !== null);
-    if (size === undefined) continue;
+    if (visited.has(i)) {
+      warnOffThickness(flat, thickness, warnings);
+      continue;
+    }
+    const [front, back] = flat.sides;
+    const size =
+      joinedPanelSize(front, thickness) ??
+      joinedPanelSize(back, thickness) ??
+      firstPanelSize([...front, ...back], thickness);
+    if (size === null) continue;
     warnings.push({
       code: 'DETECTION_INCOMPLETE',
       message: `no bend joins ${flat.id} (${size.long.toFixed(1)}×${size.short.toFixed(1)}) to ${flats[rootIndex]?.id}; it is left out of the layout and the developed area`,
