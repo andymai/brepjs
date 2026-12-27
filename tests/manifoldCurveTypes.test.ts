@@ -11,8 +11,10 @@ import { initKernel } from './setup.js';
 import { getKernel, getKernel2D } from '@/kernel/index.js';
 import {
   blueprintToContour,
+  draw,
   drawCircle,
   drawEllipse,
+  drawSingleEllipse,
   getCurveType,
   unwrap,
   withKernel,
@@ -97,6 +99,7 @@ describe('manifold 2D curve types', () => {
     ['past the X axis', 5, 1, true],
     ['between equal angles', 1, 1, true],
     ['over a full turn', 0, 2 * Math.PI, false],
+    ['over a full turn, less a rounding error', 0, 1e-13 - 2 * Math.PI, true],
   ])('an ellipse arc that runs %s', (_name, from, to, sense) => {
     const arcPoints = (kernel: string, reversed: boolean, offset: number): number[] =>
       withKernel(kernel, () => {
@@ -144,22 +147,56 @@ describe('manifold 2D curve types', () => {
   it.each([
     ['circle', 5],
     ['ellipse', 3],
-  ])('splits and crosses a clockwise %s arc', (_name, minor) => {
+  ])('splits, follows and crosses a clockwise %s arc', (_name, minor) => {
     withKernel('manifold', () => {
       const k = getKernel2D();
-      const arc = k.makeEllipseArc2d(0, 0, 5, minor, 2, 0.5, 1, 0, false);
-      const pieces = k.splitCurve2d(arc, [1, 1.5]).map((piece) => k.getCurve2dBounds(piece));
-      expect(pieces).toEqual([
-        { first: 2, last: 1.5 },
-        { first: 1.5, last: 1 },
-        { first: 1, last: 0.5 },
-      ]);
+      const arc = new Curve2D(k.makeEllipseArc2d(0, 0, 5, minor, 2, 0.5, 1, 0, false));
+      const { firstParameter: first, lastParameter: last } = arc;
+      expect(last - first).toBeCloseTo(1.5, 9);
 
-      const [x, y] = k.evaluateCurve2d(arc, 1);
-      const crossing = k.intersectCurves2d(arc, k.makeLine2d(0, 0, 2 * x, 2 * y), 1e-6);
+      const at = (f: number) => arc.value(first + f * (last - first));
+      const pieces = arc.splitAt([first + 0.5, first + 1]);
+      expect(pieces).toHaveLength(3);
+      pieces.forEach((piece, i) => {
+        expect(k.evaluateCurve2d(piece.wrapped, piece.firstParameter)).toEqual(at(i / 3));
+      });
+
+      const [x, y] = at(0.5);
+      const [tx, ty] = arc.tangentAt(0.5);
+      const [nx, ny] = at(0.51);
+      expect(tx * (nx - x) + ty * (ny - y)).toBeGreaterThan(0);
+
+      const crossing = k.intersectCurves2d(arc.wrapped, k.makeLine2d(0, 0, 2 * x, 2 * y), 1e-6);
       expect(crossing.points).toHaveLength(1);
       expect(crossing.points[0]?.[0]).toBeCloseTo(x, 6);
       expect(crossing.points[0]?.[1]).toBeCloseTo(y, 6);
+    });
+  });
+
+  it('knows the direction of an outline of one closed curve', () => {
+    withKernel('manifold', () => {
+      const ellipse = drawSingleEllipse(5, 3);
+      const mirrored = ellipse.mirror([1, 0], [0, 0], 'plane');
+      expect(ellipse.blueprint.orientation).toBe('counterClockwise');
+      expect(mirrored.blueprint.orientation).toBe('clockwise');
+    });
+  });
+
+  it('puts a Bezier curve of degree 5 in a contour', () => {
+    withKernel('manifold', () => {
+      const outline = draw([0, 0])
+        .bezierCurveTo(
+          [10, 0],
+          [
+            [2, 4],
+            [4, 6],
+            [6, 6],
+            [8, 4],
+          ]
+        )
+        .close();
+      const contour = unwrap(blueprintToContour(outline.blueprint));
+      expect(contour.segments.length).toBeGreaterThan(1);
     });
   });
 
@@ -177,6 +214,8 @@ describe('manifold 2D curve types', () => {
         [k.makeCircle2d(1, 2, 5), [-4, -3, 6, 7]],
         [k.makeEllipse2d(0, 0, 5, 3, 1, 1), [-half, -half, half, half]],
         [k.makeEllipseArc2d(0, 0, 5, 3, 0, Math.PI), [-5, 0, 5, 3]],
+        [k.makeEllipseArc2d(0, 0, 5, 3, 0, Math.PI, 1, 0, false), [-5, -3, 5, 0]],
+        [k.makeEllipseArc2d(0, 0, 5, 3, 1, 9), [-5, -3, 5, 3]],
       ] as const) {
         bounds(curve).forEach((value, i) => {
           expect(value).toBeCloseTo(expected[i] ?? NaN, 9);

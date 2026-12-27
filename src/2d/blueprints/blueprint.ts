@@ -136,8 +136,8 @@ export default class Blueprint implements DrawingInterface {
 
   /** Determine the winding direction of the blueprint via the shoelace formula.
    *
-   * @remarks Uses an approximation based on curve midpoints for non-linear
-   * segments. The result is cached after the first call.
+   * @remarks Uses four points of each curve that is not a line. The result is
+   * cached after the first call.
    */
   get orientation(): 'clockwise' | 'counterClockwise' {
     if (this._orientation) return this._orientation;
@@ -145,9 +145,9 @@ export default class Blueprint implements DrawingInterface {
 
     const vertices = this.curves.flatMap((c) => {
       if (c.geomType !== 'LINE') {
-        // We just go with a simple approximation here, we should use some extrema
-        // points instead, but this is quick (and good enough for now)
-        return [c.firstPoint, c.value((c.firstParameter + c.lastParameter) / 2)];
+        // Two points are not enough for an outline of one closed curve.
+        const { firstParameter: first, lastParameter: last } = c;
+        return [0, 0.25, 0.5, 0.75].map((f) => c.value(first + f * (last - first)));
       }
       return [c.firstPoint];
     });

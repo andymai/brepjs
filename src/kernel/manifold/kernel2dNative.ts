@@ -79,9 +79,6 @@ function closestParamOn(c: LineC | ConicC | BezierC, x: number, y: number): numb
     return Math.min(Math.max(t, 0), len);
   }
   if (c.k === 'conic') {
-    // A clockwise conic runs from the larger angle to the smaller one.
-    const lo = Math.min(c.a0, c.a1);
-    const hi = Math.max(c.a0, c.a1);
     const ru = Math.hypot(c.u[0], c.u[1]);
     const rv = Math.hypot(c.v[0], c.v[1]);
     // A circle (equal conjugate radii, orthogonal axes) closes in one step.
@@ -92,9 +89,9 @@ function closestParamOn(c: LineC | ConicC | BezierC, x: number, y: number): numb
         (px * c.v[0] + py * c.v[1]) / (rv * rv || 1),
         (px * c.u[0] + py * c.u[1]) / (ru * ru || 1)
       );
-      return clampToArc(a, lo, hi);
+      return clampToArc(a, c.a0, c.a1);
     }
-    return bracketedMin(lo, hi, (t) => distSqAt(c, t, x, y), stepsFor(c, CHORD_TOL));
+    return bracketedMin(c.a0, c.a1, (t) => distSqAt(c, t, x, y), stepsFor(c, CHORD_TOL));
   }
   return bracketedMin(0, 1, (t) => distSqAt(c, t, x, y), stepsFor(c, CHORD_TOL));
 }
@@ -379,7 +376,7 @@ function nativeBounds(c: LineC | ConicC | BezierC): { first: number; last: numbe
 
 /** Restrict a native curve to [from, to] in its own parametrization. */
 function trimNative(c: NativeCurve, from: number, to: number): NativeCurve {
-  if (c.k === 'conic') return { ...c, a0: from, a1: to };
+  if (c.k === 'conic') return conic(c.c, c.u, c.v, from, to);
   if (c.k === 'line') {
     const p1 = nativeAt(c, from);
     const p2 = nativeAt(c, to);
@@ -432,8 +429,13 @@ function isNative(x: unknown): x is NativeCurve {
 function line(p1: Vec2, p2: Vec2): NativeCurve {
   return { __nativeC2d: true, k: 'line', p1, p2 };
 }
+/**
+ * A conic whose parameter always grows along the curve, as on the other
+ * kernels: C(-t) with -V has the same points as C(t) with V.
+ */
 function conic(c: Vec2, u: Vec2, v: Vec2, a0: number, a1: number): NativeCurve {
-  return { __nativeC2d: true, k: 'conic', c, u, v, a0, a1 };
+  if (a1 >= a0) return { __nativeC2d: true, k: 'conic', c, u, v, a0, a1 };
+  return { __nativeC2d: true, k: 'conic', c, u, v: [-v[0], -v[1]], a0: -a0, a1: -a1 };
 }
 
 function applyPt(m: Affine, [x, y]: Vec2): Vec2 {
@@ -480,12 +482,12 @@ function conicPoint(c: ConicC, t: number): Vec2 {
 
 /** The ends of the conic, and each point where its tangent is parallel to an axis. */
 function conicExtremes(c: ConicC): Vec2[] {
-  const [lo, hi] = c.a0 <= c.a1 ? [c.a0, c.a1] : [c.a1, c.a0];
-  const pts = [conicPoint(c, lo), conicPoint(c, hi)];
+  const pts = [conicPoint(c, c.a0), conicPoint(c, c.a1)];
   for (const i of [0, 1] as const) {
-    const first = Math.atan2(c.v[i], c.u[i]);
-    for (let k = Math.ceil((lo - first) / Math.PI); first + k * Math.PI <= hi; k++)
-      pts.push(conicPoint(c, first + k * Math.PI));
+    const first = c.a0 + withinTurn(Math.atan2(c.v[i], c.u[i]) - c.a0);
+    // One more extreme lies half a turn before or after this one.
+    for (const t of [first - Math.PI, first, first + Math.PI])
+      if (t >= c.a0 && t <= c.a1) pts.push(conicPoint(c, t));
   }
   return pts;
 }
@@ -498,9 +500,8 @@ function isCircular(c: ConicC): boolean {
   return Math.abs(ru - rv) <= 1e-9 * ru && Math.abs(uv) <= 1e-9 * ru * rv;
 }
 
-/** True when the conic runs counter-clockwise; a reversal swaps the parameter bounds. */
 function runsCounterClockwise(c: ConicC): boolean {
-  return c.u[0] * c.v[1] - c.u[1] * c.v[0] >= 0 === c.a1 >= c.a0;
+  return c.u[0] * c.v[1] - c.u[1] * c.v[0] >= 0;
 }
 
 /**
@@ -657,7 +658,7 @@ function makeNativeKernel2DOps(
     if (isCircular(c)) {
       if (full) return o.makeCircle2d(c.c[0], c.c[1], ru, direct);
       const p0 = conicPoint(c, c.a0);
-      const pm = conicPoint(c, (c.a0 + c.a1) / 2);
+      const pm = conicPoint(c, c.a0 + withinTurn(c.a1 - c.a0) / 2);
       const p1 = conicPoint(c, c.a1);
       return o.makeArc2dThreePoints(p0[0], p0[1], pm[0], pm[1], p1[0], p1[1]);
     }
@@ -667,7 +668,7 @@ function makeNativeKernel2DOps(
       const xdy = c.u[1] / ru;
       if (full) return o.makeEllipse2d(c.c[0], c.c[1], ru, rv, xdx, xdy, direct);
       // OCCT measures the angles counter-clockwise from U, also for a mirrored basis.
-      const turn = c.u[0] * c.v[1] - c.u[1] * c.v[0] >= 0 ? 1 : -1;
+      const turn = direct ? 1 : -1;
       const [from, to] = [turn * c.a0, turn * c.a1];
       return o.makeEllipseArc2d(c.c[0], c.c[1], ru, rv, from, to, xdx, xdy, direct);
     }
@@ -724,7 +725,12 @@ function makeNativeKernel2DOps(
       const u: Vec2 = [(xdx / xl) * maj, (xdy / xl) * maj];
       const v: Vec2 = [(-xdy / xl) * min, (xdx / xl) * min];
       const swept = sense ? a1 - a0 : a0 - a1;
-      const span = swept >= 0 ? swept : withinTurn(swept) || FULL_TURN;
+      // Same rule and limit as `trimEllipse` of the other kernels.
+      let span = Math.max(0, swept);
+      if (swept <= -1e-9) {
+        const wrapped = withinTurn(swept);
+        span = wrapped < 1e-9 ? FULL_TURN : wrapped;
+      }
       return conic([cx, cy], u, v, a0, sense ? a0 + span : a0 - span);
     },
     makeBezier2d: (points) => ({
@@ -792,9 +798,10 @@ function makeNativeKernel2DOps(
       } else if (c.k === 'bezier') {
         c.pts.reverse();
       } else {
-        const t = c.a0;
-        c.a0 = c.a1;
-        c.a1 = t;
+        const { a0, a1 } = c;
+        c.v = [-c.v[0], -c.v[1]];
+        c.a0 = -a1;
+        c.a1 = -a0;
       }
     },
     copyCurve2d: (h) => structuredClone(asC(h)),
@@ -1103,12 +1110,9 @@ function makeNativeKernel2DOps(
       if (!isNative(c)) return occtOr('splitCurve2d').splitCurve2d(toOcct(c), params);
       const n = asC(c);
       const { first, last } = nativeBounds(n);
-      const along = first <= last ? 1 : -1;
       const cuts = [
         first,
-        ...params
-          .filter((t) => along * (t - first) > 0 && along * (last - t) > 0)
-          .sort((a, b) => along * (a - b)),
+        ...params.filter((t) => t > first && t < last).sort((a, b) => a - b),
         last,
       ];
       const out: Curve2dHandle[] = [];
