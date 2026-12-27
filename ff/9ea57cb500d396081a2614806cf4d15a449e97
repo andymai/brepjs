@@ -1,0 +1,26 @@
+packages/brepjs-sheetmetal/tests/foreignUnfold.test.ts
+  s_16e4c3aefa66e5::t_7f77deebe73ff8 838-839
+  s_16e4c3aefa66e5::t_90567fd73345c1 712-714,802,806,820,824-837,840-842,846-854,921-923
+packages/brepjs-sheetmetal/README.md
+  s_16e4c3aefa66e5::t_7f77deebe73ff8 318-319
+packages/brepjs-sheetmetal/src/foreignUnfoldFns.ts
+  s_16e4c3aefa66e5::t_79be776da8e771 23,58-59,393-395,397-436,447,589-593,595,599,603-604,606,654,677,679,1132-1144,1270,1312,1353-1356,1358
+tests/knownFailures/brepkit.json
+  s_16e4c3aefa66e5::t_f23a7237ea6a2b 7,21-22,76
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ff9ea57cb500d396081a2614806cf4d15a449e97",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
