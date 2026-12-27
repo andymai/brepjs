@@ -92,7 +92,7 @@ describe('extrudeFns', () => {
     itRefusesNonFinite('extrude', ['extrude'], VECTOR, (h) => extrude(face, h));
     itRefusesNonFinite('extrude vector', ['extrude'], VECTOR, (x) => extrude(face, [x, 0, 5]));
     itRefusesNonFinite('extrude wire', ['extrude'], VECTOR, (h) => extrude(open, h));
-    itRefusesNonFinite('extrudeAll', ['extrude'], VECTOR, (height) =>
+    itRefusesNonFinite('extrudeAll', ['extrude', 'extrudeBatch'], VECTOR, (height) =>
       extrudeAll([
         { face, height: 5 },
         { face, height },

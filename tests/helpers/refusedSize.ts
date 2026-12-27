@@ -10,8 +10,10 @@ export const NON_FINITE = [NaN, Infinity, -Infinity];
  * call with a size that is not finite can block the thread, and a test timeout cannot stop that.
  */
 export function withoutKernel(methods: (keyof KernelAdapter)[], call: () => void): void {
-  const spies = methods.map((method) =>
-    vi.spyOn(getKernel(), method as 'extrude').mockImplementation(() => {
+  const kernel = getKernel();
+  const present = methods.filter((method) => kernel[method] !== undefined);
+  const spies = present.map((method) =>
+    vi.spyOn(kernel, method as 'extrude').mockImplementation(() => {
       throw new Error(`the call reached kernel.${method}`);
     })
   );
