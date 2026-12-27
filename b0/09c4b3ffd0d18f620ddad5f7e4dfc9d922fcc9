@@ -1,0 +1,40 @@
+CONTRIBUTING.md
+  s_2b686604ff68c4::t_8752efd7aeea31 234,242
+.claude/skills/git-pr-workflow/SKILL.md
+  s_2b686604ff68c4::t_8752efd7aeea31 42,44
+  s_2b686604ff68c4::t_282681906e2552 33
+.claude/skills/release-publishing/SKILL.md
+  s_2b686604ff68c4::t_282681906e2552 35
+CLAUDE.md
+  s_2b686604ff68c4::t_282681906e2552 50
+.claude/skills/ci-triage/SKILL.md
+  s_2b686604ff68c4::t_282681906e2552 42,138
+  s_2b686604ff68c4::t_8752efd7aeea31 26-27,40,132,139
+  s_2b686604ff68c4::t_7fefb91ebb658c 41
+.claude/skills/companion-packages/SKILL.md
+  s_2b686604ff68c4::t_8752efd7aeea31 84,92
+  s_2b686604ff68c4::t_b8601d9648c3dd 93
+.claude/skills/writing-tests/references/multi-kernel.md
+  s_2b686604ff68c4::t_8752efd7aeea31 96,98,103
+.claude/skills/quality-gates/SKILL.md
+  s_2b686604ff68c4::t_282681906e2552 33-35
+  s_2b686604ff68c4::t_8752efd7aeea31 157-159
+.claude/skills/writing-tests/SKILL.md
+  s_2b686604ff68c4::t_8752efd7aeea31 97
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b009c4b3ffd0d18f620ddad5f7e4dfc9d922fcc9",
+  "prompts": {},
+  "sessions": {
+    "s_2b686604ff68c4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "df7c039e-071f-4bfc-b3fc-6e744e5e8aae",
+        "model": "unknown"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
