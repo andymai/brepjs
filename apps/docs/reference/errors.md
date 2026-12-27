@@ -51,9 +51,9 @@ You called `withKernel('name', ...)` for a kernel that hasn't been registered. E
 
 ### `CUT_NOT_3D`
 
-The boolean ran but its result isn't a 3D shape; the message names what came back. `FUSE_NOT_3D`, `INTERSECT_NOT_3D`, `FUSE_ALL_NOT_3D`, and `CUT_ALL_NOT_3D` are the same failure for the other booleans. Common causes: an operand is a shell or open surface rather than a solid, overlapping coplanar faces, or zero-thickness geometry. For `intersect`, the operands may not overlap at all. A `cut` whose tool misses the base is not an error: it returns the base unchanged.
+The boolean ran but its result isn't a 3D shape; the message names what came back. `FUSE_NOT_3D`, `INTERSECT_NOT_3D`, `FUSE_ALL_NOT_3D`, and `CUT_ALL_NOT_3D` are the same failure for the other booleans. Common causes: an operand is a shell or open surface rather than a solid, overlapping coplanar faces, or zero-thickness geometry. Operands that do not overlap are not an error: `cut` returns the base unchanged, and `intersect` returns an empty shape.
 
-**Fix**: Run `autoHeal(input)` on each operand before the boolean. For imported shapes, this should be the default. Add overshoot to cutting tools (`cylinder(5, 12, { at: [..., -1] })` for a 10mm-thick block) so faces aren't coincident. See [Healing & Sewing](../advanced/healing).
+**Fix**: Use solids as operands. Run `autoHeal(input)` on each imported shape, and on any other operand when `isValid(input)` returns `false`. Then make sure that `report.isValid` is `true`. `autoHeal` returns a valid operand unchanged, so it does not help when faces nearly coincide: set `fuzzyValue` on the boolean instead (OCCT kernels only). Add overshoot to cutting tools (`cylinder(5, 12, { at: [..., -1] })` for a 10mm-thick block) so faces aren't coincident. See [Healing & Sewing](../advanced/healing).
 
 ### `NULL_SHAPE_INPUT`
 

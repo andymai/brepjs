@@ -139,7 +139,7 @@ void result;
 The two operands have geometry that is _almost_ but not exactly coincident. The boolean produces slivers: tiny degenerate faces. Workarounds:
 
 - **Add overshoot**: extend the cutting tool slightly past the boundary so coincidence becomes unambiguous overlap (the `cylinder(5, 12, { at: [..., -1] })` pattern).
-- **Set `fuzzyValue`** a little larger than the misalignment: `cut(a, b, { fuzzyValue: 1e-4 })`. Only the OCCT kernels (`occt-wasm` and `occt`) use this option. `autoHeal` does not help here, because it returns a valid operand unchanged, even with a `sewTolerance`.
+- **Set `fuzzyValue`** a little larger than the misalignment: `cut(a, b, { fuzzyValue: 1e-4 })`. Keep it smaller than the smallest real detail, because the kernel can remove a gap or a wall that is thinner than the value. Only the OCCT kernels (`occt-wasm` and `occt`) use this option. `autoHeal` does not help here, because it returns a valid operand unchanged, even with a `sewTolerance`.
 - **Restate the problem**: instead of `cut(a, b)` where `b` is exactly flush, use a pattern that makes the cut definitely interior.
 
 ### Ambiguous result

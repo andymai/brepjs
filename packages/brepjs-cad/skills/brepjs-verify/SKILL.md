@@ -60,9 +60,12 @@ done without a snapshot.
 - Change the **smallest responsible section**, re-verify, repeat. Don't rewrite the whole part on
   one failure.
 - Let the `code`/`hints` localize the cause (`FILLET_FAILED` → reduce radius vs local edge
-  length; `INVALID_FILLET_RADIUS` → the radius is zero or negative; `*_NOT_3D` → the op gave no 3D
-  shape: check that the inputs are solids; `FUSE_FAILED`/`CUT_FAILED`/`INTERSECT_FAILED` → the kernel
-  failed on the boolean: look for coincident faces or zero-thickness geometry).
+  length; `INVALID_FILLET_RADIUS` → a single radius must be more than zero, and a `[r1, r2]` pair
+  must have one value more than zero and no negative value (`occt-wasm` refuses a pair with one zero:
+  `UNSUPPORTED_CAPABILITY`); `*_NOT_3D` → the op ran but gave no 3D shape: look at the inputs of that
+  op (solids for a boolean, wires for `loft` and `sweep`, a face or a wire for `revolve`);
+  `FUSE_FAILED`/`CUT_FAILED`/`INTERSECT_FAILED` → the kernel failed on the boolean: look for
+  coincident faces or zero-thickness geometry).
 - A part that _runs_ but reports `ok:false` is wrong, not done. Treat it like a crash.
 
 ## Asserting expected codes (for fixtures / eval)

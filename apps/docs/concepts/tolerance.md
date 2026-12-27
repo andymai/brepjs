@@ -31,7 +31,7 @@ This is the **mesh** tolerance, not the geometric tolerance: how close the trian
 
 ### Boolean tolerance hints
 
-The kernel will attempt to repair near-coincident geometry up to the larger of the two operand tolerances. If a boolean fails on shapes that "should" intersect but don't (because of slight misalignment), set `fuzzyValue` on the boolean, for example `fuse(a, b, { fuzzyValue: 1e-4 })`. The kernel then merges vertices and edges that nearly coincide. Only the OCCT kernels (`occt-wasm` and `occt`) use this option. `autoHeal` does not help here, because it returns a valid operand unchanged.
+The kernel will attempt to repair near-coincident geometry up to the larger of the two operand tolerances. If a boolean gives a wrong result because the shapes are slightly misaligned, set `fuzzyValue` on the boolean, for example `fuse(a, b, { fuzzyValue: 1e-4 })`. The kernel then merges vertices and edges that nearly coincide. Keep the value smaller than the smallest real detail, because the kernel can remove a gap or a wall that is thinner than the value. Only the OCCT kernels (`occt-wasm` and `occt`) use this option. `autoHeal` does not help here, because it returns a valid operand unchanged.
 
 ### Healing tolerance
 
@@ -91,7 +91,7 @@ A fillet larger than the local edge geometry can support produces an invalid sur
 
 A subtle but important behaviour: if you call `autoHeal` on a shape that already passes `BRepCheck`, the function short-circuits and returns the input unchanged, with `report.alreadyValid = true`. **No sew, heal, or fix diagnostics run.** This is a performance optimisation (there's nothing to do), but it means you can't use `autoHeal` to "force a recheck" of a valid shape.
 
-`isValid` keeps its result for each shape. To force a full re-validation, clear that result first:
+`isValid` keeps its result for each shape. To force a full re-validation, clear that result first with `invalidateShapeCache`. This call also disposes the handles that `getFaces`, `getEdges`, and the finders returned for the shape. Do not use those handles after the call: get them again. It also clears the face origins (`getFaceOrigins`), and brepjs does not restore them.
 
 <!-- @no-test -->
 

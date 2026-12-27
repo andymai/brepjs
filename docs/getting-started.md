@@ -316,7 +316,7 @@ if (isOk(result)) {
 }
 ```
 
-The wrapper is more concise for most use cases. Use the functional API when you need fine-grained control at each step. See [Error Reference](./errors.md) for all error codes and recovery patterns.
+The wrapper is more concise for most use cases. Use the functional API when you need fine-grained control at each step. See [Error Reference](./errors.md) for the common error codes and recovery patterns.
 
 ## Type safety: validity types
 
@@ -382,10 +382,10 @@ If using manual init (not `brepjs/quick`), make sure you've called `init()` or `
 
 ### Boolean operation returns an error
 
-Boolean operations (`fuse`, `cut`, `intersect`) can fail when shapes don't overlap, are invalid, or have degenerate geometry. Try:
+Boolean operations (`fuse`, `cut`, `intersect`) can fail when shapes are invalid or have degenerate geometry. Try:
 
 1. **Read the suggestion** - `result.error.suggestion` provides actionable recovery advice specific to the failure
-2. **Check shapes overlap** - `cut(a, b)` requires `b` to intersect `a`
+2. **Measure a result that looks wrong** - shapes that don't overlap give no error: `cut(a, b)` returns `a` unchanged, and `intersect(a, b)` returns an empty shape
 3. **Heal inputs first** - `unwrap(autoHeal(shape)).shape` fixes minor geometry issues
 4. **Check the error code** - `result.error.code` tells you exactly what failed (see [Error Reference](./errors.md))
 

@@ -67,7 +67,7 @@ const result = unwrap(autoHeal(valid));
 console.log('Valid box healed (noop):', valid === result.shape, result.report.alreadyValid);
 ```
 
-This is a performance optimization (there's nothing to do), but it means you cannot use `autoHeal` to "force a recheck". For that, call `invalidateShapeCache(shape)` and then `isValid(shape)`, because `isValid` keeps its result for each shape.
+This is a performance optimization (there's nothing to do), but it means you cannot use `autoHeal` to "force a recheck". For that, call `invalidateShapeCache(shape)` and then `isValid(shape)`, because `isValid` keeps its result for each shape. `invalidateShapeCache` also disposes the handles that `getFaces`, `getEdges`, and the finders returned for the shape. Do not use those handles after the call: get them again. It also clears the face origins (`getFaceOrigins`), and brepjs does not restore them.
 
 ## `isValid` and the healing report: what's actually wrong
 
