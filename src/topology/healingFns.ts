@@ -168,7 +168,7 @@ export interface AutoHealOptions {
   fixSolids?: boolean;
   /** Tolerance for sewing. If provided, applies sewing as a healing step. */
   sewTolerance?: number;
-  /** Fix self-intersections in wires. Default: false. */
+  /** Fix the self-intersections of a wire. Has no effect on other shapes. Default: false. */
   fixSelfIntersection?: boolean;
 }
 
@@ -199,7 +199,7 @@ export function autoHeal(
   const fixWires = options?.fixWires !== false;
   const fixFaces = options?.fixFaces !== false;
   const fixSolids = options?.fixSolids !== false;
-  const fixSelfIntersection = options?.fixSelfIntersection === true;
+  const fixIntersections = options?.fixSelfIntersection === true;
   const sewTolerance = options?.sewTolerance;
 
   const steps: string[] = [];
@@ -240,7 +240,35 @@ export function autoHeal(
     }
   };
 
-  // Sewing step (if tolerance provided)
+  if (fixIntersections && fixWires) {
+    if (isWire(current)) {
+      const fixed = fixSelfIntersection(current as Wire);
+      if (isOk(fixed)) {
+        setCurrent(fixed.value);
+        steps.push('Applied self-intersection fix');
+        diagnostics.push({ name: 'fixSelfIntersection', attempted: true, succeeded: true });
+      } else {
+        const detail = fixed.error.message;
+        steps.push(`Self-intersection fix failed: ${detail}`);
+        diagnostics.push({
+          name: 'fixSelfIntersection',
+          attempted: true,
+          succeeded: false,
+          detail,
+        });
+      }
+    } else {
+      steps.push('Skipped self-intersection fix: the shape is not a wire');
+      diagnostics.push({
+        name: 'fixSelfIntersection',
+        attempted: false,
+        succeeded: false,
+        detail: 'the shape is not a wire',
+      });
+    }
+  }
+
+  // After the self-intersection fix, because sewing can turn a wire into a compound.
   if (sewTolerance !== undefined) {
     try {
       setCurrent(castResultShape(getKernel().sew([current.wrapped], sewTolerance)));
@@ -256,27 +284,6 @@ export function autoHeal(
       steps.push(`Sewing failed: ${detail}`);
       diagnostics.push({ name: 'sew', attempted: true, succeeded: false, detail });
     }
-  }
-
-  // Wire self-intersection fix
-  if (fixSelfIntersection && fixWires) {
-    const wires = getWires(current);
-    let fixCount = 0;
-    for (const wire of wires) {
-      try {
-        getKernel().fixSelfIntersection(wire.wrapped);
-        fixCount++;
-      } catch {
-        // Ignore individual wire failures
-      }
-    }
-    steps.push(`Self-intersection fix: ${fixCount}/${wires.length} wires`);
-    diagnostics.push({
-      name: 'fixSelfIntersection',
-      attempted: true,
-      succeeded: fixCount > 0,
-      detail: `${fixCount}/${wires.length} wires fixed`,
-    });
   }
 
   // Apply shape-level healing (ShapeFix_Solid/Face/Wire handles sub-shapes internally)
