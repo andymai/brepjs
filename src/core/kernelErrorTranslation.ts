@@ -78,11 +78,11 @@ const kernel_ERROR_PATTERNS: ReadonlyArray<{ pattern: RegExp; translation: strin
 
 const ERROR_CODE_SUGGESTIONS: Readonly<Record<string, string>> = {
   FUSE_FAILED:
-    'Try autoHeal() on both operands before the boolean operation. Check for overlapping faces or zero-thickness geometry.',
+    'Run isValid() on each operand, and run autoHeal() only on one that returns false: autoHeal() returns a valid shape unchanged. Use solids as operands, and look for coincident faces or zero-thickness geometry.',
   CUT_FAILED:
-    'Try autoHeal() on both operands before the boolean operation. Check for overlapping faces or zero-thickness geometry.',
+    'Run isValid() on each operand, and run autoHeal() only on one that returns false: autoHeal() returns a valid shape unchanged. Use solids as operands, and look for coincident faces or zero-thickness geometry.',
   INTERSECT_FAILED:
-    'Try autoHeal() on both operands before the boolean operation. Check for overlapping faces or zero-thickness geometry.',
+    'Run isValid() on each operand, and run autoHeal() only on one that returns false: autoHeal() returns a valid shape unchanged. Use solids as operands, and look for coincident faces or zero-thickness geometry.',
   FUSE_NOT_3D:
     'The boolean result was not a 3D solid. Ensure both input shapes are valid 3D solids, not shells or open surfaces.',
   CUT_NOT_3D:
@@ -101,10 +101,12 @@ const ERROR_CODE_SUGGESTIONS: Readonly<Record<string, string>> = {
     'The fillet radius may be too large for the selected edges. Try a smaller radius or check that adjacent faces have enough room.',
   CHAMFER_NOT_3D:
     'The chamfer distance may be too large. Try a smaller distance or check edge geometry.',
-  SHELL_NOT_3D:
-    'The shell thickness may be too large for the shape. Try reducing thickness or removing problematic faces.',
+  SHELL_RESULT_NOT_3D:
+    'The kernel gave a shell() result that is not a 3D shape. Run isValid() on the solid, and run autoHeal() only if that returns false. Make sure that the faces to remove are faces of that solid. Then change the thickness.',
+  OFFSET_RESULT_NOT_3D:
+    'The kernel gave an offset() result that is not a 3D shape. Run isValid() on the solid, and run autoHeal() only if that returns false. Then change the distance.',
   OFFSET_NOT_3D:
-    'The offset distance may be too large for the shape geometry. Try a smaller distance.',
+    'The kernel gave an offsetFace() result that is not a 3D shape. Run isValid() on the face, and run autoHeal() only if that returns false. Then change the distance.',
   SHELL_NO_EFFECT:
     'The wall is too thick for this body. Use a wall thinner than half the narrowest part of the shape.',
   SHELL_INVALID_RESULT:

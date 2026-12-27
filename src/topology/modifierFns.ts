@@ -494,7 +494,7 @@ export function filletUnsupportedError(e: unknown): BrepError {
     `fillet: the ${kernelId} kernel cannot build this fillet (${raw})`,
     e,
     { kernel: kernelId, operation: 'fillet' },
-    'Use a constant or linear (start, end) radius per edge'
+    'Use a constant or linear (start, end) radius per edge. On occt-wasm, both radii of a fillet() pair must be above 0: for a radius that runs to 0, use variableFillet() on one edge.'
   );
 }
 

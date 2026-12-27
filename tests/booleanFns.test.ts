@@ -20,6 +20,7 @@ import {
   split,
   slice,
   fuseAll,
+  fuseWithEvolution,
   cutAll,
   isOk,
   isErr,
@@ -40,7 +41,7 @@ import {
   setShapeOrigin,
   getBounds,
 } from '@/index.js';
-import type { BooleanOptions, PlaneName, Result, Sketch, ValidSolid } from '@/index.js';
+import type { BooleanOptions, BrepError, PlaneName, Result, Sketch, ValidSolid } from '@/index.js';
 import { getDisposalStats } from '@/core/disposal.js';
 import { getFaceOrigins } from '@/topology/metadata/originTrackingFns.js';
 import type { Shape3D } from '@/core/shapeTypes.js';
@@ -342,6 +343,29 @@ describe('boolean edge cases', () => {
         }
       }
     );
+
+    it.each([
+      ['fuse', fuse],
+      ['fuseWithEvolution', fuseWithEvolution],
+    ])('%s asks for a validity check before a heal when the result is a face', (_name, run) => {
+      using a = box(10, 10, 10);
+      using b = box(5, 5, 20);
+      const kernel = getKernel();
+      const face = getFaces(a)[0];
+      if (!face) throw new Error('expected a face');
+      const spy = vi.spyOn(kernel, 'fuseWithHistory').mockReturnValue({
+        shape: kernel.copyShape(face.wrapped),
+        evolution: { modified: new Map(), generated: new Map(), deleted: new Set() },
+        diagnostics: { hasErrors: false, hasWarnings: false, messages: [] },
+      });
+      try {
+        const error = unwrapErr<unknown, BrepError>(run(a, b));
+        expect(error.code).toBe('FUSE_NOT_3D');
+        expect(error.suggestion).toMatch(/isValid\(\) on each operand.*autoHeal\(\) only on one/);
+      } finally {
+        spy.mockRestore();
+      }
+    });
 
     it('pairwise strategy simplifies only the final fuse', () => {
       const boxes = [0, 10, 20, 30, 40].map((x) => boxAt(x, 0, 0, x + 10, 10, 10));

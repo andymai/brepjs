@@ -187,12 +187,12 @@ const HINT_TABLE: Record<string, { fix: string; nextStep: string }> = {
   FILLET_NO_EDGES: {
     fix: 'Select real edges before filleting — pass an edge query (e.g. find edges by direction/position) or a non-empty edge list, not the whole solid.',
     nextStep:
-      'List the solid’s edges, pick the ones to round, then call fillet(solid, edges, radius).',
+      'List the solid’s edges, pick the ones to round, then call fillet(solid, edges, radius). If the radius is a callback, it must return a value > 0 for at least one edge.',
   },
   CHAMFER_NO_EDGES: {
     fix: 'Select real edges before chamfering — pass a non-empty edge query/list rather than relying on a default that matched nothing.',
     nextStep:
-      'Enumerate the solid’s edges, choose the target edges, then call chamfer(solid, edges, distance).',
+      'Enumerate the solid’s edges, choose the target edges, then call chamfer(solid, edges, distance). If the distance is a callback, it must return a value > 0 for at least one edge.',
   },
   INVALID_EDGE_SELECTION: {
     fix: 'The fillet/chamfer arguments are in the wrong order: the edges come second and the radius/distance third.',
@@ -200,18 +200,18 @@ const HINT_TABLE: Record<string, { fix: string; nextStep: string }> = {
       'Rewrite the call as fillet(solid, edges, radius) or chamfer(solid, edges, distance) and re-verify.',
   },
   INVALID_FILLET_RADIUS: {
-    fix: 'Use a fillet radius that is > 0 and small enough to fit the adjacent faces (well under half the thinnest wall).',
+    fix: 'The fillet radius is zero or negative, or a `[r1, r2]` pair has a negative value or two zeros.',
     nextStep:
-      'Reduce the radius (try a fraction of the smallest local feature size) and re-verify.',
+      'Set a single radius to a value > 0. In a pair, no value can be negative and one must be > 0. On occt-wasm and brepkit, both must be > 0, but variableFillet on occt-wasm also builds a radius that runs to 0. Then re-verify.',
   },
   INVALID_CHAMFER_DISTANCE: {
-    fix: 'Use a chamfer distance that is > 0 and smaller than the adjacent edge lengths.',
-    nextStep: 'Lower the distance below the shortest adjacent edge and re-verify.',
+    fix: 'The chamfer distance is zero or negative (one such value in a `[d1, d2]` pair is enough). The other reason is a callback that returns plain distances for some edges and `{ distance, angle }` for others.',
+    nextStep:
+      'Set each distance to a value > 0. For a mixed callback, chamfer the two groups of edges in separate calls. Then re-verify.',
   },
   INVALID_THICKNESS: {
-    fix: 'Use a shell/wall thickness that is > 0 and less than half the smallest cross-section.',
-    nextStep:
-      'Reduce the thickness and re-verify, or remove the offending face from the removed-faces set.',
+    fix: 'The thickness of the `shell` wall is zero or negative, or the thickness of the sheet-metal part is zero, negative, or not a finite number.',
+    nextStep: 'Set the thickness to a finite value > 0 and re-verify.',
   },
   ZERO_LENGTH_EXTRUSION: {
     fix: 'Extrude by a non-zero distance — a length of 0 produces no solid.',
@@ -258,13 +258,20 @@ const HINT_TABLE: Record<string, { fix: string; nextStep: string }> = {
     fix: 'intersect needs two 3D solids. Build both operands as solids first.',
     nextStep: 'Ensure both inputs are solids, then intersect(a, b) and unwrap the Result.',
   },
-  SHELL_NOT_3D: {
-    fix: 'shell needs a 3D solid. Create the solid before hollowing it.',
-    nextStep: 'Build the solid first, then shell it with a thickness and the faces to remove.',
+  SHELL_RESULT_NOT_3D: {
+    fix: 'The kernel gave a shell result that is not a 3D shape.',
+    nextStep:
+      'Run isValid on the solid, and heal it only if that returns false. Make sure that the faces to remove are faces of that solid. Then change the thickness and re-verify.',
+  },
+  OFFSET_RESULT_NOT_3D: {
+    fix: 'The kernel gave an offset result that is not a 3D shape.',
+    nextStep:
+      'Run isValid on the solid, and heal it only if that returns false. Then change the distance and re-verify.',
   },
   OFFSET_NOT_3D: {
-    fix: 'This offset needs a 3D solid. Build the solid before offsetting.',
-    nextStep: 'Reorder so offset runs on the solid, then re-verify.',
+    fix: 'The kernel gave an offsetFace result that is not a 3D shape.',
+    nextStep:
+      'Run isValid on the face, and heal it only if that returns false. Then change the distance and re-verify.',
   },
   SWEEP_NOT_3D: {
     fix: 'sweep needs a 3D result context — check the profile and path produce a solid sweep.',
@@ -293,12 +300,19 @@ const HINT_TABLE: Record<string, { fix: string; nextStep: string }> = {
     nextStep: 'Smooth or simplify the path, shrink the profile, then re-sweep.',
   },
   FUSE_FAILED: {
-    fix: 'The boolean union failed — often touching-but-not-overlapping solids or tolerance issues.',
-    nextStep: 'Make the operands overlap slightly (or heal/translate one), then re-fuse.',
+    fix: 'The kernel failed during the union. A missing overlap is not the usual reason: solids that only touch, or sit apart, give Ok. Look for an operand that is a face, a wire, or a shell, an operand that fails isValid, or coincident faces.',
+    nextStep:
+      'Use solids, and heal only an operand for which isValid returns false. If all operands are valid solids, change one so that no faces coincide, re-fuse, then compare the volume and the body count with the design.',
   },
   CUT_FAILED: {
-    fix: 'The boolean subtraction failed — often a tool that does not actually intersect the base, or tolerance issues.',
-    nextStep: 'Confirm the tool overlaps the base, optionally heal the inputs, then re-cut.',
+    fix: 'The kernel failed during the subtraction. A tool that does not meet the base is not the usual reason: cut then gives Ok and an unchanged base. Look for a tool that is a face, a wire, or a shell, an operand that fails isValid, or coincident faces.',
+    nextStep:
+      'Use solids, and heal only an operand for which isValid returns false. If all operands are valid solids, change one so that no faces coincide, re-cut, then compare the volume with the design.',
+  },
+  INTERSECT_FAILED: {
+    fix: 'The kernel failed during the intersection. A missing overlap is not the usual reason: intersect then gives Ok. Look for an operand that fails isValid, or coincident faces.',
+    nextStep:
+      'Heal only an operand for which isValid returns false. If all operands are valid solids, change one so that no faces coincide, intersect again, then compare the volume with the design.',
   },
   FILLET_FAILED: {
     fix: 'The fillet could not be built — usually the radius is too large for an edge it touched (it cannot exceed the adjacent face/wall), or you filleted EVERY edge (the no-edge-list form) including ones too thin to round.',
@@ -309,11 +323,6 @@ const HINT_TABLE: Record<string, { fix: string; nextStep: string }> = {
     fix: 'The chamfer could not be built — usually the distance is too large for an edge it touched, or you chamfered EVERY edge (the no-edge-list form) including ones too thin.',
     nextStep:
       'Select only the target edges with an edge finder and/or reduce the distance below the shortest adjacent edge, then re-verify.',
-  },
-  BOOLEAN_HAS_ERRORS: {
-    fix: 'The boolean ran but the kernel reported errors (often coincident faces or near-tangent contact).',
-    nextStep:
-      'Perturb one operand slightly so contact is a clean overlap, or heal the inputs, then retry.',
   },
   STEP_EXPORT_CRASHED: {
     fix: 'STEP export crashed in the kernel — frequently a disjoint/degenerate fuse or an invalid solid reaching the exporter.',
@@ -341,9 +350,9 @@ const HINT_TABLE: Record<string, { fix: string; nextStep: string }> = {
     nextStep: 'Verify each intermediate shape is non-null before chaining the next operation.',
   },
   VALIDATION_FAILED: {
-    fix: 'The shape failed validity (BRepCheck). It is non-manifold, self-intersecting, or has bad geometry.',
+    fix: 'If the message starts with isValidSolid or allBodiesValid, the shape failed validity (BRepCheck): it is non-manifold, self-intersecting, or has bad geometry. If not, an operation refused its input, and the message gives the reason.',
     nextStep:
-      'Heal/sew the shape, or revisit the operation that produced it, until validSolid passes.',
+      'For a failed validity check, heal/sew the shape, or revisit the operation that produced it, until validSolid passes. For a refused input, correct the input that the message describes. For resize, set one dimension and use auto: true, or scale all three axes by the same factor. Then re-verify.',
   },
   TYPECHECK: {
     fix: 'Fix the TypeScript type error before running the part — the API call or value does not match brepjs’s types.',

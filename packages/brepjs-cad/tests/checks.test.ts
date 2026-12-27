@@ -35,6 +35,9 @@ describe('runChecks', () => {
     const note = report.notes?.find((n) => n.includes('2 solids'));
     expect(note).toBeDefined();
     expect(note).toMatch(/not welded/i);
+    expect(note).toMatch(/real overlap, fuse again, and count the bodies with getSolids/);
+    expect(note).toContain("strategy: 'pairwise'");
+    expect(note).not.toContain('unsafe');
     // advisory only — every check still passes
     expect(report.checks.every((c) => c.passed)).toBe(true);
   });
