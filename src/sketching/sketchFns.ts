@@ -87,14 +87,18 @@ export function asSketch(sketchLike: SketchInterface): Sketch {
 // Sketch operations (canonical implementations)
 // ---------------------------------------------------------------------------
 
+function requireClosed(sketches: ReadonlyArray<Sketch>): void {
+  const openWire = openWireError(sketches.map((s) => s.wire));
+  if (openWire) unwrap(err(openWire));
+}
+
 /** Build a face from a sketch's closed planar wire. */
 export function sketchFace(sketch: Sketch): OrientedFace & PlanarFace {
   let face: Face;
   if (!sketch.baseFace) {
     face = unwrap(makeFace(sketch.wire));
   } else {
-    const openWire = openWireError([sketch.wire]);
-    if (openWire) unwrap(err(openWire));
+    requireClosed([sketch]);
     face = makeNewFaceWithinFace(sketch.baseFace, sketch.wire);
   }
   return face as OrientedFace & PlanarFace;
@@ -160,6 +164,7 @@ export function sketchExtrude(
     if (sketch instanceof CompoundSketch) sketch.delete();
     return solid;
   }
+  requireClosed([sketch]);
   const { extrusionDirection, extrusionProfile, twistAngle, origin } = config;
   const direction: Vec3 = extrusionDirection ? toVec3(extrusionDirection) : sketch.defaultDirection;
   const extrusionVec = vecScale(vecNormalize(direction), extrusionDistance);
@@ -242,6 +247,7 @@ export function sketchLoft(
 ): Shape3D {
   const others = (Array.isArray(otherSketches) ? otherSketches : [otherSketches]).map(asSketch);
   const sketchArray = [sketch, ...others];
+  if (!returnShell) requireClosed(sketchArray);
   const shape = unwrap(
     loft(
       sketchArray.map((s) => s.wire),
@@ -276,6 +282,7 @@ const holedSweptSolid = (
   sketches: Sketch[],
   solidGenerator: (sketch: Sketch) => Result<Shape3D>
 ): Shape3D => {
+  requireClosed(sketches);
   const outer = unwrap(solidGenerator(firstOrThrow(sketches)));
   const holes = sketches.slice(1).map((s) => unwrap(solidGenerator(s)));
   if (holes.length === 0) return outer;

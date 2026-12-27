@@ -2,6 +2,7 @@ import { describe, expect, it, beforeAll } from 'vitest';
 import { initKernel } from './setup.js';
 import { skipIfDiverges } from './helpers/kernelDivergences.js';
 import Sketcher from '@/sketching/sketcher.js';
+import type Sketch from '@/sketching/sketch.js';
 import {
   Sketches,
   sketchCircle,
@@ -206,14 +207,19 @@ describe('Sketcher 3D', () => {
     expect(sketch).toBeDefined();
   });
 
-  it.each(['face', 'extrude', 'revolve'] as const)('%s refuses an open sketch', (name) => {
+  it.each<[string, (sketch: Sketch) => unknown]>([
+    ['face()', (sketch) => sketch.face()],
+    ['extrude()', (sketch) => sketch.extrude(5)],
+    ['a twisted extrude()', (sketch) => sketch.extrude(5, { twistAngle: 30 })],
+    [
+      'a tapered extrude()',
+      (sketch) => sketch.extrude(5, { extrusionProfile: { profile: 'linear', endFactor: 0.5 } }),
+    ],
+    ['revolve()', (sketch) => sketch.revolve()],
+    ['loftWith()', (sketch) => sketch.loftWith(new Sketcher('XZ', 5).hLine(10).vLine(10).done())],
+  ])('%s refuses an open sketch', (_name, run) => {
     const sketch = new Sketcher('XZ').movePointerTo([5, 0]).hLine(10).vLine(10).done();
-    const run = {
-      face: () => sketch.face(),
-      extrude: () => sketch.extrude(5),
-      revolve: () => sketch.revolve(),
-    };
-    expect(run[name]).toThrow('WIRE_NOT_CLOSED');
+    expect(() => run(sketch)).toThrow('WIRE_NOT_CLOSED');
     sketch.delete();
   });
 
