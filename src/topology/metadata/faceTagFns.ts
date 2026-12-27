@@ -21,9 +21,11 @@ const shapeTagStore = new WeakMap<object, Map<string, Set<number>>>();
 // Maps shape (by identity) → tag name → metadata
 const tagMetadataStore = new WeakMap<object, Map<string, Record<string, unknown>>>();
 
-/** O(1) check whether a shape has any face tags attached. */
+/** O(1) check whether a shape has any face tags, or metadata for a tag, attached. */
 export function hasFaceTags(shape: AnyShape<Dimension>): boolean {
-  return shapeTagStore.has(shape.wrapped);
+  return Boolean(
+    shapeTagStore.get(shape.wrapped)?.size || tagMetadataStore.get(shape.wrapped)?.size
+  );
 }
 
 function getTagMap(shape: AnyShape<Dimension>): Map<string, Set<number>> {
@@ -166,8 +168,7 @@ export function propagateFaceTagsFromEvolution(
   const resultTagMap = getTagMap(result);
 
   for (const input of inputs) {
-    const inputTagMap = shapeTagStore.get(input.wrapped);
-    if (!inputTagMap) continue;
+    const inputTagMap = shapeTagStore.get(input.wrapped) ?? [];
 
     // Build hash→tags lookup for this input
     const hashToTags = new Map<number, string[]>();

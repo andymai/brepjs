@@ -15,8 +15,14 @@ import type {
   Vertex,
   Wire,
 } from '@/core/shapeTypes.js';
-import { castResultShape, disposeResultShape, getShapeKind, isShape3D } from '@/core/shapeTypes.js';
-import { type Result, ok, err, isErr, unwrap } from '@/core/result.js';
+import {
+  castResultShape,
+  createFace,
+  disposeResultShape,
+  getShapeKind,
+  isShape3D,
+} from '@/core/shapeTypes.js';
+import { type Result, ok, err, isErr } from '@/core/result.js';
 import { validationError, typeCastError, kernelError, BrepErrorCode } from '@/core/errors.js';
 import type { Plane } from '@/core/planeTypes.js';
 import type { PlaneInput } from '@/core/planeTypes.js';
@@ -744,13 +750,13 @@ export function section(
     return err(validationError(BrepErrorCode.NULL_SHAPE_INPUT, 'section: shape is a null shape'));
   }
 
-  const resolvedPlane: Plane = typeof plane === 'string' ? unwrap(resolvePlane(plane)) : plane;
-  const { size, center } = resolveSectionPlacement(shape, resolvedPlane, planeSize);
-  const sectionFace = makeSectionFace(resolvedPlane, size, center);
+  const resolvedPlane = resolvePlane(plane);
+  if (isErr(resolvedPlane)) return resolvedPlane;
 
   try {
-    const kernel = getKernel();
-    const resultOc = kernel.section(shape.wrapped, sectionFace, approximation);
+    const { size, center } = resolveSectionPlacement(shape, resolvedPlane.value, planeSize);
+    using sectionFace = createFace(makeSectionFace(resolvedPlane.value, size, center));
+    const resultOc = getKernel().section(shape.wrapped, sectionFace.wrapped, approximation);
     const wrapped = castResultShape(resultOc);
     return ok(wrapped);
   } catch (e) {
@@ -765,9 +771,6 @@ export function section(
         'The cutting plane may not intersect the shape. Verify plane position relative to shape bounds.'
       )
     );
-  } finally {
-    // `.delete()` is a no-op on arena kernels; dispose reclaims the slot.
-    getKernel().dispose(sectionFace);
   }
 }
 
@@ -1101,11 +1104,12 @@ function booleanPipelineFallback(
   }
 ): Result<Shape3D> {
   let current: Shape3D = base;
-  const boolOpts: BooleanOptions & { unsafe: true } = {
-    ...(options?.optimisation ? { optimisation: options.optimisation } : {}),
-    unsafe: true,
-  };
-  for (const step of steps) {
+  for (const [i, step] of steps.entries()) {
+    const boolOpts: BooleanOptions & { unsafe: true } = {
+      ...(options?.optimisation ? { optimisation: options.optimisation } : {}),
+      simplify: i === steps.length - 1,
+      unsafe: true,
+    };
     // Each step replaces the running shape; release the previous intermediate
     // once it is consumed (never the caller's base), also when the step fails.
     let r: Result<Shape3D>;

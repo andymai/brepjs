@@ -101,8 +101,10 @@ export function createNamedPlane(
   name: PlaneName,
   sourceOrigin: PointInput | number = [0, 0, 0]
 ): Result<Plane> {
-  const config = PLANES_CONFIG[name] as { xDir: Vec3; normal: Vec3 } | undefined;
-  if (!config) return err(validationError('UNKNOWN_PLANE', `Could not find plane ${name}`));
+  if (!Object.hasOwn(PLANES_CONFIG, name)) {
+    return err(validationError('UNKNOWN_PLANE', `Could not find plane ${name}`));
+  }
+  const config = PLANES_CONFIG[name];
 
   let origin: Vec3;
   if (typeof sourceOrigin === 'number') {

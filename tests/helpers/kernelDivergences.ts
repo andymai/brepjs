@@ -266,6 +266,12 @@ export const divergences: DivergenceMap = {
       kind: 'not-implemented',
       reason: 'nurbsSurface is only available with the occt-wasm kernel.',
     },
+    // booleanFns.test.ts: a plain fuse merges coplanar faces already
+    'booleanFns.pairwiseSimplifyFaceMerge': {
+      kind: 'skip',
+      reason:
+        'brepkit merges the coplanar faces of two joined boxes with simplify:false too, so simplify:true cannot lower the face count.',
+    },
     // moveFaces.test.ts: moving selected faces needs occt-wasm >= 5.26.0
     'moveFaces.occtWasm': {
       kind: 'not-implemented',

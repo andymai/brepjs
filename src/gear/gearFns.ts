@@ -242,17 +242,19 @@ export function makeInternalGear(params: InternalGearParams): Result<GearResult>
     ...(samples !== undefined ? { samples } : {}),
   });
   if (isErr(innerWireResult)) return innerWireResult;
+  using innerWire = innerWireResult.value;
 
   const geom = gearGeometry(teeth, moduleSize, alpha, shift, clearance, flankThinning, true);
   const outerRadius = geom.rPitch + ringWallThickness;
   const outerWireResult = makeOuterCircleWire(outerRadius);
   if (isErr(outerWireResult)) return outerWireResult;
+  using outerWire = outerWireResult.value;
 
   // Internal gears use a different undercut criterion (involute-cutter geometry,
   // shift sign inverted), so the rack-cut formula that drives external-gear
   // diagnostics doesn't apply here. Leave diagnostics empty until a ring-specific
   // check exists.
-  return finalizeInternalSolid(outerWireResult.value, innerWireResult.value, thickness, geom, []);
+  return finalizeInternalSolid(outerWire, innerWire, thickness, geom, []);
 }
 
 /** Diagnostics for an external (rack-cut) gear in isolation. Not valid for internal gears. */
@@ -475,7 +477,8 @@ function finalizeExternalSolid(
 function makeBoreFace(radius: number): Result<Parameters<typeof extrude>[0]> {
   const wireResult = makeOuterCircleWire(radius);
   if (isErr(wireResult)) return wireResult;
-  return makeFace(wireResult.value);
+  using wire = wireResult.value;
+  return makeFace(wire);
 }
 
 function finalizeInternalSolid(
@@ -487,7 +490,8 @@ function finalizeInternalSolid(
 ): Result<GearResult> {
   const faceResult = makeFace(outerWire, [innerToothedWire]);
   if (isErr(faceResult)) return faceResult;
-  const solidResult = extrude(faceResult.value, [0, 0, thickness]);
+  using face = faceResult.value;
+  const solidResult = extrude(face, [0, 0, thickness]);
   if (isErr(solidResult)) return solidResult;
   return ok(buildGearResult(solidResult.value, geom, diagnostics));
 }
