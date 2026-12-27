@@ -1,9 +1,9 @@
 /**
- * Kernel divergence coverage — operations where occt-wasm (and occt) match an
- * analytic reference but brepkit diverges. Each test passes green on the B-rep
- * reference kernels and is documented-skipped on brepkit via the divergence
- * registry (see tests/helpers/kernelDivergences.ts). Skips cite the upstream
- * andymai/brepkit issue tracking the gap.
+ * Kernel divergence coverage: volumes of a rim fillet and of a revolved profile.
+ * Each test runs on the B-rep kernels (occt-wasm, occt, brepkit) and holds them
+ * to the same reference. The divergence registry has one entry for each pair of
+ * tests, and skips both on manifold, because one of the two is outside the
+ * tolerance there (see tests/helpers/kernelDivergences.ts).
  */
 import { describe, expect, it, beforeAll } from 'vitest';
 import { initKernel } from './setup.js';
@@ -28,14 +28,13 @@ beforeAll(async () => {
 
 describe('kernel divergence coverage', () => {
   // -------------------------------------------------------------------------
-  // fillet on a cylinder's circular edge — was brepkit #967 (fixed in 2.116.1)
+  // fillet on a cylinder's circular edge
   //
   // A constant-radius fillet on the circular rim(s) of a cylinder must remove
-  // only a thin band of material. brepkit #967 used to collapse the solid by
-  // ~37–46%; the fix landed in brepkit-wasm 2.116.1, which now tracks the
-  // occt-wasm/occt reference to ~0.013%. The ±0.1% band proves the fix and
-  // still catches any regression toward the old collapse. manifold stays
-  // gated (mesh faceting exceeds this band).
+  // only a thin band of material. The volumes on occt-wasm, occt and brepkit
+  // agree to 9 digits. The ±0.1% band catches a fillet that collapses the solid
+  // (andymai/brepkit#967: 37% of the volume or more). manifold is skipped: its
+  // fillet of 2 is outside the band (6164.80), and its fillet of 0.5 is inside.
   // -------------------------------------------------------------------------
   describe('filletCylindricalEdge', () => {
     it('a small fillet on a cylinder rim removes almost no material', (ctx) => {
@@ -45,7 +44,7 @@ describe('kernel divergence coverage', () => {
       const result = fillet(cyl, 0.5);
       expect(isOk(result)).toBe(true);
       const vol = unwrap(measureVolume(unwrap(result)));
-      // occt-wasm/occt: 6276.519 (removes < 0.2%); brepkit 2.116.1: 6275.70.
+      // occt-wasm, occt and brepkit: 6276.519 (removes < 0.2%).
       expect(vol).toBeGreaterThan(6276.519 * 0.999);
       expect(vol).toBeLessThan(6276.519 * 1.001);
       // Sanity: a rim round can never remove a meaningful fraction of the solid.
@@ -58,19 +57,20 @@ describe('kernel divergence coverage', () => {
       const result = fillet(cyl, 2);
       expect(isOk(result)).toBe(true);
       const vol = unwrap(measureVolume(unwrap(result)));
-      // occt-wasm/occt: 6180.134 (removes ~1.6%); brepkit 2.116.1: 6179.18.
+      // occt-wasm, occt and brepkit: 6180.134 (removes ~1.6%).
       expect(vol).toBeGreaterThan(6180.134 * 0.999);
       expect(vol).toBeLessThan(6180.134 * 1.001);
     });
   });
 
   // -------------------------------------------------------------------------
-  // revolve of a circular profile — brepkit #968
+  // revolve of an off-axis profile
   //
-  // Revolving a circle 360° around an offset axis yields a torus. occt-wasm/occt
-  // match the analytic 2π²Rr² to 9 digits; brepkit's revolved surface is an
-  // inscribed polygon, undershooting by ~2%. The torus *primitive* is exact on
-  // brepkit, so the loss is in the revolve sweep (cf. #965 sweep, #966 extrude).
+  // Revolving a circle 360° around an offset axis yields a torus. occt-wasm, occt
+  // and brepkit match the analytic 2π²Rr² to 9 digits. A revolved surface that is
+  // an inscribed polygon loses about 2% of the volume (andymai/brepkit#968), so
+  // the torus test fails on it. manifold is skipped: its torus is 0.04 below the
+  // analytic volume, and the tolerance is 0.005. Its washer is inside.
   // -------------------------------------------------------------------------
   describe('revolveCircularProfile', () => {
     it('revolving a circle 360° produces a torus of the analytic volume', (ctx) => {
@@ -86,11 +86,11 @@ describe('kernel divergence coverage', () => {
       const vol = unwrap(measureVolume(unwrap(result)));
       const analytic = 2 * Math.PI * Math.PI * 10 * 4; // 2π²·R·r², R=10 r=2
 
-      // The torus primitive is exact on every kernel — proves the geometry is
-      // representable, isolating the loss to the revolve sweep.
+      // The torus primitive is exact on each kernel that runs this test. If only
+      // the revolved volume is wrong, the fault is in the revolve sweep.
       expect(unwrap(measureVolume(torus(10, 2)))).toBeCloseTo(analytic, 2);
 
-      // occt-wasm/occt: 789.5684 (== analytic). brepkit: 773.1395 (−2.08%).
+      // occt-wasm, occt and brepkit: 789.5684 (== analytic).
       expect(vol).toBeCloseTo(analytic, 2);
     });
 
@@ -107,7 +107,7 @@ describe('kernel divergence coverage', () => {
       expect(isOk(result)).toBe(true);
       const vol = unwrap(measureVolume(unwrap(result)));
       const analytic = Math.PI * (49 - 25) * 5; // 376.991
-      // occt-wasm/occt: 376.991 (== analytic). brepkit: 376.843 (−0.039%).
+      // occt-wasm, occt and brepkit: 376.991 (== analytic).
       expect(vol).toBeCloseTo(analytic, 1);
     });
   });

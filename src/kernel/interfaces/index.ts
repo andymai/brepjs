@@ -1,9 +1,9 @@
 /**
  * Barrel — re-exports all sub-interfaces and composes `KernelAdapter`.
  *
- * `KernelAdapter` is the intersection of 14 domain-aligned sub-interfaces
- * plus the {@link Kernel2DCapability} mixin. This decomposition follows the
- * Interface Segregation Principle and mirrors OCCT's modular package
+ * `KernelAdapter` is the intersection of the domain-aligned sub-interfaces in
+ * this directory and the {@link Kernel2DCapability} mixin. This decomposition
+ * follows the Interface Segregation Principle and mirrors OCCT's modular package
  * structure (BRepAlgoAPI, BRepPrimAPI, BRepFilletAPI, etc.).
  *
  * @see docs/decisions/0007-kernel-interface-segregation.md

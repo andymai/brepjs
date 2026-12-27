@@ -173,8 +173,10 @@ Finders return arrays, empty if nothing matches. They never throw and never retu
 
 A typical CAD program walks up the hierarchy:
 
+<!-- @run-test -->
+
 ```typescript
-import { Sketcher, edgeFinder, fillet, unwrap } from 'brepjs/quick';
+import { Sketcher, edgeFinder, extrude, fillet, unwrap, validSolid } from 'brepjs/quick';
 
 // Start at wire (closed loop)
 const sketch = new Sketcher('XY')
@@ -184,9 +186,14 @@ const sketch = new Sketcher('XY')
   .lineTo([0, 10])
   .close();
 
-// → face (extrude requires a face)
-// → solid (extrude returns a solid)
-const part = sketch.extrude(5);
+// → face (the closed, planar wire is its boundary)
+const profile = sketch.face();
+
+// → solid (extrude makes a solid from a face)
+const solid = unwrap(extrude(profile, 5));
+
+// fillet accepts only a ValidSolid, so run the check
+const part = unwrap(validSolid(solid));
 
 // Find edges to refine
 const verticals = edgeFinder().inDirection('Z').findAll(part);

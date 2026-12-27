@@ -100,7 +100,8 @@ registerKernel('brepkit', new BrepkitAdapter(new BrepKernel()));
 registerKernel('rust', new RustAdapter(wasm));
 
 // Temporary kernel switch (sync-only)
-withKernel('brepkit', () => makeBox(10, 10, 10));
+import { withKernel, box } from 'brepjs';
+withKernel('brepkit', () => box(10, 10, 10));
 ```
 
 See [Custom Kernel Guide](../../docs/kernel-swap.md) for writing your own kernel.

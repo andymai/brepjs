@@ -70,9 +70,9 @@ export interface DisposalStats {
   peakHandles: number;
   /** Number of handles reclaimed by FinalizationRegistry (GC safety net). */
   gcCollected: number;
-  /** Number of DisposalScope.enter() calls. */
+  /** Number of DisposalScope objects created. */
   scopeEnters: number;
-  /** Number of DisposalScope.dispose() calls. */
+  /** Number of DisposalScope `[Symbol.dispose]()` calls. */
   scopeExits: number;
 }
 
@@ -156,9 +156,11 @@ export function createHandle(ocShape: KernelShape): ShapeHandle {
   // Capture the owning kernel now: on the occt-wasm arena kernel a shape's own
   // `delete()` is a no-op, so the slot is only reclaimed via `kernel.dispose()`
   // (→ `k.release(id)`). Routing disposal through the kernel makes `using` free
-  // the slot on every kernel. Embind kernels keep their existing `.delete()`
-  // behaviour (`kernel.dispose` falls through to it). `k.release` is idempotent,
-  // so overlap with `disposeResultShape`/`disposeDowncastSource` is safe.
+  // the shape on every kernel except brepkit, whose `dispose` is a no-op. On
+  // manifold, a handle that holds an OCCT shape (such as a face of a polygon)
+  // keeps that shape. Embind kernels keep their existing `.delete()` behaviour
+  // (`kernel.dispose` falls through to it). `k.release` is idempotent, so overlap
+  // with `disposeResultShape`/`disposeDowncastSource` is safe.
   const kernel = getKernel();
   let disposed = false;
   let onDisposeCallbacks: (() => void)[] | undefined;

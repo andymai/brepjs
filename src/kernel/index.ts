@@ -78,14 +78,6 @@ export function getKernel2D(id?: string): KernelAdapter & Kernel2DCapability {
 }
 
 /**
- * Run a **synchronous** function with a specific kernel as the default,
- * then restore the previous default.
- *
- * **Warning**: Do NOT pass an async function — the kernel override is
- * restored synchronously in `finally`, so any `getKernel()` call after
- * the first `await` inside `fn` would observe the wrong kernel.
- */
-/**
  * Return the id of the currently active default kernel, or `null` if none is
  * registered yet. Useful for code that needs a stable identifier (e.g.
  * cache keys) but doesn't want to ship the actual adapter.
@@ -94,6 +86,14 @@ export function getActiveKernelId(): string | null {
   return _defaultKernelId;
 }
 
+/**
+ * Run a **synchronous** function with a specific kernel as the default,
+ * then restore the previous default.
+ *
+ * **Warning**: Do NOT pass an async function — the kernel override is
+ * restored synchronously in `finally`, so any `getKernel()` call after
+ * the first `await` inside `fn` would observe the wrong kernel.
+ */
 export function withKernel<T extends Exclude<unknown, Promise<unknown>>>(
   id: string,
   fn: () => T
@@ -249,12 +249,15 @@ export function prewarm(): void {
  * browser-safe `OcctKernel.init()` (auto-locates the `.wasm` via
  * `import.meta.url`), so no manual registration is required.
  *
- * Idempotent — calling it again after a kernel is registered is a no-op that
- * returns the current kernel ID immediately. Calls that overlap share one load,
- * and a call after a failed load tries again.
+ * Idempotent: if a kernel is registered and no load is in progress, a call loads
+ * nothing and returns the ID of the default kernel. Calls that overlap share one
+ * load. If the app registers a kernel during that load, a new call returns
+ * immediately when the default kernel is exact or an OCCT kernel is registered.
+ * Otherwise it waits for the load. A call after a failed load tries again.
  *
- * @returns The kernel ID that was initialised (`'occt-wasm'`, `'occt'`, or `'brepkit'`).
- * @throws If no kernel package can be imported.
+ * @returns The ID of the default kernel: `'occt-wasm'`, `'occt'`, `'brepkit'`, or
+ *   the ID of a kernel that the app registered (for example `'manifold'`).
+ * @throws If no kernel package loads and no kernel is registered.
  *
  * @example
  * ```ts
