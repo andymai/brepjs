@@ -11,6 +11,7 @@ import {
   extrude,
   fillet,
   fuse,
+  intersect,
   edgeFinder,
   sketchFace,
   unwrap,
@@ -77,6 +78,21 @@ describe('manufacturability metrics (runChecks --metrics)', () => {
     expect(r.manufacturability?.violations).toEqual([]);
     expect(r.bodies).toBeUndefined();
     expect(r.bodyRelations).toBeUndefined();
+    expect(digestMetrics(r)?.bodyCount).toBe(1);
+  });
+
+  it('counts no body in a part that is only a face', () => {
+    using circle = sketchFace(drawCircle(4).sketchOnPlane('XY'));
+    const r = runChecks(brep, circle, { metrics: true });
+    expect(digestMetrics(r)?.bodyCount).toBe(0);
+  });
+
+  it('counts no body in an empty intersection', () => {
+    using a = box(10, 10, 10);
+    using b = box(10, 10, 10, { at: [40, 0, 0] });
+    using empty = unwrap(intersect(a, b));
+    const r = runChecks(brep, empty, { metrics: true });
+    expect(digestMetrics(r)?.bodyCount).toBe(0);
   });
 });
 
@@ -247,6 +263,7 @@ describe('digestMetrics (pure)', () => {
     expect(d.interferences).toEqual(['bodies 0&1: interfering (clearance 0.00mm)']);
     expect(d.separatePairCount).toBe(2);
     const block = formatDigest(d);
+    expect(block).toContain('distinct bodies: 3');
     expect(block).toContain('bodies 0&1: interfering');
     expect(block).toContain('2 other body pair(s) sit apart');
     expect(block).not.toContain('bodies 0&2'); // separate pairs are summarized, not listed
