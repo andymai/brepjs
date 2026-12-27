@@ -240,31 +240,6 @@ export function autoHeal(
     }
   };
 
-  if (sewTolerance !== undefined && isWire(shape)) {
-    steps.push('Skipped sewing: a wire has no faces');
-    diagnostics.push({
-      name: 'sew',
-      attempted: false,
-      succeeded: false,
-      detail: 'a wire has no faces',
-    });
-  } else if (sewTolerance !== undefined) {
-    try {
-      setCurrent(castResultShape(getKernel().sew([current.wrapped], sewTolerance)));
-      steps.push(`Applied sewing with tolerance ${sewTolerance}`);
-      diagnostics.push({
-        name: 'sew',
-        attempted: true,
-        succeeded: true,
-        detail: `tolerance=${sewTolerance}`,
-      });
-    } catch (e) {
-      const detail = e instanceof Error ? e.message : String(e);
-      steps.push(`Sewing failed: ${detail}`);
-      diagnostics.push({ name: 'sew', attempted: true, succeeded: false, detail });
-    }
-  }
-
   if (fixIntersections && fixWires) {
     if (isWire(current)) {
       const fixed = fixSelfIntersection(current as Wire);
@@ -290,6 +265,24 @@ export function autoHeal(
         succeeded: false,
         detail: 'the shape is not a wire',
       });
+    }
+  }
+
+  // After the self-intersection fix, because sewing can turn a wire into a compound.
+  if (sewTolerance !== undefined) {
+    try {
+      setCurrent(castResultShape(getKernel().sew([current.wrapped], sewTolerance)));
+      steps.push(`Applied sewing with tolerance ${sewTolerance}`);
+      diagnostics.push({
+        name: 'sew',
+        attempted: true,
+        succeeded: true,
+        detail: `tolerance=${sewTolerance}`,
+      });
+    } catch (e) {
+      const detail = e instanceof Error ? e.message : String(e);
+      steps.push(`Sewing failed: ${detail}`);
+      diagnostics.push({ name: 'sew', attempted: true, succeeded: false, detail });
     }
   }
 

@@ -192,13 +192,16 @@ describe('autoHeal — healing pipeline (invalid shape paths)', () => {
     }
   });
 
-  it('does not sew a wire before the self-intersection fix', () => {
+  it('fixes a wire that sewing turns into a compound', () => {
     using edge = line([0, 0, 0], [10, 0, 0]);
     using broken = unwrap(wire([edge]));
     const spy = mockKernelIsValid('first-false');
     const fixSpy = vi
       .spyOn(getKernel(), 'fixSelfIntersection')
       .mockImplementation((w) => getKernel().translate(w, 0, 0, 7));
+    const sewSpy = vi
+      .spyOn(getKernel(), 'sew')
+      .mockImplementation((shapes) => getKernel().makeCompound(shapes));
 
     try {
       const { shape, report } = unwrap(
@@ -206,13 +209,14 @@ describe('autoHeal — healing pipeline (invalid shape paths)', () => {
       );
       using healed = shape;
       expect(getBounds(healed).zMin).toBeCloseTo(7, 5);
-      expect(report.diagnostics).toContainEqual({
-        name: 'sew',
-        attempted: false,
-        succeeded: false,
-        detail: 'a wire has no faces',
-      });
+      expect(report.diagnostics).toMatchObject([
+        { name: 'fixSelfIntersection', attempted: true, succeeded: true },
+        { name: 'sew', attempted: true, succeeded: true },
+        {},
+        {},
+      ]);
     } finally {
+      sewSpy.mockRestore();
       fixSpy.mockRestore();
       spy.mockRestore();
     }
