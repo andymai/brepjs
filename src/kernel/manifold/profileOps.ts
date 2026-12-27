@@ -166,11 +166,12 @@ function coincident(a: Vec3, b: Vec3): boolean {
   return length3(sub(a, b)) < EPS_JOIN;
 }
 
-/** Chain edge polylines head-to-tail into one ring (flipping as needed), and say if its ends meet. */
+/** Chain edge polylines head-to-tail into one ring (flipping as needed), and say if all ends meet. */
 function chainEdges(edgePts: Pts[]): { ring: Pts; closed: boolean } {
   const first = edgePts[0];
   if (!first) return { ring: [], closed: false };
   const ring: Pts = [...first];
+  let joined = true;
   for (let i = 1; i < edgePts.length; i++) {
     let pts = edgePts[i] ?? [];
     if (pts.length === 0) continue;
@@ -179,11 +180,12 @@ function chainEdges(edgePts: Pts[]): { ring: Pts; closed: boolean } {
     const endsAtEnd = coincident(at3(pts, pts.length - 1), end);
     if (!startsAtEnd && endsAtEnd) pts = [...pts].reverse();
     const startSame = coincident(at3(pts, 0), end);
+    joined &&= startSame;
     for (let k = startSame ? 1 : 0; k < pts.length; k++) ring.push(at3(pts, k));
   }
-  const closed = ring.length > 1 && coincident(at3(ring, 0), at3(ring, ring.length - 1));
-  if (closed) ring.pop();
-  return { ring, closed };
+  const endsMeet = ring.length > 1 && coincident(at3(ring, 0), at3(ring, ring.length - 1));
+  if (endsMeet) ring.pop();
+  return { ring, closed: joined && endsMeet };
 }
 
 /** Project a planar 3D ring onto its own plane → 2D outline + world frame. */
@@ -308,8 +310,11 @@ export function makeProfileBuilders(module: ManifoldModule): ProfileBuilders {
   function ringOrPts(shape: KernelShape): Pts {
     const ms = asManifoldShape(shape);
     if (ms) {
-      const params = (ms.node as { params?: { ring?: Pts; pts?: Pts } }).params;
-      return params?.ring ?? params?.pts ?? [];
+      const params = (ms.node as { params?: { ring?: Pts; pts?: Pts; closed?: boolean } }).params;
+      const ring = params?.ring;
+      if (!ring) return params?.pts ?? [];
+      // A closed wire does not store its start point again.
+      return params.closed ? [...ring, ...ring.slice(0, 1)] : ring;
     }
     const occt = resolveOcct();
     return occt ? sampleOcctEdge(occt, shape) : [];

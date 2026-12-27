@@ -269,7 +269,9 @@ describe('Sketcher 3D', () => {
     expect(() => compound.extrude(5)).toThrow('WIRE_NOT_CLOSED');
     expect(() => compound.revolve([0, 1, 0])).toThrow('WIRE_NOT_CLOSED');
     expect(() => closed.loftWith(compound)).toThrow('WIRE_NOT_CLOSED');
-    for (const sketch of [compound, closed]) sketch.delete();
+    const single = sketchRectangle(20, 20, { origin: 5 });
+    expect(() => single.loftWith(compound)).toThrow('WIRE_NOT_CLOSED');
+    for (const sketch of [compound, closed, single]) sketch.delete();
   });
 
   it.each<[string, (batch: Sketches) => unknown]>([

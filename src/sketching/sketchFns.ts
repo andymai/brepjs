@@ -254,7 +254,7 @@ export function sketchLoft(
   const others = Array.isArray(otherSketches) ? otherSketches : [otherSketches];
   const sections = [[sketch] as const, ...others.map(profilePieces)];
   const sketchArray = sections.map(([first]) => first);
-  if (!returnShell) requireClosed(sketchArray);
+  if (!returnShell) requireClosed(sections.flat());
   const shape = unwrap(
     loft(
       sketchArray.map((s) => s.wire),

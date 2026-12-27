@@ -94,6 +94,28 @@ it('knows without OCCT if a wire is closed', () => {
   });
 });
 
+it('keeps a wire closed in another wire, and does not close a gap', () => {
+  if (!haveManifold) return;
+  withKernel('manifold', () => {
+    const k = getKernel();
+    const [a, b, c] = TRIANGLE as [Pt, Pt, Pt];
+    const edges = [k.makeLineEdge(a, b), k.makeLineEdge(b, c), k.makeLineEdge(c, a)];
+    const loop = k.makeWire(edges);
+    const again = k.makeWireFromMixed([loop]);
+    const withGap = k.makeWire([edges[0], edges[2]]);
+    try {
+      expect([loop, again, withGap].map((wire) => k.curveIsClosed(wire))).toEqual([
+        true,
+        true,
+        false,
+      ]);
+      expect(k.iterShapes(again, 'edge')).toHaveLength(3);
+    } finally {
+      for (const shape of [...edges, loop, again, withGap]) k.dispose(shape);
+    }
+  });
+});
+
 it('classifies construction profiles, a solid and its native subshapes', () => {
   if (!haveManifold) return;
   withKernel('manifold', () => {
