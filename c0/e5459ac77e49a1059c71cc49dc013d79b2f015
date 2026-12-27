@@ -1,0 +1,165 @@
+src/kernel/occtWasm/curveOps.ts
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 167
+src/utils/README.md
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 11
+src/kernel/brepkit/modifierOps.ts
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 453
+src/kernel/occtWasm/constructionOps.ts
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 603-610
+tests/parity/curves.test.ts
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 19,163,180-181,211,248,261
+tests/helpers/kernelDivergences.ts
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 65-69,722-726
+tests/brepkitAdapter.test.ts
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 2296-2310,2472-2532
+  s_16e4c3aefa66e5::t_beb766e00357b4 2533
+src/topology/apiTypes.ts
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 98
+tests/geometry2dTransforms.test.ts
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 20-22,125-154
+  s_16e4c3aefa66e5::t_4ad446ca690041 155-156
+tests/draftFns.test.ts
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 73-83,142-157
+  s_16e4c3aefa66e5::t_3194ff47c75d26 158-160
+.release-please-manifest.json
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 2,7
+src/sketching/README.md
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 18-35
+packages/brepjs-sheetmetal/CHANGELOG.md
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 3-9
+src/kernel/occt/advancedOps.ts
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 220-222
+tests/meshMultiLOD.test.ts
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 2,36-45
+  s_16e4c3aefa66e5::t_b84bb9fbb7f59d 46
+src/kernel/brepkit/kernel2dOps.ts
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 151-157,161-163,365-366,374,376,743,747
+src/kernel/brepkit/helpers.ts
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 571
+tests/shapeRefIntegration.test.ts
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 25-26,42-46,60,79,82,85,88-89,92,126,138,141-142,171,200,224,245,262,276,279,283-287,301,314,317,321-324,336,349,352
+tests/occtWasmLegacyBuilds.test.ts
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 7-8,26,305-316
+  s_16e4c3aefa66e5::t_1059b92fc0dc9f 317-318
+src/topology/booleanFns.ts
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 26-32,90
+tests/init.test.ts
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 168-210
+tests/parity/helpers.ts
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 26-36,47
+  s_16e4c3aefa66e5::t_8f91f4d8c27f6c 25
+.claude/skills/git-pr-workflow/SKILL.md
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 72
+tests/curve2dOps.test.ts
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 10,26,32,574-582
+  s_16e4c3aefa66e5::t_b7fd20a359e30c 583-585
+tests/occtWasmAdapter.test.ts
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 52-85
+tests/parity/transforms.test.ts
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 31,77-87,260,285
+src/2d/curve2dGeometryFns.ts
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 20,50
+packages/brepjs-sheetmetal/package.json
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 3
+src/kernel/occt/modifierOps.ts
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 401,405
+packages/brepjs-cad/vitest.config.ts
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 27
+src/kernel/occt/kernel2dOps.ts
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 166,686,690-692
+src/utils/objText.ts
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 1-56
+src/utils/vec3.ts
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 2
+tests/brepkitBezierLift.test.ts
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 3,9-10,94-112
+  s_16e4c3aefa66e5::t_f44bad4a412059 113
+src/kernel/occtWasm/measureOps.ts
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 177-178
+tests/surfaceFns.test.ts
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 13,18,79-92
+  s_16e4c3aefa66e5::t_fbab9bc60916c8 93-94
+src/io/objExportFns.ts
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 7,26
+.claude/skills/ci-triage/SKILL.md
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 14,16,24,83,85,133
+src/kernel/occtWasm/ioOps.ts
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 17,307-312,392
+tests/occtWasmCurveOps.test.ts
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 112-117
+.claude/skills/writing-tests/references/multi-kernel.md
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 98
+src/kernel/occt/sweepOps.ts
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 13,245-251
+tests/batchExtractors.test.ts
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 1,7,14,21-22,26-29,42-76
+  s_16e4c3aefa66e5::t_cc420353c6bf55 77-78
+tests/parity/README.md
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 61-63
+docs/kernel-conformance.md
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 3,122
+.claude/commands/eval-skill.md
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 10,64,83
+src/kernel/index.ts
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 286-290,300-301,312-313,320-321,326-327,336-337
+src/topology/meshFns.ts
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 370-373,381,387,390
+.claude/commands/heal-skill.md
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 18,21,27-28,84
+src/kernel/occtWasm/occtWasmTypes.ts
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 104-128,689-690
+CHANGELOG.md
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 3-24
+src/core/kernelErrorTranslation.ts
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 90-93
+tests/booleanFns.test.ts
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 318-336
+tests/nurbsFns.test.ts
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 3,13,15-16,19,26-27,29-35,40-41,43-49,82-83,85-86,89-90,92-93,96,98-122,125-173
+tests/parity/measurement.test.ts
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 16,140-142,161-163
+src/kernel/interfaces/surfaceOps.ts
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 120-123
+src/topology/modifierFns.ts
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 182-203,211,214,216,223-225,237,788-789,818,831-833,838,841
+tests/sweepSketchOrientation.test.ts
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 65-66,68-74
+tests/wasmArenaDisposal.test.ts
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 110-112,663,667-668,675-689,713,742-749,1441-1460
+  s_16e4c3aefa66e5::t_768b6c36c9a813 1461-1462
+docs/decisions/0012-layer3-audit.md
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 128-133
+src/topology/nurbsFns.ts
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 7-8,18-19
+src/kernel/occtWasm/surfaceOps.ts
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 7-14,43-88
+  s_16e4c3aefa66e5::t_be45c4b70689c2 89
+.claude/skills/companion-packages/SKILL.md
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 73-82
+tests/sweepFns.test.ts
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 100-103
+package.json
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 3
+src/kernel/occtWasm/occtWasmAdapter.ts
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 61,1831,2167-2169
+vercel.json
+  s_16e4c3aefa66e5::t_e8645dd69b05cc 37,48
+package-lock.json
+  s_16e4c3aefa66e5::t_8a87659952574d 3,9,15380
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c0e5459ac77e49a1059c71cc49dc013d79b2f015",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
