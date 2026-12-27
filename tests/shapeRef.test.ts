@@ -16,6 +16,9 @@ import {
   unwrap,
   isFace,
   measureArea,
+  faceCenter,
+  compound,
+  type Shape3D,
 } from '@/index.js';
 import {
   captureHint,
@@ -26,6 +29,7 @@ import {
   defaultScorer,
   type FaceScorer,
   type RoleTable,
+  type ShapeRef,
 } from '@/topology/shapeRef/index.js';
 
 beforeAll(async () => {
@@ -309,5 +313,71 @@ describe('defaultScorer', () => {
 
     const score = defaultScorer(hint, face);
     expect(score).toBeGreaterThan(1.0);
+  });
+
+  const topRefOf = (shape: Shape3D): ShapeRef => {
+    using _owned = shape;
+    const top = getFaces(shape).reduce((a, b) => (faceCenter(b)[2] > faceCenter(a)[2] ? b : a));
+    return createRef('step_0', 'box:top', top);
+  };
+
+  const resolvedHeight = (ref: ShapeRef, shape: Shape3D): number | string => {
+    using _owned = shape;
+    const resolved = resolveRef(ref, new Map(), shape);
+    return 'face' in resolved ? faceCenter(resolved.face)[2] : resolved.reason;
+  };
+
+  it.each([
+    [10, 13],
+    [100, 120],
+    [1000, 1300],
+  ])('finds the top of a cube of %d after its height changes to %d', (size, height) => {
+    const ref = topRefOf(box(size, size, size));
+
+    expect(resolvedHeight(ref, box(size, size, height))).toBeCloseTo(height);
+  });
+
+  it('does not match a small face to a face more than 10 units away', () => {
+    const ref = topRefOf(box(5, 5, 5));
+
+    expect(resolvedHeight(ref, box(5, 5, 16))).toBe('not-found');
+  });
+
+  it('does not match a face that moved by more than its own size', () => {
+    const ref = topRefOf(box(100, 100, 100));
+
+    expect(resolvedHeight(ref, box(100, 100, 201))).toBe('not-found');
+  });
+
+  it('tells two large faces apart that are a few units from each other', () => {
+    const ref = topRefOf(box(100, 100, 5));
+    using lower = box(100, 100, 5);
+    using upper = box(100, 100, 5, { at: [50, 50, 10.5] });
+
+    expect(resolvedHeight(ref, compound([lower, upper]))).toBeCloseTo(5);
+  });
+
+  it('prefers the nearer of two faces that are both more than 10 units away', () => {
+    const ref = topRefOf(box(100, 100, 100));
+    using lower = box(100, 100, 40);
+    using upper = box(100, 100, 40, { at: [50, 50, 100] });
+
+    expect(resolvedHeight(ref, compound([lower, upper]))).toBeCloseTo(120);
+  });
+
+  it('prefers the nearer of two faces beyond 10 units', () => {
+    const ref = topRefOf(box(100, 100, 100));
+    using near = box(100, 100, 120);
+    using far = box(100, 100, 10, { at: [50, 50, 140] });
+
+    expect(resolvedHeight(ref, compound([near, far]))).toBeCloseTo(120);
+  });
+
+  it.each([5, 9.9])('prefers a face %s units away to one far beyond 10 units', (step) => {
+    const ref = topRefOf(box(1000, 1000, 100));
+    using near = box(1000, 1000, 100 + step);
+    using far = box(1000, 1000, 100, { at: [500, 500, 200] });
+
+    expect(resolvedHeight(ref, compound([near, far]))).toBeCloseTo(100 + step);
   });
 });

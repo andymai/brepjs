@@ -52,6 +52,22 @@ export interface LoftOptions {
   tolerance?: number;
 }
 
+function insufficientSections(
+  label: string,
+  wires: readonly Wire<Dimension>[],
+  { startPoint, endPoint }: Pick<LoftOptions, 'startPoint' | 'endPoint'>
+): BrepError | undefined {
+  const count = wires.length + (startPoint ? 1 : 0) + (endPoint ? 1 : 0);
+  if (count >= 2) return undefined;
+  return validationError(
+    BrepErrorCode.LOFT_INSUFFICIENT_SECTIONS,
+    `${label} needs at least 2 sections (wires, start point, or end point), got ${count}`,
+    undefined,
+    undefined,
+    'Pass at least two profiles, or one profile with a startPoint or an endPoint'
+  );
+}
+
 /**
  * Loft through a set of wire profiles to create a 3D shape.
  *
@@ -59,7 +75,8 @@ export interface LoftOptions {
  * optionally starting and/or ending at point vertices. Produces a solid
  * by default, or a shell when `returnShell` is `true`.
  *
- * @param wires - Ordered wire profiles to loft through.
+ * @param wires - Ordered wire profiles to loft through: at least two, or one
+ *   with a `startPoint` or an `endPoint`.
  * @param config - Loft configuration (ruled interpolation, start/end points).
  * @param returnShell - When `true`, return a shell instead of a solid.
  * @returns `Result` containing the lofted 3D shape, or an error on failure.
@@ -80,6 +97,8 @@ export function loft(
   if (wires.length === 0 && !startPoint && !endPoint) {
     return err(validationError('LOFT_EMPTY', 'Loft requires at least one wire or start/end point'));
   }
+  const tooFew = insufficientSections('Loft', wires, config);
+  if (tooFew) return err(tooFew);
   if (isGuided(config)) return loftGuided(wires, config, returnShell);
 
   const kernel = getKernel();
@@ -224,6 +243,10 @@ export interface LoftAllEntry {
  */
 export function loftAll(entries: readonly LoftAllEntry[]): Result<Shape3D[]> {
   if (entries.length === 0) return ok([]);
+  for (const [i, entry] of entries.entries()) {
+    const tooFew = insufficientSections(`loftAll: entry ${i}`, entry.wires, entry);
+    if (tooFew) return err(tooFew);
+  }
 
   const kernel = getKernel();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- WASM vertex handles

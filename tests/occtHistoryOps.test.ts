@@ -47,9 +47,7 @@ function fakeOC(failing: string) {
       get: (_target, name) => {
         if (typeof name !== 'string' || name === 'EvolutionExtractor') return undefined;
         if (name === 'shapeHashCode') return () => 1;
-        if (name === 'TopoDS_Cast') {
-          return { Edge: (edge: unknown) => edge, Face: (face: unknown) => face };
-        }
+        if (name === 'TopoDS_Cast') return { Edge: makeObject, Face: makeObject };
         if (/Enum$|_Mode$|_JoinType$|_FilletShape$/.test(name)) return enumLike;
         return constructible(name);
       },
