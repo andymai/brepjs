@@ -1,0 +1,23 @@
+src/topology/apiTypes.ts
+  s_16e4c3aefa66e5::t_9b71f9ea45f055 98
+src/topology/modifierFns.ts
+  s_16e4c3aefa66e5::t_dc5beaf948c67c 182-203,211,214,216,223-225,237,788-789,818,831-833,838,841
+tests/draftFns.test.ts
+  s_16e4c3aefa66e5::t_ffee6a37a1d5b9 73-83,142-160
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "da7fa1b54e3ed5570275d256f2e7b6a7ff2d33c9",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
