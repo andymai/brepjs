@@ -26,7 +26,7 @@ const MIN_REACH = 10;
  * step up from the 1.0 at MIN_REACH, so a face nearer than that always wins. The last one
  * keeps an aligned match above the minimum score.
  */
-const FAR_PENALTY = [1.15, 1.45] as const;
+const FAR_PENALTY = [1.11, 1.49] as const;
 
 /**
  * Penalty for a centroid that moved by `distance`, or `Infinity` when the face
@@ -49,7 +49,7 @@ function distancePenalty(distance: number, area = 0): number {
  * - Surface type match: +1.0 (mismatch when both defined: -Infinity)
  * - Normal dot product: weighted contribution (rejected if < 0.707)
  * - Centroid distance: penalty of (distance / 10)² up to 10 model units, then
- *   1.15 to 1.45 up to the square root of the hint's area (rejected beyond both)
+ *   1.11 to 1.49 up to the square root of the hint's area (rejected beyond both)
  * - Area ratio: penalized if |log(hintArea / faceArea)| > 1.0
  */
 export function defaultScorer(hint: GeometricHint, face: Face): number {

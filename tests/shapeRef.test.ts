@@ -365,6 +365,14 @@ describe('defaultScorer', () => {
     expect(resolvedHeight(ref, compound([lower, upper]))).toBeCloseTo(120);
   });
 
+  it('prefers the nearer of two faces beyond 10 units', () => {
+    const ref = topRefOf(box(100, 100, 100));
+    using near = box(100, 100, 120);
+    using far = box(100, 100, 10, { at: [50, 50, 140] });
+
+    expect(resolvedHeight(ref, compound([near, far]))).toBeCloseTo(120);
+  });
+
   it.each([5, 9.9])('prefers a face %s units away to one far beyond 10 units', (step) => {
     const ref = topRefOf(box(1000, 1000, 100));
     using near = box(1000, 1000, 100 + step);
