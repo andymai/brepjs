@@ -1,0 +1,21 @@
+src/kernel/brepkit/kernel2dOps.ts
+  s_16e4c3aefa66e5::t_b56bc5cfe6d9e3 365-366,374,376
+tests/brepkitAdapter.test.ts
+  s_16e4c3aefa66e5::t_f44869a0fc37a0 2493-2518
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0dd8ba421a4f971cee9ed7313a239d8bb8538397",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
