@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.33.5](https://github.com/andymai/brepjs/compare/brepjs-v20.33.4...brepjs-v20.33.5) (2026-12-27)
+
+
+### Bug Fixes
+
+* **topology:** return an error from draft when the solid is not valid ([#2913](https://github.com/andymai/brepjs/issues/2913)) ([f82ff17](https://github.com/andymai/brepjs/commit/f82ff177ea514cadf4b318792a2586cd41479248))
+
 ## [20.33.4](https://github.com/andymai/brepjs/compare/brepjs-v20.33.3...brepjs-v20.33.4) (2026-12-27)
 
 
