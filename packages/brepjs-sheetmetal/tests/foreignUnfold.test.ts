@@ -790,6 +790,41 @@ describe('unfoldForeignSolid — a panel in coplanar pieces', () => {
     expect(result.pattern.developedArea).toBeCloseTo(expected.pattern.developedArea, 6);
   });
 
+  it('does not count an angle twice when the seam runs across the bend', () => {
+    using scope = new DisposalScope();
+    const { solid } = unwrap(
+      authorPart({
+        thickness: 1,
+        base: { length: 60, width: 40 },
+        flanges: [{ id: 'f', length: 20, angleDeg: 90, rule, side: 'ymax' }],
+      })
+    );
+    const whole = scope.register(solid as Solid);
+    const { axisOrigin } = fitCylinder(cylindricalFace(whole) as Face) ?? {};
+    const [, y, z] = axisOrigin ?? [0, 0, 0];
+    const outer = rule.innerRadius + 1;
+    const corner = scope.register(
+      unwrap(
+        polygon([
+          [-2, y, z - 4],
+          [62, y + outer, z - 4],
+          [62, y + outer + 2, z - 4],
+          [-2, y + outer + 2, z - 4],
+        ])
+      )
+    );
+    const wedge = scope.register(unwrap(extrude(corner, [0, 0, 4])));
+    const half = scope.register(unwrap(intersect(whole, wedge)));
+    const rest = scope.register(unwrap(cut(whole, wedge)));
+    const split = scope.register<Solid>(unwrap(fuse(rest, half)));
+    const cylinders = getFaces<'3D'>(split).filter((f) => unwrap(getSurfaceType(f)) === 'CYLINDRE');
+    expect(cylinders).toHaveLength(4);
+
+    const result = unwrap(unfoldForeignSolid(split, { kFactor: rule.kFactor }));
+    expect(faults(result)).toEqual([]);
+    expect(result.report.bends.map(({ angleDeg }) => angleDeg)).toEqual([expect.closeTo(90, 6)]);
+  });
+
   it.each(['outer', 'inner'] as const)('joins a bend that has a seam on its %s side', (seamed) => {
     using scope = new DisposalScope();
     const { solid } = unwrap(
@@ -1004,6 +1039,18 @@ describe('unfoldForeignSolid — a panel with more than one thickness', () => {
     const grooved = scope.register(unwrap(cutAll(plate, tools)));
     const { pattern } = unwrap(unfoldForeignSolid(grooved));
     expect(pattern.developedArea).toBeGreaterThan(1130);
+  });
+
+  it('does not take the thickness from pockets that get all of the sample points', () => {
+    using scope = new DisposalScope();
+    const plate = scope.register(box(40, 40, 1, { at: [20, 20, 0.5] }));
+    const rows = [5, 15, 25, 35];
+    const centers = [...rows.flatMap((x) => rows.map((y) => [x, y] as const)), [20, 20] as const];
+    const tools = centers.map(([x, y]) => scope.register(box(2, 2, 0.8, { at: [x, y, 0.6] })));
+    const pocketed = scope.register(unwrap(cutAll(plate, tools)));
+    const result = unwrap(unfoldForeignSolid(pocketed));
+    expect(result.pattern.developedArea).toBeGreaterThan(1560);
+    expect(faults(result).map(({ code }) => code)).toContain('DETECTION_INCOMPLETE');
   });
 
   it('takes the thickness that gives the most material when none gives all of it', () => {

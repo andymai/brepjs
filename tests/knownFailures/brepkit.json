@@ -5,6 +5,7 @@
       "tracking": "andymai/brepkit#3066",
       "tests": [
         "unfoldForeignSolid — a panel in coplanar pieces > adds the angles of a bend with a seam through both sides",
+        "unfoldForeignSolid — a panel in coplanar pieces > does not count an angle twice when the seam runs across the bend",
         "unfoldForeignSolid — a panel in coplanar pieces > gives a bend between the pieces and a flange its two flats",
         "unfoldForeignSolid — a panel in coplanar pieces > joins a bend that has a seam on its inner side",
         "unfoldForeignSolid — a panel in coplanar pieces > joins a bend that has a seam on its outer side",
@@ -100,9 +101,7 @@
     },
     "tests/playgroundExamplesBim.test.ts": {
       "tracking": "andymai/brepkit#3000",
-      "tests": [
-        "playground examples > evaluates and meshes: bim-steel-beam"
-      ]
+      "tests": ["playground examples > evaluates and meshes: bim-steel-beam"]
     },
     "tests/playgroundExamplesMechanicalAL.test.ts": {
       "tracking": "andymai/brepkit#2372, andymai/brepkit#2396, andymai/brepkit#2502",
@@ -120,9 +119,7 @@
     },
     "tests/playgroundExamplesShowcase.test.ts": {
       "tracking": "andymai/brepkit#2372, andymai/brepkit#2396, andymai/brepkit#2502",
-      "tests": [
-        "playground examples > evaluates and meshes: robot-arm"
-      ]
+      "tests": ["playground examples > evaluates and meshes: robot-arm"]
     }
   }
 }

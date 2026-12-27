@@ -57,6 +57,7 @@ const FIT_RESIDUAL_TOL = 1e-2;
 const GEOM_TOL = 1e-4;
 /** Share of the part's material that a pattern can miss without a warning. */
 const COVERAGE_TOL = 1e-2;
+const FULL_TURN = 2 * Math.PI;
 /** Relative difference in depth above which a panel is not at the sheet thickness. */
 const DEPTH_TOL = 1e-2;
 /** Inset from an outer edge to a point inside the face; a point this far outside fails {@link GEOM_TOL}. */
@@ -162,7 +163,8 @@ export function fitCylinder(face: Face): FittedCylinder | null {
   const residual = maxDev / radius;
   if (residual > FIT_RESIDUAL_TOL) return null;
 
-  const angleSpan = angularExtent(pts2, circle.cx, circle.cy);
+  const { min, max } = angularRange(pts2, circle.cx, circle.cy);
+  const angleSpan = max - min;
   return { axisOrigin, axisDir, radius, angleSpan, residual };
 }
 
@@ -282,16 +284,41 @@ function det3(m: number[][]): number {
   );
 }
 
-/** Angular extent (radians) spanned by 2D points about a centre. */
-function angularExtent(pts: [number, number][], cx: number, cy: number): number {
+/** Angles (radians) about a centre from the first of the 2D points to the last. */
+function angularRange(pts: [number, number][], cx: number, cy: number): Range {
   const angles = pts.map(([x, y]) => Math.atan2(y - cy, x - cx)).sort((a, b) => a - b);
-  if (angles.length < 2) return 0;
-  // Largest gap between consecutive sorted angles (wrapping); the span is 2π minus it.
-  let maxGap = (angles[0] ?? 0) + 2 * Math.PI - (angles[angles.length - 1] ?? 0);
+  const [first = 0] = angles;
+  // Largest gap between consecutive sorted angles (wrapping); the range is the rest.
+  let min = first;
+  let maxGap = first + FULL_TURN - (angles[angles.length - 1] ?? 0);
   for (let i = 1; i < angles.length; i += 1) {
-    maxGap = Math.max(maxGap, (angles[i] ?? 0) - (angles[i - 1] ?? 0));
+    const gap = (angles[i] ?? 0) - (angles[i - 1] ?? 0);
+    if (gap <= maxGap) continue;
+    maxGap = gap;
+    min = angles[i] ?? 0;
   }
-  return 2 * Math.PI - maxGap;
+  return { min, max: min + FULL_TURN - maxGap };
+}
+
+/** Angle (radians) about an axis that the faces cover together. */
+function coveredAngle(faces: Face[], { axisDir, axisOrigin }: FittedCylinder): number {
+  const { e1, e2 } = perpBasis(axisDir);
+  const ranges = faces
+    .map((face) => {
+      const pts = sampleFace(face, 6).map(({ point }): [number, number] => {
+        const arm = vecSub(point, axisOrigin);
+        return [vecDot(arm, e1), vecDot(arm, e2)];
+      });
+      return angularRange(pts, 0, 0);
+    })
+    .sort((a, b) => a.min - b.min);
+  let end = Math.max(...ranges.map(({ max }) => max));
+  let open = 0;
+  for (const { min, max } of ranges) {
+    open += Math.max(0, min + FULL_TURN - end);
+    end = Math.max(end, max + FULL_TURN);
+  }
+  return FULL_TURN - open;
 }
 
 // ---------------------------------------------------------------------------
@@ -611,10 +638,22 @@ function depthBehind(sides: PanelSide[], side: PanelSide): number | null {
     sampled,
     limit: weigh(other.faces).area ?? Infinity,
   }));
-  for (const [i, area] of limitedShares(parts).entries()) {
-    const depth = parts[i]?.depth ?? 0;
+  const addArea = (depth: number, area: number): void => {
     const known = [...areaAt.keys()].find((d) => Math.abs(d - depth) <= GEOM_TOL) ?? depth;
     areaAt.set(known, (areaAt.get(known) ?? 0) + area);
+  };
+  let missed = parts.reduce((sum, { sampled }) => sum + sampled, 0);
+  for (const [i, area] of limitedShares(parts).entries()) {
+    addArea(parts[i]?.depth ?? 0, area);
+    missed -= area;
+  }
+  // Small pockets in a regular grid can take all of the sample points.
+  for (const part of behind) {
+    if (missed <= GEOM_TOL) break;
+    if (overlaps.has(part) || !sidesOppose(side, part.other)) continue;
+    const area = Math.min(missed, weigh(part.other.faces).area ?? Infinity);
+    addArea(part.depth, area);
+    missed -= area;
   }
   const [widest] = [...areaAt].sort((p, q) => q[1] - p[1] || p[0] - q[0]);
   return widest?.[0] ?? behind.find(({ other }) => sidesOppose(side, other))?.depth ?? null;
@@ -792,11 +831,6 @@ function boundsFootprint(face: Face): number {
   const b = getBounds(face);
   const [dx, dy, dz] = [b.xMax - b.xMin, b.yMax - b.yMin, b.zMax - b.zMin];
   return Math.max(dx * dy, dy * dz, dx * dz);
-}
-
-interface Range {
-  min: number;
-  max: number;
 }
 
 /**
@@ -1016,7 +1050,7 @@ function overlapAlongAxis(a: FittedArc, b: FittedArc): boolean {
   return Math.min(ra.max, rb.max) - Math.max(ra.min, rb.min) > GEOM_TOL;
 }
 
-/** True for two pieces of one cylinder with a seam along the axis between them. */
+/** True for two pieces of one cylinder with a seam between them. */
 function isNextArc(a: FittedArc, b: FittedArc): boolean {
   return (
     isCoaxial(a.fit, b.fit) &&
@@ -1029,11 +1063,10 @@ function isNextArc(a: FittedArc, b: FittedArc): boolean {
 function joinArcs(pieces: FittedArc[]): FittedArc[] {
   return pieces.reduce<FittedArc[]>((arcs, piece) => {
     const next = arcs.filter((arc) => isNextArc(arc, piece));
-    const joined = [...next, piece].reduce((a, b) => ({
-      faces: [...a.faces, ...b.faces],
-      fit: { ...a.fit, angleSpan: Math.min(2 * Math.PI, a.fit.angleSpan + b.fit.angleSpan) },
-    }));
-    return [...arcs.filter((arc) => !next.includes(arc)), joined];
+    if (next.length === 0) return [...arcs, piece];
+    const faces = [...next, piece].flatMap((arc) => arc.faces);
+    const fit = { ...piece.fit, angleSpan: coveredAngle(faces, piece.fit) };
+    return [...arcs.filter((arc) => !next.includes(arc)), { faces, fit }];
   }, []);
 }
 
