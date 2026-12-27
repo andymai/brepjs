@@ -110,7 +110,9 @@ export function runChecks(
   if (!isSolid(shape) && solids.length > 1) {
     (r.notes ??= []).push(
       `shapeType is ${r.shapeType} with ${solids.length} solids. If this is meant to be ONE part, the ` +
-        `bodies are NOT welded — give the operands a real overlap and fuseAll(shapes, { unsafe: true }). ` +
+        `bodies are NOT welded: give the operands a real overlap, fuse again, and count the bodies with ` +
+        `getSolids(part).length. If they overlap and the count is still more than 1, ` +
+        `fuseAll(shapes, { strategy: 'pairwise' }) can help. ` +
         `If it is a deliberate assembly, this is expected. Run --metrics to see whether the bodies touch ` +
         `(a failed weld) or sit apart (an assembly).`
     );

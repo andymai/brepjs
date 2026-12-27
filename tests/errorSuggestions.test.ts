@@ -5,6 +5,8 @@
  * for common validation and operation failures.
  */
 
+import { globSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it, beforeAll } from 'vitest';
 import { initKernel } from './setup.js';
 import {
@@ -19,7 +21,7 @@ import {
   unwrap,
   unwrapErr,
 } from '@/index.js';
-import { kernelError, typeCastError } from '@/core/errors.js';
+import { getSuggestionForCode, kernelError, typeCastError } from '@/core/errors.js';
 
 beforeAll(async () => {
   await initKernel();
@@ -140,5 +142,45 @@ describe('Error suggestions', () => {
       const result = fillet(b, 1); // Valid operation
       expect(isErr(result)).toBe(false);
     });
+  });
+});
+
+describe('hint tables', () => {
+  const root = resolve(__dirname, '..');
+  const read = (path: string) => readFileSync(resolve(root, path), 'utf8');
+
+  // The tables are keyed by plain strings, so the compiler accepts a code that nothing returns.
+  it.each(['src/core/kernelErrorTranslation.ts', 'packages/brepjs-cad/src/verify/report.ts'])(
+    '%s has no hint for a code that no source file returns',
+    (table) => {
+      const code = globSync(['src/**/*.ts', 'packages/*/src/**/*.ts'], { cwd: root })
+        .filter((path) => resolve(root, path) !== resolve(root, 'src/core/errors.ts'))
+        .map(read)
+        .join('\n')
+        .replace(/^\s*(\/\/|\/?\*).*$/gm, '');
+      // A template such as `${fmt}_EXPORT_FAILED` returns each code with that ending.
+      const endings = [...code.matchAll(/\$\{\w+\}(_[A-Z0-9_]+)/g)].map((m) => m[1] ?? '');
+      const keys = [...read(table).matchAll(/^ {2}([A-Z][A-Z0-9_]+):/gm)].map((m) => m[1] ?? '');
+      expect(keys).toContain('FUSE_FAILED');
+      const dead = keys.filter(
+        (key) =>
+          !new RegExp(`'${key}'|BrepErrorCode\\.${key}\\b`).test(code) &&
+          !endings.some((ending) => key.endsWith(ending))
+      );
+      expect(dead).toEqual([]);
+    }
+  );
+
+  it.each(['FUSE_FAILED', 'CUT_FAILED', 'INTERSECT_FAILED'])(
+    '%s asks for a validity check before a heal',
+    (code) => {
+      const suggestion = getSuggestionForCode(code) ?? '';
+      expect(suggestion).toContain('isValid()');
+      expect(suggestion.indexOf('isValid()')).toBeLessThan(suggestion.indexOf('autoHeal()'));
+    }
+  );
+
+  it('OFFSET_NOT_3D names offsetFace, the function that returns it', () => {
+    expect(getSuggestionForCode('OFFSET_NOT_3D')).toContain('offsetFace()');
   });
 });
