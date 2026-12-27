@@ -1,0 +1,128 @@
+.github/workflows/ci.yml
+  s_32617c5617c1c7::t_dc392dbb9fe693 400
+docs/kernel-conformance.md
+  s_32617c5617c1c7::t_dc392dbb9fe693 34-35
+  s_32617c5617c1c7::t_a576b376552b5d 3
+tests/booleanFns.test.ts
+  s_32617c5617c1c7::t_dc392dbb9fe693 1-3,7-12,40,43-45,694-845
+  s_32617c5617c1c7::t_14663ce5eb8611 846-847
+.claude/skills/companion-packages/SKILL.md
+  s_32617c5617c1c7::t_dc392dbb9fe693 44
+.claude/skills/wasm-interop/SKILL.md
+  s_32617c5617c1c7::t_dc392dbb9fe693 81,106
+packages/brepjs-bim/tests/bodyNativeFailures.test.ts
+  s_32617c5617c1c7::t_dc392dbb9fe693 69
+.github/workflows/publish-opencascade.yml
+  s_32617c5617c1c7::t_dc392dbb9fe693 47,64
+.greptile/config.json
+  s_32617c5617c1c7::t_dc392dbb9fe693 70-74
+packages/brepjs-bim/src/ifc-writer/headerWriter.ts
+  s_32617c5617c1c7::t_dc392dbb9fe693 102-106,110,124
+packages/brepjs-bim/src/ifc-writer/assemblyWriter.ts
+  s_32617c5617c1c7::t_dc392dbb9fe693 30
+src/topology/booleanFns.ts
+  s_32617c5617c1c7::t_dc392dbb9fe693 115-173,184-186,218-226,246,271-273,282-284,319-327,347,372-374,383-385,414-422,438,466-468,584-585,587,620-631,652-654,665,667-668,698-700,733-743,763-765,773,775-776
+package.json
+  s_32617c5617c1c7::t_dc392dbb9fe693 276,282,287-290,296-297
+  s_32617c5617c1c7::t_502fed8cc117c2 3
+packages/brepjs-bim/src/serialize/toIfc.ts
+  s_32617c5617c1c7::t_dc392dbb9fe693 37,393,401-406,411-412
+packages/brepjs-bim/tests/styleWriter.test.ts
+  s_32617c5617c1c7::t_dc392dbb9fe693 4,12
+packages/brepjs-viewer/package.json
+  s_32617c5617c1c7::t_dc392dbb9fe693 55
+packages/brepjs-bim/tests/modelOpeningFailures.test.ts
+  s_32617c5617c1c7::t_dc392dbb9fe693 185-186
+tests/helpers/kernelDivergences.ts
+  s_32617c5617c1c7::t_dc392dbb9fe693 127-134,353-356,723-727
+packages/brepjs-bim/src/ifc-writer/tessellationWriter.ts
+  s_32617c5617c1c7::t_dc392dbb9fe693 137-138,157-160,194-195,197
+apps/mesh2solid/package.json
+  s_32617c5617c1c7::t_dc392dbb9fe693 24,30
+packages/brepjs-bim/scripts/validateIfc.py
+  s_32617c5617c1c7::t_dc392dbb9fe693 17-18,64,66,69
+.github/workflows/osv-scan.yml
+  s_32617c5617c1c7::t_dc392dbb9fe693 25,37
+packages/brepjs-bim/CHANGELOG.md
+  s_32617c5617c1c7::t_dc392dbb9fe693 10-17
+  s_32617c5617c1c7::t_50d55b73f7be3b 3-9
+packages/brepjs-bim/tests/railingFns.test.ts
+  s_32617c5617c1c7::t_dc392dbb9fe693 7-10,147-149,169-170
+apps/playground/package.json
+  s_32617c5617c1c7::t_dc392dbb9fe693 37,40,48,52
+.claude/skills/debugging-geometry/references/healing.md
+  s_32617c5617c1c7::t_dc392dbb9fe693 28
+packages/brepjs-bim/src/serialize/bodyRepresentation.ts
+  s_32617c5617c1c7::t_dc392dbb9fe693 24-29,92-98,109-111,114,117
+packages/brepjs-bim/src/ifc-writer/railingWriter.ts
+  s_32617c5617c1c7::t_dc392dbb9fe693 4
+apps/docs/package.json
+  s_32617c5617c1c7::t_dc392dbb9fe693 14,22
+packages/brepjs-bim/tests/helpers/ifcBodyFixture.ts
+  s_32617c5617c1c7::t_dc392dbb9fe693 214,216
+packages/brepjs-bim/tests/openingRepresentation.test.ts
+  s_32617c5617c1c7::t_dc392dbb9fe693 13,42,169
+packages/brepjs-cad/package.json
+  s_32617c5617c1c7::t_dc392dbb9fe693 61,72,76
+packages/brepjs-bim/VALIDATION.md
+  s_32617c5617c1c7::t_dc392dbb9fe693 22-23,26-27
+  s_32617c5617c1c7::t_bc0ca053149cf3 28
+packages/brepjs-vscode/package.json
+  s_32617c5617c1c7::t_dc392dbb9fe693 109
+src/core/kernelErrorTranslation.ts
+  s_32617c5617c1c7::t_dc392dbb9fe693 84-85
+tests/nativeResultCasting.test.ts
+  s_32617c5617c1c7::t_dc392dbb9fe693 64-65
+packages/brepjs-bim/tests/bodyIfcExchange.test.ts
+  s_32617c5617c1c7::t_dc392dbb9fe693 17,181
+packages/brepjs-bim/tests/assemblyWriter.test.ts
+  s_32617c5617c1c7::t_dc392dbb9fe693 4
+packages/brepjs-bim/tests/wallQuantityNativeFailures.test.ts
+  s_32617c5617c1c7::t_dc392dbb9fe693 88-89
+packages/brepjs-bim/tests/phase2Geometry.test.ts
+  s_32617c5617c1c7::t_dc392dbb9fe693 8,10,131-265
+  s_32617c5617c1c7::t_a54fc60f35d404 266-267
+.github/workflows/docs.yml
+  s_32617c5617c1c7::t_dc392dbb9fe693 41
+packages/brepjs-bim/examples/sample-building-families.ifc
+  s_32617c5617c1c7::t_dc392dbb9fe693 4,6,108-291,294,303-304,306-307,309-341
+packages/brepjs-bim/package.json
+  s_32617c5617c1c7::t_dc392dbb9fe693 3
+packages/brepjs-bim/tests/bodyMaterialNative.test.ts
+  s_32617c5617c1c7::t_dc392dbb9fe693 118
+src/core/errors.ts
+  s_32617c5617c1c7::t_dc392dbb9fe693 44
+.github/workflows/eval-on-demand.yml
+  s_32617c5617c1c7::t_dc392dbb9fe693 75,96
+src/utils/README.md
+  s_32617c5617c1c7::t_dc392dbb9fe693 3,19-20
+.claude/skills/wasm-interop/references/opencascade-build.md
+  s_32617c5617c1c7::t_dc392dbb9fe693 32
+.release-please-manifest.json
+  s_32617c5617c1c7::t_dc392dbb9fe693 6
+  s_32617c5617c1c7::t_fa4d1932802167 2
+.github/workflows/release-please.yml
+  s_32617c5617c1c7::t_dc392dbb9fe693 51,56,89,216,242,262,281,300,319
+docs/errors.md
+  s_32617c5617c1c7::t_dc392dbb9fe693 71
+CHANGELOG.md
+  s_32617c5617c1c7::t_09dee67a30e233 3-9
+package-lock.json
+  s_32617c5617c1c7::t_8d625e4000fce6 3,9,43,49,54-57,63-64,98,106,158,164,306,309,317,321,757-759,802-804,812-814,2211-2213,2229,2233-2235,2251,2255-2257,2264,2274-2276,2290-2292,2306-2308,2322-2324,2338-2340,2354-2356,2370-2372,2386-2388,2402-2404,2418-2420,2434-2436,2452,2456-2458,2474,2478-2480,2496,2500-2502,2518,2522-2524,2540,2544-2546,2562,2566-2568,2584,2588-2590,2606,2610-2612,2626-2628,2635,2645-2647,2664-2666,2683-2685,2702-2704,2882-2884,3002-3004,3015-3017,3021,3032-3034,3045-3047,3062-3064,3068-3071,3081-3083,3087-3089,3099-3101,3105-3107,3117-3119,3123-3125,3135-3137,3141-3145,3155-3157,3161-3163,3173-3175,3179-3181,3192-3194,3198-3201,3211-3213,3218-3220,3230-3232,3236-3238,3248-3250,3254-3256,3267-3269,3273,3285-3287,3292-3293,3303-3305,3310-3312,3322-3324,3328-3333,3343-3345,3349,3359-3361,3365,3375-3377,3381,3392-3394,3398-3400,3411-3413,3417-3418,3428-3430,3434-3459,3470-3472,3476-3477,3488-3490,3495-3497,3508-3510,3514-3516,3901-3903,4314-4316,4320,4473-4475,4490-4492,4507-4509,4524-4526,4541-4543,4558-4560,4575-4577,4592-4594,4609-4611,4626-4628,4643-4645,4660-4662,4677-4679,4694-4696,4704,4711-4713,4728-4730,6049-6051,6133-6135,6140-6143,6156,6172-6174,6179-6182,6198-6200,6204-6205,6220-6222,6226-6227,6238-6240,6255-6257,6261-6263,6280-6282,6294-6296,6300-6303,6319,6325-6327,6332-6334,6338-6339,6349-6351,6356-6358,6373-6375,6379,6775-6777,6782,6789-6791,6795,6805-6807,6811-6812,6839-6841,6845-6846,6850-6852,6857-6860,6868-6870,6874,6884-6886,6890-6891,6905-6907,6911-6912,6952-6954,6958,6962-6964,6968-6969,6973-6975,6979-6981,6986-6988,6992-6994,6998-7000,7423-7425,8731-8733,9287-9289,9949-9951,9964-9966,11474-11476,11904-11906,11909-11911,11974-11976,12078-12080,12085,12087,12089,12100-12102,12106,12108,12111,12261-12263,12393-12395,12400,12410-12425,12613-12615,12620,12629-12653,13452-13454,13458-13461,13756-13758,13765-13766,14658-14660,14665-14669,15089,15117,15128,15132,15422,15587
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "edcc7e44a02c856786e340e38751fb73d63b5659",
+  "prompts": {},
+  "sessions": {
+    "s_32617c5617c1c7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "60d842fe-6d65-4c46-b58f-959f3b16bc2d",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
