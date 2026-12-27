@@ -315,6 +315,8 @@ authored path. It reads only the B-rep:
   detected as the depth of the material behind the largest side whose own material is at least that wide,
   so the end cap of a short closed profile does not give it. A panel with a pad, a pocket or a wall at
   another thickness gives a `DETECTION_INCOMPLETE` warning, because the pattern shows it as flat sheet.
+- **Compare the volume**: when the layout has less or more material than the part (over 1%) and no other
+  warning says why, the unfold gives a `DETECTION_INCOMPLETE` warning with the share.
 - **Fit bends**: `fitCylinder(face)` recovers a bend's axis + radius + swept angle from sampled points and
   normals. The axis direction is the common perpendicular of the sampled normals (every cylinder normal is
   ⟂ the axis), recovered as the sign-aligned average of cross products of non-parallel normal pairs; the

@@ -20,6 +20,7 @@ import {
   measureArea,
   measureDistance,
   measureLength,
+  measureVolume,
   outerWire,
   isClosedWire,
   isPlanarWire,
@@ -54,6 +55,8 @@ const DEFAULT_FOREIGN_K = 0.5;
 const FIT_RESIDUAL_TOL = 1e-2;
 /** Absolute tolerance for matching parallel planes / coincident geometry. */
 const GEOM_TOL = 1e-4;
+/** Share of the part's material that a pattern can miss without a warning. */
+const COVERAGE_TOL = 1e-2;
 /** Relative difference in depth above which a panel is not at the sheet thickness. */
 const DEPTH_TOL = 1e-2;
 /** Inset from an outer edge to a point inside the face; a point this far outside fails {@link GEOM_TOL}. */
@@ -387,10 +390,50 @@ export function unfoldForeignSolid(
   }
 
   const sides = joinCoplanar(planarFaces.map(describePlanar));
-  const thicknessResult = detectThickness(sides);
-  if (!thicknessResult.ok) return thicknessResult;
-  const thickness = thicknessResult.value;
+  const volume = measureVolume(solid);
+  const isWhole = (layout: ForeignLayout) =>
+    !volume.ok || Math.abs(layout.material / volume.value - 1) <= COVERAGE_TOL;
 
+  let best: Result<ForeignLayout> = err(
+    validationError('NO_THICKNESS', 'could not detect a sheet thickness (no opposed planar pair)')
+  );
+  for (const [i, thickness] of possibleThicknesses(sides).entries()) {
+    const layout = unfoldAtThickness(sides, cylFaces, thickness, kFactor);
+    const whole = layout.ok && isWhole(layout.value);
+    if (i === 0 || whole) {
+      if (best.ok) disposePattern(best.value.pattern);
+      best = layout;
+    } else if (layout.ok) disposePattern(layout.value.pattern);
+    if (whole) break;
+  }
+  if (!best.ok) return best;
+
+  const { pattern, report, material } = best.value;
+  warnings.push(...best.value.warnings);
+  if (volume.ok && !isWhole(best.value) && !warnings.some(isIncomplete)) {
+    warnings.push({
+      code: 'DETECTION_INCOMPLETE',
+      message: `the pattern has ${((100 * material) / volume.value).toFixed(1)}% of the material of the part; the unfold does not recognize the rest`,
+    });
+  }
+  return ok({ pattern, report, warnings });
+}
+
+function isIncomplete({ code }: SheetMetalWarning): boolean {
+  return code === 'DETECTION_INCOMPLETE' || code === 'UNSUPPORTED_FACE';
+}
+
+function disposePattern(pattern: FlatPattern): void {
+  for (const shape of patternShapes(pattern)) shape[Symbol.dispose]();
+}
+
+function unfoldAtThickness(
+  sides: PanelSide[],
+  cylFaces: Face[],
+  thickness: number,
+  kFactor: number
+): Result<ForeignLayout> {
+  const warnings: SheetMetalWarning[] = [];
   const flats = pairSides(sides, thickness, warnings);
   if (flats.length === 0) {
     return err(
@@ -401,10 +444,7 @@ export function unfoldForeignSolid(
   const bends = pairBends(cylFaces, thickness, warnings);
 
   const graph = buildBendGraph(flats, bends, warnings);
-  const layout = layoutForeign(flats, graph, thickness, kFactor, warnings);
-  if (!layout.ok) return layout;
-
-  return ok({ pattern: layout.value.pattern, report: layout.value.report, warnings });
+  return layoutForeign(flats, graph, thickness, kFactor, warnings);
 }
 
 interface PlanarFace {
@@ -546,26 +586,24 @@ function depthBehind(sides: PanelSide[], side: PanelSide): number | null {
 }
 
 /**
- * Detect the sheet thickness as the depth of the material behind the largest side that
- * has another side behind it. The smallest depth in the part can be a web between two
- * slots, which can be thinner than the sheet. The end of a short profile can be larger
- * than each of its panels, but its material is narrower than the depth behind it.
+ * The sheet thickness is the depth of the material behind the largest side that has
+ * another side behind it. The smallest depth in the part can be a web between two slots,
+ * which can be thinner than the sheet. A side whose material is narrower than the depth
+ * behind it is the end of a short closed profile, or a frame with thin bars. The first is
+ * the usual one, so that depth comes second.
  */
-function detectThickness(sides: PanelSide[]): Result<number> {
+function possibleThicknesses(sides: PanelSide[]): number[] {
   const largestFirst = sides
     .map((side) => ({ side, area: weigh(side.faces).area ?? 0 }))
     .sort((p, q) => q.area - p.area);
-  let narrow: number | null = null;
+  const narrow: number[] = [];
   for (const { side } of largestFirst) {
     const depth = depthBehind(sides, side);
     if (depth === null) continue;
-    if (materialWidth(side) >= depth * (1 - WIDTH_TOL)) return ok(depth);
-    narrow ??= depth;
+    if (materialWidth(side) >= depth * (1 - WIDTH_TOL)) return [depth, ...narrow];
+    if (narrow.length === 0) narrow.push(depth);
   }
-  if (narrow !== null) return ok(narrow);
-  return err(
-    validationError('NO_THICKNESS', 'could not detect a sheet thickness (no opposed planar pair)')
-  );
+  return narrow;
 }
 
 /** The side opposing `a` whose depth is nearest the sheet thickness, within tolerance. */
@@ -613,7 +651,7 @@ function pairSides(
         panel.push(next);
       }
     }
-    if (panel.length === 1) warnUnpaired(first, sides, thickness, warnings);
+    if (panel.length === 1) warnUnpaired(first, thickness, warnings);
     else {
       const flat = flatFrom(`flat-${flats.length}`, panel, warnings);
       flats.push({ ...flat, depths: panel.flatMap((side) => depths.get(side) ?? []) });
@@ -636,31 +674,15 @@ function pairSides(
  * non-uniform thickness or unrecognised topology, so flag it. (Area alone can't tell
  * them apart: a long rim is large by area.)
  */
-function warnUnpaired(
-  side: PanelSide,
-  sides: PanelSide[],
-  thickness: number,
-  warnings: SheetMetalWarning[]
-): void {
+function warnUnpaired(side: PanelSide, thickness: number, warnings: SheetMetalWarning[]): void {
   const faces = side.faces.map(({ face }) => face);
-  const wide = faces.filter(
-    (face) => !isRim(face, thickness) || isShallow(depthBehind(sides, side), thickness)
-  );
+  const wide = faces.filter((face) => !isRim(face, thickness));
   const size = joinedPanelSize(faces, thickness) ?? firstPanelSize(wide, thickness);
   if (size === null) return;
   warnings.push({
     code: 'DETECTION_INCOMPLETE',
     message: `a panel-sized planar face (${size.long.toFixed(1)}×${size.short.toFixed(1)}) has no opposite face at the sheet thickness ${thickness.toFixed(3)}; omitted (possible non-uniform thickness)`,
   });
-}
-
-/**
- * The walls behind the rim of a closed profile are panels, which the unfold lays out or
- * reports. Behind a frame on a plate they are too narrow for that, so the frame itself
- * needs the warning.
- */
-function isShallow(depth: number | null, thickness: number): boolean {
-  return depth !== null && depth <= thickness * PANEL_RATIO;
 }
 
 function flatFrom(
@@ -1107,6 +1129,19 @@ function warnOffThickness(
 interface ForeignLayout {
   pattern: FlatPattern;
   report: BendReport;
+  warnings: SheetMetalWarning[];
+  /** Volume of the flats and the bends in the layout. */
+  material: number;
+}
+
+function flatMaterial({ area, depths }: DetectedFlat, thickness: number): number {
+  const total = depths.reduce((sum, depth) => sum + depth, 0);
+  return area * (depths.length > 0 ? total / depths.length : thickness);
+}
+
+function bendMaterial({ fit, innerRadius, spans }: DetectedBend, thickness: number): number {
+  const span = spans.reduce((sum, { min, max }) => sum + max - min, 0);
+  return fit.angleSpan * (innerRadius + thickness / 2) * thickness * span;
 }
 
 /**
@@ -1232,6 +1267,7 @@ function layoutForeign(
   });
 
   let developedArea = root.area;
+  let material = flatMaterial(root, thickness);
 
   using scope = new BuildScope();
   const bendReportRows: BendReport['bends'] = [];
@@ -1273,6 +1309,7 @@ function layoutForeign(
     });
     const span = bend.spans.reduce((sum, { min, max }) => sum + max - min, 0);
     developedArea += child.area + dev.value * span;
+    material += flatMaterial(child, thickness) + bendMaterial(bend, thickness);
 
     bendReportRows.push({
       id: bend.id,
@@ -1313,8 +1350,12 @@ function layoutForeign(
     bends: bendReportRows,
     totalFlatSize: [width, height],
   };
+  for (const { bend, flats: joined } of graph.edges) {
+    if (treeBends.some(({ edge }) => edge.bend === bend)) continue;
+    if (joined.every((flat) => placed.has(flat))) material += bendMaterial(bend, thickness);
+  }
   for (const shape of patternShapes(pattern)) scope.release(shape);
-  return ok({ pattern, report });
+  return ok({ pattern, report, warnings, material });
 }
 
 /**

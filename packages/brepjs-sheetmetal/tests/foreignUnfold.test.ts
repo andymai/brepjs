@@ -709,7 +709,9 @@ describe('unfoldForeignSolid — a panel in coplanar pieces', () => {
     using rib = box(4, 40, 4, { at: [30, 20, 3] });
     using ribbed = unwrap(fuse(base, rib)) as Solid;
     const result = unwrap(unfoldForeignSolid(ribbed, { kFactor: 0.5 }));
-    expect(faults(result)).toEqual([]);
+    const [fault, ...others] = faults(result);
+    expect(others).toEqual([]);
+    expect(fault?.message).toContain('% of the material of the part');
     expect(result.pattern.developedArea).toBeCloseTo((60 * 40 + 56 * 40) / 2, 6);
   });
 });
@@ -797,11 +799,11 @@ describe('unfoldForeignSolid — developed area of a partial layout', () => {
 });
 
 describe('unfoldForeignSolid — a short closed profile', () => {
-  it('reads the sheet and not the end cap, which is larger than each panel', () => {
+  it.each([5, 3])('reads the sheet and not the end cap of a tube %s long', (length) => {
     using scope = new DisposalScope();
     const prism = (radius: number, corner: number) => {
       const sharp = scope.register(
-        drawPolysides(radius, 6).sketchOnPlane('XY').extrude(5) as Solid
+        drawPolysides(radius, 6).sketchOnPlane('XY').extrude(length) as Solid
       );
       const corners = getEdges(sharp).filter(
         (edge) => Math.abs(curveStartPoint(edge)[2] - curveEndPoint(edge)[2]) > 1
@@ -815,13 +817,41 @@ describe('unfoldForeignSolid — a short closed profile', () => {
     const bend = (Math.PI / 3) * 2.5;
     const result = unwrap(unfoldForeignSolid(tube, { kFactor: 0.5 }));
     const [long, short] = [...result.report.totalFlatSize].sort((a, b) => b - a);
-    expect(short).toBeCloseTo(5, 6);
+    expect(short).toBeCloseTo(length, 6);
     expect(long).toBeCloseTo(6 * flat + 5 * bend, 6);
     expect(faults(result).map((w) => w.code)).toEqual(['SEAM_CUT']);
+  });
+
+  function frameWithThinBars(depth: number): UnfoldResult {
+    using block = box(100, 100, depth);
+    using opening = box(98, 98, 10, { at: [50, 50, 0] });
+    using frame = unwrap(cut(block, opening));
+    return unwrap(unfoldForeignSolid(frame, { kFactor: 0.5 }));
+  }
+
+  it.each([1, 2])('reads a frame with bars 1 wide at thickness %s', (thickness) => {
+    const result = frameWithThinBars(thickness);
+    expect(result.pattern.developedArea).toBeCloseTo(396, 6);
+    expect(faults(result)).toEqual([]);
+  });
+
+  it('says that the other bars of a deep frame are not in the pattern', () => {
+    const messages = faults(frameWithThinBars(5)).map((w) => w.message);
+    expect(messages).toHaveLength(3);
+    expect(messages.every((m) => m.includes('it is left out of the layout'))).toBe(true);
   });
 });
 
 describe('unfoldForeignSolid — a panel with more than one thickness', () => {
+  it('says that one half of a plate is thicker', () => {
+    using thin = box(30, 40, 1);
+    using thick = box(30, 40, 1.5, { at: [45, 20, 0.75] });
+    using plate = unwrap(fuse(thin, thick));
+    const [fault, ...others] = faults(unwrap(unfoldForeignSolid(plate, { kFactor: 0.5 })));
+    expect(others).toEqual([]);
+    expect(fault?.message).toContain('1.500 thick in one part, and the sheet thickness is 1.000');
+  });
+
   function plateWith(pad: number): UnfoldResult {
     using scope = new DisposalScope();
     const plate = scope.register(box(40, 30, 1));
@@ -888,9 +918,9 @@ describe('unfoldForeignSolid — panel-sized faces at another thickness', () => 
     using opening = box(98, 5, 98, { at: [50, 1.5, 50] });
     using frame = unwrap(cut(block, opening)) as Solid;
     using part = onBase(frame);
-    const messages = wallWarnings(part);
-    expect(messages).toHaveLength(2);
-    expect(messages[0]).toContain('(100.0×100.0)');
+    const [fault, ...others] = faults(unwrap(unfoldForeignSolid(part, { kFactor: 0.5 })));
+    expect(others).toEqual([]);
+    expect(fault?.message).toContain('the pattern has 86.0% of the material of the part');
   });
 
   it('gives a wall with many narrow slots the same warning as a plain one', () => {
