@@ -1,0 +1,31 @@
+llms-full.txt
+  s_a951c81833ea64::t_0919a560ca346e 142
+apps/docs/migration/replicad.md
+  s_a951c81833ea64::t_0919a560ca346e 193
+llms.txt
+  s_a951c81833ea64::t_0919a560ca346e 151
+apps/docs/compare/brepjs-vs-replicad.md
+  s_a951c81833ea64::t_0919a560ca346e 14,39,41
+apps/docs/concepts/types.md
+  s_a951c81833ea64::t_0919a560ca346e 3
+apps/docs/introduction/why-brepjs.md
+  s_a951c81833ea64::t_0919a560ca346e 12,33
+apps/docs/tasks/sketching.md
+  s_a951c81833ea64::t_0919a560ca346e 240
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "24aa7aecffbf4f68e83ec5583d59a9d7dc5d164b",
+  "prompts": {},
+  "sessions": {
+    "s_a951c81833ea64": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "889115f6-52b7-4a58-b300-1d04500ae35f",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
