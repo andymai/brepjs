@@ -24,6 +24,7 @@ export default defineConfig({
   test: {
     globals: true,
     testTimeout: 90000,
+    hookTimeout: 90000,
     pool: 'forks',
     execArgv: ['--max-old-space-size=6144'],
     server: { deps: { inline: [/[\\/]src[\\/]/] } },

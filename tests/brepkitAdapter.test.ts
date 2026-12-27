@@ -2293,6 +2293,21 @@ describe('BrepkitAdapter', () => {
     });
   });
 
+  describe('draft (angle callback)', () => {
+    it('keeps the error that the angle callback throws', () => {
+      const adapter = new BrepkitAdapter(createMockBrepKernel());
+      const solid = adapter.makeBox(1, 1, 1);
+      const face = adapter.iterShapes(solid, 'face')[0];
+      if (!face) throw new Error('expected a face');
+      const angle = () => {
+        throw new Error('no angle for this face');
+      };
+      expect(() => adapter.draft(solid, [face], [0, 0, 1], [0, 0, 0], angle)).toThrow(
+        'no angle for this face'
+      );
+    });
+  });
+
   describe('fillet (variable radius)', () => {
     /**
      * A mock kernel whose probe fillet, a 10 mm cube edge rounded from 1 to 2,
@@ -2451,6 +2466,68 @@ describe('BrepkitAdapter', () => {
 
       adapter.sweepPipeShell(face, line, { auxiliary: line });
       expect(mock.guidedSweep).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe('reverseCurve2d', () => {
+    const adapter = new BrepkitAdapter(createMockBrepKernel());
+
+    it('reverses the multiplicities of a B-spline with its knots', () => {
+      const curve = adapter.deserializeCurve2d(
+        JSON.stringify({
+          __bk2d: 'bspline',
+          poles: [
+            [0, 0],
+            [1, 4],
+            [3, 5],
+            [6, 1],
+            [8, 2],
+            [9, 7],
+            [12, 3],
+          ],
+          knots: [0, 1, 2, 4],
+          multiplicities: [4, 2, 1, 4],
+          degree: 3,
+          isPeriodic: false,
+        })
+      );
+      const samples = [0, 0.5, 1, 1.5, 2, 3, 4];
+      const before = samples.map((t) => adapter.evaluateCurve2d(curve, 4 - t));
+
+      adapter.reverseCurve2d(curve);
+
+      expect(adapter.getCurve2dBSplineData(curve)?.multiplicities).toEqual([4, 1, 2, 4]);
+      samples.forEach((t, i) => {
+        const [x, y] = adapter.evaluateCurve2d(curve, t);
+        expect(x).toBeCloseTo(before[i]?.[0] ?? NaN, 9);
+        expect(y).toBeCloseTo(before[i]?.[1] ?? NaN, 9);
+      });
+    });
+  });
+
+  describe('transformCurve2dGeneral', () => {
+    const adapter = new BrepkitAdapter(createMockBrepKernel());
+    const transform = (scale: number, columns: [number, number, number, number]) => ({
+      m: [...columns.slice(0, 2), 0, ...columns.slice(2), 0, 0, 0, 1].map((v) => v * scale),
+      tx: 0,
+      ty: 0,
+      delete() {},
+    });
+
+    it('keeps the sense of a rotation whose determinant is below the number range', () => {
+      const circle = adapter.makeCircle2d(0, 1e170, 1e169);
+      const out = adapter.transformCurve2dGeneral(circle, transform(1e-170, [0, -1, 1, 0]));
+      expect(adapter.getCurve2dCircleData(out)).toMatchObject({ isDirect: true });
+      expect(adapter.getCurve2dCircleData(out)?.cx).toBeCloseTo(-1, 9);
+      expect(adapter.getCurve2dCircleData(out)?.radius).toBeCloseTo(0.1, 9);
+    });
+
+    it('does not read a shear as a rotation when the products of its entries are 0', () => {
+      const circle = adapter.makeCircle2d(0, 0, 1e170);
+      const shear = transform(1e-170, [1, 0.5, 0, Math.sqrt(3) / 2]);
+      expect(
+        adapter.getCurve2dCircleData(adapter.transformCurve2dGeneral(circle, shear))
+      ).toBeNull();
     });
   });
 

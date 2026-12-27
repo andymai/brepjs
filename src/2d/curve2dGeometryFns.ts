@@ -17,7 +17,7 @@ import type { Point2D } from '@/2d/lib/definitions.js';
 import type { Plane } from '@/core/planeTypes.js';
 import type { Edge, Face } from '@/core/shapeTypes.js';
 import { createEdge } from '@/core/shapeTypes.js';
-import { type Result, ok, err } from '@/core/result.js';
+import { type Result, err } from '@/core/result.js';
 import { kernelCallRaw } from '@/core/kernelCall.js';
 import { validationError, BrepErrorCode } from '@/core/errors.js';
 
@@ -47,9 +47,7 @@ function wrapRawHandle(raw: unknown): Curve2DHandle {
 
 /** Wrap a kernel call that returns a raw curve handle into Result<Curve2DHandle>. */
 function curveCall(fn: () => unknown, code: string, message: string): Result<Curve2DHandle> {
-  const result = kernelCallRaw(fn, code, message);
-  if (!result.ok) return result;
-  return ok(wrapRawHandle(result.value));
+  return kernelCallRaw(() => wrapRawHandle(fn()), code, message);
 }
 
 /** Validate that ellipse radii are positive and that minor does not exceed major. */

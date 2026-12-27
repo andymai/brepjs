@@ -62,14 +62,15 @@ describe('sweepSketch orientation', () => {
 
     const sweptBounds = getBounds(swept);
 
-    // The profile's positive-X extent maps outward (~1.9mm).
-    const overhangX = Math.max(
+    // The profile's positive-X extent (~1.9mm) maps outward on every side.
+    for (const overhang of [
       sweptBounds.xMax - spineBounds.xMax,
-      spineBounds.xMin - sweptBounds.xMin
-    );
-
-    // Overhang should be roughly the positive-X extent of the profile
-    expect(overhangX).toBeGreaterThan(1.0);
-    expect(overhangX).toBeLessThan(3.0);
+      spineBounds.xMin - sweptBounds.xMin,
+      sweptBounds.yMax - spineBounds.yMax,
+      spineBounds.yMin - sweptBounds.yMin,
+    ]) {
+      expect(overhang).toBeGreaterThan(1.0);
+      expect(overhang).toBeLessThan(3.0);
+    }
   });
 });

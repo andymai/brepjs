@@ -8,6 +8,7 @@ Low-level helper functions with no internal imports (Layer 0 foundation).
 | ------------------- | -------------------------------------------------------------------------------------------------------- |
 | `bug.ts`            | `BrepBugError` class and `bug(location, message): never` for invariant violations (like Rust's `panic!`) |
 | `uuid.ts`           | `uuidv()` generates UUID v4 via Web Crypto API                                                           |
+| `objText.ts`        | `objText(mesh, groupId)` writes the Wavefront OBJ text of a triangle mesh                                |
 | `precisionRound.ts` | `precisionRound(number, precision)` with epsilon adjustment; also exports `round2(v)` and `round5(v)`    |
 | `range.ts`          | `range(len)` generates `[0, 1, ..., len-1]`                                                              |
 | `zip.ts`            | Type-safe array transpose, stops at shortest array length                                                |

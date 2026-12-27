@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.1](https://github.com/andymai/brepjs/compare/brepjs-sheetmetal-v0.5.0...brepjs-sheetmetal-v0.5.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* **sheetmetal:** keep panels with a large opening in a foreign unfold ([#2859](https://github.com/andymai/brepjs/issues/2859)) ([b841699](https://github.com/andymai/brepjs/commit/b8416996654410fa73c2c18df1e549469d8df193))
+
 ## [0.5.0](https://github.com/andymai/brepjs/compare/brepjs-sheetmetal-v0.4.4...brepjs-sheetmetal-v0.5.0) (2026-11-14)
 
 

@@ -10,10 +10,12 @@ import {
   measureArea,
   isFace,
   isShell,
+  isValid,
   BrepErrorCode,
   type Face,
   type Shape3D,
 } from '@/index.js';
+import { getKernel } from '@/kernel/index.js';
 
 beforeAll(async () => {
   await initKernel();
@@ -72,6 +74,22 @@ describe('surfaceFromGrid', () => {
     const a1 = unwrap(measureArea(unwrap(r1) as Face | Shape3D));
     const a2 = unwrap(measureArea(unwrap(r2) as Face | Shape3D));
     expect(a2).toBeGreaterThan(a1);
+  });
+
+  it('gives a valid open shell when the kernel builds no B-spline', () => {
+    using _noBSpline = vi.spyOn(getKernel(), 'bsplineSurface').mockImplementation(() => {
+      throw new Error('no B-spline');
+    });
+    const heights = [
+      [0, 0, 0, 0],
+      [0, 0, 0, 0],
+      [0, 0, 0, 0],
+      [0, 0, 0, 0],
+    ];
+    using surface = unwrap(surfaceFromGrid(heights, { width: 10, depth: 10 }));
+    expect(isShell(surface)).toBe(true);
+    expect(isValid(surface)).toBe(true);
+    expect(unwrap(measureArea(surface as Shape3D))).toBeCloseTo(100, 6);
   });
 
   it('uses default width and depth (cols-1 x rows-1)', () => {

@@ -1,5 +1,5 @@
 /**
- * Vec3 type alias and bounds-checked WASM index helper.
+ * Vec3 type alias and unchecked WASM index helper.
  *
  * Centralizes the `[number, number, number]` tuple type so kernel ops can
  * declare local axis vectors with explicit tuple typing — `nz: [number, number, number]`

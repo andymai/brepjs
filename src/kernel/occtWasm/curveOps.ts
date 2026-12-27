@@ -164,6 +164,7 @@ export function getBezierPenultimatePole(
   k: OcctKernelWasm,
   edge: KernelShape
 ): [number, number, number] | null {
+  if (curveType(k, edge) !== 'BEZIER_CURVE') return null;
   // occt-wasm has no dedicated binding: getNurbsCurveData converts Bézier→BSpline
   // (occt-wasm#172), so the penultimate pole is poles[n-2] of the resulting data.
   const data = getNurbsCurveData(k, edge);

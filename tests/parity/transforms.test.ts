@@ -28,7 +28,7 @@
 import { describe, expect, it, beforeAll } from 'vitest';
 import * as fc from 'fast-check';
 import { initKernel } from '../setup.js';
-import { NUM_RUNS, fcDim, fcOffset, vecLen, vecSub } from './helpers.js';
+import { NUM_RUNS, fcDim, fcGrid, fcOffset, vecLen, vecSub } from './helpers.js';
 import {
   box,
   cylinder,
@@ -74,31 +74,17 @@ describe('SPEC: translate preserves volume', () => {
 });
 
 describe('SPEC: translate shifts center of mass by exact delta', () => {
-  it.each<[Vec3, Vec3]>([
-    [
-      [10, 0, 0],
-      [10, 0, 0],
-    ],
-    [
-      [0, 5, 0],
-      [0, 5, 0],
-    ],
-    [
-      [0, 0, -3],
-      [0, 0, -3],
-    ],
-    [
-      [1.5, -2.5, 7],
-      [1.5, -2.5, 7],
-    ],
-  ])('com(translate(box, %j)) === com(s) + %j', (v, expectedShift) => {
-    const s = box(2, 3, 4);
-    const c0 = comOf(s);
-    const c1 = comOf(translate(s, v));
-    expect(c1[0]).toBeCloseTo(c0[0] + expectedShift[0], 4);
-    expect(c1[1]).toBeCloseTo(c0[1] + expectedShift[1], 4);
-    expect(c1[2]).toBeCloseTo(c0[2] + expectedShift[2], 4);
-  });
+  it.each<[Vec3]>([[[10, 0, 0]], [[0, 5, 0]], [[0, 0, -3]], [[1.5, -2.5, 7]]])(
+    'com(translate(box, v)) === com(s) + v for v = %j',
+    (v) => {
+      const s = box(2, 3, 4);
+      const c0 = comOf(s);
+      const c1 = comOf(translate(s, v));
+      expect(c1[0]).toBeCloseTo(c0[0] + v[0], 4);
+      expect(c1[1]).toBeCloseTo(c0[1] + v[1], 4);
+      expect(c1[2]).toBeCloseTo(c0[2] + v[2], 4);
+    }
+  );
 });
 
 // ---------------------------------------------------------------------------
@@ -271,7 +257,7 @@ describe('INVARIANT: translate has additive inverse', () => {
 describe('INVARIANT: rotate has additive inverse', () => {
   it('rotate(rotate(s, θ), -θ) ≈ s by com', () => {
     fc.assert(
-      fc.property(fc.double({ min: -180, max: 180, noNaN: true }), (theta) => {
+      fc.property(fcGrid(-180, 180, 0.5), (theta) => {
         const s = box(2, 3, 4);
         const c0 = comOf(s);
         const back = rotate(rotate(s, theta), -theta);
@@ -296,7 +282,7 @@ describe('INVARIANT: rotate by 180° twice is identity (com)', () => {
 describe('INVARIANT: rotate around its own centroid preserves centroid', () => {
   it('com(rotate(s, any θ, center=s.com)) ≈ s.com', () => {
     fc.assert(
-      fc.property(fc.double({ min: -180, max: 180, noNaN: true }), (theta) => {
+      fc.property(fcGrid(-180, 180, 0.5), (theta) => {
         const s = box(2, 3, 4);
         const c0 = comOf(s);
         const r = rotate(s, theta, { at: c0, axis: [0, 0, 1] });

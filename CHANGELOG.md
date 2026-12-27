@@ -1,5 +1,27 @@
 # Changelog
 
+## [20.33.0](https://github.com/andymai/brepjs/compare/brepjs-v20.32.8...brepjs-v20.33.0) (2026-12-27)
+
+
+### Features
+
+* **topology:** add fineAngularTolerance to meshMultiLOD ([#2889](https://github.com/andymai/brepjs/issues/2889)) ([928d902](https://github.com/andymai/brepjs/commit/928d902f6744117403a775d3e8af8c81df97ef55))
+
+
+### Bug Fixes
+
+* **2d:** keep the arcs and trims of 2D curves correct on every kernel ([#2888](https://github.com/andymai/brepjs/issues/2888)) ([32648ad](https://github.com/andymai/brepjs/commit/32648ad54d3a18ab46651a9d94f4940323ae1295))
+* **kernel:** correct three results of the occt-wasm adapter ([#2894](https://github.com/andymai/brepjs/issues/2894)) ([5dad1b0](https://github.com/andymai/brepjs/commit/5dad1b0f5eaf5b3e996afb46a917bb65f6f28bf0))
+* **kernel:** say why no kernel loaded ([#2895](https://github.com/andymai/brepjs/issues/2895)) ([9ea565a](https://github.com/andymai/brepjs/commit/9ea565abbf9d652eba8fcc5e69aa0691120bc7dc))
+* **occt:** use the tolerance and solid values of loftAll on old kernel builds ([#2890](https://github.com/andymai/brepjs/issues/2890)) ([38c949c](https://github.com/andymai/brepjs/commit/38c949c495c77e120408279fcecfcabb447bfa37))
+
+## [20.32.8](https://github.com/andymai/brepjs/compare/brepjs-v20.32.7...brepjs-v20.32.8) (2026-12-27)
+
+
+### Bug Fixes
+
+* **operations:** return an error for a loft with one section, and heal the wire in autoHeal ([#2872](https://github.com/andymai/brepjs/issues/2872)) ([1a7335c](https://github.com/andymai/brepjs/commit/1a7335c1f5f5e6eff1d682aeef42a47cc316a5cf))
+
 ## [20.32.7](https://github.com/andymai/brepjs/compare/brepjs-v20.32.6...brepjs-v20.32.7) (2026-12-27)
 
 

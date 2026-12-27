@@ -58,6 +58,7 @@ import type {
   KernelType,
   MeshOptions,
   NurbsCurveData,
+  NurbsSurfaceData,
   OperationResult,
   ShapeOrientation,
   ShapeType,
@@ -1827,7 +1828,7 @@ export class OcctWasmAdapter implements KernelAdapter {
   }
 
   // =========================================================================
-  // 2D operations (not implemented -- occt-wasm doesn't expose 2D API)
+  // 2D operations (kernel2dOps.ts has the curve math in TypeScript; occt-wasm has no 2D API)
   // =========================================================================
 
   createPoint2d(x: number, y: number): KernelType {
@@ -2163,7 +2164,9 @@ export class OcctWasmAdapter implements KernelAdapter {
   getNurbsCurveData(edge: KernelShape): NurbsCurveData | null {
     return curveOps.getNurbsCurveData(this.k, edge);
   }
-  // KernelSurfaceOps.getNurbsSurfaceData is optional
+  getNurbsSurfaceData(face: KernelShape): NurbsSurfaceData | null {
+    return surfaceOps.getNurbsSurfaceData(this.k, face);
+  }
 }
 
 // Module-scope helpers extracted:

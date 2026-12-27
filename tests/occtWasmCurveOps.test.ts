@@ -109,4 +109,10 @@ describe('occt-wasm Bézier pole read', () => {
     const line = kernel.makeLineEdge([0, 0, 0], [10, 0, 0]);
     expect(kernel.getBezierPenultimatePole(line)).toBeNull();
   });
+
+  it('getBezierPenultimatePole returns null for a B-spline edge', () => {
+    const spline = nurbsEdge();
+    expect(kernel.curveType(spline)).toBe('BSPLINE_CURVE');
+    expect(kernel.getBezierPenultimatePole(spline)).toBeNull();
+  });
 });

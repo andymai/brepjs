@@ -95,7 +95,7 @@ export type ChamferDistance =
  * Draft angle specification.
  *
  * - `number` — constant angle in degrees for all selected faces
- * - callback — per-face angle; return `null` to skip a face
+ * - callback — per-face angle; return `null` or 0 to skip a face
  */
 export type DraftAngle = number | ((face: Face) => number | null);
 

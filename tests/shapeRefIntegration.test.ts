@@ -22,6 +22,8 @@ import {
   isOk,
   measureArea,
   measureVolume,
+  faceCenter,
+  type Vec3,
 } from '@/index.js';
 import {
   fuseWithEvolution,
@@ -37,6 +39,11 @@ import {
   type ShapeRef,
 } from '@/topology/shapeRef/index.js';
 
+function boxAt(size: Vec3, corner: Vec3) {
+  using b = box(...size);
+  return translate(b, corner);
+}
+
 beforeAll(async () => {
   await initKernel();
 }, 30000);
@@ -50,7 +57,7 @@ describe('multi-step replay', () => {
     'face references survive box → fillet → fuse → cut pipeline via geometric fallback',
     () => {
       // Step 1: Create box and assign roles
-      const b = box(20, 20, 20);
+      using b = box(20, 20, 20);
       const roles0 = assignRoles(b, 'box');
       expect(roles0.size).toBe(6);
 
@@ -69,19 +76,20 @@ describe('multi-step replay', () => {
       const filletEdges = edges.slice(0, 4);
       const filletResult = filletWithEvolution(b, filletEdges, 2);
       expect(isOk(filletResult)).toBe(true);
-      const { shape: filleted } = unwrap(filletResult);
+      using filleted = unwrap(filletResult).shape;
 
       // Step 3: Fuse with another box
-      const tool = translate(box(10, 10, 10), [15, 5, 5]);
+      using tool = boxAt([10, 10, 10], [15, 5, 5]);
       const fuseResult = fuseWithEvolution(filleted, tool);
       expect(isOk(fuseResult)).toBe(true);
-      const { shape: fused } = unwrap(fuseResult);
+      using fused = unwrap(fuseResult).shape;
 
       // Step 4: Cut a cylinder hole
-      const hole = translate(cylinder(3, 30), [10, 10, -5]);
+      using cyl = cylinder(3, 30);
+      using hole = translate(cyl, [10, 10, -5]);
       const cutResult = cutWithEvolution(fused, hole);
       expect(isOk(cutResult)).toBe(true);
-      const { shape: withHole } = unwrap(cutResult);
+      using withHole = unwrap(cutResult).shape;
 
       // Step 5: Resolve original references on final shape
       // Use geometric fallback (empty role table) since hash chains drift
@@ -115,7 +123,7 @@ describe('multi-step replay', () => {
     'updateRoles propagates hashes through evolution for exact resolution',
     () => {
       // Simple pipeline: box → fuse → resolve via updated role table
-      const b = box(20, 20, 20);
+      using b = box(20, 20, 20);
       const roles0 = assignRoles(b, 'box');
 
       // Create ref for the bottom face (least likely to be affected by top fuse)
@@ -127,10 +135,11 @@ describe('multi-step replay', () => {
       const bottomRef = createRef('step_0', 'box:bottom', bottomFace!);
 
       // Fuse a small box on top (doesn't touch bottom face)
-      const topPiece = translate(box(5, 5, 5), [7, 7, 20]);
+      using topPiece = boxAt([5, 5, 5], [7, 7, 20]);
       const fuseResult = fuseWithEvolution(b, topPiece);
       expect(isOk(fuseResult)).toBe(true);
-      const { shape: fused, evolution } = unwrap(fuseResult);
+      const { shape, evolution } = unwrap(fuseResult);
+      using fused = shape;
 
       // Build and update role table through evolution
       const roleTable: RoleTable = new Map([['step_0', roles0]]);
@@ -159,7 +168,7 @@ describe('symmetric geometry', () => {
     'cube: all 6 identical faces get distinct roles and survive fillet',
     () => {
       // All 6 faces of a cube are identical 10x10 squares
-      const cube = box(10, 10, 10);
+      using cube = box(10, 10, 10);
       const roles = assignRoles(cube, 'box');
 
       // All 6 cardinal names should be assigned
@@ -188,7 +197,7 @@ describe('symmetric geometry', () => {
       const edges = getEdges(cube);
       const filletResult = filletWithEvolution(cube, edges, 1);
       expect(isOk(filletResult)).toBe(true);
-      const { shape: filleted } = unwrap(filletResult);
+      using filleted = unwrap(filletResult).shape;
 
       // Resolve via geometric fallback (bypass role table — tests scorer disambiguation)
       let resolvedCount = 0;
@@ -212,7 +221,7 @@ describe('symmetric geometry', () => {
   it.skipIf(shouldSkipSuite('shapeRefIntegration.geometricFallback'))(
     'cylinder: roles assigned semantically, survive fillet',
     () => {
-      const cyl = cylinder(5, 10);
+      using cyl = cylinder(5, 10);
       const roles = assignRoles(cyl, 'cylinder');
 
       // Cylinder has 3 faces, named semantically: top cap, bottom cap, barrel.
@@ -233,7 +242,7 @@ describe('symmetric geometry', () => {
       // Fillet the circular edges
       const filletResult = filletWithEvolution(cyl, getEdges(cyl), 0.5);
       expect(isOk(filletResult)).toBe(true);
-      const { shape: filleted } = unwrap(filletResult);
+      using filleted = unwrap(filletResult).shape;
 
       // Resolve via geometric fallback
       let resolvedCount = 0;
@@ -250,7 +259,7 @@ describe('symmetric geometry', () => {
   it.skipIf(shouldSkipSuite('shapeRefIntegration.brokenRef'))(
     'sphere: single face, role survives identity operation',
     () => {
-      const s = sphere(5);
+      using s = sphere(5);
       const roles = assignRoles(s, 'sphere');
 
       // Sphere has 1 face
@@ -264,19 +273,18 @@ describe('symmetric geometry', () => {
       );
 
       // Fuse with a translated sphere (creates a peanut shape)
-      const tool = translate(sphere(5), [7, 0, 0]);
+      using tool = translate(s, [7, 0, 0]);
       const fuseResult = fuseWithEvolution(s, tool);
       expect(isOk(fuseResult)).toBe(true);
-      const { shape: peanut } = unwrap(fuseResult);
+      using peanut = unwrap(fuseResult).shape;
 
       // Resolve via geometric fallback
       const result = resolveRef(ref, new Map(), peanut);
-      // The original sphere surface may or may not be found depending on
-      // how the boolean modifies the geometry. Either resolved or broken is acceptable.
-      if ('face' in result) {
-        expect(isFace(result.face)).toBe(true);
-      }
-      // Just verify no crash — sphere symmetry is the hardest case
+      if (!('face' in result)) throw new Error(`the sphere face was not found: ${result.reason}`);
+      expect(result.confidence).toBe('geometric-fallback');
+      // The two spheres leave faces of equal area: the original one centers on x = -0.75
+      // and the tool one on x = 7.75.
+      expect(faceCenter(result.face)[0]).toBeCloseTo(-0.75, 4);
     }
   );
 });
@@ -290,7 +298,7 @@ describe('split face tracking', () => {
     'face split by overlapping boolean is resolved via geometric fallback',
     () => {
       // Create a large box
-      const base = box(30, 30, 10);
+      using base = box(30, 30, 10);
       const roles = assignRoles(base, 'box');
 
       // Create ref for the top face (30x30 area)
@@ -303,21 +311,17 @@ describe('split face tracking', () => {
 
       // Fuse with a smaller box that partially overlaps the top face
       // This splits the top face into the original area minus the overlap + new faces
-      const overlap = translate(box(10, 10, 10), [10, 10, 10]);
+      using overlap = boxAt([10, 10, 10], [10, 10, 10]);
       const fuseResult = fuseWithEvolution(base, overlap);
       expect(isOk(fuseResult)).toBe(true);
-      const { shape: fused } = unwrap(fuseResult);
+      using fused = unwrap(fuseResult).shape;
 
       // Resolve via geometric fallback — should find a face with similar normal (+Z)
       const result = resolveRef(topRef, new Map(), fused);
-      if ('face' in result) {
-        expect(isFace(result.face)).toBe(true);
-        expect(result.confidence).toBe('geometric-fallback');
-        // The resolved face should be roughly planar and facing up
-        const area = unwrap(measureArea(result.face));
-        expect(area).toBeGreaterThan(0);
-      }
-      // Even if not resolved, the pipeline shouldn't crash
+      if (!('face' in result)) throw new Error(`the top face was not found: ${result.reason}`);
+      expect(result.confidence).toBe('geometric-fallback');
+      // 30x30 minus the 10x10 footprint of the small box
+      expect(unwrap(measureArea(result.face))).toBeCloseTo(800, 4);
 
       // Verify the fused shape is valid
       const vol = unwrap(measureVolume(fused));
@@ -329,7 +333,7 @@ describe('split face tracking', () => {
   it.skipIf(shouldSkipSuite('shapeRefIntegration.multipleTrackedFaces'))(
     'multiple faces tracked through split operation',
     () => {
-      const base = box(20, 20, 20);
+      using base = box(20, 20, 20);
       const roles = assignRoles(base, 'box');
 
       // Create refs for all faces
@@ -342,10 +346,10 @@ describe('split face tracking', () => {
       }
 
       // Fuse with overlapping box (splits front and top faces)
-      const overlap = translate(box(10, 10, 10), [5, -5, 15]);
+      using overlap = boxAt([10, 10, 10], [5, -5, 15]);
       const fuseResult = fuseWithEvolution(base, overlap);
       expect(isOk(fuseResult)).toBe(true);
-      const { shape: fused } = unwrap(fuseResult);
+      using fused = unwrap(fuseResult).shape;
 
       // Try resolving all 6 original refs
       let resolvedCount = 0;

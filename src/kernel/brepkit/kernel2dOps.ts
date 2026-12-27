@@ -148,58 +148,19 @@ export function getCurve2dType(curve: Curve2dHandle): string {
 // ═══════════════════════════════════════════════════════════════════════
 
 export function trimCurve2d(curve: Curve2dHandle, start: number, end: number): Curve2dHandle {
-  return { __bk2d: 'trimmed', basis: c2d(curve), tStart: start, tEnd: end } as Curve2dObj;
+  // A copied basis, as in Geom2d_TrimmedCurve, so an in-place reverse can't move this trim.
+  return {
+    __bk2d: 'trimmed',
+    basis: copyCurve2d(curve),
+    tStart: start,
+    tEnd: end,
+  } as Curve2dObj;
 }
 
 export function reverseCurve2d(curve: Curve2dHandle): void {
-  // bk2d curves are plain mutable data (copyCurve2d deep-clones via JSON), so
-  // reverse the parameterization in place: evaluateCurve2d must then traverse
-  // end -> start. Each variant flips however its own parameter maps to the
-  // sweep direction.
-  const c = curve as Curve2dObj;
-  switch (c.__bk2d) {
-    case 'line': {
-      // Origin moves to the far end; direction flips, length is unchanged.
-      const m = c as { ox: number; oy: number; dx: number; dy: number; len: number };
-      m.ox += m.dx * m.len;
-      m.oy += m.dy * m.len;
-      m.dx = -m.dx;
-      m.dy = -m.dy;
-      break;
-    }
-    case 'circle':
-    case 'ellipse': {
-      // A full conic reversed is the opposite sense.
-      const m = c as { sense: boolean };
-      m.sense = !m.sense;
-      break;
-    }
-    case 'trimmed': {
-      // Swap the trim bounds so the linear sweep runs the other way (same
-      // geometric arc, opposite traversal).
-      const m = c as { tStart: number; tEnd: number };
-      [m.tStart, m.tEnd] = [m.tEnd, m.tStart];
-      break;
-    }
-    case 'bezier': {
-      const m = c as { poles: [number, number][] };
-      m.poles = [...m.poles].reverse();
-      break;
-    }
-    case 'bspline': {
-      const m = c as { poles: [number, number][]; knots: number[]; weights?: number[] };
-      m.poles = [...m.poles].reverse();
-      const lo = m.knots[0];
-      const hi = m.knots[m.knots.length - 1];
-      if (lo !== undefined && hi !== undefined) {
-        m.knots = m.knots.map((k) => lo + hi - k).reverse();
-      }
-      if (Array.isArray(m.weights)) m.weights = [...m.weights].reverse();
-      break;
-    }
-    default:
-      break;
-  }
+  // In place (Geom2d_Curve::Reverse): the handle object takes the reversed fields.
+  const c = c2d(curve);
+  Object.assign(c, bk2d.reverseCurve2d(c));
 }
 
 export function copyCurve2d(curve: Curve2dHandle): Curve2dHandle {
@@ -401,7 +362,8 @@ export function transformCurve2dGeneral(curve: Curve2dHandle, gtrsf: KernelType)
   // ellipse.
   const colLen0 = Math.hypot(m0, m3);
   const colLen1 = Math.hypot(m1, m4);
-  const colDot = m0 * m1 + m3 * m4;
+  // Unit columns: a product of entries near 1e-162 is 0.
+  const [ux, uy, vx, vy] = [m0 / colLen0, m3 / colLen0, m1 / colLen1, m4 / colLen1];
   // Relative to the column lengths, so a tiny anisotropic transform is still
   // seen as an affinity.
   const scaleRef = Math.max(colLen0, colLen1);
@@ -409,9 +371,9 @@ export function transformCurve2dGeneral(curve: Curve2dHandle, gtrsf: KernelType)
     colLen0 > 0 &&
     colLen1 > 0 &&
     Math.abs(colLen0 - colLen1) <= 1e-12 * scaleRef &&
-    Math.abs(colDot) <= 1e-12 * colLen0 * colLen1
+    Math.abs(ux * vx + uy * vy) <= 1e-12
   ) {
-    const det = m0 * m4 - m1 * m3;
+    const det = ux * vy - vx * uy;
     const angle = Math.atan2(m3, m0);
     let out = Math.abs(colLen0 - 1) < 1e-15 ? c : bk2d.scaleCurve2d(c, colLen0, 0, 0);
     if (det > 0) {
@@ -778,17 +740,11 @@ export function deserializeCurve2d(data: string): Curve2dHandle {
 // ═══════════════════════════════════════════════════════════════════════
 
 export function splitCurve2d(curve: Curve2dHandle, params: number[]): Curve2dHandle[] {
-  const c = c2d(curve);
-  const bounds = bk2d.curveBounds(c);
+  const bounds = bk2d.curveBounds(c2d(curve));
   const sortedParams = [bounds.first, ...[...params].sort((a, b) => a - b), bounds.last];
   const result: Curve2dHandle[] = [];
   for (let i = 0; i < sortedParams.length - 1; i++) {
-    result.push({
-      __bk2d: 'trimmed',
-      basis: c,
-      tStart: sortedParams[i],
-      tEnd: sortedParams[i + 1],
-    });
+    result.push(trimCurve2d(curve, wasmIndex(sortedParams, i), wasmIndex(sortedParams, i + 1)));
   }
   return result;
 }

@@ -49,6 +49,40 @@ describe('OcctWasmAdapter.fromKernel', () => {
   });
 });
 
+describe('OcctWasmAdapter.exportIGES', () => {
+  const exporting = (exportIges: (id: number) => string) => {
+    const release = vi.fn();
+    const kernel = { exportIges, release, makeCompound: () => 7 } as unknown as OcctKernelWasm;
+    class VectorUint32 {
+      push_back(): void {}
+      delete(): void {}
+    }
+    const module = { VectorUint32 } as unknown as OcctWasmModule;
+    return { adapter: new OcctWasmAdapter(module, kernel), release };
+  };
+  const shapes = [handle('solid', 1), handle('solid', 2)];
+
+  it('frees the compound that it makes from several shapes', () => {
+    const { adapter, release } = exporting((id) => `iges ${id}`);
+    expect(adapter.exportIGES(shapes)).toBe('iges 7');
+    expect(release.mock.calls).toEqual([[7]]);
+  });
+
+  it('frees the compound when the export fails', () => {
+    const { adapter, release } = exporting(() => {
+      throw new Error('export failed');
+    });
+    expect(() => adapter.exportIGES(shapes)).toThrow('export failed');
+    expect(release.mock.calls).toEqual([[7]]);
+  });
+
+  it('keeps the only shape', () => {
+    const { adapter, release } = exporting((id) => `iges ${id}`);
+    expect(adapter.exportIGES([handle('solid', 1)])).toBe('iges 1');
+    expect(release).not.toHaveBeenCalled();
+  });
+});
+
 describe('reportingFaultyEdges', () => {
   it('turns the facade suffix into indexes of the edges passed in', () => {
     const edges = [handle('edge', 3), handle('edge', 7), handle('edge', 9)];

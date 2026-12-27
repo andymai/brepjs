@@ -95,7 +95,7 @@ Note: `currentKernelId` in `kernelDivergences.ts` falls back to `'occt'` when `T
 | `tests/brepkit-adapter.test.ts`, `tests/brepkit-validation.test.ts` | Need a real brepkit-wasm install or local link      | Explicit path only; same silent-rot caveat                                                                                           |
 | `benchmarks/**`                                                     | Own config                                          | `npm run bench` (`vitest.bench.config.ts`)                                                                                           |
 | `packages/brepjs-cad/**`, `packages/brepjs-viewer/**`               | Own `@` alias + own vitest config                   | Dedicated CI jobs via `npm run test --workspace=<pkg>`                                                                               |
-| `apps/**`, `.worktrees/**`, `.claude/worktrees/**`                  | Not part of the library suite                       | apps/playground is gated by `tsc -b` only                                                                                            |
+| `apps/**`, `.worktrees/**`, `.claude/worktrees/**`                  | Not part of the library suite                       | `tests/playground*.test.ts` import the playground source into the root suite; the `site-build` CI job gates its types and bundle     |
 
 Do not confuse `tests/brepkit-adapter.test.ts` (hyphenated, excluded) with `tests/brepkitAdapter.test.ts` (camelCase, NOT excluded) — the latter drives `BrepkitAdapter` with a pure mock kernel and runs as a unit test in every project.
 

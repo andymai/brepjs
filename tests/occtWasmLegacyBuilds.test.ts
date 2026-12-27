@@ -4,7 +4,8 @@
  * On those the adapter keeps every request the old single-value calls can
  * carry out, and rejects the rest instead of quietly reshaping them. Builds
  * older than 5.11 have no distance-angle chamfer with face history, so there a
- * distance-angle chamfer carries over face origins only.
+ * distance-angle chamfer carries over face origins only. Builds older than 5.16
+ * cannot read the poles of a face's surface.
  */
 import { describe, expect, it, beforeAll } from 'vitest';
 import { initKernel } from './setup.js';
@@ -22,6 +23,7 @@ import {
   getHashCode,
   measureVolume,
   setShapeOrigin,
+  surfaceFromGrid,
   tagFaces,
   unwrap,
 } from '@/index.js';
@@ -298,5 +300,19 @@ describe.skipIf(!isOcctWasm)('occt-wasm builds older than 5.11', () => {
     const before = raw().kernel.getShapeCount();
     for (let i = 0; i < 5; i++) run();
     expect(raw().kernel.getShapeCount()).toBe(before);
+  });
+});
+
+describe.skipIf(!isOcctWasm)('occt-wasm builds older than 5.16', () => {
+  it('give no NURBS data for a B-spline face', () => {
+    const grid = [
+      [0, 1, 0],
+      [1, 3, 1],
+      [0, 1, 2],
+    ];
+    using surface = unwrap(surfaceFromGrid(grid));
+    expect(getKernel().getNurbsSurfaceData?.(surface.wrapped)).not.toBeNull();
+    const older = withoutEntryPoints(new Set(['surfaceData']));
+    expect(older.getNurbsSurfaceData(surface.wrapped)).toBeNull();
   });
 });

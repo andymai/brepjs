@@ -62,6 +62,11 @@ export const divergences: DivergenceMap = {
       kind: 'not-implemented',
       reason: 'nurbsSurface is only available with the occt-wasm kernel.',
     },
+    // nurbsFns.test.ts: reading a B-spline face
+    'nurbsFns.bsplineSurface': {
+      kind: 'not-implemented',
+      reason: 'manifold is a mesh kernel, so surfaceFromGrid gives no B-spline face to read.',
+    },
     // moveFaces.test.ts: moving selected faces needs occt-wasm >= 5.26.0
     'moveFaces.occtWasm': {
       kind: 'not-implemented',
@@ -713,6 +718,11 @@ export const divergences: DivergenceMap = {
     'primitiveFns.nurbsSurface': {
       kind: 'not-implemented',
       reason: 'nurbsSurface is only available with the occt-wasm kernel.',
+    },
+    // nurbsFns.test.ts: reading a B-spline face
+    'nurbsFns.bsplineSurface': {
+      kind: 'not-implemented',
+      reason: 'opencascade.js builds the surfaceFromGrid result from triangles, not as a B-spline.',
     },
     // moveFaces.test.ts: moving selected faces needs occt-wasm >= 5.26.0
     'moveFaces.occtWasm': {

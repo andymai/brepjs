@@ -1,28 +1,32 @@
-import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, afterEach } from 'vitest';
 import {
   loftAll,
   extrudeAll,
   polygon,
   sketchRoundedRectangle,
-  castShape,
+  castResultShape,
   translate,
   getPerformanceStats,
   resetPerformanceStats,
   extrude,
   fuse,
   getBounds,
+  isShell,
   isSolid,
   measureVolume,
 } from '@/index.js';
 import type { Wire } from '@/index.js';
 import { initOCCT } from './setup.js';
 import { unwrap } from '@/core/result.js';
+import { getKernel } from '@/kernel/index.js';
+import { loftBatch, resetLoftBatchDetectionCache } from '@/kernel/occt/sweepOps.js';
 
 /** Helper: create a wire rectangle at a given offset. */
 function wireRectAt(w: number, h: number, r: number, dx: number, dy: number, dz: number): Wire {
-  const wire = castShape(sketchRoundedRectangle(w, h, r).wire.wrapped);
-  if (dx === 0 && dy === 0 && dz === 0) return wire as Wire;
-  return translate(wire, [dx, dy, dz]) as Wire;
+  const sketch = sketchRoundedRectangle(w, h, r);
+  const moved = translate(sketch.wire, [dx, dy, dz]);
+  sketch.delete();
+  return moved;
 }
 
 describe('Batch extractors', () => {
@@ -33,6 +37,43 @@ describe('Batch extractors', () => {
 
   beforeEach(() => {
     resetPerformanceStats();
+  });
+
+  describe('loftBatch on a build without LoftBatch', () => {
+    beforeEach(resetLoftBatchDetectionCache);
+    afterEach(resetLoftBatchDetectionCache);
+
+    it('uses the solid, ruled and tolerance values of each entry', () => {
+      const oc = getKernel('occt').oc;
+      const calls: unknown[][] = [];
+      const oldBuild = new Proxy(oc, {
+        get(target, name) {
+          if (name === 'LoftBatch') return undefined;
+          if (name !== 'BRepOffsetAPI_ThruSections') return target[name];
+          return function ThruSections(...args: unknown[]) {
+            calls.push(args);
+            return new target[name](...args);
+          };
+        },
+      });
+      using bottom = wireRectAt(10, 10, 1, 0, 0, 0);
+      using top = wireRectAt(8, 8, 1, 0, 0, 5);
+      const wires = [bottom.wrapped, top.wrapped];
+
+      const results = loftBatch(oldBuild, [
+        { wires, solid: false, ruled: true, tolerance: 1e-3 },
+        { wires },
+      ]).map((shape) => castResultShape(shape));
+
+      expect(calls).toEqual([
+        [false, true, 1e-3],
+        [true, false, 1e-6],
+      ]);
+      const [open, solid] = results;
+      expect(open && isShell(open)).toBe(true);
+      expect(solid && isSolid(solid)).toBe(true);
+      for (const shape of results) shape[Symbol.dispose]();
+    });
   });
 
   describe('loftAll', () => {

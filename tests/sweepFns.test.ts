@@ -97,7 +97,10 @@ describe('sweepFns', () => {
     const profile = castShape(sketchCircle(2).wire.wrapped) as ClosedWire;
     const result = sweep(profile, helix(40, 40, 10), { frenet: true });
     expect(isOk(result)).toBe(true);
-    expect(unwrap(measureVolume(unwrap(result)))).toBeGreaterThan(0);
+    const shape = unwrap(result);
+    expect(isShape3D(shape)).toBe(true);
+    expect(isValid(shape)).toBe(true);
+    expect(unwrap(measureVolume(shape))).toBeGreaterThan(0);
   });
 
   it('simple-mode helix sweep produces a valid (non-degenerate) shape', () => {
