@@ -525,6 +525,14 @@ describe('unfoldForeignSolid — flat size', () => {
     expect(long).toBeCloseTo(reach(50, 30), 6);
     expect(short).toBeCloseTo(reach(30, 50), 6);
   });
+
+  it.each([0, 3, 7, 97, 187])('measures a round blank with its seam at %d°', (angle) => {
+    using blank = cylinder(50, 1);
+    using turned = rotate(blank, angle);
+    const [long, short] = sizeOf(turned);
+    expect(long).toBeCloseTo(100, 6);
+    expect(short).toBeCloseTo(100, 6);
+  });
 });
 
 describe('unfoldForeignSolid — flanges along a part of an edge', () => {
@@ -815,6 +823,15 @@ describe('unfoldForeignSolid — panel-sized faces at another thickness', () => 
     using inner = box(58, 58, 100, { at: [30, 30, 50] });
     using tube = unwrap(cut(outer, inner)) as Solid;
     expect(wallWarnings(tube)).toEqual([]);
+  });
+
+  it('keeps the open ends quiet when one has a hole drilled in it', () => {
+    using outer = box(60, 60, 100);
+    using inner = box(58, 58, 100, { at: [30, 30, 50] });
+    using tube = unwrap(cut(outer, inner)) as Solid;
+    using drill = cylinder(0.3, 2, { at: [30, 0.5, 98] });
+    using drilled = unwrap(cut(tube, drill));
+    expect(wallWarnings(drilled)).toEqual([]);
   });
 });
 

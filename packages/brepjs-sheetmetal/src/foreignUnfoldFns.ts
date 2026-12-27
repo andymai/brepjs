@@ -4,6 +4,7 @@ import {
   type Vec3,
   type Solid,
   type Face,
+  type Wire,
   ok,
   err,
   validationError,
@@ -20,6 +21,7 @@ import {
   measureDistance,
   measureLength,
   outerWire,
+  isClosedWire,
   isPlanarWire,
   curvePointAt,
   curveTangentAt,
@@ -708,14 +710,19 @@ function highest(value: (t: number) => number, straight: boolean): number {
   const values = Array.from({ length: CURVE_STEPS + 1 }, (_, i) => value(i / CURVE_STEPS));
   const best = Math.max(...values);
   const at = values.indexOf(best);
-  let lo = Math.max(0, at - 1) / CURVE_STEPS;
-  let hi = Math.min(CURVE_STEPS, at + 1) / CURVE_STEPS;
-  while (hi - lo > 1e-6) {
-    const step = (hi - lo) * GOLDEN;
-    if (value(hi - step) > value(lo + step)) hi = lo + step;
-    else lo = hi - step;
-  }
-  return Math.max(best, value((lo + hi) / 2));
+  const refined = (step: number) => {
+    let lo = Math.max(0, step - 1) / CURVE_STEPS;
+    let hi = Math.min(CURVE_STEPS, step + 1) / CURVE_STEPS;
+    while (hi - lo > 1e-6) {
+      const part = (hi - lo) * GOLDEN;
+      if (value(hi - part) > value(lo + part)) hi = lo + part;
+      else lo = hi - part;
+    }
+    return value((lo + hi) / 2);
+  };
+  // The turn of a closed curve can be on either side of its seam.
+  const near = at === 0 || at === CURVE_STEPS ? [0, CURVE_STEPS] : [at];
+  return Math.max(best, ...near.map(refined));
 }
 
 interface InPlaneSize {
@@ -731,15 +738,31 @@ function panelSize(face: Face, thickness: number): InPlaneSize | null {
 
 /**
  * The rim at the open end of a closed profile has an outline as wide as the part, but
- * its material is a band along the outline, only a thickness wide. It has one opening
- * at most. Many slots can leave a perforated panel with as little material.
+ * its material is a band between the outline and one large opening, only a thickness
+ * wide. Many slots can leave a perforated panel with as little material, so the other
+ * openings count as material.
  */
 function isRim(face: Face, thickness: number): boolean {
-  if (getWires(face).length > 2) return false;
   using outline = outerWire(face);
-  const area = measureArea(face);
   const length = measureLength(outline);
-  return area.ok && length.ok && area.value <= length.value * thickness * (1 + GEOM_TOL);
+  const area = measureArea(face);
+  if (!length.ok || !area.ok) return false;
+  const limit = length.value * thickness * (1 + GEOM_TOL);
+  if (area.value > limit) return false;
+  const [whole = 0, opening = 0] = getWires(face)
+    .map(enclosedArea)
+    .sort((a, b) => b - a);
+  return whole - opening <= limit;
+}
+
+/** Area that a planar wire encloses, or 0 when no plane face fits it. */
+function enclosedArea(wire: Wire<'3D'>): number {
+  if (!isClosedWire(wire) || !isPlanarWire(wire)) return 0;
+  const enclosed = planarFace(wire);
+  if (!enclosed.ok) return 0;
+  using filled = enclosed.value;
+  const area = measureArea(filled);
+  return area.ok ? area.value : 0;
 }
 
 /** In-plane size of the area that a planar face's outer wire encloses. */
