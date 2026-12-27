@@ -125,8 +125,7 @@ export default class FaceSketcher extends BaseSketcher2d implements GenericSketc
     radius: number | ((f: Curve2D, s: Curve2D) => Curve2D[]),
     mode: 'fillet' | 'chamfer' | 'dogbone' = 'fillet'
   ): Sketch {
-    this._closeSketch();
-    this._customCornerLastWithFirst(radius, mode);
+    this._closeWithCustomCorner(radius, mode);
 
     return this.done();
   }

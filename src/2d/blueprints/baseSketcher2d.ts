@@ -17,9 +17,13 @@ import {
   make2dBezierCurve,
 } from '@/2d/lib/index.js';
 import type { Point2D } from '@/2d/lib/index.js';
+import { PRECISION_POINT } from '@/2d/lib/precision.js';
 import { defaultsSplineOptions } from './genericSketcher.js';
 import type { SplineOptions } from './genericSketcher.js';
 import { normalizeEllipseRadii, makeEllipseArcFromSvgParams } from './ellipseUtils.js';
+
+/** The kernels join two edge ends that are at most this far apart. */
+const JOIN_PRECISION = 1e-7;
 
 const cornerModeFns = {
   chamfer: chamferCurves,
@@ -453,11 +457,19 @@ export class BaseSketcher2d {
     this.pendingCurves.push(...cornered);
   }
 
-  protected _closeSketch(): void {
-    // The kernels join two edge ends that are at most this far apart.
-    if (!samePoint(this.pointer, this.firstPoint, 1e-7)) {
+  protected _closeSketch(precision = JOIN_PRECISION): void {
+    if (!samePoint(this.pointer, this.firstPoint, precision)) {
       this.lineTo(this.firstPoint);
     }
+  }
+
+  protected _closeWithCustomCorner(
+    radius: number | ((f: Curve2D, s: Curve2D) => Curve2D[]),
+    mode: 'fillet' | 'chamfer' | 'dogbone'
+  ): void {
+    // A corner cuts both curves back, so it needs no line across a small gap between them.
+    this._closeSketch(radius ? PRECISION_POINT : JOIN_PRECISION);
+    this._customCornerLastWithFirst(radius, mode);
   }
 
   protected _closeWithMirror(): void {

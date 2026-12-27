@@ -698,6 +698,19 @@ it.each([5e-8, 5e-7, 2e-6])('close() joins an outline that ends %d from its star
   expect(unwrap(measureVolume(solid))).toBeCloseTo(150, 5);
 });
 
+it.each([5e-8, 5e-7])('a rounded closing corner takes in a gap of %d', (gap) => {
+  const sketch = draw([0, 0])
+    .lineTo([10, 0])
+    .lineTo([10, 5])
+    .lineTo([0, 5])
+    .lineTo([0, gap])
+    .closeWithCustomCorner(1)
+    .sketchOnPlane('XY') as Sketch;
+  using solid = sketch.extrude(3);
+  expect(isValid(solid)).toBe(true);
+  expect(unwrap(measureVolume(solid))).toBeCloseTo(3 * (50 - 1 + Math.PI / 4), 5);
+});
+
 describe('tangentArcTo edge cases', () => {
   it('quarter-circle tangent arc has correct geometry', () => {
     // Start with horizontal line at (0,0)→(5,0), then tangent arc to (10,5)
