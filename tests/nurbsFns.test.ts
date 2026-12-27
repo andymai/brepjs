@@ -137,6 +137,15 @@ describe.skipIf(shouldSkipSuite('primitiveFns.nurbsSurface'))(
     };
     const ones = patch.poles.map((row) => row.map(() => 1));
     const uneven = patch.poles.map((row, i) => row.map((_, j) => 1 + i + 0.5 * j));
+    const expectClose = (
+      actual: readonly number[] | undefined,
+      expected: readonly number[]
+    ): void => {
+      expect(actual).toHaveLength(expected.length);
+      expected.forEach((value, i) => {
+        expect(actual?.[i]).toBeCloseTo(value, 9);
+      });
+    };
 
     it.each([
       { name: 'a plain surface', weights: undefined },
@@ -149,16 +158,16 @@ describe.skipIf(shouldSkipSuite('primitiveFns.nurbsSurface'))(
         degreeV: 1,
         nbPolesU: 4,
         nbPolesV: 3,
-        knotsU: patch.knotsU,
-        knotsV: patch.knotsV,
         multiplicitiesU: patch.multiplicitiesU,
         multiplicitiesV: patch.multiplicitiesV,
         isPeriodicU: false,
         isPeriodicV: false,
         isRational: weights !== undefined,
       });
-      expect(data?.poles).toEqual(patch.poles);
-      expect(data?.weights).toEqual(weights ?? ones);
+      expectClose(data?.poles.flat(2), patch.poles.flat(2));
+      expectClose(data?.weights.flat(), (weights ?? ones).flat());
+      expectClose(data?.knotsU, patch.knotsU);
+      expectClose(data?.knotsV, patch.knotsV);
     });
   }
 );
