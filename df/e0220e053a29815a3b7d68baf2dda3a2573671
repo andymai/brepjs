@@ -1,0 +1,14 @@
+tests/meshMultiLOD.test.ts
+  h_b755e1950659f4 2,37-38
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "dfe0220e053a29815a3b7d68baf2dda3a2573671",
+  "prompts": {},
+  "humans": {
+    "h_b755e1950659f4": {
+      "author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
