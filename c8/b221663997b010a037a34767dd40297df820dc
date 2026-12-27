@@ -1,0 +1,42 @@
+src/topology/evolutionFns.ts
+  s_21cf2449bfbec0::t_bdad9787e40436 171
+.claude/skills/debugging-geometry/references/boolean-failures.md
+  s_21cf2449bfbec0::t_bdad9787e40436 25
+.claude/skills/debugging-geometry/SKILL.md
+  s_21cf2449bfbec0::t_bdad9787e40436 61-66
+.claude/skills/git-pr-workflow/SKILL.md
+  s_21cf2449bfbec0::t_bdad9787e40436 44
+.claude/skills/quality-gates/SKILL.md
+  s_21cf2449bfbec0::t_bdad9787e40436 37
+src/topology/modifierFns.ts
+  s_21cf2449bfbec0::t_bdad9787e40436 490
+src/core/kernelErrorTranslation.ts
+  s_21cf2449bfbec0::t_bdad9787e40436 105,107,109
+src/topology/booleanFns.ts
+  s_21cf2449bfbec0::t_bdad9787e40436 268
+tests/booleanFns.test.ts
+  s_21cf2449bfbec0::t_39b99a120a9e31 23,44,347-368
+  s_21cf2449bfbec0::t_4614dc90e3bc01 369
+packages/brepjs-cad/tests/report.test.ts
+  s_21cf2449bfbec0::t_bdad9787e40436 117-127,150-157,163-166
+tests/errorSuggestions.test.ts
+  s_21cf2449bfbec0::t_bdad9787e40436 11,17,64-74,164-172,179,183-189,199-206
+packages/brepjs-cad/src/verify/report.ts
+  s_21cf2449bfbec0::t_efa6a17ad4d40e 204-205,213,262-264,267-269,272,274,355
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c8b221663997b010a037a34767dd40297df820dc",
+  "prompts": {},
+  "sessions": {
+    "s_21cf2449bfbec0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "03b1ea05-53a3-41db-a241-3304f886701f",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
