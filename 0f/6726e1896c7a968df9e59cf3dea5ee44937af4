@@ -1,0 +1,59 @@
+src/csg/evaluators/chamfer.ts
+  s_16e4c3aefa66e5::t_b2f10acc4be047 5
+src/csg/evaluators/fillet.ts
+  s_16e4c3aefa66e5::t_14953dccebe200 5
+src/csg/evaluators/profile.ts
+  s_16e4c3aefa66e5::t_1aabe087ab1522 5
+src/csg/evaluators/profileFace.ts
+  s_16e4c3aefa66e5::t_9de299a192bde5 4-5,10
+src/csg/evaluators/shell.ts
+  s_16e4c3aefa66e5::t_9ae303c899381c 5-12
+src/operations/api.ts
+  s_16e4c3aefa66e5::t_1ed0e413c8db8f 8-16
+src/operations/compoundOpsFns.ts
+  s_16e4c3aefa66e5::t_0e2c5cafae70ee 10-18
+src/operations/extrudeFns.ts
+  s_16e4c3aefa66e5::t_0a06a114bf9342 19
+src/operations/sweepFns.ts
+  s_16e4c3aefa66e5::t_5fae8d55964e32 19
+src/sketching/compoundSketch.ts
+  s_16e4c3aefa66e5::t_c917747d7c24f4 8
+src/sketching/sketch.ts
+  s_16e4c3aefa66e5::t_ef3d634a948f85 14
+src/sketching/sketchFns.ts
+  s_16e4c3aefa66e5::t_bea38fa7e0cb4d 37
+src/sketching/sketches.ts
+  s_16e4c3aefa66e5::t_c57da04132bdc0 6
+src/topology/api.ts
+  s_16e4c3aefa66e5::t_827968ffdab362 11-20
+src/topology/booleanBatchFns.ts
+  s_16e4c3aefa66e5::t_dfc42812858572 17
+src/topology/primitiveFns.ts
+  s_16e4c3aefa66e5::t_53c9d70b248cfc 25-26
+src/topology/thickResultCheck.ts
+  s_16e4c3aefa66e5::t_b9e32bfab1c597 2
+src/topology/wrapperFns.ts
+  s_16e4c3aefa66e5::t_7846c585cdf8ff 31,35
+tests/metadataPropagation.test.ts
+  s_16e4c3aefa66e5::t_a7598e2ddbfa63 25
+tests/roof.test.ts
+  s_16e4c3aefa66e5::t_d2805c79c55719 4
+tests/stretch.test.ts
+  s_16e4c3aefa66e5::t_ff58d8053d1aff 23
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0f6726e1896c7a968df9e59cf3dea5ee44937af4",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
