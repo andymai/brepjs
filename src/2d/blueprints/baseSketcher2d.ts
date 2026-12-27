@@ -454,6 +454,10 @@ export class BaseSketcher2d {
 
     const cornered = buildCornerFunction(radius, mode)(previousCurve, curve);
     disposeConsumedCurves([previousCurve, curve], cornered);
+    const hasNoCorner = cornered.includes(previousCurve) && cornered.includes(curve);
+    if (hasNoCorner && !samePoint(this.pointer, this.firstPoint, JOIN_PRECISION)) {
+      cornered.splice(1, 0, make2dSegmentCurve(previousCurve.lastPoint, curve.firstPoint));
+    }
     this.pendingCurves.push(...cornered);
   }
 
@@ -467,7 +471,7 @@ export class BaseSketcher2d {
     radius: number | ((f: Curve2D, s: Curve2D) => Curve2D[]),
     mode: 'fillet' | 'chamfer' | 'dogbone'
   ): void {
-    // A corner cuts both curves back, so it needs no line across a small gap between them.
+    // A corner cuts both curves back, so a line across a small gap is only in its way.
     this._closeSketch(radius ? PRECISION_POINT : JOIN_PRECISION);
     this._customCornerLastWithFirst(radius, mode);
   }

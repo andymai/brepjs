@@ -711,6 +711,20 @@ it.each([5e-8, 5e-7])('a rounded closing corner takes in a gap of %d', (gap) => 
   expect(unwrap(measureVolume(solid))).toBeCloseTo(3 * (50 - 1 + Math.PI / 4), 5);
 });
 
+it('closeWithCustomCorner() joins a small gap in the middle of a side', () => {
+  const sketch = draw([5, 0])
+    .lineTo([10, 0])
+    .lineTo([10, 5])
+    .lineTo([0, 5])
+    .lineTo([0, 0])
+    .lineTo([5 - 5e-7, 0])
+    .closeWithCustomCorner(1)
+    .sketchOnPlane('XY') as Sketch;
+  using solid = sketch.extrude(3);
+  expect(isValid(solid)).toBe(true);
+  expect(unwrap(measureVolume(solid))).toBeCloseTo(150, 5);
+});
+
 describe('tangentArcTo edge cases', () => {
   it('quarter-circle tangent arc has correct geometry', () => {
     // Start with horizontal line at (0,0)→(5,0), then tangent arc to (10,5)
