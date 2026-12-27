@@ -1,0 +1,25 @@
+tests/booleanSimplify.test.ts
+  s_16e4c3aefa66e5::t_c3f04dae689884 18-20,26-28
+tests/healingFns.test.ts
+  s_16e4c3aefa66e5::t_af96614f7a43c6 13
+tests/helpers/playgroundExampleEval.ts
+  s_16e4c3aefa66e5::t_6d36b211f4bb45 179,182-185
+tests/meshFns.test.ts
+  s_16e4c3aefa66e5::t_7c704d7ccc2f52 84-92,149-162,257
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3acdc04b453d9c6931534d14c168247dea338d58",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
