@@ -21,7 +21,6 @@ import {
   noop,
   unwrap,
   edgeHandle,
-  wireHandle,
   faceHandle,
   c2d,
   c2dBasis,
@@ -899,30 +898,18 @@ export function liftCurve2dToPlane(
       const axis: [number, number, number] =
         cross >= 0 ? planeZ : [-planeZ[0], -planeZ[1], -planeZ[2]];
 
-      // Keep each segment's eccentric-angle span < π so the trimmed-arc
-      // reconstruction from its endpoints is unambiguous.
-      const angularSpan =
-        c.__bk2d === 'trimmed' ? Math.abs((c as any).tEnd - (c as any).tStart) : 2 * Math.PI;
-      const nSegments = angularSpan > Math.PI ? 4 : angularSpan > Math.PI / 2 ? 2 : 1;
-      const segmentSpan = span / nSegments;
-      const edgeIds: number[] = [];
-      for (let seg = 0; seg < nSegments; seg++) {
-        const [su, sv] = bk2d.evaluateCurve2d(c, bounds.first + seg * segmentSpan);
-        const [eu, ev] = bk2d.evaluateCurve2d(c, bounds.first + (seg + 1) * segmentSpan);
-        edgeIds.push(
-          bk.makeEllipseArc3d(
-            ...lift(su, sv),
-            ...lift(eu, ev),
-            ...center3d,
-            ...axis,
-            ...refDir,
-            ell.majorRadius,
-            ell.minorRadius
-          )
-        );
-      }
-      if (edgeIds.length === 1) return edgeHandle(wasmIndex(edgeIds, 0));
-      return wireHandle(bk.makeWire(edgeIds, false));
+      const end = bk2d.evaluateCurve2d(c, bounds.last);
+      return edgeHandle(
+        bk.makeEllipseArc3d(
+          ...lift(p0u, p0v),
+          ...lift(...end),
+          ...center3d,
+          ...axis,
+          ...refDir,
+          ell.majorRadius,
+          ell.minorRadius
+        )
+      );
     }
 
     /* eslint-enable @typescript-eslint/no-explicit-any */

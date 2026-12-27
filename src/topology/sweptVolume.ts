@@ -44,6 +44,7 @@ export function sweepsNoVolume(face: Face, displacement: (point: Vec3) => Vec3):
     angularTolerance: ANGULAR_TOLERANCE,
     cache: false,
   });
+  if (triangles.length === 0) return false;
   let signed = 0;
   let unsigned = 0;
   let largest = 0;

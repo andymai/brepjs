@@ -14,6 +14,7 @@ import type { Curve2dHandle, BBox2dHandle } from '@/kernel/kernel2dTypes.js';
 import type { Curve2dObj, BBox2d } from '../geometry2d.js';
 import * as g2d from '../geometry2d.js';
 import { splineThroughPoints2d } from '../bspline2dFit.js';
+import { makeBezierEdge } from './extendedConstructorOps.js';
 import { iterShapes } from './topologyOps.js';
 import { wasmIndex } from '@/utils/vec3.js';
 
@@ -111,7 +112,12 @@ export function makeEllipseArc2d(
   sense?: boolean
 ): Curve2dHandle {
   const ellipse = g2d.makeEllipse2d(cx, cy, major, minor, xDirX, xDirY, sense);
-  return { __bk2d: 'trimmed', basis: ellipse, tStart: start, tEnd: end } as Curve2dObj;
+  // A clockwise ellipse evaluates the angle -t, so the range changes its sign.
+  const direction = sense === false ? -1 : 1;
+  const tStart = direction * start;
+  let tEnd = direction * end;
+  if (tEnd < tStart - 1e-9) tEnd += 2 * Math.PI;
+  return { __bk2d: 'trimmed', basis: ellipse, tStart, tEnd } as Curve2dObj;
 }
 
 export function makeBezier2d(points: [number, number][]): Curve2dHandle {
@@ -738,6 +744,35 @@ function makeCircleArcEdge3d(
 }
 
 /** Interpolate a 3D BSpline through the given points and return an edge. */
+function makeBSplineEdge3d(
+  oc: KernelInstance,
+  curve: g2d.BSpline2d,
+  poles: [number, number, number][]
+): KernelShape {
+  const { knots, multiplicities, degree, isPeriodic } = curve;
+  const poleArray = new oc.TColgp_Array1OfPnt_2(1, poles.length);
+  poles.forEach(([x, y, z], i) => {
+    const pole = new oc.gp_Pnt_3(x, y, z);
+    poleArray.SetValue_1(i + 1, pole);
+    pole.delete();
+  });
+  const knotArray = new oc.TColStd_Array1OfReal_2(1, knots.length);
+  knots.forEach((knot, i) => knotArray.SetValue_1(i + 1, knot));
+  const multArray = new oc.TColStd_Array1OfInteger_2(1, multiplicities.length);
+  multiplicities.forEach((mult, i) => multArray.SetValue_1(i + 1, mult));
+
+  const spline = new oc.Geom_BSplineCurve_1(poleArray, knotArray, multArray, degree, isPeriodic);
+  const handle = new oc.Handle_Geom_Curve_2(spline);
+  const builder = new oc.BRepBuilderAPI_MakeEdge_24(handle);
+  const edge = builder.Edge();
+  builder.delete();
+  handle.delete();
+  multArray.delete();
+  knotArray.delete();
+  poleArray.delete();
+  return edge;
+}
+
 function interpolatePoints3d(oc: KernelInstance, points: [number, number, number][]): KernelShape {
   const pnts = new oc.TColgp_Array1OfPnt_2(1, points.length);
   const reusePnt = new oc.gp_Pnt_1();
@@ -836,11 +871,12 @@ export function liftCurve2dToPlane(
     // Non-circle trimmed: fall through to generic sampling
   }
 
-  // Bezier/BSpline: lift control points directly
+  // Bezier/BSpline: the lift is affine, so the lifted poles are the control
+  // points of the 3D curve
   if (c.__bk2d === 'bezier' || c.__bk2d === 'bspline') {
     const pts3d = c.poles.map(([u, v]) => lift(u, v));
     if (pts3d.length === 2) return makeLineEdge3d(oc, wasmIndex(pts3d, 0), wasmIndex(pts3d, 1));
-    return interpolatePoints3d(oc, pts3d);
+    return c.__bk2d === 'bezier' ? makeBezierEdge(oc, pts3d) : makeBSplineEdge3d(oc, c, pts3d);
   }
 
   // General: sample + lift + interpolate

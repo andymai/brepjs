@@ -20,6 +20,7 @@ import {
   isErr,
   unwrap,
   castShape,
+  isEdge,
   isFace,
   uvBounds,
   pointOnSurface,
@@ -27,6 +28,7 @@ import {
   curveEndPoint,
   curveIsClosed,
   curveLength,
+  curvePointAt,
   getBounds,
   sketchRectangle,
   translate,
@@ -472,5 +474,61 @@ describe('transformCurves', () => {
     const result = transformCurves([curve], null);
     expect(result.length).toBe(1);
     expect(result[0]).toBeInstanceOf(Curve2D);
+  });
+});
+
+describe('curvesAsEdgesOnPlane', () => {
+  const liftToXY = (curve: Curve2D) =>
+    curvesAsEdgesOnPlane([curve], unwrap(createNamedPlane('XY')))[0]!;
+
+  it('keeps a spline on the points that it was made for', () => {
+    const spline = new Curve2D(
+      getKernel().makeBSpline2d([
+        [0, 0],
+        [1, 1],
+        [2, 0],
+      ])
+    );
+    const [x, y] = curvePointAt(liftToXY(spline), 0.5);
+    expect(x).toBeCloseTo(1, 6);
+    expect(y).toBeCloseTo(1, 6);
+  });
+
+  it('keeps the control points of a Bezier curve off the edge', () => {
+    const bezier = new Curve2D(
+      getKernel().makeBezier2d([
+        [0, 0],
+        [1, 2],
+        [2, 0],
+      ])
+    );
+    const [x, y] = curvePointAt(liftToXY(bezier), 0.5);
+    expect(x).toBeCloseTo(1, 6);
+    expect(y).toBeCloseTo(1, 6);
+  });
+
+  it.each([
+    [1, true],
+    [2.5, true],
+    [4, true],
+    [6, true],
+    [4, false],
+  ])('makes one edge of an ellipse arc of %d radians (counterclockwise: %s)', (angle, sense) => {
+    const arc = new Curve2D(getKernel().makeEllipseArc2d(3, 1, 10, 5, 0, angle, 1, 0, sense));
+    const swept = sense ? angle : 2 * Math.PI - angle;
+    let length = 0;
+    const steps = 20_000;
+    for (let i = 0; i < steps; i++) {
+      const t = ((i + 0.5) * swept) / steps;
+      length += (Math.hypot(10 * Math.sin(t), 5 * Math.cos(t)) * swept) / steps;
+    }
+
+    const edge = liftToXY(arc);
+    expect(isEdge(edge)).toBe(true);
+    expect(getEdges(edge)).toHaveLength(1);
+    expect(curveLength(edge) / length).toBeCloseTo(1, 2);
+    const [x, y] = curveEndPoint(edge);
+    expect(x).toBeCloseTo(3 + 10 * Math.cos(angle), 6);
+    expect(y).toBeCloseTo(1 + 5 * Math.sin(angle), 6);
   });
 });
