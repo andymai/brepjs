@@ -748,6 +748,37 @@ describe.skipIf(!isOcctWasm)('occt-wasm arena disposal', () => {
         })
       ).toBe(0);
     });
+
+    it.each([
+      ['the default options', {}],
+      ['sewTolerance', { sewTolerance: 0.01 }],
+      ['fixSelfIntersection', { fixSelfIntersection: true }],
+    ])('autoHeal of an invalid shape leaks nothing with %s', (_name, options) => {
+      const isValidSpy = vi.spyOn(getKernel(), 'isValid');
+      const healInvalid = (invalid: AnyShape<Dimension>) => {
+        isValidSpy.mockReturnValueOnce(false);
+        const { shape, report } = unwrap(autoHeal(invalid, options));
+        expect(report.alreadyValid).toBe(false);
+        shape[Symbol.dispose]();
+      };
+      try {
+        expect(
+          perIterationLeak(() => {
+            using b = box(10, 10, 10);
+            healInvalid(b);
+          })
+        ).toBe(0);
+        expect(
+          perIterationLeak(() => {
+            using edge = line([0, 0, 0], [10, 0, 0]);
+            using w = unwrap(wire([edge]));
+            healInvalid(w);
+          })
+        ).toBe(0);
+      } finally {
+        isValidSpy.mockRestore();
+      }
+    });
   });
 
   describe('modifier ops leak nothing when inputs and result are disposed', () => {
