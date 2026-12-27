@@ -1827,7 +1827,7 @@ export class OcctWasmAdapter implements KernelAdapter {
   }
 
   // =========================================================================
-  // 2D operations (not implemented -- occt-wasm doesn't expose 2D API)
+  // 2D operations (kernel2dOps.ts has the curve math in TypeScript; occt-wasm has no 2D API)
   // =========================================================================
 
   createPoint2d(x: number, y: number): KernelType {

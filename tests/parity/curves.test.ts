@@ -160,7 +160,7 @@ describe('SPEC: semicircular arc length = π · r', () => {
 
 describe('SPEC: helix length = turns · √(circumference² + pitch²)', () => {
   it.each<[number, number, number]>([
-    [1, 5, 1], // pitch=1, height=5, radius=1 → 5 turns of length √((2π)² + 1²)
+    [1, 5, 1], // pitch=1, height=5, radius=1 → 5 turns; length per turn = √((2π)² + 1²)
     [2, 10, 2],
     [0.5, 4, 1],
     [3, 9, 2],
