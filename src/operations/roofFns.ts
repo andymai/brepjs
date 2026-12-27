@@ -264,13 +264,15 @@ export function roof(
       );
     }
 
+    let solid: KernelShape;
     try {
-      const solid = kernel.sewAndSolidify(triFaces, 1e-6);
+      solid = kernel.sewAndSolidify(triFaces, 1e-6);
       const fixed = kernel.fixShape(solid);
       // fixShape returns a fresh slot on arena kernels; release the pre-fix solid.
       if (fixed !== solid) kernel.dispose(solid);
       return ok(createSolid(fixed) as ValidSolid);
     } catch (solidifyErr) {
+      if (solid) kernel.dispose(solid);
       try {
         const sewn = createSolid(kernel.sew(triFaces, 1e-6));
         // sew() doesn't guarantee a valid solid — validate before branding

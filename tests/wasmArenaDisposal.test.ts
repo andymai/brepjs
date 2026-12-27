@@ -1427,33 +1427,36 @@ describe.skipIf(!isOcctWasm)('occt-wasm arena disposal', () => {
       ).toBe(0);
     });
 
-    it('roof leaks nothing when no valid solid comes out of the sew fallback', () => {
-      const solidify = vi.spyOn(getKernel(), 'sewAndSolidify').mockImplementation(() => {
-        throw new Error('no solid');
-      });
-      const isValidSpy = vi.spyOn(getKernel(), 'isValid').mockReturnValue(false);
-      try {
-        expect(
-          perIterationLeak(() => {
-            using f = unwrap(
-              polygon([
-                [0, 0, 0],
-                [10, 0, 0],
-                [10, 10, 0],
-                [0, 10, 0],
-              ])
-            );
-            const w = getWires(f)[0];
-            if (!w) throw new Error('polygon face must have a wire');
-            const r = roof(unwrap(closedWire(w)) as ClosedWire & PlanarWire);
-            expect(isErr(r)).toBe(true);
-          })
-        ).toBe(0);
-      } finally {
-        isValidSpy.mockRestore();
-        solidify.mockRestore();
+    it.each(['sewAndSolidify', 'fixShape'] as const)(
+      'roof leaks nothing when %s and the sew fallback fail',
+      (step) => {
+        const failing = vi.spyOn(getKernel(), step).mockImplementation(() => {
+          throw new Error('no solid');
+        });
+        const isValidSpy = vi.spyOn(getKernel(), 'isValid').mockReturnValue(false);
+        try {
+          expect(
+            perIterationLeak(() => {
+              using f = unwrap(
+                polygon([
+                  [0, 0, 0],
+                  [10, 0, 0],
+                  [10, 10, 0],
+                  [0, 10, 0],
+                ])
+              );
+              const w = getWires(f)[0];
+              if (!w) throw new Error('polygon face must have a wire');
+              const r = roof(unwrap(closedWire(w)) as ClosedWire & PlanarWire);
+              expect(isErr(r)).toBe(true);
+            })
+          ).toBe(0);
+        } finally {
+          isValidSpy.mockRestore();
+          failing.mockRestore();
+        }
       }
-    });
+    );
   });
 
   describe('compound-op + sweep-variant + blueprint-sketch ops leak nothing', () => {
