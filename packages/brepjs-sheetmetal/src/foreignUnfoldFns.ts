@@ -391,26 +391,28 @@ export function unfoldForeignSolid(
 
   const sides = joinCoplanar(planarFaces.map(describePlanar));
   const volume = measureVolume(solid);
-  const isWhole = (layout: ForeignLayout) =>
-    !volume.ok || Math.abs(layout.material / volume.value - 1) <= COVERAGE_TOL;
+  const missingShare = (layout: ForeignLayout) =>
+    volume.ok ? Math.abs(layout.material / volume.value - 1) : 0;
 
   let best: Result<ForeignLayout> = err(
     validationError('NO_THICKNESS', 'could not detect a sheet thickness (no opposed planar pair)')
   );
+  let least = Infinity;
   for (const [i, thickness] of possibleThicknesses(sides).entries()) {
     const layout = unfoldAtThickness(sides, cylFaces, thickness, kFactor);
-    const whole = layout.ok && isWhole(layout.value);
-    if (i === 0 || whole || (layout.ok && !best.ok)) {
+    const missing = layout.ok ? missingShare(layout.value) : Infinity;
+    if (i === 0 || missing < least) {
       if (best.ok) disposePattern(best.value.pattern);
       best = layout;
+      least = missing;
     } else if (layout.ok) disposePattern(layout.value.pattern);
-    if (whole) break;
+    if (least <= COVERAGE_TOL) break;
   }
   if (!best.ok) return best;
 
   const { pattern, report, material } = best.value;
   warnings.push(...best.value.warnings);
-  if (volume.ok && !isWhole(best.value) && !warnings.some(isIncomplete)) {
+  if (volume.ok && least > COVERAGE_TOL && !warnings.some(isIncomplete)) {
     warnings.push({
       code: 'DETECTION_INCOMPLETE',
       message: `the pattern has ${((100 * material) / volume.value).toFixed(1)}% of the material of the part; the unfold does not recognize the rest`,
@@ -589,7 +591,8 @@ function isOver(point: Vec3, side: PanelSide): boolean {
 
 /**
  * Depth of the material behind most of a side. A pocket makes the material thinner under
- * a part of the side only, so its floor does not give the depth.
+ * a part of the side only, so its floor does not give the depth. The sample points are
+ * few, so what lies behind the side counts for no more than its own area.
  */
 function depthBehind(sides: PanelSide[], side: PanelSide): number | null {
   const behind = sides
@@ -599,13 +602,19 @@ function depthBehind(sides: PanelSide[], side: PanelSide): number | null {
     })
     .sort((p, q) => p.depth - q.depth);
 
-  const areaAt = new Map<number, number>();
+  const overlaps = new Map<(typeof behind)[number], number>();
   for (const piece of side.faces) {
     const share = (weigh([piece]).area ?? 1) / Math.max(1, piece.interior.length);
     for (const point of piece.interior) {
       const hit = behind.find(({ other }) => isOver(point, other));
-      if (hit) areaAt.set(hit.depth, (areaAt.get(hit.depth) ?? 0) + share);
+      if (hit) overlaps.set(hit, (overlaps.get(hit) ?? 0) + share);
     }
+  }
+  const areaAt = new Map<number, number>();
+  for (const [{ other, depth }, overlap] of overlaps) {
+    const known = [...areaAt.keys()].find((d) => Math.abs(d - depth) <= GEOM_TOL) ?? depth;
+    const area = Math.min(overlap, weigh(other.faces).area ?? overlap);
+    areaAt.set(known, (areaAt.get(known) ?? 0) + area);
   }
   const [widest] = [...areaAt].sort((p, q) => q[1] - p[1] || p[0] - q[0]);
   return widest?.[0] ?? behind.find(({ other }) => sidesOppose(side, other))?.depth ?? null;
@@ -1359,7 +1368,10 @@ function layoutForeign(
   if (!outline.ok) return outline;
   const [width, height] = [bbox.x1 - bbox.x0, bbox.y1 - bbox.y0];
   const missing = width * height - developedArea;
-  if (missing > GEOM_TOL * (width + height)) {
+  const hasOpening = [...visited].some((i) =>
+    flats[i]?.sides[0].some((face) => getWires(face).length > 1)
+  );
+  if (hasOpening || missing > GEOM_TOL * (width + height)) {
     warnings.push({
       code: 'DEVELOPMENT_APPROXIMATE',
       message: `the outline is the ${width.toFixed(1)}×${height.toFixed(1)} rectangle around the pattern, and ${missing.toFixed(1)} of its ${(width * height).toFixed(1)} area is not sheet; openings and cut-off corners are not in the outline`,

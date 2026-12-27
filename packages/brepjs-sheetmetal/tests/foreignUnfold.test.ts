@@ -513,13 +513,16 @@ describe('unfoldForeignSolid — a panel with a large opening', () => {
     expect(warningsOf(plate)).toEqual([]);
   });
 
-  it('says that a small hole in a large plate is not in the outline', () => {
+  it.each([
+    [5, '78.5'],
+    [0.245, '0.2'],
+  ])('says that a hole of radius %s in a large plate is not in the outline', (radius, area) => {
     using plate = box(1000, 1000, 1);
-    using drill = cylinder(5, 3, { at: [300, 200, -1] });
+    using drill = cylinder(radius, 3, { at: [300, 200, -1] });
     using drilled = unwrap(cut(plate, drill)) as Solid;
     const { warnings } = unwrap(unfoldForeignSolid(drilled));
     expect(warnings.map((w) => w.code)).toEqual(['DEVELOPMENT_APPROXIMATE']);
-    expect(warnings[0]?.message).toContain('78.5 of its 1000000.0 area');
+    expect(warnings[0]?.message).toContain(`${area} of its 1000000.0 area`);
   });
 });
 
@@ -934,6 +937,29 @@ describe('unfoldForeignSolid — a panel with more than one thickness', () => {
     const solid = scope.register(unwrap(fuse(plate, block)));
     return unwrap(unfoldForeignSolid(solid, { kFactor: 0.5 }));
   }
+
+  it('does not take the thickness from many small pockets', () => {
+    using scope = new DisposalScope();
+    const plate = scope.register(box(40, 40, 1, { at: [20, 20, 0.5] }));
+    const tools = [5, 15, 25].flatMap((x) =>
+      [5, 15, 25].map((y) => scope.register(box(2, 2, 2, { at: [x, y, 1.2] })))
+    );
+    const pocketed = scope.register(unwrap(cutAll(plate, tools)) as Solid);
+    const { pattern } = unwrap(unfoldForeignSolid(pocketed));
+    expect(pattern.developedArea).toBeGreaterThan(1580);
+  });
+
+  it('takes the thickness that gives the most material when none gives all of it', () => {
+    using scope = new DisposalScope();
+    const block = scope.register(box(100, 100, 2, { at: [50, 50, 1] }));
+    const opening = scope.register(box(98, 98, 4, { at: [50, 50, 1] }));
+    const frame = scope.register(unwrap(cut(block, opening)));
+    const upright = scope.register(box(0.5, 20, 10, { at: [0.5, 50, 7] }));
+    const part = scope.register(unwrap(fuse(frame, upright)));
+    const { report, warnings } = unwrap(unfoldForeignSolid(part));
+    expect(report.totalFlatSize).toEqual([expect.closeTo(100, 6), expect.closeTo(100, 6)]);
+    expect(warnings.map(({ code }) => code)).toContain('DETECTION_INCOMPLETE');
+  });
 
   it.each([0.4, 0.75])('does not take the thickness from a pocket %d deep', (deep) => {
     using plate = box(40, 30, 1, { at: [20, 15, 0.5] });

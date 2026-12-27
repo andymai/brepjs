@@ -84,6 +84,7 @@
         "unfoldForeignSolid — flanges along a part of an edge > puts the bend line of a flange at offset 20 in its place",
         "unfoldForeignSolid — flanges along a part of an edge > puts the bend line of a flange at offset 5 in its place",
         "unfoldForeignSolid — flanges along a part of an edge > reads two flanges end to end as one bend",
+        "unfoldForeignSolid — flat size > develops a flange on the edge of a large opening into the opening",
         "unfoldForeignSolid — rounded corners on parallel walls > keeps same-axis corner rounds on opposite walls from pairing into a bend",
         "unfoldForeignSolid — thickness detection > detects the sheet thickness and reproduces a thicker part"
       ]
