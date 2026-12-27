@@ -1,0 +1,25 @@
+src/kernel/manifold/curveDesc.ts
+  s_16e4c3aefa66e5::t_7e83bfe059e101 63-64
+src/kernel/manifold/kernel2dNative.ts
+  s_16e4c3aefa66e5::t_b8c3e1f0fe27ca 475-501,634,757-759,966-978,1122
+src/kernel/manifold/profileOps.ts
+  s_16e4c3aefa66e5::t_00d431b7fa656d 207,212
+tests/manifoldCurveTypes.test.ts
+  s_16e4c3aefa66e5::t_e95ddd7771cf9f 1-154
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "963e0780a2eee81ea4cd57f279bd56621fec000d",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
