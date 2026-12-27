@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.33.2](https://github.com/andymai/brepjs/compare/brepjs-bim-v0.33.1...brepjs-bim-v0.33.2) (2026-12-27)
+
+
+### Bug Fixes
+
+* **topology:** return an error when the kernel throws in a boolean operation ([#2915](https://github.com/andymai/brepjs/issues/2915)) ([a01f809](https://github.com/andymai/brepjs/commit/a01f809b05e43c0afaadc46c611f67355a335aeb))
+
 ## [0.33.1](https://github.com/andymai/brepjs/compare/brepjs-bim-v0.33.0...brepjs-bim-v0.33.1) (2026-12-27)
 
 
