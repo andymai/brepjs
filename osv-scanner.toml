@@ -5,16 +5,16 @@
 # --- minimatch via typedoc (dev tooling) -----------------------------------
 # typedoc 0.28.20, its npm latest, declares minimatch ^10.2.5, and no 10.x
 # release has the fixes (11.0.1 and 11.0.8). eslint, @eslint/config-array and
-# @typescript-eslint/typescript-estree resolve their own minimatch 11.0.11, so
-# typedoc is the only consumer of the root 10.2.6. An override would force
-# typedoc onto a major that it does not declare.
+# @typescript-eslint/typescript-estree resolve their own minimatch 11.0.11 or
+# later, so typedoc is the only consumer of the root 10.2.6. An override would
+# force typedoc onto a major that it does not declare.
 #
 # Re-evaluate when a typedoc release accepts minimatch >= 11.0.8, or a patched
 # 10.x ships.
 
 [[IgnoredVulns]]
 id = "GHSA-g3hv-75wg-m249"
-ignoreUntil = 2027-01-01
+ignoreUntil = 2027-03-01
 # Needs an attacker-supplied glob compiled with optimizationLevel >= 2: the
 # globParts amplification (firstPhasePreProcess) and the quadratic pairwise
 # pass (secondPhasePreProcess) both run only behind that check in minimatch's
@@ -25,7 +25,7 @@ reason = "dev-only docs tooling; typedoc never sets optimizationLevel >= 2, the 
 
 [[IgnoredVulns]]
 id = "GHSA-c859-jr93-m5j4"
-ignoreUntil = 2027-01-01
+ignoreUntil = 2027-03-01
 # Needs a caller that builds a glob with minimatch.escape() and expects it to
 # match only the literal input. typedoc imports only the Minimatch class and
 # escapes globs with its own escapeGlob (dist/node-utils.js), so
