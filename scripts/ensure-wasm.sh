@@ -36,7 +36,7 @@ if [ -z "$TARBALL_URL" ]; then
   echo "❌ Failed to resolve tarball URL for brepjs-opencascade@${EXPECTED_VERSION:-latest}"
   exit 1
 fi
-curl -fsSL "$TARBALL_URL" -o "$TMPDIR/package.tgz"
+curl -fsSL --retry 3 --retry-all-errors "$TARBALL_URL" -o "$TMPDIR/package.tgz"
 tar -xzf "$TMPDIR/package.tgz" -C "$TMPDIR"
 cp "$TMPDIR"/package/src/*.js "$TMPDIR"/package/src/*.wasm "$WASM_DIR/"
 cp "$TMPDIR"/package/src/*.d.ts "$WASM_DIR/" 2>/dev/null || true
