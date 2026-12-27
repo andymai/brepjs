@@ -1183,6 +1183,11 @@ function validateFilletRadii(
   return ok([...radii].sort((a, b) => a.param - b.param));
 }
 
+// `isSameShape` is false on manifold also for an edge and itself, so it proves nothing there.
+function isForeignEdge(shape: Shape3D, edge: Edge): boolean {
+  return getEdges(shape).every((own) => isSameShape(own, own) && !isSameShape(own, edge));
+}
+
 function buildVariableFillet(
   shape: ValidSolid,
   edge: Edge,
@@ -1248,13 +1253,15 @@ export function variableFillet(
     );
   }
 
-  if (!getEdges(shape).some((own) => isSameShape(own, edge))) {
-    return err(
-      validationError(BrepErrorCode.VARIABLE_FILLET_FAILED, 'The edge is not an edge of the solid')
-    );
-  }
-
   try {
+    if (isForeignEdge(shape, edge)) {
+      return err(
+        validationError(
+          BrepErrorCode.VARIABLE_FILLET_FAILED,
+          'The edge is not an edge of the solid'
+        )
+      );
+    }
     const { shape: result, evolution } = buildVariableFillet(shape, edge, points);
     const wrapped = castResultShape(result);
     if (!isShape3D(wrapped)) {
