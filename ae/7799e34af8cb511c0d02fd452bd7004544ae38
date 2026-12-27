@@ -1,0 +1,28 @@
+.claude/skills/debugging-geometry/references/healing.md
+  s_959fc2f256887e::t_aba6c9b6a95982 28
+.claude/skills/companion-packages/SKILL.md
+  s_959fc2f256887e::t_aba6c9b6a95982 44
+.claude/skills/wasm-interop/SKILL.md
+  s_959fc2f256887e::t_1ec65097e80a95 81
+  s_959fc2f256887e::t_aba6c9b6a95982 106
+src/utils/README.md
+  s_959fc2f256887e::t_aba6c9b6a95982 19-20
+.claude/skills/wasm-interop/references/opencascade-build.md
+  s_959fc2f256887e::t_aba6c9b6a95982 32
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ae7799e34af8cb511c0d02fd452bd7004544ae38",
+  "prompts": {},
+  "sessions": {
+    "s_959fc2f256887e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "30561225-df63-400d-94a2-e01d05fdb85d",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
