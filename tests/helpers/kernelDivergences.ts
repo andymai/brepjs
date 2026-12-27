@@ -665,6 +665,11 @@ export const divergences: DivergenceMap = {
   },
 
   occt: {
+    // positionFns.test.ts
+    'positionFns.tangent': {
+      kind: 'skip',
+      reason: 'opencascade.js always turns the Z axis of the shape to the X axis.',
+    },
     // primitiveFns.test.ts: N-sided filling, edges on a surface and exact NURBS surfaces need occt-wasm
     'primitiveFns.nSidedFace': {
       kind: 'not-implemented',
