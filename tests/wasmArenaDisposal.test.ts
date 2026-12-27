@@ -738,6 +738,14 @@ describe.skipIf(!isOcctWasm)('occt-wasm arena disposal', () => {
           disposeAll(adjacentFaces(b, f0));
         })
       ).toBe(0);
+      expect(
+        perIterationLeak(() => {
+          using b = box(10, 10, 10);
+          const v0 = getVertices(b)[0];
+          if (!v0) throw new Error('box must have vertices');
+          disposeAll(facesOfVertex(b, v0));
+        })
+      ).toBe(0);
     });
   });
 
