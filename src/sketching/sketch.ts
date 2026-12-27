@@ -172,7 +172,12 @@ export default class Sketch implements SketchInterface {
     this._defaultDirection = toVec3(newDirection);
   }
 
-  /** Transforms the lines into a face. The lines should be closed. */
+  /**
+   * Transforms the lines into a face. The lines should be closed.
+   *
+   * The face of a sketch on a curved base face follows that surface, although its type
+   * says `PlanarFace`. Use {@link isPlanarFace} before an operation that needs a plane.
+   */
   face(): OrientedFace & PlanarFace {
     return fns.sketchFace(this);
   }
