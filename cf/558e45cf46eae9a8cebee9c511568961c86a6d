@@ -1,0 +1,41 @@
+llms-full.txt
+  s_16e4c3aefa66e5::t_c984281c1a73f5 285
+llms.txt
+  s_16e4c3aefa66e5::t_d88162cb86db97 294
+src/2d/blueprints/blueprint.ts
+  s_16e4c3aefa66e5::t_8f4b5f261600e3 240,244
+src/core/README.md
+  s_16e4c3aefa66e5::t_9fd3d03216e05a 673,678-679
+src/core/planeOps.ts
+  s_16e4c3aefa66e5::t_be7868aa971c98 119-120,127-131,142,146
+src/sketching/cannedSketches.ts
+  s_16e4c3aefa66e5::t_5e80078205be54 12,47,71,118,184,261
+src/sketching/drawFns.ts
+  s_16e4c3aefa66e5::t_20fb36622ecf1b 19,29
+src/sketching/drawing.ts
+  s_16e4c3aefa66e5::t_d2ebfdbffc0707 233-238
+src/sketching/sketcher.ts
+  s_16e4c3aefa66e5::t_b876ac326efa6e 1-2,45-46,50
+src/text/sketchText.ts
+  s_16e4c3aefa66e5::t_38b25d99976665 40
+tests/sketchPlaneOrigin.test.ts
+  s_16e4c3aefa66e5::t_56a5c6f3e6ef30 1-119
+tests/textBlueprints.test.ts
+  s_16e4c3aefa66e5::t_3d51f35540f3ff 8,166-176
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cf558e45cf46eae9a8cebee9c511568961c86a6d",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
