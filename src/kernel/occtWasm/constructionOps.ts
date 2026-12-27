@@ -601,8 +601,12 @@ export function triangulatedSurface(
   const vec = makeVecU32(Module, faceIds);
   try {
     const sewn = k.sewAndSolidify(vec, 1e-3);
-    const oriented = k.fixFaceOrientations(sewn);
-    if (oriented !== sewn) k.release(sewn);
+    let oriented: number | undefined;
+    try {
+      oriented = k.fixFaceOrientations(sewn);
+    } finally {
+      if (oriented !== sewn) k.release(sewn);
+    }
     return wrapResult(k, oriented);
   } finally {
     vec.delete();
