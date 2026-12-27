@@ -400,7 +400,7 @@ export function unfoldForeignSolid(
   for (const [i, thickness] of possibleThicknesses(sides).entries()) {
     const layout = unfoldAtThickness(sides, cylFaces, thickness, kFactor);
     const whole = layout.ok && isWhole(layout.value);
-    if (i === 0 || whole) {
+    if (i === 0 || whole || (layout.ok && !best.ok)) {
       if (best.ok) disposePattern(best.value.pattern);
       best = layout;
     } else if (layout.ok) disposePattern(layout.value.pattern);
@@ -1451,7 +1451,7 @@ interface ChildPlacement {
 
 /**
  * Place a child flat past its developed bend strip. The child develops `out` from the
- * bend line on the side away from the parent. A cylinder touches each of its two flats
+ * bend line on the side away from the material of the parent. A cylinder touches each of its two flats
  * straight below its axis, so the axis projected into a flat's plane is the bend line
  * on that flat. The bend's own range along the axis sets the ends of the line. The
  * line on the child starts at the far edge of the strip, so the two flats keep their
@@ -1475,10 +1475,8 @@ function placeChildFlat(
   const axisInPlane = vecNormalize(
     vecSub(axisDir, vecScale(parentNormal, vecDot(axisDir, parentNormal)))
   );
-  const toBend = vecSub(lineStart, projectToPlane(parent.flat.center, parentNormal, parent.o3));
-  let outDir3 = vecSub(toBend, vecScale(axisInPlane, vecDot(toBend, axisInPlane)));
-  if (vecLength(outDir3) < GEOM_TOL) outDir3 = vecCross(parentNormal, axisInPlane);
-  outDir3 = vecNormalize(outDir3);
+  const across = vecNormalize(vecCross(parentNormal, axisInPlane));
+  const outDir3 = vecScale(across, -materialSide(parent.flat, bend, across));
 
   const bendA = mapPoint(parent, lineStart);
   const bendB = mapPoint(parent, projectToPlane(end, parentNormal, parent.o3));
@@ -1492,7 +1490,7 @@ function placeChildFlat(
   const child: PlacedFlat = {
     flat: childFlat,
     a: axisInPlane,
-    b: runDirectionAway(childFlat, out, axisOrigin),
+    b: vecScale(out, materialSide(childFlat, bend, out)),
     o3: projectToPlane(start, childFlat.normal, childFlat.center),
     o2: stripFarA,
     a2: along2,
@@ -1513,10 +1511,27 @@ function inPlaneRun(flat: DetectedFlat, out: Vec3): number {
   return max - min;
 }
 
-/** Run direction of a child flat pointing away from the bend axis. */
-function runDirectionAway(flat: DetectedFlat, out: Vec3, axisOrigin: Vec3): Vec3 {
-  const toCenter = vecSub(flat.center, axisOrigin);
-  return vecDot(toCenter, out) >= 0 ? out : vecScale(out, -1);
+/**
+ * 1 when the material of `flat` next to the bend line is on the side of `across`, else -1.
+ * The centroid is only the second choice: a bend on the edge of a large opening has it
+ * on the wrong side.
+ */
+function materialSide(flat: DetectedFlat, { fit, spans }: DetectedBend, across: Vec3): 1 | -1 {
+  const { axisDir, axisOrigin } = fit;
+  const faces = flat.sides.flat().map((face) => ({ face, origin: faceCenter(face) }));
+  const isSheet = (point: Vec3) =>
+    faces.some(({ face, origin }) => liesOnFace(face, projectToPlane(point, flat.normal, origin)));
+  let votes = 0;
+  for (const { min, max } of spans) {
+    for (const t of [0.1, 0.5, 0.9]) {
+      const along = min + t * (max - min) - vecDot(axisOrigin, axisDir);
+      const onAxis = vecAdd(axisOrigin, vecScale(axisDir, along));
+      votes += Number(isSheet(vecAdd(onAxis, vecScale(across, EDGE_INSET))));
+      votes -= Number(isSheet(vecAdd(onAxis, vecScale(across, -EDGE_INSET))));
+    }
+  }
+  if (votes === 0) votes = vecDot(vecSub(flat.center, axisOrigin), across);
+  return votes >= 0 ? 1 : -1;
 }
 
 function unit2(v: [number, number]): [number, number] {

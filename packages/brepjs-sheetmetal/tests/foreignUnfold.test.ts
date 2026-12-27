@@ -529,8 +529,29 @@ describe('unfoldForeignSolid — flat size', () => {
     return [...totalFlatSize].sort((a, b) => b - a);
   };
 
+  it('develops a flange on the edge of a large opening into the opening', () => {
+    using scope = new DisposalScope();
+    const own = <T extends Solid>(solid: T): T => scope.register(solid);
+    const plate = own(box(100, 100, 1, { at: [50, 50, 0.5] }));
+    const opening = own(box(94, 94, 3, { at: [50, 50, 0.5] }));
+    const outer = own(cylinder(2, 60, { at: [3, 20, 2], axis: [0, 1, 0] }));
+    const inner = own(cylinder(1, 60, { at: [3, 20, 2], axis: [0, 1, 0] }));
+    const quarter = own(box(2, 60, 2, { at: [4, 50, 1] }));
+    const bend = own(unwrap(intersect(own(unwrap(cut(outer, inner))), quarter)));
+    const wall = own(box(1, 60, 8, { at: [4.5, 50, 6] }));
+    const frame = own(unwrap(cut(plate, opening)));
+    const part = own(unwrap(fuse(own(unwrap(fuse(frame, bend))), wall)));
+
+    const result = unwrap(unfoldForeignSolid(part, { kFactor: 0.5 }));
+    expect(faults(result)).toEqual([]);
+    expect(result.report.bends).toHaveLength(1);
+    expect(result.report.totalFlatSize.map((size) => Math.round(size * 1e6) / 1e6)).toEqual([
+      100, 100,
+    ]);
+  });
+
   it.each([0, 20, 45, 90])('does not depend on a plane axis that is turned by %s°', (angle) => {
-    const plate = drawRectangle(60, 40).rotate(-angle).sketchOnPlane('XY').extrude(2) as Solid;
+    using plate = drawRectangle(60, 40).rotate(-angle).sketchOnPlane('XY').extrude(2) as Solid;
     using turned = rotate(plate, angle);
     const [long, short] = sizeOf(turned);
     expect(long).toBeCloseTo(60, 6);
@@ -538,7 +559,7 @@ describe('unfoldForeignSolid — flat size', () => {
   });
 
   it('reaches the end of a curved outline between two samples', () => {
-    const plate = drawEllipse(50, 30).rotate(17).sketchOnPlane('XY').extrude(1) as Solid;
+    using plate = drawEllipse(50, 30).rotate(17).sketchOnPlane('XY').extrude(1) as Solid;
     const angle = (17 * Math.PI) / 180;
     const reach = (a: number, b: number) =>
       2 * Math.hypot(a * Math.cos(angle), b * Math.sin(angle));
