@@ -1,0 +1,23 @@
+packages/brepjs-cad/src/verify/manufacturability.ts
+  s_16e4c3aefa66e5::t_444681999b4817 284-285
+packages/brepjs-cad/src/verify/report.ts
+  s_16e4c3aefa66e5::t_51615901d75801 48,126-129
+packages/brepjs-cad/tests/manufacturability.test.ts
+  s_16e4c3aefa66e5::t_324d546b8e447e 14,81-95,266
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "80e832fff5ed6b80c90b9e37f33322b7c18b4c3f",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
