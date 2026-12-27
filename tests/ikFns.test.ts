@@ -9,7 +9,6 @@ import {
   createAssemblyNode,
   addChild,
   addJoint,
-  removeChild,
   type AssemblyNode,
   type JointPose,
 } from '@/index.js';
@@ -172,11 +171,18 @@ describe('inverseKinematics — an end-effector that it cannot drive', () => {
     });
   });
 
-  it('reports a node that was removed and left its joint behind', () => {
-    const arm = removeChild(arm2R(), 'link1');
-    const result = inverseKinematics(arm, 'link1', { position: [0, 0, 0] });
+  it('solves for a node that only the joints name', () => {
+    const up = [0, 0, 1] as const;
+    const chain = addJoint(
+      addJoint(
+        createAssemblyNode('base'),
+        revoluteJoint('base', 'link1', { origin: [0, 0, 0], direction: up })
+      ),
+      revoluteJoint('link1', 'link2', { origin: [L1, 0, 0], direction: up })
+    );
+    const result = inverseKinematics(chain, 'link2', { position: tipAt(35, -50) }, { tip: TIP });
 
-    expect(result).toMatchObject({ converged: false, reason: 'unknown-end-effector' });
+    expect(result.converged).toBe(true);
   });
 
   it('reports a node that no joint drives', () => {

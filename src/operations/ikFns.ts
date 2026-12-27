@@ -17,7 +17,7 @@
 import type { Vec3 } from '@/core/types.js';
 import { quatMultiply, quatRotate } from '@/utils/quaternion.js';
 import type { AssemblyNode } from './assemblyFns.js';
-import { findNode, walkAssembly } from './assemblyFns.js';
+import { walkAssembly } from './assemblyFns.js';
 import { forwardKinematics, type Joint, type JointPose } from './jointFns.js';
 
 type Quat = readonly [number, number, number, number];
@@ -342,7 +342,7 @@ export function inverseKinematics(
   const m = target.rotation !== undefined ? 6 : 3;
   const eps = 1e-6;
 
-  if (!findNode(assembly, endEffector)) {
+  if (!forwardKinematics(assembly).has(endEffector)) {
     return {
       values: {},
       converged: false,
