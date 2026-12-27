@@ -362,7 +362,8 @@ export function transformCurve2dGeneral(curve: Curve2dHandle, gtrsf: KernelType)
   // ellipse.
   const colLen0 = Math.hypot(m0, m3);
   const colLen1 = Math.hypot(m1, m4);
-  const colDot = m0 * m1 + m3 * m4;
+  // Unit columns: a product of entries near 1e-162 is 0.
+  const [ux, uy, vx, vy] = [m0 / colLen0, m3 / colLen0, m1 / colLen1, m4 / colLen1];
   // Relative to the column lengths, so a tiny anisotropic transform is still
   // seen as an affinity.
   const scaleRef = Math.max(colLen0, colLen1);
@@ -370,9 +371,9 @@ export function transformCurve2dGeneral(curve: Curve2dHandle, gtrsf: KernelType)
     colLen0 > 0 &&
     colLen1 > 0 &&
     Math.abs(colLen0 - colLen1) <= 1e-12 * scaleRef &&
-    Math.abs(colDot) <= 1e-12 * colLen0 * colLen1
+    Math.abs(ux * vx + uy * vy) <= 1e-12
   ) {
-    const det = m0 * m4 - m1 * m3;
+    const det = ux * vy - vx * uy;
     const angle = Math.atan2(m3, m0);
     let out = Math.abs(colLen0 - 1) < 1e-15 ? c : bk2d.scaleCurve2d(c, colLen0, 0, 0);
     if (det > 0) {

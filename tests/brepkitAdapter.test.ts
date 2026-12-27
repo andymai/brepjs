@@ -2490,6 +2490,32 @@ describe('BrepkitAdapter', () => {
     });
   });
 
+  describe('transformCurve2dGeneral', () => {
+    const adapter = new BrepkitAdapter(createMockBrepKernel());
+    const transform = (scale: number, columns: [number, number, number, number]) => ({
+      m: [...columns.slice(0, 2), 0, ...columns.slice(2), 0, 0, 0, 1].map((v) => v * scale),
+      tx: 0,
+      ty: 0,
+      delete() {},
+    });
+
+    it('keeps the sense of a rotation whose determinant is below the number range', () => {
+      const circle = adapter.makeCircle2d(0, 1e170, 1e169);
+      const out = adapter.transformCurve2dGeneral(circle, transform(1e-170, [0, -1, 1, 0]));
+      expect(adapter.getCurve2dCircleData(out)).toMatchObject({ isDirect: true });
+      expect(adapter.getCurve2dCircleData(out)?.cx).toBeCloseTo(-1, 9);
+      expect(adapter.getCurve2dCircleData(out)?.radius).toBeCloseTo(0.1, 9);
+    });
+
+    it('does not read a shear as a rotation when the products of its entries are 0', () => {
+      const circle = adapter.makeCircle2d(0, 0, 1e170);
+      const shear = transform(1e-170, [1, 0.5, 0, Math.sqrt(3) / 2]);
+      expect(
+        adapter.getCurve2dCircleData(adapter.transformCurve2dGeneral(circle, shear))
+      ).toBeNull();
+    });
+  });
+
   describe('makeArc2dTangent', () => {
     it('produces a correct arc for a quarter-circle', () => {
       const mock = createMockBrepKernel();
