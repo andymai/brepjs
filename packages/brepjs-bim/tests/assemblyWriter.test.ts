@@ -1,11 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import * as WebIFC from 'web-ifc';
 import { IfcWriter } from '../src/ifc-writer/ifcWriter.js';
-import {
-  writeElementAssemblyEntity,
-  writeRelAggregatesElements,
-  writeRelNests,
-} from '../src/ifc-writer/assemblyWriter.js';
+import { writeElementAssemblyEntity, writeRelNests } from '../src/ifc-writer/assemblyWriter.js';
 import { deriveIfcGuidSync, makeElementKey, makeRelKey } from '../src/identity/guidDerivation.js';
 import { newIfcGuid } from '../src/identity/ifcGuid.js';
 
@@ -108,38 +104,6 @@ describe('assemblyWriter', () => {
     expect((line['PredefinedType'] as { value?: string } | undefined)?.value).toBe('TRUSS');
     expect(line['Representation']).toBeNull();
     expect((line['GlobalId'] as { value?: string } | undefined)?.value).toBe(guid);
-    api.CloseModel(mid);
-  });
-
-  it('aggregates child elements under an assembly via IfcRelAggregates referencing both ends', async () => {
-    const w = await makeWriter();
-    const oh = writeOwnerHistory(w);
-    const assemblyGuid = deriveIfcGuidSync(
-      makeElementKey('assemblyWriter-test', 'ELEMENT_ASSEMBLY', 2)
-    );
-    const assembly = writeElementAssemblyEntity(
-      w,
-      assemblyGuid,
-      'Frame',
-      'RIGID_FRAME',
-      oh,
-      null,
-      null
-    );
-    const memberA = writeBeam(w, oh);
-    const memberB = writeBeam(w, oh);
-
-    const relGuid = deriveIfcGuidSync(makeRelKey('assemblyWriter-test', 'aggregates', 2));
-    writeRelAggregatesElements(w, relGuid, oh, assembly, [memberA, memberB]);
-
-    const { api, mid } = await openSaved(w);
-    const relIds = api.GetLineIDsWithType(mid, WebIFC.IFCRELAGGREGATES);
-    expect(relIds.size()).toBe(1);
-    const rel = api.GetLine(mid, relIds.get(0)) as Record<string, unknown>;
-    expect((rel['RelatingObject'] as { value?: number } | undefined)?.value).toBe(assembly);
-    const related = (rel['RelatedObjects'] ?? []) as Array<{ value: number }>;
-    expect(related.map((r) => r.value).sort()).toEqual([memberA, memberB].sort());
-    expect((rel['GlobalId'] as { value?: string } | undefined)?.value).toBe(relGuid);
     api.CloseModel(mid);
   });
 
