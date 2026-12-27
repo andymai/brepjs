@@ -1,0 +1,41 @@
+src/core/validityTypes.ts
+  s_31f12b7beaa94d::t_869b50551fd44d 5-6,8-11,32,40-42,48-50,63-66,86-89,129-131,149-150,160,192-193,200-201
+src/kernel/index.ts
+  s_31f12b7beaa94d::t_30921c194cb2af 252-255,259
+  s_31f12b7beaa94d::t_869b50551fd44d 256
+.github/workflows/ci.yml
+  s_31f12b7beaa94d::t_d7c65ae97542c6 31-35,158-162,164-168,306-307
+.claude/skills/release-publishing/SKILL.md
+  s_31f12b7beaa94d::t_797b64e669e8c8 14
+src/kernel/README.md
+  s_31f12b7beaa94d::t_30921c194cb2af 103-104
+src/topology/faceFns.ts
+  s_31f12b7beaa94d::t_30921c194cb2af 53-54
+tests/kernelDivergenceCoverage.test.ts
+  s_31f12b7beaa94d::t_d7c65ae97542c6 2-6,31,34-37,47,60,67,69-71,73,89-90,93,110
+  s_31f12b7beaa94d::t_797b64e669e8c8 72
+src/core/disposal.ts
+  s_31f12b7beaa94d::t_869b50551fd44d 161-162
+  s_31f12b7beaa94d::t_30921c194cb2af 73,75,159-160
+src/kernel/interfaces/index.ts
+  s_31f12b7beaa94d::t_869b50551fd44d 5-6
+  s_31f12b7beaa94d::t_30921c194cb2af 4
+.github/workflows/release-please.yml
+  s_31f12b7beaa94d::t_d7c65ae97542c6 65-68,71-76,79-83,87,131-134,161
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e1bf37c37ce08ca29965b0dafe530723dde42730",
+  "prompts": {},
+  "sessions": {
+    "s_31f12b7beaa94d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "755f6ddc-b06b-47c6-8de2-1d493e4f2df5",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
