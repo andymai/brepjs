@@ -1,0 +1,55 @@
+.claude/skills/debugging-geometry/references/boolean-failures.md
+  s_a2343cae983baf::t_f35372fdbedfb1 22
+apps/docs/tasks/booleans.md
+  s_a2343cae983baf::t_f35372fdbedfb1 142
+  s_a2343cae983baf::t_29a593169f9537 153,274
+apps/docs/concepts/result.md
+  s_a2343cae983baf::t_29a593169f9537 100,187
+apps/docs/advanced/healing.md
+  s_a2343cae983baf::t_29a593169f9537 70
+.claude/skills/debugging-geometry/references/healing.md
+  s_a2343cae983baf::t_29a593169f9537 43,57,63,65-66
+apps/docs/getting-started/first-solid.md
+  s_a2343cae983baf::t_29a593169f9537 198-203
+docs/api-reference-intro.md
+  s_a2343cae983baf::t_29a593169f9537 27
+.claude/skills/result-error-handling/SKILL.md
+  s_a2343cae983baf::t_29a593169f9537 48,69,75,85,113,143
+docs/cheat-sheet.md
+  s_a2343cae983baf::t_29a593169f9537 220
+packages/brepjs-cad/skills/brepjs-implement/references/modifiers.md
+  s_a2343cae983baf::t_29a593169f9537 45-46,48
+docs/errors.md
+  s_a2343cae983baf::t_29a593169f9537 3,70,182,185,217
+packages/brepjs-cad/skills/brepjs-implement/SKILL.md
+  s_a2343cae983baf::t_29a593169f9537 52,121
+docs/codebase-map.md
+  s_a2343cae983baf::t_29a593169f9537 78
+packages/brepjs-cad/skills/brepjs-verify/SKILL.md
+  s_a2343cae983baf::t_29a593169f9537 62-65
+apps/docs/concepts/tolerance.md
+  s_a2343cae983baf::t_29a593169f9537 84,94,99,102
+  s_a2343cae983baf::t_f35372fdbedfb1 34
+apps/docs/tasks/fillets.md
+  s_a2343cae983baf::t_29a593169f9537 27,130
+src/core/README.md
+  s_a2343cae983baf::t_29a593169f9537 348-349,545-546,552,554,561-569,575
+src/topology/README.md
+  s_a2343cae983baf::t_29a593169f9537 35
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2c7633c5b447f39cb745e996d0ddf3a260b09c3b",
+  "prompts": {},
+  "sessions": {
+    "s_a2343cae983baf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec8edcb9-2540-4d8e-8fc8-06d080f2b986",
+        "model": "unknown"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
