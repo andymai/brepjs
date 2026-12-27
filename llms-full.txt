@@ -1536,13 +1536,13 @@ Low-level helpers for interop with raw kernel objects. The objects are kernel-sp
 ```typescript
 import { toKernelVec, fromKernelVec, fromKernelPnt, fromKernelDir, withKernelVec, withKernelPnt, withKernelDir } from 'brepjs';
 
-toKernelVec(v): KernelType                  // Caller must delete()
+toKernelVec(v): KernelType                  // On occt, the caller must delete(); throws on manifold
 fromKernelVec(v): Vec3                      // reads { x, y, z } or .X()/.Y()/.Z()
 fromKernelPnt(v): Vec3
 fromKernelDir(v): Vec3
 
 // Scoped (auto-cleanup)
-withKernelVec(v, fn): T                     // fn receives the kernel vector, deleted after
+withKernelVec(v, fn): T                     // Calls fn, then delete(); throws on brepkit and manifold
 withKernelPnt(v, fn): T
 withKernelDir(v, fn): T
 ```

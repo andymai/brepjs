@@ -189,7 +189,7 @@ const sketch = new Sketcher('XY')
 // → face (the closed, planar wire is its boundary)
 const profile = sketch.face();
 
-// → solid (extrude makes a solid from a face, and a shell from a wire)
+// → solid (extrude makes a solid from a face)
 const solid = unwrap(extrude(profile, 5));
 
 // fillet accepts only a ValidSolid, so run the check

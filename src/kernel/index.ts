@@ -78,14 +78,6 @@ export function getKernel2D(id?: string): KernelAdapter & Kernel2DCapability {
 }
 
 /**
- * Run a **synchronous** function with a specific kernel as the default,
- * then restore the previous default.
- *
- * **Warning**: Do NOT pass an async function — the kernel override is
- * restored synchronously in `finally`, so any `getKernel()` call after
- * the first `await` inside `fn` would observe the wrong kernel.
- */
-/**
  * Return the id of the currently active default kernel, or `null` if none is
  * registered yet. Useful for code that needs a stable identifier (e.g.
  * cache keys) but doesn't want to ship the actual adapter.
@@ -94,6 +86,14 @@ export function getActiveKernelId(): string | null {
   return _defaultKernelId;
 }
 
+/**
+ * Run a **synchronous** function with a specific kernel as the default,
+ * then restore the previous default.
+ *
+ * **Warning**: Do NOT pass an async function — the kernel override is
+ * restored synchronously in `finally`, so any `getKernel()` call after
+ * the first `await` inside `fn` would observe the wrong kernel.
+ */
 export function withKernel<T extends Exclude<unknown, Promise<unknown>>>(
   id: string,
   fn: () => T
@@ -255,7 +255,8 @@ export function prewarm(): void {
  * immediately when the default kernel is exact or an OCCT kernel is registered.
  * Otherwise it waits for the load. A call after a failed load tries again.
  *
- * @returns The kernel ID that was initialised (`'occt-wasm'`, `'occt'`, or `'brepkit'`).
+ * @returns The ID of the default kernel: `'occt-wasm'`, `'occt'`, `'brepkit'`, or
+ *   the ID of a kernel that the app registered (for example `'manifold'`).
  * @throws If no kernel package loads and no kernel is registered.
  *
  * @example

@@ -185,14 +185,23 @@ pivotPlane(plane, angleDeg, axis); // Rotate plane around axis
 
 ## Kernel Boundary Layer (`kernelBoundary.ts`)
 
-Bridges brepjs functional geometry with kernel-internal mutable types. **Critical:** All kernel boundary objects are temporary and require manual cleanup.
+Bridges brepjs functional geometry with kernel-internal mutable types. The cleanup of a boundary object depends on the kernel:
 
-### Direct Conversions (Caller Must Delete)
+| Kernel      | Boundary object | Cleanup                                           | `withKernelVec/Pnt/Dir`             |
+| ----------- | --------------- | ------------------------------------------------- | ----------------------------------- |
+| `occt`      | `gp_*` object   | The caller must call `.delete()`                  | Delete the object after `fn`        |
+| `occt-wasm` | Plain object    | None: `.delete()` does nothing                    | Run `fn`                            |
+| `brepkit`   | Plain object    | None: there is no `.delete()`                     | Throw a `TypeError` after `fn` runs |
+| `manifold`  | None            | None: each function that creates an object throws | Throw before `fn` runs              |
+
+A `DisposalScope` works with the objects of `occt`, `occt-wasm` and `brepkit`, because it ignores an error from `.delete()`.
+
+### Direct Conversions
 
 ```typescript
-toKernelVec(v: Vec3): KernelType  // Caller must call .delete()
-toKernelPnt(v: Vec3): KernelType  // Caller must call .delete()
-toKernelDir(v: Vec3): KernelType  // Caller must call .delete()
+toKernelVec(v: Vec3): KernelType  // On occt, the caller must call .delete()
+toKernelPnt(v: Vec3): KernelType  // On occt, the caller must call .delete()
+toKernelDir(v: Vec3): KernelType  // On occt, the caller must call .delete()
 ```
 
 ### Extraction (No Cleanup Needed)
@@ -203,7 +212,7 @@ fromKernelPnt(ocPnt: KernelType): Vec3
 fromKernelDir(ocDir: KernelType): Vec3
 ```
 
-### Scoped Conversions (Auto-Cleanup)
+### Scoped Conversions
 
 ```typescript
 withKernelVec<T>(v: Vec3, fn: (ocVec: KernelType) => T): T
@@ -217,10 +226,10 @@ withKernelDir<T>(v: Vec3, fn: (ocDir: KernelType) => T): T
 const result = withKernelPnt([1, 2, 3], (pnt) => {
   // Use pnt here
   return someKernelOperation(pnt);
-}); // pnt.delete() called automatically
+}); // Calls pnt.delete(), which throws on brepkit
 ```
 
-### Axis Helpers (Caller Must Delete)
+### Axis Helpers
 
 ```typescript
 makeKernelAx1(center: Vec3, dir: Vec3): KernelType
@@ -619,7 +628,7 @@ Kernel enum mappings are created lazily on first access.
    const v2 = vecAdd(v, [4, 0, 0]);
    ```
 
-2. **Kernel cleanup responsibility** - Direct conversions require manual cleanup:
+2. **Kernel cleanup responsibility** - On `occt`, direct conversions require manual cleanup. For code that also runs on `brepkit`, use a `DisposalScope`:
 
    ```typescript
    // Wrong (memory leak):
@@ -635,7 +644,7 @@ Kernel enum mappings are created lazily on first access.
      pnt.delete();
    }
 
-   // Better - scoped:
+   // Better - scoped (throws on brepkit and manifold):
    withKernelPnt([0, 0, 0], (pnt) => someOperation(pnt));
    ```
 

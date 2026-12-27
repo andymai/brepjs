@@ -1,9 +1,9 @@
 /**
  * Kernel divergence coverage: volumes of a rim fillet and of a revolved profile.
  * Each test runs on the B-rep kernels (occt-wasm, occt, brepkit) and holds them
- * to the same reference. The divergence registry skips each test on manifold,
- * because a faceted volume is outside these tolerances (see
- * tests/helpers/kernelDivergences.ts).
+ * to the same reference. The divergence registry has one entry for each pair of
+ * tests, and skips both on manifold, because one of the two is outside the
+ * tolerance there (see tests/helpers/kernelDivergences.ts).
  */
 import { describe, expect, it, beforeAll } from 'vitest';
 import { initKernel } from './setup.js';
@@ -33,8 +33,8 @@ describe('kernel divergence coverage', () => {
   // A constant-radius fillet on the circular rim(s) of a cylinder must remove
   // only a thin band of material. The volumes on occt-wasm, occt and brepkit
   // agree to 9 digits. The ±0.1% band catches a fillet that collapses the solid
-  // (andymai/brepkit#967: 37% of the volume or more). manifold is skipped, because
-  // mesh faceting exceeds this band.
+  // (andymai/brepkit#967: 37% of the volume or more). manifold is skipped: its
+  // fillet of 2 is outside the band (6164.80), and its fillet of 0.5 is inside.
   // -------------------------------------------------------------------------
   describe('filletCylindricalEdge', () => {
     it('a small fillet on a cylinder rim removes almost no material', (ctx) => {
@@ -69,8 +69,8 @@ describe('kernel divergence coverage', () => {
   // Revolving a circle 360° around an offset axis yields a torus. occt-wasm, occt
   // and brepkit match the analytic 2π²Rr² to 9 digits. A revolved surface that is
   // an inscribed polygon loses about 2% of the volume (andymai/brepkit#968), so
-  // the torus test fails on it. manifold is skipped, because its surfaces are
-  // faceted.
+  // the torus test fails on it. manifold is skipped: its torus is 0.04 below the
+  // analytic volume, and the tolerance is 0.005. Its washer is inside.
   // -------------------------------------------------------------------------
   describe('revolveCircularProfile', () => {
     it('revolving a circle 360° produces a torus of the analytic volume', (ctx) => {

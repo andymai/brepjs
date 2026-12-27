@@ -75,9 +75,10 @@ jobs:
   # broke.
   #
   # Fix: while the root brepjs release PR is open, arm auto-merge ONLY on it and
-  # HOLD every leaf. Once root merges (and bumps main + publishes), the next
-  # release-please run regenerates each leaf PR against an up-to-date main, and
-  # this job, which runs on every push, arms their auto-merge then.
+  # HOLD every leaf. The push of the root merge starts one run. That run
+  # regenerates each leaf PR against an up-to-date main, arms their auto-merge
+  # (this job), and publishes root (publish-brepjs). A leaf publishes in a later
+  # run, which waits for that run, because the concurrency group is serial.
   # brepjs-opencascade stays permanently held (expensive WASM build, manual
   # review). Auto-PUBLISH fires when a release PR merges, except for
   # brepjs-opencascade and brepjs-voxel-wasm, which have no publish job here.

@@ -4,6 +4,8 @@
  * Phantom types that encode topological invariants as type-level brands.
  * Smart constructors check the invariant at runtime; type guards narrow in-place.
  * A brand on its own does not prove that a check ran: many functions only set it.
+ * On manifold the wire checks are weak: an open wire can pass `isClosedWire()`,
+ * and a wire that is not planar can pass `isPlanarWire()`.
  *
  * - ClosedWire<D>: wire forms a closed loop
  * - OrientedFace<D>: face has consistent normal orientation
@@ -85,8 +87,9 @@ export function isClosedWire<D extends Dimension>(wire: Wire<D>): wire is Closed
  *
  * Uses the validity check of the kernel. The OCCT kernels run
  * `BRepCheck_Analyzer`, which verifies geometric and topological correctness.
- * brepkit checks solids only, so each brepkit face passes. manifold accepts only
- * a handle that has a mesh. Faces produced by kernel operations (makeFace,
+ * brepkit checks solids only, so each brepkit face passes. manifold accepts a
+ * face from `face()` or `polygon()`, and rejects each face from `getFaces()`.
+ * Faces produced by kernel operations (makeFace,
  * extrude, revolve, boolean ops) are oriented by construction. For faces
  * from STEP/IGES imports or external sources, validity does not guarantee
  * consistent normal orientation — use with caution or re-orient first.
