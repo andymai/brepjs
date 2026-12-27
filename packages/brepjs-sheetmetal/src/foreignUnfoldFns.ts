@@ -47,7 +47,7 @@ import type {
   SheetMetalWarning,
 } from './types.js';
 import { developedLength } from './allowanceFns.js';
-import { BuildScope, patternShapes } from './internal.js';
+import { BuildScope, disposePattern, patternShapes } from './internal.js';
 
 /** Default neutral-axis K-factor for a purely geometric unfold (mid-surface). */
 const DEFAULT_FOREIGN_K = 0.5;
@@ -423,10 +423,6 @@ export function unfoldForeignSolid(
 
 function isIncomplete({ code }: SheetMetalWarning): boolean {
   return code === 'DETECTION_INCOMPLETE' || code === 'UNSUPPORTED_FACE';
-}
-
-function disposePattern(pattern: FlatPattern): void {
-  for (const shape of patternShapes(pattern)) shape[Symbol.dispose]();
 }
 
 function unfoldAtThickness(
@@ -1368,8 +1364,9 @@ function layoutForeign(
   if (!outline.ok) return outline;
   const [width, height] = [bbox.x1 - bbox.x0, bbox.y1 - bbox.y0];
   const missing = width * height - developedArea;
+  // Too small to change the area sum. A pad gives an inner wire on its own side only.
   const hasOpening = [...visited].some((i) =>
-    flats[i]?.sides[0].some((face) => getWires(face).length > 1)
+    flats[i]?.sides.every((side) => side.some((face) => getWires(face).length > 1))
   );
   if (hasOpening || missing > GEOM_TOL * (width + height)) {
     warnings.push({

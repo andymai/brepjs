@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterEach } from 'vitest';
 import { initKernel } from '../../../tests/setup.js';
 import {
   intersect,
@@ -35,7 +35,8 @@ import {
 import type { Solid, Face, Vec3 } from 'brepjs';
 import { authorPart } from '../src/authorFns.js';
 import { unfold } from '../src/unfoldFns.js';
-import { fitCylinder, unfoldForeignSolid } from '../src/foreignUnfoldFns.js';
+import { fitCylinder, unfoldForeignSolid as unfoldSolid } from '../src/foreignUnfoldFns.js';
+import { disposePattern } from '../src/internal.js';
 import { addCutouts, addPolygonCutout } from '../src/cutoutFns.js';
 import { authorContourFlange } from '../src/contourFlangeFns.js';
 import { jog } from '../src/jogFns.js';
@@ -46,6 +47,18 @@ import type { SheetMetalPart, SheetMetalWarning, UnfoldResult } from '../src/typ
 beforeAll(async () => {
   await initKernel();
 }, 30000);
+
+const unfolded: ReturnType<typeof unfoldSolid>[] = [];
+
+function unfoldForeignSolid(...args: Parameters<typeof unfoldSolid>) {
+  const result = unfoldSolid(...args);
+  unfolded.push(result);
+  return result;
+}
+
+afterEach(() => {
+  for (const result of unfolded.splice(0)) if (result.ok) disposePattern(result.value.pattern);
+});
 
 const rule = { innerRadius: 2, kFactor: 0.5 };
 
@@ -944,7 +957,7 @@ describe('unfoldForeignSolid — a panel with more than one thickness', () => {
     const tools = [5, 15, 25].flatMap((x) =>
       [5, 15, 25].map((y) => scope.register(box(2, 2, 2, { at: [x, y, 1.2] })))
     );
-    const pocketed = scope.register(unwrap(cutAll(plate, tools)) as Solid);
+    const pocketed = scope.register(unwrap(cutAll(plate, tools)));
     const { pattern } = unwrap(unfoldForeignSolid(pocketed));
     expect(pattern.developedArea).toBeGreaterThan(1580);
   });
@@ -972,7 +985,7 @@ describe('unfoldForeignSolid — a panel with more than one thickness', () => {
   });
 
   it('says that the pattern does not show a thin pad', () => {
-    const [fault, ...others] = faults(plateWith(0.4));
+    const [fault, ...others] = plateWith(0.4).warnings;
     expect(others).toEqual([]);
     expect(fault?.code).toBe('DETECTION_INCOMPLETE');
     expect(fault?.message).toContain('1.400 thick in one part, and the sheet thickness is 1.000');
