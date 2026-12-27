@@ -5,7 +5,6 @@ import {
   polygon,
   sketchRoundedRectangle,
   castResultShape,
-  castShape,
   translate,
   getPerformanceStats,
   resetPerformanceStats,
@@ -24,9 +23,10 @@ import { loftBatch, resetLoftBatchDetectionCache } from '@/kernel/occt/sweepOps.
 
 /** Helper: create a wire rectangle at a given offset. */
 function wireRectAt(w: number, h: number, r: number, dx: number, dy: number, dz: number): Wire {
-  const wire = castShape(sketchRoundedRectangle(w, h, r).wire.wrapped);
-  if (dx === 0 && dy === 0 && dz === 0) return wire as Wire;
-  return translate(wire, [dx, dy, dz]) as Wire;
+  const sketch = sketchRoundedRectangle(w, h, r);
+  const moved = translate(sketch.wire, [dx, dy, dz]);
+  sketch.delete();
+  return moved;
 }
 
 describe('Batch extractors', () => {
@@ -56,9 +56,9 @@ describe('Batch extractors', () => {
           };
         },
       });
-      const wires = [wireRectAt(10, 10, 1, 0, 0, 0), wireRectAt(8, 8, 1, 0, 0, 5)].map(
-        (w) => w.wrapped
-      );
+      using bottom = wireRectAt(10, 10, 1, 0, 0, 0);
+      using top = wireRectAt(8, 8, 1, 0, 0, 5);
+      const wires = [bottom.wrapped, top.wrapped];
 
       const results = loftBatch(oldBuild, [
         { wires, solid: false, ruled: true, tolerance: 1e-3 },
