@@ -8,6 +8,7 @@ import {
   draw,
   drawRectangle,
   drawCircle,
+  drawEllipse,
   drawPolysides,
   polysidesBlueprint,
   roundedRectangleBlueprint,
@@ -30,6 +31,7 @@ import {
   isCommonSegmentMatch,
 } from '@/2d/blueprints/intersectionSegments.js';
 import { make2dSegmentCurve } from '@/2d/lib/index.js';
+import { getKernel2D } from '@/kernel/index.js';
 
 beforeAll(async () => {
   await initKernel();
@@ -482,6 +484,29 @@ describe('offsetBlueprint', () => {
     if (offset) {
       expect(offset.boundingBox.width).toBeGreaterThan(bp.boundingBox.width);
     }
+  });
+
+  it.each([
+    [0.5, 21, 13],
+    [-0.5, 19, 11],
+  ])('offsets an ellipse by %d', (distance, width, height) => {
+    const { boundingBox } = drawEllipse(10, 6).offset(distance);
+    expect(boundingBox.width).toBeCloseTo(width, 3);
+    expect(boundingBox.height).toBeCloseTo(height, 3);
+  });
+
+  it('offsets a free curve to its right', () => {
+    const k = getKernel2D();
+    const curve = k.makeBezier2d([
+      [0, 0],
+      [1, 0],
+      [2, 1],
+      [3, 1],
+    ]);
+    const moved = k.offsetCurve2d(curve, 0.2);
+    const [x, y] = k.evaluateCurve2d(moved, k.getCurve2dBounds(moved).first);
+    expect(x).toBeCloseTo(0, 6);
+    expect(y).toBeCloseTo(-0.2, 6);
   });
 
   it('offsets a rectangle inward', () => {
