@@ -20,7 +20,7 @@ node examples/sampleBuilding.mjs            # writes examples/sample-building.if
 # 2. Validate it with IfcOpenShell (independent of web-ifc):
 pip install ifcopenshell pytest              # Python 3.9–3.12; express-rule checks import pytest
 python scripts/validateIfc.py                # examples/sample-building-families.ifc, which has wall axes
-python scripts/validateIfc.py --sample-columns examples/sample-building.ifc   # also moves the ground floor and checks both columns
+python scripts/validateIfc.py --sample-columns   # examples/sample-building.ifc: includes moving the ground floor and checking both columns
 ```
 
 The default is the families sample because `tests/familiesSampleBuilding.test.ts` compares that file

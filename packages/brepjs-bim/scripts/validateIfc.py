@@ -14,7 +14,8 @@ Checks performed:
   5. Every product with a shape representation generates geometry via the
      IfcOpenShell geometry iterator (catches malformed BREP/extrusion data).
 
-Usage: validateIfc.py [--sample-columns] [path/to/model.ifc]   (defaults to the families sample)
+Usage: validateIfc.py [--sample-columns] [path/to/model.ifc]   (defaults to the families
+sample, or to sample-building.ifc with --sample-columns)
 Exit code 0 = all gates pass; 1 = at least one error.
 """
 from __future__ import annotations
@@ -60,12 +61,12 @@ def check_sample_columns(model: ifcopenshell.file) -> list[str]:
 
 
 def main(argv: list[str]) -> int:
-    default = Path(__file__).resolve().parent.parent / "examples" / "sample-building-families.ifc"
+    examples = Path(__file__).resolve().parent.parent / "examples"
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("path", nargs="?", type=Path, default=default)
-    parser.add_argument("--sample-columns", action="store_true", help="check the two ground-floor columns of examples/sample-building.ifc")
+    parser.add_argument("path", nargs="?", type=Path)
+    parser.add_argument("--sample-columns", action="store_true", help="check the sample building's two ground-floor columns")
     args = parser.parse_args(argv[1:])
-    path = args.path
+    path = args.path or examples / ("sample-building.ifc" if args.sample_columns else "sample-building-families.ifc")
     if not path.exists():
         print(f"ERROR: file not found: {path}")
         return 1
