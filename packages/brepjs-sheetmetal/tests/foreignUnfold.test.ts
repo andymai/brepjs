@@ -33,14 +33,14 @@ import {
   drawRectangle,
   DisposalScope,
 } from 'brepjs';
-import type { Solid, Face, Vec3 } from 'brepjs';
-import { authorPart } from '../src/authorFns.js';
-import { unfold } from '../src/unfoldFns.js';
-import { fitCylinder, unfoldForeignSolid as unfoldSolid } from '../src/foreignUnfoldFns.js';
+import type { Solid, Face, Result, Vec3 } from 'brepjs';
+import * as author from '../src/authorFns.js';
+import * as unfolder from '../src/unfoldFns.js';
+import * as foreign from '../src/foreignUnfoldFns.js';
 import { disposePattern } from '../src/internal.js';
-import { addCutouts, addPolygonCutout } from '../src/cutoutFns.js';
-import { authorContourFlange } from '../src/contourFlangeFns.js';
-import { jog } from '../src/jogFns.js';
+import * as cutouts from '../src/cutoutFns.js';
+import * as contour from '../src/contourFlangeFns.js';
+import * as jogs from '../src/jogFns.js';
 import { fromSolid } from '../src/facade.js';
 import type { AuthorSpec } from '../src/authorFns.js';
 import type { SheetMetalPart, SheetMetalWarning, UnfoldResult } from '../src/types.js';
@@ -49,16 +49,38 @@ beforeAll(async () => {
   await initKernel();
 }, 30000);
 
-const unfolded: ReturnType<typeof unfoldSolid>[] = [];
+const { fitCylinder } = foreign;
+const cleanups: (() => void)[] = [];
 
-function unfoldForeignSolid(...args: Parameters<typeof unfoldSolid>) {
-  const result = unfoldSolid(...args);
-  unfolded.push(result);
-  return result;
+/** The same function, but {@link afterEach} frees what it returns. */
+function owned<A extends unknown[], T>(make: (...args: A) => Result<T>, free: (value: T) => void) {
+  return (...args: A): Result<T> => {
+    const result = make(...args);
+    if (result.ok) {
+      cleanups.push(() => {
+        free(result.value);
+      });
+    }
+    return result;
+  };
 }
 
+const freeUnfold = ({ pattern }: UnfoldResult): void => {
+  disposePattern(pattern);
+};
+const freePart = ({ solid }: SheetMetalPart): void => {
+  solid?.[Symbol.dispose]();
+};
+const unfold = owned(unfolder.unfold, freeUnfold);
+const unfoldForeignSolid = owned(foreign.unfoldForeignSolid, freeUnfold);
+const authorPart = owned(author.authorPart, freePart);
+const authorContourFlange = owned(contour.authorContourFlange, freePart);
+const addCutouts = owned(cutouts.addCutouts, freePart);
+const addPolygonCutout = owned(cutouts.addPolygonCutout, freePart);
+const jog = owned(jogs.jog, freePart);
+
 afterEach(() => {
-  for (const result of unfolded.splice(0)) if (result.ok) disposePattern(result.value.pattern);
+  for (const cleanup of cleanups.splice(0)) cleanup();
 });
 
 const rule = { innerRadius: 2, kFactor: 0.5 };
