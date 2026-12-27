@@ -19,8 +19,12 @@ node examples/sampleBuilding.mjs            # writes examples/sample-building.if
 
 # 2. Validate it with IfcOpenShell (independent of web-ifc):
 pip install ifcopenshell pytest              # Python 3.9–3.12; express-rule checks import pytest
-python scripts/validateIfc.py --sample-columns   # includes moving the ground floor and checking both columns
+python scripts/validateIfc.py                # examples/sample-building-families.ifc, which has wall axes
+python scripts/validateIfc.py --sample-columns examples/sample-building.ifc   # also moves the ground floor and checks both columns
 ```
+
+The default is the families sample because `tests/familiesSampleBuilding.test.ts` compares that file
+with the exporter output, so it always shows the current representations.
 
 `scripts/validateIfc.py` runs five gates: parse + schema, `ifcopenshell.validate`
 (EXPRESS schema + where-rules), spatial-root presence, GlobalId validity/uniqueness, and

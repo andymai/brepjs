@@ -156,9 +156,9 @@ describe('Wall Axis representation', () => {
     using reader = unwrap(await SpfReader.create(bytes));
 
     const representations = emittedRepresentations(reader, wall.guid);
-    expect(representations.map(({ identifier, type }) => [identifier, type])).toEqual([
-      ['Axis', 'Curve2D'],
-      ['Body', 'Tessellation'],
+    expect(representations).toMatchObject([
+      { identifier: 'Axis', type: 'Curve2D', contextIdentifier: 'Axis' },
+      { identifier: 'Body', type: 'Tessellation', contextIdentifier: 'Body' },
     ]);
     const axisItems = representations[0]?.itemIds ?? [];
     expect(axisItems).toHaveLength(1);
@@ -203,6 +203,28 @@ describe('Wall Axis representation', () => {
         return localId;
       },
     ],
+    [
+      'keeps its spec after the deletion of its opening',
+      (model) => {
+        const wallLocalId = unwrap(authoring(model).addWall(SPEC));
+        const door = unwrap(
+          authoring(model).addDoorAndCutWall(
+            {
+              width: 900,
+              height: 2100,
+              offsetAlongWall: 500,
+              offsetFromFloor: 0,
+              wallLocalId,
+              materialName: 'Wood',
+            },
+            { openingStableKey: 'opening' }
+          )
+        );
+        unwrap(model.delete(door));
+        unwrap(model.delete(unwrap(model.lookupKey('opening'))));
+        return wallLocalId;
+      },
+    ],
   ])('emits only the Body of a wall that %s', async (_name, addWall) => {
     const built = buildModelWithOpenings();
     using model = built.model;
@@ -213,6 +235,33 @@ describe('Wall Axis representation', () => {
 
     const representations = emittedRepresentations(reader, model.getElement(wallId).guid);
     expect(representations.map(({ identifier }) => identifier)).toEqual(['Body']);
+  });
+
+  it('shares one GRAPH_VIEW Axis context between walls, and writes none without an axis', async () => {
+    const built = buildModelWithOpenings();
+    using model = built.model;
+    unwrap(model.placeIn(unwrap(authoring(model).addWall(SPEC)), built.storeyId));
+
+    const axisTargetViews = async () => {
+      using reader = unwrap(await SpfReader.create(unwrap(await toIfc(model, META))));
+      return reader
+        .getLinesOfType(WebIFC.IFCGEOMETRICREPRESENTATIONSUBCONTEXT)
+        .map((id) =>
+          reader.getLine<Record<'ContextIdentifier' | 'TargetView', { value: string }>>(id)
+        )
+        .filter((context) => context?.ContextIdentifier.value === 'Axis')
+        .map((context) => context?.TargetView.value);
+    };
+    expect(await axisTargetViews()).toEqual(['GRAPH_VIEW']);
+
+    for (const { localId } of model.getWalls())
+      unwrap(
+        model.replaceBody({
+          localId,
+          body: { kind: 'PARAMETRIC', solids: [box(1000, 200, 3000)] },
+        })
+      );
+    expect(await axisTargetViews()).toEqual([]);
   });
 });
 

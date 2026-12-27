@@ -99,11 +99,15 @@ export function writeHeader(w: IfcWriter, meta: BimModelMeta): HeaderIds {
   return { ownerHistoryId, geomContextId, geomSubContextId, unitAssignmentId, lengthUnitId };
 }
 
-/** Separates display Body geometry from non-subtractive Reference geometry. */
+/**
+ * Separates display Body geometry from non-subtractive Reference geometry and from the Wall Axis.
+ * Readers find a representation by its sub-context, so `identifier` must equal the
+ * RepresentationIdentifier of each representation in it.
+ */
 export function writeGeometricSubContext(
   w: IfcWriter,
   geomContextId: number,
-  identifier: 'Body' | 'Reference'
+  identifier: 'Body' | 'Reference' | 'Axis'
 ): number {
   const geomSubContextId = w.nextId();
   w.writeLine({
@@ -117,7 +121,7 @@ export function writeGeometricSubContext(
     TrueNorth: null,
     ParentContext: w.ref(geomContextId),
     TargetScale: null,
-    TargetView: { type: 3, value: 'MODEL_VIEW' },
+    TargetView: { type: 3, value: identifier === 'Axis' ? 'GRAPH_VIEW' : 'MODEL_VIEW' },
     UserDefinedTargetView: null,
   });
 

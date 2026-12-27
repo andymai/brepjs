@@ -14,7 +14,7 @@ Checks performed:
   5. Every product with a shape representation generates geometry via the
      IfcOpenShell geometry iterator (catches malformed BREP/extrusion data).
 
-Usage: validateIfc.py [--sample-columns] [path/to/model.ifc]   (defaults to the sample fixture)
+Usage: validateIfc.py [--sample-columns] [path/to/model.ifc]   (defaults to the families sample)
 Exit code 0 = all gates pass; 1 = at least one error.
 """
 from __future__ import annotations
@@ -60,10 +60,10 @@ def check_sample_columns(model: ifcopenshell.file) -> list[str]:
 
 
 def main(argv: list[str]) -> int:
-    default = Path(__file__).resolve().parent.parent / "examples" / "sample-building.ifc"
+    default = Path(__file__).resolve().parent.parent / "examples" / "sample-building-families.ifc"
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("path", nargs="?", type=Path, default=default)
-    parser.add_argument("--sample-columns", action="store_true", help="check the sample building's two ground-floor columns")
+    parser.add_argument("--sample-columns", action="store_true", help="check the two ground-floor columns of examples/sample-building.ifc")
     args = parser.parse_args(argv[1:])
     path = args.path
     if not path.exists():

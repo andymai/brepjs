@@ -4,11 +4,7 @@ import type { BimDocument } from '../model/bimDocument.js';
 import type { BimError } from '../errors/bimError.js';
 import type { RecordRef } from '../identity/recordRef.js';
 import type { IfcWriter } from '../ifc-writer/ifcWriter.js';
-import {
-  writeBodyGeometry,
-  writeWallAxisRepresentation,
-  type BodyRepresentationIds,
-} from '../ifc-writer/tessellationWriter.js';
+import { writeBodyGeometry, type BodyRepresentationIds } from '../ifc-writer/tessellationWriter.js';
 import {
   writeSlabGeometry,
   writeBeamGeometry,
@@ -25,7 +21,12 @@ import { toIfcLengthM } from '../units/units.js';
 import { preflightBody } from './bodyPreflight.js';
 
 type BodyElement = Extract<AnyBimElement, { representation: 'BODY' }>;
-type Encode = (w: IfcWriter, context: number, placement: number) => BodyRepresentationIds;
+type Encode = (
+  w: IfcWriter,
+  context: number,
+  placement: number,
+  axisRepresentationId?: number
+) => BodyRepresentationIds;
 
 /** Recognize only retained recipes whose geometry has a supported analytic encoding. */
 function analyticEncoding(element: BodyElement): Encode | undefined {
@@ -88,33 +89,32 @@ export function prepareBodyEncodings(
   model: BimDocument,
   elements: readonly AnyBimElement[]
 ): Result<
-  (w: IfcWriter, el: BodyElement, ctx: number, placement: number) => BodyRepresentationIds,
+  (
+    w: IfcWriter,
+    el: BodyElement,
+    ctx: number,
+    placement: number,
+    axisRepresentationId?: number
+  ) => BodyRepresentationIds,
   BimError
 > {
   const encoders = new Map<RecordRef, Encode>();
   for (const el of elements) {
     if (el.representation !== 'BODY' || el.category === 'STAIR' || el.category === 'RAMP') continue;
-    const followsRecipe = model.isRecipeQuantityEligible(el.localId);
-    const analytic = followsRecipe ? analyticEncoding(el) : undefined;
+    const analytic = model.isRecipeQuantityEligible(el.localId) ? analyticEncoding(el) : undefined;
     if (analytic) encoders.set(el.localId, analytic);
     else {
       const prepared = preflightBody({ localId: el.localId, solids: el.geometry.solids });
       if (!prepared.ok) return err(prepared.error);
-      // A Wall keeps its spec after a Body replacement, so the spec alone does not prove the length.
-      const axisLengthMm = el.category === 'WALL' && followsRecipe ? el.spec?.length : undefined;
-      encoders.set(el.localId, (w, ctx, p) => {
-        const axisId =
-          axisLengthMm === undefined
-            ? undefined
-            : writeWallAxisRepresentation(w, axisLengthMm, ctx);
-        return writeBodyGeometry(w, prepared.value, ctx, p, axisId);
-      });
+      encoders.set(el.localId, (w, ctx, p, axisId) =>
+        writeBodyGeometry(w, prepared.value, ctx, p, axisId)
+      );
     }
   }
-  return ok((w, el, ctx, p) => {
+  return ok((w, el, ctx, p, axisId) => {
     const encode = encoders.get(el.localId);
     if (!encode) throw new Error('No planned IFC Body for physical occurrence');
-    const body = encode(w, ctx, p);
+    const body = encode(w, ctx, p, axisId);
     applyBodyStyle(w, model, el.localId, body.bodyItemIds);
     return body;
   });
