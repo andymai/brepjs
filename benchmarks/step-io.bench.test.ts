@@ -10,6 +10,26 @@ import { collectResults, printResults, type BenchResult } from './harness.js';
 
 const ALL_RESULTS: BenchResult[] = [];
 
+type Kernel = ReturnType<typeof getKernel>;
+
+function makePerforatedPlate(k: Kernel) {
+  let plate = k.makeBox(50, 50, 10);
+  for (let x = -15; x <= 15; x += 10) {
+    for (let y = -15; y <= 15; y += 10) {
+      const cylinder = k.makeCylinder(3, 20);
+      const hole = k.translate(cylinder, x, y, -5);
+      const cut = k.cut(plate, hole);
+      for (const used of [cylinder, hole, plate]) k.dispose(used);
+      plate = cut;
+    }
+  }
+  return plate;
+}
+
+function importAndDispose(k: Kernel, step: string | ArrayBuffer) {
+  for (const shape of k.importSTEP(step)) k.dispose(shape);
+}
+
 beforeAll(async () => {
   await initBothKernels();
 }, 30000);
@@ -24,6 +44,7 @@ describe('STEP Export', () => {
         const k = getKernel();
         const box = k.makeBox(10, 10, 10);
         for (let i = 0; i < 10; i++) k.exportSTEP([box]);
+        k.dispose(box);
       })
     );
   });
@@ -33,14 +54,9 @@ describe('STEP Export', () => {
       results,
       await benchBoth('exportSTEP(complex)', () => {
         const k = getKernel();
-        let result = k.makeBox(50, 50, 10);
-        for (let x = -15; x <= 15; x += 10) {
-          for (let y = -15; y <= 15; y += 10) {
-            const hole = k.translate(k.makeCylinder(3, 20), x, y, -5);
-            result = k.cut(result, hole);
-          }
-        }
-        k.exportSTEP([result]);
+        const plate = makePerforatedPlate(k);
+        k.exportSTEP([plate]);
+        k.dispose(plate);
       })
     );
   });
@@ -58,14 +74,12 @@ describe('STEP Import', () => {
 
   beforeAll(() => {
     const k = getKernel();
-    simpleSTEP = k.exportSTEP([k.makeBox(10, 10, 10)]);
-    let complex = k.makeBox(50, 50, 10);
-    for (let x = -15; x <= 15; x += 10) {
-      for (let y = -15; y <= 15; y += 10) {
-        complex = k.cut(complex, k.translate(k.makeCylinder(3, 20), x, y, -5));
-      }
-    }
-    complexSTEP = k.exportSTEP([complex]);
+    const box = k.makeBox(10, 10, 10);
+    simpleSTEP = k.exportSTEP([box]);
+    k.dispose(box);
+    const plate = makePerforatedPlate(k);
+    complexSTEP = k.exportSTEP([plate]);
+    k.dispose(plate);
   });
 
   it('importSTEP simple ×10', async () => {
@@ -73,7 +87,7 @@ describe('STEP Import', () => {
       results,
       await benchBoth('importSTEP(simple) ×10', () => {
         const k = getKernel();
-        for (let i = 0; i < 10; i++) k.importSTEP(simpleSTEP);
+        for (let i = 0; i < 10; i++) importAndDispose(k, simpleSTEP);
       })
     );
   });
@@ -82,8 +96,7 @@ describe('STEP Import', () => {
     collectResults(
       results,
       await benchBoth('importSTEP(complex)', () => {
-        const k = getKernel();
-        k.importSTEP(complexSTEP);
+        importAndDispose(getKernel(), complexSTEP);
       })
     );
   });

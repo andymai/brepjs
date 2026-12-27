@@ -10,6 +10,7 @@ import {
   getFaces,
   getWires,
   isValid,
+  solidFromShell,
   healSolid,
   healFace,
   healWire,
@@ -28,7 +29,6 @@ import {
   isFace,
   isWire,
 } from '@/index.js';
-import { solidFromShell } from '@/index.js';
 import type { AutoHealOptions, Solid, Face, Wire } from '@/index.js';
 
 beforeAll(async () => {

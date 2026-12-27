@@ -160,11 +160,7 @@ describe('filletWithEvolution', () => {
     const result = filletWithEvolution(b, edges.slice(0, 1), 1);
     expect(isOk(result)).toBe(true);
     const { evolution } = unwrap(result);
-    // Fillet should produce some evolution tracking (modified, generated, or deleted)
-    const totalTracked =
-      evolution.modified.size + evolution.generated.size + evolution.deleted.size;
-    expect(totalTracked).toBeGreaterThanOrEqual(0);
-    // Verify the maps contain arrays of numbers
+    expect(evolution.modified.size).toBeGreaterThan(0);
     for (const [_key, values] of evolution.modified) {
       expect(Array.isArray(values)).toBe(true);
     }
