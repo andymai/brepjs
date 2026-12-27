@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import * as brep from 'brepjs';
-import type { Edge } from 'brepjs';
+import type { Drawing, Edge, Sketch } from 'brepjs';
 import {
   init,
   box,
@@ -26,6 +26,14 @@ import { missingFeatures, type Verdict } from '../bench/judge.js';
 beforeAll(async () => {
   await init();
 }, 30000);
+
+function faceOf(drawing: Drawing, ...at: Parameters<Drawing['sketchOnPlane']>) {
+  const sketch = drawing.sketchOnPlane(...at) as Sketch;
+  const face = sketchFace(sketch);
+  sketch.delete();
+  drawing.delete();
+  return face;
+}
 
 describe('manufacturability metrics (runChecks --metrics)', () => {
   it('classifies interfering vs separate body pairs and measures the overlap', () => {
@@ -82,7 +90,7 @@ describe('manufacturability metrics (runChecks --metrics)', () => {
   });
 
   it('counts no body in a part that is only a face', () => {
-    using circle = sketchFace(drawCircle(4).sketchOnPlane('XY'));
+    using circle = faceOf(drawCircle(4), 'XY');
     const r = runChecks(brep, circle, { metrics: true });
     expect(digestMetrics(r)?.bodyCount).toBe(0);
   });
@@ -151,7 +159,7 @@ describe('bore detection (--metrics)', () => {
 
   it('counts a hole drawn as two arcs as one bore', () => {
     using blank = box(40, 40, 10);
-    using circle = sketchFace(drawCircle(4).sketchOnPlane('XY', [20, 20, 0]));
+    using circle = faceOf(drawCircle(4), 'XY', [20, 20, 0]);
     using tool = unwrap(extrude(circle, 10));
     using part = unwrap(cut(blank, tool));
     const m = runChecks(brep, part, { metrics: true }).manufacturability;
@@ -167,7 +175,7 @@ describe('bore detection (--metrics)', () => {
       return edges;
     };
     using blank = box(40, 40, 10);
-    using circle = sketchFace(drawCircle(4).sketchOnPlane('XY', [20, 20, 0]));
+    using circle = faceOf(drawCircle(4), 'XY', [20, 20, 0]);
     using tool = unwrap(extrude(circle, 10));
     using part = unwrap(cut(blank, tool));
     runChecks({ ...brep, sharedEdges }, part, { metrics: true });
@@ -187,13 +195,13 @@ describe('bore detection (--metrics)', () => {
 
   it('keeps aligned holes in two slanted walls as two bores', () => {
     const slantedWall = (x: number) =>
-      sketchFace(
+      faceOf(
         draw([x, 0])
           .lineTo([x + 2, 0])
           .lineTo([x + 32, 30])
           .lineTo([x + 30, 30])
-          .close()
-          .sketchOnPlane('XZ')
+          .close(),
+        'XZ'
       );
     using leftFace = slantedWall(0);
     using rightFace = slantedWall(5);
@@ -219,7 +227,7 @@ describe('bore detection (--metrics)', () => {
       pen = pen.threePointsArcTo(at((i + 1) * step), at((i + 0.5) * step));
     }
     using blank = box(40, 40, 10);
-    using circle = sketchFace(pen.close().sketchOnPlane('XY'));
+    using circle = faceOf(pen.close(), 'XY');
     using tool = unwrap(extrude(circle, 10));
     using part = unwrap(cut(blank, tool));
     const m = runChecks(brep, part, { metrics: true }).manufacturability;
