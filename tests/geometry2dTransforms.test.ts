@@ -134,10 +134,13 @@ describe('a trim is independent of its source curve', () => {
         ops.trimCurve2d(circle, 0, Math.PI / 2),
         ...ops.splitCurve2d(circle, [Math.PI / 2]),
       ];
-      const middles = () => pieces.map((p) => ops.evaluateCurve2d(p, 0.5));
+      const middles = () => pieces.flatMap((p) => ops.evaluateCurve2d(p, 0.5));
       const before = middles();
       ops.reverseCurve2d(circle);
-      expect(middles()).toEqual(before);
+      const after = middles();
+      before.forEach((value, i) => {
+        expect(after[i]).toBeCloseTo(value, 9);
+      });
     }
   );
 

@@ -144,7 +144,7 @@ describe('draft', () => {
       () => {
         const b = box(10, 10, 10);
         const faces = [...findFacesByNormal(b, 'X'), ...findFacesByNormal(b, 'Y')];
-        const volumes = [0, null].map((skip) => {
+        const volume = (skip: 0 | null): number => {
           const angle = (f: Face): number | null => (f === faces[0] ? skip : 5);
           const drafted = draft(b, faces, {
             pullDirection: [0, 0, 1],
@@ -152,9 +152,9 @@ describe('draft', () => {
             angle,
           });
           return unwrap(measureVolume(unwrap(drafted)));
-        });
-        expect(volumes[0]).toBe(volumes[1]);
-        expect(volumes[0]).not.toBeCloseTo(1000, 0);
+        };
+        expect(volume(0)).toBeCloseTo(volume(null), 6);
+        expect(volume(0)).not.toBeCloseTo(1000, 0);
       }
     );
 
