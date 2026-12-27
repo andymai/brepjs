@@ -1,6 +1,6 @@
 import { createServer, type Server, type ServerResponse } from 'node:http';
 import { join } from 'node:path';
-import { isLoopbackHost, sendFile, safeJoin, VIEWER_DIST } from '../snapshot/static.js';
+import { isLoopbackHost, requestUrl, sendFile, safeJoin, VIEWER_DIST } from '../snapshot/static.js';
 
 export interface PreviewServer {
   readonly url: string;
@@ -75,8 +75,12 @@ export function startPreviewServer(
         res.writeHead(403).end('forbidden');
         return;
       }
-      const pathname = new URL(req.url ?? '/', 'http://127.0.0.1').pathname;
-      void handle(pathname, res).catch(() => {
+      const url = requestUrl(req);
+      if (!url) {
+        res.writeHead(400).end('bad request');
+        return;
+      }
+      void handle(url.pathname, res).catch(() => {
         if (!res.headersSent) res.writeHead(500);
         res.end('error');
       });

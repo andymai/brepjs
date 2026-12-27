@@ -1,6 +1,6 @@
 import { createServer, type Server, type IncomingMessage, type ServerResponse } from 'node:http';
-import { createReadStream } from 'node:fs';
-import { stat } from 'node:fs/promises';
+import { open, stat } from 'node:fs/promises';
+import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, normalize, resolve, sep, extname } from 'node:path';
 
@@ -40,14 +40,20 @@ export interface ServerDescriptor {
   serverApiVersion: number;
 }
 
+/** Rejects only while the status line is still open, so a caller can answer with its own status. */
 export async function sendFile(res: ServerResponse, absPath: string): Promise<void> {
   const info = await stat(absPath);
   if (!info.isFile()) {
     res.writeHead(404).end('not found');
     return;
   }
+  await using file = await open(absPath);
   res.writeHead(200, { 'content-type': mimeFor(absPath), 'content-length': info.size });
-  createReadStream(absPath).pipe(res);
+  try {
+    await pipeline(file.createReadStream(), res);
+  } catch {
+    // The read failed or the client left mid-body. The pipeline destroyed the response.
+  }
 }
 
 export function safeJoin(root: string, rel: string): string | null {
@@ -71,12 +77,21 @@ export function isLoopbackHost(host: string | undefined): boolean {
   return /^(127\.0\.0\.1|localhost\.?)(:\d+)?$/i.test(host ?? '');
 }
 
+/** The requested URL, or null for a target such as `//` that `new URL` throws on. */
+export function requestUrl(req: IncomingMessage): URL | null {
+  return URL.parse(req.url ?? '/', 'http://127.0.0.1');
+}
+
 async function handle(req: IncomingMessage, res: ServerResponse, port: number): Promise<void> {
   if (!isLoopbackHost(req.headers.host)) {
     res.writeHead(403).end('forbidden');
     return;
   }
-  const url = new URL(req.url ?? '/', `http://127.0.0.1:${port}`);
+  const url = requestUrl(req);
+  if (!url) {
+    res.writeHead(400).end('bad request');
+    return;
+  }
   if (url.pathname === '/__cad/server') {
     const d: ServerDescriptor = {
       app: 'brepjs-viewer',
@@ -124,7 +139,10 @@ async function handle(req: IncomingMessage, res: ServerResponse, port: number): 
 export function startStaticServer(opts: StaticServerOptions = {}): Promise<StaticServer> {
   return new Promise((resolvePromise, reject) => {
     const server: Server = createServer((req, res) => {
-      void handle(req, res, (server.address() as { port: number }).port);
+      void handle(req, res, (server.address() as { port: number }).port).catch(() => {
+        if (!res.headersSent) res.writeHead(500);
+        res.end('error');
+      });
     });
     server.on('error', reject);
     server.listen(opts.port ?? 0, '127.0.0.1', () => {
