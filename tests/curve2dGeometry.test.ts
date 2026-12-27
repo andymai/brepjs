@@ -154,6 +154,18 @@ describe('2D curve constructors', () => {
   it('rejects B-spline with fewer than 2 points', () => {
     expect(isErr(bspline2d([[0, 0]]))).toBe(true);
   });
+
+  it.each([true, false])(
+    'makes an ellipse arc for any end angle (counterclockwise: %s)',
+    (sense) => {
+      const kernel = getKernel2D();
+      for (const end of [-1e20, 1e20, -5 * Math.PI, 5 * Math.PI]) {
+        const arc = kernel.makeEllipseArc2d(0, 0, 10, 5, 0, end, 1, 0, sense);
+        const { first, last } = kernel.getCurve2dBounds(arc);
+        expect(last).toBeGreaterThan(first);
+      }
+    }
+  );
 });
 
 // ═══════════════════════════════════════════════════════════════════════════

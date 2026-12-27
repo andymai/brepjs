@@ -421,8 +421,10 @@ export function trimEllipse(ellipse: Ellipse2d, start: number, end: number): Cur
   const direction = ellipse.sense ? 1 : -1;
   const tStart = direction * start;
   let tEnd = direction * end;
-  const isPoint = Math.abs(end - start) < 1e-9;
-  while (!isPoint && tEnd < tStart + 1e-9) tEnd += 2 * Math.PI;
+  if (Math.abs(end - start) >= 1e-9 && tEnd < tStart) {
+    const swept = 2 * Math.PI + ((tEnd - tStart) % (2 * Math.PI));
+    tEnd = tStart + (swept < 1e-9 ? 2 * Math.PI : swept);
+  }
   return { __bk2d: 'trimmed', basis: ellipse, tStart, tEnd };
 }
 
