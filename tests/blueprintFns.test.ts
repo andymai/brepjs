@@ -121,6 +121,18 @@ describe('blueprintFns', () => {
       mirrored.delete();
     });
 
+    it.each([0, 1, 2])('finds the direction with curve %d stored backwards', (backwards) => {
+      const k = getKernel2D();
+      const curves = [
+        [k.makeLine2d(0, -1, 1, 0), k.makeLine2d(1, 0, 0, -1)],
+        [k.makeArc2dThreePoints(1, 0, 0, 1, -1, 0), k.makeArc2dThreePoints(-1, 0, 0, 1, 1, 0)],
+        [k.makeLine2d(-1, 0, 0, -1), k.makeLine2d(0, -1, -1, 0)],
+      ].map(([along, against], i) => new Curve2D(i === backwards ? against : along));
+      const bp = new Blueprint(curves);
+      expect(getOrientation2D(bp)).toBe('counterClockwise');
+      bp.delete();
+    });
+
     it('finds the direction of one closed Bezier curve', () => {
       const poles: [number, number][] = [
         [0, 0],

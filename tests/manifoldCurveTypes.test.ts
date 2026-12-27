@@ -187,6 +187,20 @@ describe('manifold 2D curve types', () => {
     });
   });
 
+  it('measures from an arc of its own to a curve of the other kernel', () => {
+    withKernel('manifold', () => {
+      const k = getKernel2D();
+      const arc = k.trimCurve2d(k.makeCircle2d(0, 0, 5, false), -1, 0);
+      const spoke = (from: number) => {
+        const [x, y] = [Math.cos(0.5), Math.sin(0.5)];
+        // An offset is a curve of the other kernel.
+        return k.offsetCurve2d(k.makeLine2d(from * x, from * y, 9 * x, 9 * y), 0);
+      };
+      expect(new Curve2D(arc).distanceFrom(new Curve2D(spoke(4)))).toBeCloseTo(0, 6);
+      expect(new Curve2D(spoke(7)).distanceFrom(new Curve2D(arc))).toBeCloseTo(2, 6);
+    });
+  });
+
   it('keeps the start of a whole ellipse that does not start on its major axis', () => {
     withKernel('manifold', () => {
       const k = getKernel2D();

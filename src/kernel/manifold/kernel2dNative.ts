@@ -679,6 +679,22 @@ function makeNativeKernel2DOps(
     return o.makeBSpline2d(sample(c).map((p) => [p[0], p[1]]));
   }
 
+  function trim(h: Curve2dHandle, start: number, end: number): NativeCurve {
+    const c = asC(h);
+    if (c.k === 'conic') return conic(c.c, c.u, c.v, start, end);
+    if (c.k === 'line') {
+      // start/end are distances along the line (distance parametrization).
+      const dx = c.p2[0] - c.p1[0];
+      const dy = c.p2[1] - c.p1[1];
+      const len = Math.hypot(dx, dy) || 1;
+      return line(
+        [c.p1[0] + (dx * start) / len, c.p1[1] + (dy * start) / len],
+        [c.p1[0] + (dx * end) / len, c.p1[1] + (dy * end) / len]
+      );
+    }
+    return structuredClone(c);
+  }
+
   const impl: Partial<Kernel2DCapability> = {
     createPoint2d: (x, y) => ({ x, y }) as KernelType,
     createDirection2d: (x, y) => ({ x, y }) as KernelType,
@@ -809,21 +825,7 @@ function makeNativeKernel2DOps(
       }
     },
     copyCurve2d: (h) => structuredClone(asC(h)),
-    trimCurve2d: (h, start, end) => {
-      const c = asC(h);
-      if (c.k === 'conic') return conic(c.c, c.u, c.v, start, end);
-      if (c.k === 'line') {
-        // start/end are distances along the line (distance parametrization).
-        const dx = c.p2[0] - c.p1[0];
-        const dy = c.p2[1] - c.p1[1];
-        const len = Math.hypot(dx, dy) || 1;
-        return line(
-          [c.p1[0] + (dx * start) / len, c.p1[1] + (dy * start) / len],
-          [c.p1[0] + (dx * end) / len, c.p1[1] + (dy * end) / len]
-        );
-      }
-      return structuredClone(c);
-    },
+    trimCurve2d: trim,
 
     // --- general transforms (affine on descriptors) ---
     createIdentityGTrsf2d: () => ({ a: 1, b: 0, c: 0, d: 1, tx: 0, ty: 0 }) as KernelType,
@@ -1063,14 +1065,17 @@ function makeNativeKernel2DOps(
     },
     distanceBetweenCurves2d: (c1, c2, s1, e1, s2, e2) => {
       if (!isNative(c1) || !isNative(c2)) {
-        return occtOr('distanceBetweenCurves2d').distanceBetweenCurves2d(
-          toOcct(c1),
-          toOcct(c2),
-          s1,
-          e1,
-          s2,
-          e2
-        );
+        const o = occtOr('distanceBetweenCurves2d');
+        // The other kernel gives a trimmed curve a range of its own.
+        const part = (c: Curve2dHandle, start: number, end: number) => {
+          if (!isNative(c) || asC(c).k === 'bezier') return { c: toOcct(c), start, end };
+          const trimmed = toOcct(trim(c, start, end));
+          const { first, last } = o.getCurve2dBounds(trimmed);
+          return { c: trimmed, start: first, end: last };
+        };
+        const a = part(c1, s1, e1);
+        const b = part(c2, s2, e2);
+        return o.distanceBetweenCurves2d(a.c, b.c, a.start, a.end, b.start, b.end);
       }
       // Sample one curve and project each sample onto the other: the minimum
       // over a dense sampling is within the sampling step of the true minimum,

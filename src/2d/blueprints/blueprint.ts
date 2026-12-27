@@ -48,6 +48,30 @@ function assembleWire(listOfEdges: { wrapped: unknown }[]): Wire {
   return createWire(getKernel().makeWire(edgeShapes));
 }
 
+/** Points along an outline, each curve read from the end where the outline comes to it. */
+function pointsAlong(curves: Curve2D[]): Point2D[] {
+  const meets = (p: Point2D, c: Curve2D) => samePoint(p, c.firstPoint) || samePoint(p, c.lastPoint);
+  const [first, second] = curves;
+  if (!first) return [];
+  let at =
+    second && meets(first.firstPoint, second) && !meets(first.lastPoint, second)
+      ? first.lastPoint
+      : first.firstPoint;
+  return curves.flatMap((c) => {
+    const backwards = samePoint(c.lastPoint, at) && !samePoint(c.firstPoint, at);
+    const { geomType, firstPoint, lastPoint, firstParameter, lastParameter } = c;
+    const [start, end] = backwards ? [lastPoint, firstPoint] : [firstPoint, lastPoint];
+    const [from, to] = backwards
+      ? [lastParameter, firstParameter]
+      : [firstParameter, lastParameter];
+    at = end;
+    if (geomType === 'LINE') return [start];
+    // Two points are not enough for an outline of one closed curve.
+    const count = geomType === 'CIRCLE' || geomType === 'ELLIPSE' ? 4 : 16;
+    return Array.from({ length: count }, (_, i) => c.value(from + (i / count) * (to - from)));
+  });
+}
+
 /**
  * Represent a closed or open 2D profile as an ordered list of curves.
  *
@@ -137,21 +161,15 @@ export default class Blueprint implements DrawingInterface {
   /** Determine the winding direction of the blueprint via the shoelace formula.
    *
    * @remarks Uses four points of each arc of a circle or an ellipse, and
-   * sixteen of each other curve that is not a line. The result is cached after
-   * the first call.
+   * sixteen of each other curve that is not a line. A curve that is stored
+   * against the outline counts in the direction of the outline. The result is
+   * cached after the first call.
    */
   get orientation(): 'clockwise' | 'counterClockwise' {
     if (this._orientation) return this._orientation;
     if (this._guessedOrientation) return this._guessedOrientation;
 
-    const vertices = this.curves.flatMap((c) => {
-      const { geomType } = c;
-      if (geomType === 'LINE') return [c.firstPoint];
-      // Two points are not enough for an outline of one closed curve.
-      const count = geomType === 'CIRCLE' || geomType === 'ELLIPSE' ? 4 : 16;
-      const { firstParameter: first, lastParameter: last } = c;
-      return Array.from({ length: count }, (_, i) => c.value(first + (i / count) * (last - first)));
-    });
+    const vertices = pointsAlong(this.curves);
 
     const approximateArea = vertices
       .map((v1, i) => {
