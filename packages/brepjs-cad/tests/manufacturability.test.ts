@@ -1,6 +1,21 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import * as brep from 'brepjs';
-import { init, box, cylinder, cut, fillet, edgeFinder, unwrap, compound } from 'brepjs';
+import type { Edge } from 'brepjs';
+import {
+  init,
+  box,
+  cylinder,
+  cut,
+  draw,
+  drawCircle,
+  extrude,
+  fillet,
+  fuse,
+  edgeFinder,
+  sketchFace,
+  unwrap,
+  compound,
+} from 'brepjs';
 import { runChecks } from '@/verify/checks.js';
 import { emptyReport } from '@/verify/report.js';
 import { digestMetrics, formatDigest } from '../bench/metrics.js';
@@ -116,6 +131,95 @@ describe('bore detection (--metrics)', () => {
     const m = runChecks(brep, plate, { metrics: true }).manufacturability;
     expect(m?.bores?.length).toBe(4);
     expect(m?.minRadius).toBeCloseTo(2, 1);
+  });
+
+  it('counts a hole drawn as two arcs as one bore', () => {
+    using blank = box(40, 40, 10);
+    using circle = sketchFace(drawCircle(4).sketchOnPlane('XY', [20, 20, 0]));
+    using tool = unwrap(extrude(circle, 10));
+    using part = unwrap(cut(blank, tool));
+    const m = runChecks(brep, part, { metrics: true }).manufacturability;
+    expect(m?.bores?.length).toBe(1);
+    expect(m?.bores?.[0]?.radius).toBeCloseTo(4, 3);
+  });
+
+  it('frees the edges that it reads to join the arcs of a hole', () => {
+    const read: Edge[] = [];
+    const sharedEdges: typeof brep.sharedEdges = (a, b) => {
+      const edges = brep.sharedEdges(a, b);
+      read.push(...(edges as Edge[]));
+      return edges;
+    };
+    using blank = box(40, 40, 10);
+    using circle = sketchFace(drawCircle(4).sketchOnPlane('XY', [20, 20, 0]));
+    using tool = unwrap(extrude(circle, 10));
+    using part = unwrap(cut(blank, tool));
+    runChecks({ ...brep, sharedEdges }, part, { metrics: true });
+    expect(read.length).toBeGreaterThan(0);
+    expect(read.filter((edge) => !edge.disposed)).toEqual([]);
+  });
+
+  it('keeps aligned holes in two separate walls as two bores', () => {
+    using blank = box(40, 40, 30);
+    using slot = box(20, 40, 30, { at: [20, 20, 20] });
+    using bracket = unwrap(cut(blank, slot));
+    using pin = cylinder(4, 40, { at: [0, 20, 20], axis: [1, 0, 0] });
+    using part = unwrap(cut(bracket, pin));
+    const m = runChecks(brep, part, { metrics: true }).manufacturability;
+    expect(m?.bores?.length).toBe(2);
+  });
+
+  it('keeps aligned holes in two slanted walls as two bores', () => {
+    const slantedWall = (x: number) =>
+      sketchFace(
+        draw([x, 0])
+          .lineTo([x + 2, 0])
+          .lineTo([x + 32, 30])
+          .lineTo([x + 30, 30])
+          .close()
+          .sketchOnPlane('XZ')
+      );
+    using leftFace = slantedWall(0);
+    using rightFace = slantedWall(5);
+    using left = unwrap(extrude(leftFace, [0, 30, 0]));
+    using right = unwrap(extrude(rightFace, [0, 30, 0]));
+    using floor = box(40, 30, 2, { at: [0, 0, -2] });
+    using onFloor = unwrap(fuse(floor, left));
+    using walls = unwrap(fuse(onFloor, right));
+    using pin = cylinder(4, 40, { at: [18, 15, 1] });
+    using part = unwrap(cut(walls, pin));
+    const m = runChecks(brep, part, { metrics: true }).manufacturability;
+    expect(m?.bores?.length).toBe(2);
+  });
+
+  it.each([3, 4])('counts a hole drawn as %i arcs as one bore', (count) => {
+    const at = (angle: number): [number, number] => [
+      20 + 4 * Math.cos(angle),
+      20 + 4 * Math.sin(angle),
+    ];
+    const step = (2 * Math.PI) / count;
+    let pen = draw(at(0));
+    for (let i = 0; i < count; i += 1) {
+      pen = pen.threePointsArcTo(at((i + 1) * step), at((i + 0.5) * step));
+    }
+    using blank = box(40, 40, 10);
+    using circle = sketchFace(pen.close().sketchOnPlane('XY'));
+    using tool = unwrap(extrude(circle, 10));
+    using part = unwrap(cut(blank, tool));
+    const m = runChecks(brep, part, { metrics: true }).manufacturability;
+    expect(m?.bores?.length).toBe(1);
+    expect(m?.bores?.[0]?.radius).toBeCloseTo(4, 3);
+    expect(m?.minRadius).toBeCloseTo(4, 3);
+  });
+
+  it('keeps the two radii of a counterbore as two bores', () => {
+    using blank = box(40, 40, 10);
+    using hole = cylinder(3, 10, { at: [20, 20, 0] });
+    using recess = cylinder(6, 4, { at: [20, 20, 6] });
+    using drilled = unwrap(cut(blank, hole));
+    using part = unwrap(cut(drilled, recess));
+    const m = runChecks(brep, part, { metrics: true }).manufacturability;
+    expect(m?.bores?.map((b) => Math.round(b.radius)).sort()).toEqual([3, 6]);
   });
 });
 

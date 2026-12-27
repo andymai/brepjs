@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
+import { chmodSync, mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { createServer, request } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -90,6 +90,31 @@ describe('static server', () => {
   });
 });
 
+describe('static server resilience', () => {
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
+    'answers 404 for an unreadable file and keeps serving',
+    async () => {
+      const locked = join(modelRoot, 'sub', 'locked.step');
+      writeFileSync(locked, 'ISO-10303-21;\n');
+      chmodSync(locked, 0o000);
+      expect((await get(`/__model/sub/locked.step?dir=${enc(modelRoot)}`)).status).toBe(404);
+      expect((await get('/__cad/server')).status).toBe(200);
+    }
+  );
+
+  // Linux opens /proc/self/mem as a regular file, and a read at offset 0 fails with EIO.
+  it.skipIf(process.platform !== 'linux')('survives a read error after the headers', async () => {
+    await get(`/__model/mem?dir=${enc('/proc/self')}`).catch(() => undefined);
+    expect((await get('/__cad/server')).status).toBe(200);
+  });
+
+  it('answers 400 for a request target that is not a URL and keeps serving', async () => {
+    const { port } = server;
+    expect(await statusForHost(port, '//', `127.0.0.1:${port}`)).toBe(400);
+    expect((await get('/__cad/server')).status).toBe(200);
+  });
+});
+
 describe('acquireServer', () => {
   it('does not reuse a server from before the Host check', async () => {
     const old = createServer((_req, res) => {
@@ -113,6 +138,17 @@ describe('preview server', () => {
       expect(await statusForHost(port, '/__preview/model', `127.0.0.1:${port}`)).toBe(200);
       expect(await statusForHost(port, '/__preview/model', `localhost:${port}`)).toBe(200);
       expect(await statusForHost(port, '/__preview/model', `rebound.example:${port}`)).toBe(403);
+    } finally {
+      await preview.close();
+    }
+  });
+
+  it('answers 400 for a request target that is not a URL and keeps serving', async () => {
+    const preview = await startPreviewServer(new ArrayBuffer(4));
+    const { port } = preview;
+    try {
+      expect(await statusForHost(port, '//', `127.0.0.1:${port}`)).toBe(400);
+      expect(await statusForHost(port, '/__preview/model', `127.0.0.1:${port}`)).toBe(200);
     } finally {
       await preview.close();
     }

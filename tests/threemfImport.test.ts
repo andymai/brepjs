@@ -538,6 +538,20 @@ describe('exportThreeMF with colors', () => {
     expect(shapeColor).toBeDefined();
   });
 
+  it('imports a file with a color that is not valid, without that color', async () => {
+    const m = mesh(box(10, 10, 10));
+    const colors = new Map(m.faceGroups.map((g) => [g.faceId, [1, 0, 0, 1] as const]));
+    const xml = extractModelXmlFromStoreZip(
+      exportThreeMF(m, { colors: colors as Map<number, [number, number, number, number]> })
+    );
+
+    const good = unwrap(await importThreeMF(modelZip(xml)));
+    const bad = unwrap(await importThreeMF(modelZip(xml.replaceAll('#FF0000FF', '#ZZ0000FF'))));
+
+    expect(getShapeColor(good)).toEqual([1, 0, 0, 1]);
+    expect(getShapeColor(bad)).toBeUndefined();
+  });
+
   it('round-trips named materials through 3MF export/import', async () => {
     const b = box(10, 10, 10);
     const m = mesh(b);

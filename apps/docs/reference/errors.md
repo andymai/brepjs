@@ -149,6 +149,12 @@ A polygon needs at least 3 points.
 
 **Fix**: Pass a vector with a component along the face normal, such as `[0, 20, 0]` for a profile on the XZ plane.
 
+### `SWEEP_WITHOUT_VOLUME`
+
+`shape(face).extrude()` or `shape(face).revolve()` got a curved face that sweeps over itself, so the solid would have no volume. The full side of a cylinder does this in every direction.
+
+**Fix**: Sweep a planar face, or a part of the curved face that faces the sweep direction.
+
 ### `FACE_BUILD_FAILED`
 
 The kernel couldn't build a face from the given wire; the wire may not be planar. `FACE_NOT_PLANAR` means a face was built but isn't planar.

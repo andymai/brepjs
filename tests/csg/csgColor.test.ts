@@ -21,7 +21,7 @@ import {
   CSG_VERSION,
 } from '@/csg/index.js';
 import { isOk, unwrap, measureVolume } from '@/index.js';
-import { getShapeColor, hasColorMetadata } from '@/topology/metadata/colorFns.js';
+import { getShapeColor, hasColorMetadata, type ColorInput } from '@/topology/metadata/colorFns.js';
 import { isShape3D, type AnyShape, type Dimension } from '@/core/shapeTypes.js';
 
 beforeAll(async () => {
@@ -107,6 +107,17 @@ describe('Color node', () => {
     }
   });
 
+  it.each<[ColorInput]>([
+    ['#zz0000'],
+    ['#1g0000'],
+    ['red'],
+    [''],
+    [[Number.NaN, 0, 0]],
+    [[1, 0, 0, Number.POSITIVE_INFINITY]],
+  ])('throws a TypeError for the color %j', (input) => {
+    expect(() => color(box(1, 2, 3), input)).toThrow(TypeError);
+  });
+
   it('clamps out-of-range tuple components to canonical RGBA', () => {
     const node = color(box(1, 2, 3), [2, -1, 0.5, 3]);
     expect(node.color).toEqual([1, 0, 0.5, 1]);
@@ -122,6 +133,8 @@ describe('Color node', () => {
     envelope.root.color = [2, 0, 0, 1];
     expect(isOk(fromJSON(envelope))).toBe(false);
     envelope.root.color = [0.5, -0.1, 0, 1];
+    expect(isOk(fromJSON(envelope))).toBe(false);
+    envelope.root.color = Object.assign(new Array<number>(4), { 0: 1, 1: 0, 3: 1 });
     expect(isOk(fromJSON(envelope))).toBe(false);
   });
 

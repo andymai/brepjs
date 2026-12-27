@@ -48,6 +48,7 @@ import {
 import {
   addCurveToBBox,
   affineCurve2d,
+  curveBounds,
   createBBox2d,
   evaluateCurve2d,
   makeCircle2d,
@@ -405,6 +406,9 @@ describeOcctWasm('affinities, interpolation, distance and lifting', () => {
     ['stretch', { a: 2, b: 0, c: 0, d: 0.5, tx: 1, ty: 1 }],
   ];
   const conics: [string, Curve2dObj][] = [
+    ['circle', makeCircle2d(1, 2, 3, true)],
+    ['cw circle', makeCircle2d(0, 0, 2, false)],
+    ['ellipse', makeEllipse2d(1, 0, 5, 2, 1, 2, true)],
     ['circle arc', trimmed(makeCircle2d(1, 2, 3, true), 0.3, 2.5)],
     ['cw circle arc', trimmed(makeCircle2d(0, 0, 2, false), -1, 2)],
     ['ellipse arc', trimmed(makeEllipse2d(1, 0, 5, 2, 1, 2, true), -0.5, 3)],
@@ -413,9 +417,10 @@ describeOcctWasm('affinities, interpolation, distance and lifting', () => {
   for (const [mapName, m] of maps) {
     it.each(conics)(`maps a %s exactly under a ${mapName}`, (_name, c) => {
       const image = affineCurve2d(c, m);
+      const [from, to] = [curveBounds(c), curveBounds(image)];
       for (const s of SAMPLES) {
-        const [x, y] = evaluateCurve2d(c, s);
-        expectClose(evaluateCurve2d(image, s), [
+        const [x, y] = evaluateCurve2d(c, from.first + s * (from.last - from.first));
+        expectClose(evaluateCurve2d(image, to.first + s * (to.last - to.first)), [
           m.a * x + m.b * y + m.tx,
           m.c * x + m.d * y + m.ty,
         ]);

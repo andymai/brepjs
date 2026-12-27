@@ -425,8 +425,8 @@ export function castShapeWithKnownType<D extends Dimension = '3D'>(
   knownType: ShapeType,
   dim?: D
 ): AnyShape<D> {
-  setCachedType(ocShape, knownType);
   const dc = getKernel().downcast(ocShape, knownType);
+  setCachedType(ocShape, knownType);
   if (knownType === 'vertex') return createVertex<D>(dc, dim);
   if (knownType === 'edge') return createEdge<D>(dc, dim);
   if (knownType === 'wire') return createWire<D>(dc, dim);

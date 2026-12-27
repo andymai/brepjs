@@ -147,7 +147,7 @@ import type {
   PlanarWire,
   Shape3D,
 } from '@/core/shapeTypes.js';
-import type { BooleanOptions, Result, ValidSolid } from '@/index.js';
+import type { BooleanOptions, Result, Sketch, ValidSolid } from '@/index.js';
 import { getKernel } from '@/kernel/index.js';
 import { subShapeCount, subShapeHashes } from '@/topology/topologyQueryFns.js';
 import { adjacentFaceHashes } from '@/topology/adjacencyFns.js';
@@ -155,7 +155,8 @@ import { collectInputFaceHashes } from '@/topology/metadata/metadataPropagation.
 import { getFaceOrigins, setShapeOrigin } from '@/topology/metadata/originTrackingFns.js';
 import { checkInterference, checkAllInterferences } from '@/measurement/interferenceFns.js';
 import { DisposalScope } from '@/core/disposal.js';
-import { makeExternalGear } from '@/gear/index.js';
+import { makeExternalGear, makeInternalGear, makePlanetaryGear } from '@/gear/index.js';
+import { makeFace } from '@/topology/surfaceBuilders.js';
 
 const isOcctWasm = (process.env['TEST_KERNEL'] ?? 'occt') === 'occt-wasm';
 let fontLoaded = false;
@@ -1221,6 +1222,43 @@ describe.skipIf(!isOcctWasm)('occt-wasm arena disposal', () => {
       ).toBe(0);
     });
 
+    it('makeExternalGear with a bore leaks nothing', () => {
+      expect(
+        perIterationLeak(() => {
+          using _s = unwrap(
+            makeExternalGear({ teeth: 12, moduleSize: 2, thickness: 5, bore: 6 })
+          ).solid;
+        })
+      ).toBe(0);
+    });
+
+    it('makeInternalGear leaks nothing', () => {
+      expect(
+        perIterationLeak(() => {
+          using _s = unwrap(makeInternalGear({ teeth: 30, moduleSize: 2, thickness: 5 })).solid;
+        })
+      ).toBe(0);
+    });
+
+    it('makePlanetaryGear leaks nothing', () => {
+      expect(
+        perIterationLeak(() => {
+          const gears = unwrap(makePlanetaryGear({ thickness: 5, sunBore: 6, planetBore: 5 }));
+          disposeAll([gears.sun, gears.ring, ...gears.planets]);
+        }, 3)
+      ).toBe(0);
+    });
+
+    it('makeFace with a hole leaks nothing', () => {
+      using outer = sketchCircle(10).wire;
+      using hole = sketchCircle(4).wire;
+      expect(
+        perIterationLeak(() => {
+          using _f = unwrap(makeFace(outer, [hole]));
+        })
+      ).toBe(0);
+    });
+
     it('sketchCircle / sketchEllipse leak nothing', () => {
       expect(
         perIterationLeak(() => {
@@ -1479,6 +1517,20 @@ describe.skipIf(!isOcctWasm)('occt-wasm arena disposal', () => {
           unwrap(supportExtrude(cw, [0, 0, 0], [0, 0, 10], support.wrapped))[Symbol.dispose]();
         })
       ).toBe(0);
+    });
+
+    it('cloning a sketch with a base face leaks nothing', () => {
+      using solid = box(10, 10, 10);
+      const [face] = getFaces(solid);
+      if (!face) throw new Error('box must have faces');
+      const sketch = drawRectangle(4, 4).sketchOnFace(face, 'original') as Sketch;
+      expect(sketch.baseFace).toBeTruthy();
+      expect(
+        perIterationLeak(() => {
+          sketch.clone().delete();
+        })
+      ).toBe(0);
+      sketch.delete();
     });
 
     it('sketchRoundedRectangle (blueprint sketchOnPlane) leaks nothing', () => {

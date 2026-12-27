@@ -1,6 +1,6 @@
 import type { KernelAdapter, KernelInstance } from './types.js';
 import type { Kernel2DCapability } from './kernel2dTypes.js';
-import type { KernelCapabilities } from './capabilities.js';
+import { OCCT_KERNEL_IDS, type KernelCapabilities } from './capabilities.js';
 import type { QualityLevel } from './quality.js';
 import { currentQuality, setQualityState } from './quality.js';
 import { supportsKernel2D } from './kernel2dTypes.js';
@@ -26,6 +26,7 @@ import {
 const _kernels = new Map<string, KernelAdapter>();
 let _defaultKernelId: string | null = null;
 let _cachedDefault: KernelAdapter | null = null;
+let _loading: Promise<string> | null = null;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- WASM module type gap
 type ManifoldModule = any;
@@ -197,6 +198,11 @@ export function withTier<T extends Exclude<unknown, Promise<unknown>>>(
 
 /** Initialise the brepjs kernel from a loaded WASM instance. */
 export function initFromOC(oc: KernelInstance): void {
+  _cachedDefault = registerOC(oc);
+  _defaultKernelId = 'occt';
+}
+
+function registerOC(oc: KernelInstance): KernelAdapter {
   resetMeasureDetectionCache();
   resetTransformDetectionCache();
   resetBooleanBatchDetectionCache();
@@ -206,8 +212,7 @@ export function initFromOC(oc: KernelInstance): void {
   resetFilletBatchDetectionCache();
   const adapter = new DefaultAdapter(oc);
   registerKernel('occt', adapter);
-  _defaultKernelId = 'occt';
-  _cachedDefault = adapter;
+  return adapter;
 }
 
 /**
@@ -245,7 +250,8 @@ export function prewarm(): void {
  * `import.meta.url`), so no manual registration is required.
  *
  * Idempotent — calling it again after a kernel is registered is a no-op that
- * returns the current kernel ID immediately.
+ * returns the current kernel ID immediately. Calls that overlap share one load,
+ * and a call after a failed load tries again.
  *
  * @returns The kernel ID that was initialised (`'occt-wasm'`, `'occt'`, or `'brepkit'`).
  * @throws If no kernel package can be imported.
@@ -259,41 +265,63 @@ export function prewarm(): void {
  * ```
  */
 export async function init(): Promise<string> {
-  if (_defaultKernelId) return _defaultKernelId;
+  const isReady = _loading === null || !needsExactKernel();
+  if (_defaultKernelId && isReady) return _defaultKernelId;
+  _loading ??= loadAvailableKernel().finally(() => {
+    _loading = null;
+  });
+  return _loading;
+}
 
+function needsExactKernel(): boolean {
+  if (OCCT_KERNEL_IDS.some((id) => _kernels.has(id))) return false;
+  return !_defaultKernelId || !_kernels.get(_defaultKernelId)?.capabilities.exact;
+}
+
+// A shape handle is an id that only its own kernel can read. A kernel that the
+// app registered during a load therefore stays the default. The loaded one is
+// added next to a mesh kernel, which needs an OCCT one for exact results, and
+// is dropped when the app does not need it.
+async function loadAvailableKernel(): Promise<string> {
   // Try occt-wasm first (the default kernel). Browser-safe: OcctKernel.init()
   // auto-locates its .wasm via import.meta.url.
   try {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- dynamic import of optional peer
     const { OcctKernel } = (await importOptionalBackend('occt-wasm')) as any;
     const kernel = await OcctKernel.init();
-    registerKernel('occt-wasm', OcctWasmAdapter.fromKernel(kernel));
-    return 'occt-wasm';
+    if (needsExactKernel()) registerKernel('occt-wasm', OcctWasmAdapter.fromKernel(kernel));
+    else kernel[Symbol.dispose]();
+    return _defaultKernelId ?? 'occt-wasm';
   } catch {
     // occt-wasm not available, try brepjs-opencascade
   }
+  if (_defaultKernelId && !needsExactKernel()) return _defaultKernelId;
 
   // Fallback: brepjs-opencascade (legacy default kernel)
   try {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- dynamic import of optional peer
     const mod = (await importOptionalBackend('brepjs-opencascade')) as any;
     const oc = await mod.default();
-    initFromOC(oc);
-    return 'occt';
+    if (needsExactKernel()) registerOC(oc);
+    return _defaultKernelId ?? 'occt';
   } catch {
     // OCCT not available, try brepkit
   }
+  if (_defaultKernelId) return _defaultKernelId;
 
   // Fallback: brepkit
   try {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- dynamic import of optional peer
     const bk = (await importOptionalBackend('brepkit-wasm')) as any;
     if (typeof bk.default === 'function') await bk.default();
+    if (_defaultKernelId) return _defaultKernelId;
     registerKernel('brepkit', new BrepkitAdapter(new bk.BrepKernel()));
     return 'brepkit';
   } catch {
     // brepkit not available either
   }
+
+  if (_defaultKernelId) return _defaultKernelId;
 
   throw new Error(
     'brepjs: no kernel package found. Install one of:\n' +

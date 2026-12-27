@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.199.3](https://github.com/andymai/brepjs/compare/brepjs-cad-v0.199.2...brepjs-cad-v0.199.3) (2026-12-27)
+
+
+### Bug Fixes
+
+* **cad:** keep the preview and snapshot servers alive after a bad request ([#2862](https://github.com/andymai/brepjs/issues/2862)) ([23cb218](https://github.com/andymai/brepjs/commit/23cb218047db0c6f150c8e07d87d3ebfe7d64b94))
+
 ## [0.199.2](https://github.com/andymai/brepjs/compare/brepjs-cad-v0.199.1...brepjs-cad-v0.199.2) (2026-12-26)
 
 

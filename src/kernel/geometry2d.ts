@@ -412,6 +412,22 @@ export function makeEllipse2d(
   };
 }
 
+/**
+ * The arc of an ellipse from the angle `start` to the angle `end`, in the
+ * direction of the ellipse. Angles a full turn apart give the whole ellipse.
+ */
+export function trimEllipse(ellipse: Ellipse2d, start: number, end: number): Curve2dObj {
+  // A clockwise ellipse evaluates the angle -t, so the range changes its sign.
+  const direction = ellipse.sense ? 1 : -1;
+  const tStart = direction * start;
+  let tEnd = direction * end;
+  if (Math.abs(end - start) >= 1e-9 && tEnd < tStart) {
+    const swept = 2 * Math.PI + ((tEnd - tStart) % (2 * Math.PI));
+    tEnd = tStart + (swept < 1e-9 ? 2 * Math.PI : swept);
+  }
+  return { __bk2d: 'trimmed', basis: ellipse, tStart, tEnd };
+}
+
 export function makeBezier2d(poles: [number, number][]): Bezier2d {
   return { __bk2d: 'bezier', poles: [...poles] };
 }
@@ -736,7 +752,14 @@ function affineBasis(c: Curve2dObj, m: Affine2d): MappedCurve {
  */
 export function affineCurve2d(c: Curve2dObj, m: Affine2d): Curve2dObj {
   const flat = flattenTrimmed(c);
-  if (flat.__bk2d !== 'trimmed') return affineBasis(flat, m).curve;
+  if (flat.__bk2d !== 'trimmed') {
+    const { curve, mapParam } = affineBasis(flat, m);
+    if (flat.__bk2d !== 'circle' && flat.__bk2d !== 'ellipse') return curve;
+    // The axes of the image can start at another point of the curve.
+    const tStart = mapParam(0);
+    if (Math.abs(tStart) <= 1e-12) return curve;
+    return { __bk2d: 'trimmed', basis: curve, tStart, tEnd: mapParam(2 * Math.PI) };
+  }
   const { curve, mapParam } = affineBasis(flat.basis, m);
   return {
     __bk2d: 'trimmed',

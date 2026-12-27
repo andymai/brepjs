@@ -670,11 +670,13 @@ Kernel enum mappings are created lazily on first access.
    // plane.zDir === [0, 0, 1] (normalized)
    ```
 
-7. **Named plane origin offsets** - Number argument offsets along normal:
+7. **Plane origin offsets** - Number argument offsets along normal:
 
    ```typescript
    createNamedPlane('XY', 5); // Plane at z=5
    createNamedPlane('XY', [1, 2, 3]); // Plane at [1,2,3]
+   makePlane(plane, 5); // A Plane object, moved 5 along its own normal
+   makePlane(plane, [1, 2, 3]); // The same directions, at [1,2,3]
    ```
 
 8. **Result type short-circuits** - `collect()` stops at first error:

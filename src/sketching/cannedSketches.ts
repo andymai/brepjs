@@ -9,7 +9,7 @@ import {
   makeHelix,
 } from '@/topology/shapeHelpers.js';
 import type { Plane, PlaneName } from '@/core/planeTypes.js';
-import { resolvePlane, planeToWorld } from '@/core/planeOps.js';
+import { makePlane, planeToWorld } from '@/core/planeOps.js';
 import type { Vec3, PointInput } from '@/core/types.js';
 import { toVec3 } from '@/core/types.js';
 import { vecRotate } from '@/core/vecOps.js';
@@ -44,10 +44,7 @@ interface PlaneConfig {
  * @category Sketching
  */
 export const sketchCircle = (radius: number, planeConfig: PlaneConfig = {}): Sketch => {
-  const plane =
-    planeConfig.plane && typeof planeConfig.plane !== 'string'
-      ? { ...planeConfig.plane }
-      : unwrap(resolvePlane(planeConfig.plane ?? 'XY', planeConfig.origin));
+  const plane = makePlane(planeConfig.plane, planeConfig.origin);
 
   // The circle edge is consumed by assembleWire (the wire shares its refcounted
   // TShape); dispose it once the wire is built so it doesn't leak an arena slot.
@@ -71,10 +68,7 @@ export const sketchCircle = (radius: number, planeConfig: PlaneConfig = {}): Ske
  * @category Sketching
  */
 export const sketchEllipse = (xRadius = 1, yRadius = 2, planeConfig: PlaneConfig = {}): Sketch => {
-  const plane =
-    planeConfig.plane && typeof planeConfig.plane !== 'string'
-      ? { ...planeConfig.plane }
-      : unwrap(resolvePlane(planeConfig.plane ?? 'XY', planeConfig.origin));
+  const plane = makePlane(planeConfig.plane, planeConfig.origin);
   let xDir: Vec3 = plane.xDir;
 
   let majR = xRadius;
@@ -121,10 +115,7 @@ export const sketchRectangle = (
   yLength: number,
   planeConfig: PlaneConfig = {}
 ): Sketch => {
-  const sketcher =
-    planeConfig.plane && typeof planeConfig.plane !== 'string'
-      ? new Sketcher(planeConfig.plane)
-      : new Sketcher(planeConfig.plane, planeConfig.origin);
+  const sketcher = new Sketcher(planeConfig.plane, planeConfig.origin);
   return sketcher
     .movePointerTo([-xLength / 2, -yLength / 2])
     .hLine(xLength)
@@ -190,10 +181,7 @@ export const sketchPolysides = (
   });
 
   // We start with the last point to make sure the shape is complete
-  const sketcher =
-    planeConfig.plane && typeof planeConfig.plane !== 'string'
-      ? new Sketcher(planeConfig.plane)
-      : new Sketcher(planeConfig.plane, planeConfig.origin);
+  const sketcher = new Sketcher(planeConfig.plane, planeConfig.origin);
   const lastPoint = lastOrThrow(points);
   const sketch = sketcher.movePointerTo([getAtOrThrow(lastPoint, 0), getAtOrThrow(lastPoint, 1)]);
 
@@ -270,10 +258,7 @@ export const sketchParametricFunction = (
   approximationConfig: BSplineApproximationOptions = {}
 ): Sketch => {
   using scope = new DisposalScope();
-  const plane =
-    planeConfig.plane && typeof planeConfig.plane !== 'string'
-      ? { ...planeConfig.plane }
-      : unwrap(resolvePlane(planeConfig.plane ?? 'XY', planeConfig.origin));
+  const plane = makePlane(planeConfig.plane, planeConfig.origin);
 
   const stepSize = (stop - start) / pointsCount;
   const points: Vec3[] = [...Array(pointsCount + 1).keys()].map((t) => {
