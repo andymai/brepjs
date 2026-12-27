@@ -1,0 +1,23 @@
+src/kernel/manifold/curveDesc.ts
+  s_16e4c3aefa66e5::t_6d4320dce2a7dc 14-16,39,64-71
+src/kernel/manifold/geometryOps.ts
+  s_16e4c3aefa66e5::t_7b2141eabf5118 26
+src/kernel/manifold/measureOps.ts
+  s_16e4c3aefa66e5::t_c2d40283555f60 27,291-292,296-297
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fdd7f09ddc46c7c5504745aeb181669ffc7db6a6",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
