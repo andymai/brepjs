@@ -5,6 +5,7 @@ import { textBlueprints } from '@/text/textBlueprints.js';
 import { sketchText } from '@/text/sketchText.js';
 import { textMetrics, fontMetrics } from '@/text/textMetrics.js';
 import { drawText } from '@/sketching/drawingFactories.js';
+import { createPlane } from '@/core/planeOps.js';
 import { unwrap, isOk, isErr } from '@/core/result.js';
 import { getBounds } from '@/topology/shapeFns.js';
 import { readFile, access } from 'node:fs/promises';
@@ -161,6 +162,17 @@ describe('sketchText', () => {
     expect(b.xMax - a.xMax).toBeCloseTo(10, 6);
     expect(b.yMin - a.yMin).toBeCloseTo(5, 6);
     expect(b.yMax - a.yMax).toBeCloseTo(5, 6);
+  });
+
+  it('offsets a Plane object along its normal', ({ skip }) => {
+    if (!fontPath) skip();
+    const plane = createPlane([0, 0, 3]);
+    using text = sketchText(
+      'H',
+      { fontFamily: 'test', fontSize: 10 },
+      { plane, origin: 5 }
+    ).wires();
+    expect(getBounds(text).zMin).toBeCloseTo(8, 6);
   });
 });
 

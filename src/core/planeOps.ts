@@ -116,13 +116,19 @@ export function createNamedPlane(
 /**
  * Resolve a {@link PlaneInput} to a concrete {@link Plane}.
  *
+ * @param input - A plane name or a `Plane` object.
+ * @param origin - A number moves the plane along its normal; a point replaces its origin.
  * @returns `Ok<Plane>` on success, or `Err` if the named plane cannot be resolved.
  */
 export function resolvePlane(input: PlaneInput, origin?: PointInput | number): Result<Plane> {
   if (typeof input === 'string') {
     return createNamedPlane(input, origin);
   }
-  return ok(input);
+  if (origin === undefined) return ok(input);
+  if (typeof origin === 'number') {
+    return ok(translatePlane(input, vecScale(input.zDir, origin)));
+  }
+  return ok({ ...input, origin: toVec3(origin) });
 }
 
 // ---------------------------------------------------------------------------
@@ -132,23 +138,12 @@ export function resolvePlane(input: PlaneInput, origin?: PointInput | number): R
 /**
  * Create or copy a {@link Plane}.
  *
- * When called with a `Plane` object, returns a shallow copy.
- * When called with a `PlaneName` string (or no arguments), resolves the named
- * plane with an optional origin offset.
- *
  * @param plane - A `Plane` object to copy, or a `PlaneName` string to resolve.
- * @param origin - Origin point or scalar offset along the plane normal.
+ * @param origin - A number moves the plane along its normal; a point replaces its origin.
  * @default plane `'XY'`
  */
-function makePlane(plane: Plane): Plane;
-function makePlane(plane?: PlaneName, origin?: PointInput | number): Plane;
 function makePlane(plane?: PlaneInput, origin?: PointInput | number): Plane {
-  if (plane && typeof plane !== 'string') {
-    // Already a Plane object - return a copy
-    return { ...plane };
-  } else {
-    return unwrap(resolvePlane(plane ?? 'XY', origin));
-  }
+  return { ...unwrap(resolvePlane(plane ?? 'XY', origin)) };
 }
 
 export { makePlane };
