@@ -600,7 +600,10 @@ export function triangulatedSurface(
   }
   const vec = makeVecU32(Module, faceIds);
   try {
-    return wrapResult(k, k.sewAndSolidify(vec, 1e-3));
+    const sewn = k.sewAndSolidify(vec, 1e-3);
+    const oriented = k.fixFaceOrientations(sewn);
+    if (oriented !== sewn) k.release(sewn);
+    return wrapResult(k, oriented);
   } finally {
     vec.delete();
     // Each buildTriFace is a fresh arena slot consumed into the sewn surface
