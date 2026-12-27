@@ -19,7 +19,7 @@ Symbols in `src/topology/booleanFns.ts`, `src/topology/booleanDiagnosticFns.ts`,
 
 ## Built-in guards and knobs
 
-- Null operands are rejected pre-kernel via `validateShape3D` → `NULL_SHAPE_INPUT` (`booleanFns.ts`, used at `:132-135`).
+- Null operands are rejected pre-kernel via `validateShape3D` → `NULL_SHAPE_INPUT` (`booleanFns.ts`, called in `fuse`, `cut`, `intersect`, `fuseAll`, and `cutAll`).
 - The 3D cast failure names the actual type: "Got COMPOUND instead." / "Got FACE instead." (`booleanFns.ts`) — a compound out of a fuse means the operands didn't merge.
 - The FUSE error carries a baked-in suggestion: _"Common causes: overlapping coplanar faces, zero-thickness geometry, or non-manifold input. Try autoHeal() on inputs first."_ (`booleanFns.ts`).
 - `fuzzyValue` (a `BooleanOptions` field, `booleanFns.ts`) widens tolerance for near-coincident geometry.

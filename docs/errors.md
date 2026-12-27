@@ -1,6 +1,6 @@
 # Error Reference
 
-Every fallible operation returns `Result<T, BrepError>`. Here's every error code, what it means, and how to fix it.
+Every fallible operation returns `Result<T, BrepError>`. This page lists the common error codes, what they mean, and how to fix them. `BrepErrorCode` in `src/core/errors.ts` has more codes.
 
 ## Error Structure
 
@@ -67,7 +67,7 @@ Errors from kernel geometry operations.
 | `SWEEP_FAILED`            | Sweep operation failed             | See `error.suggestion`; simplify profile or path         |
 | `LOFT_FAILED`             | Loft operation failed              | See `error.suggestion`; ensure compatible profiles       |
 | `FUSE_FAILED`             | Boolean fuse operation failed      | See `error.suggestion`; try `autoHeal()` on inputs       |
-| `CUT_FAILED`              | Boolean cut operation failed       | See `error.suggestion`; ensure tool intersects base      |
+| `CUT_FAILED`              | Boolean cut operation failed       | See `error.suggestion`; try `autoHeal()` on inputs       |
 | `INTERSECT_FAILED`        | Boolean intersect operation failed | See `error.suggestion`; try `autoHeal()` on inputs       |
 | `FILLET_FAILED`           | Fillet operation failed            | Reduce radius or check edges                             |
 | `FILLET_NOT_3D`           | Fillet result is not a 3D shape    | Check input shape type                                   |
@@ -109,7 +109,6 @@ Input validation errors.
 | `INVALID_FILLET_RADIUS`       | Fillet radius must be positive         | Use a positive radius value             |
 | `INVALID_CHAMFER_DISTANCE`    | Chamfer distance must be positive      | Use a positive distance value           |
 | `INVALID_THICKNESS`           | Shell thickness must be positive       | Use a positive thickness value          |
-| `NO_EDGES`                    | No edges found for fillet/chamfer      | Ensure shape has edges                  |
 | `INVALID_EDGE_SELECTION`      | Fillet/chamfer 2nd arg is not edges    | Call `fillet(shape, edges, radius)`     |
 | `NO_FACES`                    | No faces specified for shell           | Provide at least one face               |
 | `FACE_NOT_IN_SHAPE`           | A picked face belongs to another shape | Pick faces from the shape being edited  |
@@ -150,9 +149,7 @@ Type conversion and shape casting errors.
 | `INTERSECT_NOT_3D`       | Intersect did not produce a 3D shape     | Check input shapes                 |
 | `FUSE_ALL_NOT_3D`        | fuseAll did not produce a 3D shape       | Check input shapes                 |
 | `CUT_ALL_NOT_3D`         | cutAll did not produce a 3D shape        | Check input shapes                 |
-| `SHELL_NOT_3D`           | Shell did not produce a 3D shape         | Check input shape                  |
 | `UNKNOWN_CURVE_TYPE`     | Unrecognized curve type                  | Check curve is valid               |
-| `UNKNOWN_SURFACE_TYPE`   | Unrecognized surface type                | Check surface is valid             |
 | `WELD_NOT_SHELL`         | Weld result is not a shell               | Check faces are compatible         |
 | `INTERPOLATE_MIN_POINTS` | Interpolation requires at least 2 points | Provide more points                |
 | `INTERPOLATE_NOT_EDGE`   | Interpolation did not produce an edge    | Check input points                 |
@@ -182,10 +179,10 @@ File import/export errors.
 | Code                   | Description                   | Recovery                          |
 | ---------------------- | ----------------------------- | --------------------------------- |
 | `STEP_EXPORT_FAILED`   | STEP file export failed       | Check shape is valid              |
-| `STEP_FILE_READ_ERROR` | Could not read STEP file      | Check file exists and is readable |
+| `STEP_FILE_READ_ERROR` | Exported STEP file unreadable | Read `error.cause` for the reason |
 | `STEP_IMPORT_FAILED`   | STEP file import failed       | Check file format                 |
 | `STL_EXPORT_FAILED`    | STL file export failed        | Check shape has valid mesh        |
-| `STL_FILE_READ_ERROR`  | Could not read STL file       | Check file exists and is readable |
+| `STL_FILE_READ_ERROR`  | Exported STL file unreadable  | Read `error.cause` for the reason |
 | `STL_IMPORT_FAILED`    | STL file import failed        | Check file format                 |
 | `IGES_EXPORT_FAILED`   | IGES file export failed       | Check shape is valid              |
 | `IGES_IMPORT_FAILED`   | IGES file import failed       | Check file format                 |
@@ -217,7 +214,7 @@ function myOperation(value: number): Result<number> {
 
 ## Debugging Tips
 
-1. **Check the error code first** - it identifies the failure category
+1. **Check the error code first** - it identifies the failure (`error.kind` gives the category)
 2. **Read the message** - it often contains specific details
 3. **Check the cause** - it may contain the underlying exception
 4. **Verify inputs** - most errors result from invalid inputs

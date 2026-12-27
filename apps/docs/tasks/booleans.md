@@ -139,7 +139,7 @@ void result;
 The two operands have geometry that is _almost_ but not exactly coincident. The boolean produces slivers: tiny degenerate faces. Workarounds:
 
 - **Add overshoot**: extend the cutting tool slightly past the boundary so coincidence becomes unambiguous overlap (the `cylinder(5, 12, { at: [..., -1] })` pattern).
-- **Heal both** with a slightly enlarged sewing tolerance: `autoHeal(s, { sewTolerance: 0.01 })`.
+- **Set `fuzzyValue`** a little larger than the misalignment: `cut(a, b, { fuzzyValue: 1e-4 })`. Only the OCCT kernels (`occt-wasm` and `occt`) use this option. `autoHeal` does not help here, because it returns a valid operand unchanged, even with a `sewTolerance`.
 - **Restate the problem**: instead of `cut(a, b)` where `b` is exactly flush, use a pattern that makes the cut definitely interior.
 
 ### Ambiguous result
@@ -150,7 +150,7 @@ The operation has multiple geometrically valid outcomes. Rare. Usually a sign th
 
 OpenCascade's `BRepAlgoAPI` died with an unrecoverable error. Treat as a programmer error in the inputs. Usually the inputs were degenerate (zero volume, self-intersecting, etc.). File a bug if the inputs are clearly valid.
 
-[Error Codes](../reference/errors) lists every code with detailed recovery patterns.
+[Error Codes](../reference/errors) lists the common codes with recovery patterns.
 
 ## Performance
 
@@ -271,4 +271,4 @@ These playground examples get their shape from cuts, fuses and intersections.
 
 - [Fillets & Chamfers](./fillets): refining the edges that appear after booleans
 - [Healing & Sewing](../advanced/healing): fixing inputs and outputs that don't pass `BRepCheck`
-- [Error Codes](../reference/errors): every boolean error and its recovery
+- [Error Codes](../reference/errors): the common boolean errors and their recovery

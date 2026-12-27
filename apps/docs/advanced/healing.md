@@ -67,7 +67,7 @@ const result = unwrap(autoHeal(valid));
 console.log('Valid box healed (noop):', valid === result.shape, result.report.alreadyValid);
 ```
 
-This is a performance optimization (there's nothing to do), but it means you cannot use `autoHeal` to "force a recheck". For that, see `isValid` below.
+This is a performance optimization (there's nothing to do), but it means you cannot use `autoHeal` to "force a recheck". For that, call `invalidateShapeCache(shape)` and then `isValid(shape)`, because `isValid` keeps its result for each shape.
 
 ## `isValid` and the healing report: what's actually wrong
 
