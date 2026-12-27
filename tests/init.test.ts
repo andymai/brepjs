@@ -86,6 +86,35 @@ describe('init() before a kernel is registered', () => {
     expect(freed).toHaveBeenCalledTimes(1);
   });
 
+  it('adds the loaded kernel next to another one that the caller registers', async () => {
+    const fresh = await import('@/kernel/index.js');
+    const other = fresh.OcctWasmAdapter.fromKernel(await OcctKernel.init());
+
+    const pending = fresh.init();
+    fresh.registerKernel('manifold', other);
+
+    await expect(pending).resolves.toBe('manifold');
+    expect(fresh.getKernel() === other).toBe(true);
+    const exact = fresh.getKernel('occt-wasm');
+    expect(exact.volume(exact.makeBox(10, 10, 10))).toBeCloseTo(1000, 6);
+  });
+
+  it('adds a loaded fallback kernel next to another one too', async () => {
+    const fresh = await import('@/kernel/index.js');
+    const other = fresh.OcctWasmAdapter.fromKernel(await OcctKernel.init());
+    const { importOptionalBackend } = await import('@/kernel/optionalBackend.js');
+    vi.mocked(importOptionalBackend)
+      .mockRejectedValueOnce(new Error('occt-wasm is not installed'))
+      .mockImplementationOnce(() => {
+        fresh.registerKernel('manifold', other);
+        return Promise.resolve({ default: () => Promise.resolve({}) });
+      });
+
+    await expect(fresh.init()).resolves.toBe('manifold');
+    expect(fresh.getKernel() === other).toBe(true);
+    expect(fresh.getKernel('occt').kernelId).toBe('occt');
+  });
+
   it('gives a kernel that the caller registers when the load fails', async () => {
     const fresh = await import('@/kernel/index.js');
     const own = fresh.OcctWasmAdapter.fromKernel(await OcctKernel.init());
