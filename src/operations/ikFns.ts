@@ -53,6 +53,11 @@ export interface IKResult {
   readonly iterations: number;
   /** Final residual norm (position, plus orientation when targeted). */
   readonly error: number;
+  /**
+   * Why the solver did not run. Absent when it ran, also when the target is out
+   * of reach.
+   */
+  readonly reason?: 'unknown-end-effector' | 'no-driving-joints';
 }
 
 // ---------------------------------------------------------------------------
@@ -320,8 +325,9 @@ function dlsStep(
  *
  * Returns the solved per-DOF values keyed by child node (ready to pass to
  * `forwardKinematics`), whether it converged, the iteration count, and the final
- * residual norm. An end-effector with no driving joints, or an unreachable
- * target, returns `converged: false` with the best configuration found.
+ * residual norm. An unreachable target returns `converged: false` with the best
+ * configuration found. An end-effector that is not in the assembly, or that has
+ * no driving joints, returns `converged: false` with a `reason`.
  */
 export function inverseKinematics(
   assembly: AssemblyNode,
@@ -335,6 +341,16 @@ export function inverseKinematics(
   const tip: Vec3 = options.tip ?? [0, 0, 0];
   const m = target.rotation !== undefined ? 6 : 3;
   const eps = 1e-6;
+
+  if (!forwardKinematics(assembly).has(endEffector)) {
+    return {
+      values: {},
+      converged: false,
+      iterations: 0,
+      error: Infinity,
+      reason: 'unknown-end-effector',
+    };
+  }
 
   const { segments, q, lo, hi } = flattenChain(chainTo(assembly, endEffector), options.seed);
   const n = q.length;
@@ -361,12 +377,9 @@ export function inverseKinematics(
     err = residualTwist(e, pose, target, tip, m);
   }
 
-  return {
-    values: overridesOf(segments, q),
-    converged: err <= tolerance,
-    iterations: iter,
-    error: err,
-  };
+  const solved = { values: overridesOf(segments, q), iterations: iter, error: err };
+  if (n === 0) return { ...solved, converged: false, reason: 'no-driving-joints' };
+  return { ...solved, converged: err <= tolerance };
 }
 
 // ---------------------------------------------------------------------------

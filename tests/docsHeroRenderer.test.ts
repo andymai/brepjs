@@ -12,7 +12,7 @@ vi.mock('three', async (importOriginal) => ({
   },
 }));
 
-vi.mock('three-stdlib', () => ({
+vi.mock('three/addons/controls/OrbitControls.js', () => ({
   OrbitControls: class {
     target = { set: vi.fn() };
     addEventListener = vi.fn();

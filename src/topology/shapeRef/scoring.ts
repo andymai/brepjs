@@ -19,6 +19,28 @@ export type FaceScorer = (hint: GeometricHint, face: Face) => number;
 // Default scorer
 // ---------------------------------------------------------------------------
 
+/** Centroid distance, in model units, that a face of any size can move. */
+const MIN_REACH = 10;
+/**
+ * Penalties from just beyond {@link MIN_REACH} to the full reach. The first one is a clear
+ * step up from the 1.0 at MIN_REACH, so of two faces with the same normal, the one within
+ * MIN_REACH wins. The last one keeps an aligned match above the minimum score.
+ */
+const FAR_PENALTY = [1.11, 1.49] as const;
+
+/**
+ * Penalty for a centroid that moved by `distance`, or `Infinity` when the face
+ * is out of reach. The reach is the side of a square with the hint's area, and
+ * at least {@link MIN_REACH}.
+ */
+function distancePenalty(distance: number, area = 0): number {
+  if (distance <= MIN_REACH) return (distance / MIN_REACH) ** 2;
+  const reach = Math.sqrt(area);
+  if (distance > reach) return Infinity;
+  const [near, far] = FAR_PENALTY;
+  return near + ((far - near) * (distance - MIN_REACH)) / (reach - MIN_REACH);
+}
+
 /**
  * Default face scorer combining surface type, normal alignment, centroid proximity,
  * and area similarity.
@@ -26,7 +48,8 @@ export type FaceScorer = (hint: GeometricHint, face: Face) => number;
  * Scoring breakdown:
  * - Surface type match: +1.0 (mismatch when both defined: -Infinity)
  * - Normal dot product: weighted contribution (rejected if < 0.707)
- * - Centroid distance: quadratic penalty (rejected if distSq > 100)
+ * - Centroid distance: penalty of (distance / 10)² up to 10 model units, then
+ *   1.11 to 1.49 up to the square root of the hint's area (rejected beyond both)
  * - Area ratio: penalized if |log(hintArea / faceArea)| > 1.0
  */
 export function defaultScorer(hint: GeometricHint, face: Face): number {
@@ -59,9 +82,9 @@ export function defaultScorer(hint: GeometricHint, face: Face): number {
     const dx = hint.centroid[0] - faceCentroid[0];
     const dy = hint.centroid[1] - faceCentroid[1];
     const dz = hint.centroid[2] - faceCentroid[2];
-    const distSq = dx * dx + dy * dy + dz * dz;
-    if (distSq > 100) return -Infinity;
-    score -= distSq / 100;
+    const penalty = distancePenalty(Math.hypot(dx, dy, dz), hint.area);
+    if (penalty === Infinity) return -Infinity;
+    score -= penalty;
   }
 
   // Area ratio penalty

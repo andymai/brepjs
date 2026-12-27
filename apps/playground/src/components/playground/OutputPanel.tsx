@@ -40,6 +40,7 @@ export default function OutputPanel({ onCollapse, onJumpToLine }: OutputPanelPro
         </div>
         <div className="flex items-center gap-1">
           <button
+            type="button"
             onClick={() => {
               const store = usePlaygroundStore.getState();
               store.setConsoleOutput([]);
@@ -54,6 +55,7 @@ export default function OutputPanel({ onCollapse, onJumpToLine }: OutputPanelPro
             </svg>
           </button>
           <button
+            type="button"
             onClick={() => {
               const text = [...consoleOutput, ...(error ? [error] : [])].join('\n');
               void navigator.clipboard.writeText(text);
@@ -77,6 +79,7 @@ export default function OutputPanel({ onCollapse, onJumpToLine }: OutputPanelPro
             </svg>
           </button>
           <button
+            type="button"
             onClick={onCollapse}
             className="text-gray-400 transition-colors hover:text-gray-100"
             title="Collapse console"
@@ -118,6 +121,7 @@ export default function OutputPanel({ onCollapse, onJumpToLine }: OutputPanelPro
                 <span>{error}</span>
                 {errorLine !== null && onJumpToLine && (
                   <button
+                    type="button"
                     onClick={() => {
                       onJumpToLine(errorLine);
                     }}

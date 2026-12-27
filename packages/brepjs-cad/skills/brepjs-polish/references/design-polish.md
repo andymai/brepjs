@@ -58,8 +58,8 @@ primitives glued together?"** Specifically:
   thin-wall** part the boss MUST overlap and `fuse` to a real wall or floor (and blend in with a
   fillet or gusset); a free-standing cylinder dropped into the cavity **floats** — it still passes
   `ok:true` (it's a disjoint solid), but it detaches on export and reads as a glued-on primitive,
-  _worse_ than the plain shell. After adding bosses to a shell, confirm `getSolids(part).length`
-  equals the body count you expect — a floating boss bumps it.
+  _worse_ than the plain shell. After adding bosses to a one-body shell, confirm
+  `getSolids(part).length === 1` — a floating boss makes it more than 1.
 - **Shell / enclosure detail** — thin-wall parts have a thinner menu than solid posts/rods. Beyond a
   wall-`fuse`d boss (above), reach for **screw towers** (a boss fused to a wall, blended with corner
   gussets), **internal ribs/stiffeners** run flat along a wall face, or a **rim lip / rabbet** (a

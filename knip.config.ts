@@ -20,9 +20,6 @@ const config: KnipConfig = {
       // (so @react-three/fiber's JSX augmentation resolves it, not a stale @types/react@18 hoist);
       // it's consumed by the brepjs-viewer/brepjs-cad workspaces, not root src.
       // (occt-wasm is now the default kernel — dynamically imported in src/kernel/index.ts.)
-      // sharp is used only by the local OG generator (scripts/gen-og-docs.mjs via
-      // `npm run gen:og`); it's hoisted (transitive) so declaring it would churn
-      // the lockfile with sharp's platform binaries for no runtime/CI benefit.
       // brepjs-voxel and brepjs-voxel-wasm are sibling workspace packages imported only by
       // the out-of-src test suite (tests/voxel*.test.ts), which root `project` excludes.
       // @emnapi/core + @emnapi/runtime are never imported: they are declared only to
@@ -31,7 +28,6 @@ const config: KnipConfig = {
       // CI's npm fail every Dependabot PR with "Missing: @emnapi/... from lock file".
       ignoreDependencies: [
         '@types/react',
-        'sharp',
         'brepjs-voxel',
         'brepjs-voxel-wasm',
         '@emnapi/core',

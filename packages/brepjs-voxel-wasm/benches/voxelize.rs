@@ -139,9 +139,10 @@ fn bench_voxelize(c: &mut Criterion) {
                 Grid::for_bounds([-1.0, -1.0, -1.0], [1.0, 1.0, 1.0], 32, 2).unwrap();
             bench.iter(|| distance_field_bvh_pub(&mut grid, mesh));
         });
-        // Narrow-band distance pass: most of the res-32 pad-2 grid is interior /
-        // padding farther than 2·spacing from the unit-sphere shell, so banded
-        // voxels prune at the root in O(1) while full voxels pay O(log n).
+        // Narrow-band distance pass: most of the res-32 pad-2 grid is interior or
+        // padding farther than 2·spacing from the unit-sphere shell. A far exterior
+        // voxel prunes the whole tree at the root. An interior voxel is inside the
+        // root AABB, so it gains only from the subtrees that the band prunes.
         distance.bench_with_input(BenchmarkId::new("banded", label), &mesh, |bench, mesh| {
             let mut grid =
                 Grid::for_bounds([-1.0, -1.0, -1.0], [1.0, 1.0, 1.0], 32, 2).unwrap();

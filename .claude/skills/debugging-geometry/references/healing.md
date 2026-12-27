@@ -14,7 +14,7 @@ The one-call entry point. Dispatches to `ShapeFix_Solid`/`Face`/`Wire` by shape 
 | `fixFaces`            | `true`  | Fix face orientation/geometry              |
 | `fixSolids`           | `true`  | Fix shell gaps/orientation                 |
 | `sewTolerance`        | _unset_ | **Sewing runs only when this is provided** |
-| `fixSelfIntersection` | `false` | Fix wire self-intersections                |
+| `fixSelfIntersection` | `false` | Fix self-intersections of a wire input     |
 
 ### `HealingReport` (`healingFns.ts`)
 

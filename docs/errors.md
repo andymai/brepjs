@@ -118,6 +118,7 @@ Input validation errors.
 | `ZERO_LENGTH_EXTRUSION`       | Extrusion vector has zero length       | Use a non-zero extrusion vector         |
 | `ZERO_TWIST_ANGLE`            | Twist angle cannot be zero             | Use a non-zero angle                    |
 | `LOFT_EMPTY`                  | Loft requires at least one wire        | Provide wire profiles                   |
+| `LOFT_INSUFFICIENT_SECTIONS`  | Loft got only one section              | Add a profile, a start or an end point  |
 | `NOT_A_SOLID`                 | Input shape is not a solid             | Provide a solid shape                   |
 | `NOT_A_FACE`                  | Input shape is not a face              | Provide a face shape                    |
 | `NOT_A_WIRE`                  | Input shape is not a wire              | Provide a wire shape                    |
