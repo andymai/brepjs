@@ -151,8 +151,8 @@ belongs and how to restructure to fix a violation, see **architecture-navigation
   the whole suite with `--coverage`. Thresholds run on **main pushes only**,
   `continue-on-error` — informational, never a PR gate. See **writing-tests**.
 - **Full test suite**: the sharded CI `test` job (`test:ci`, no coverage) runs
-  everything on occt-wasm, and the `test-brepkit` job runs the suite again on brepkit.
-  Pre-commit runs `--changed` only.
+  everything on occt-wasm, and the `test-brepkit` job runs the suite again on brepkit
+  without the docs examples. Pre-commit runs `--changed` only.
 - **size / benchmark**: PR-only CI jobs (`.size-limit.json` budgets; benchmark
   regression vs main). Not in `validate`.
 
