@@ -5,7 +5,8 @@
  * curve model.
  *
  * `interpolateBSpline2d` solves for the poles of a clamped B-spline that passes
- * through every input point (The NURBS Book, A9.1, averaged knots).
+ * through every input point (The NURBS Book, A9.1, averaged knots), and
+ * `splineThroughPoints2d` is its form for raw input, which can repeat a point.
  * `fitBSpline2d` samples a parametric function and refines the sampling until
  * the interpolant stays within a tolerance of it. `subBSpline2d` and
  * `bezierSegments2d` cut a B-spline exactly by knot insertion.
@@ -184,6 +185,25 @@ export function interpolateBSpline2d(
 
   const { knots, multiplicities } = compressKnots(U);
   return { __bk2d: 'bspline', poles, knots, multiplicities, degree: p, isPeriodic: false };
+}
+
+/**
+ * Build the B-spline through `points`, of degree `degMax` or less. It passes
+ * through every point, which meets any `Geom2dAPI_PointsToBSpline` tolerance.
+ */
+export function splineThroughPoints2d(
+  points: readonly Pt[],
+  options?: { degMax?: number }
+): BSpline2d {
+  // Repeated points make the collocation system singular.
+  const distinct: Pt[] = [];
+  for (const [x, y] of points) {
+    const prev = distinct[distinct.length - 1];
+    if (!prev || Math.hypot(x - prev[0], y - prev[1]) > 1e-12) distinct.push([x, y]);
+  }
+  if (distinct.length < 2)
+    throw new Error('splineThroughPoints2d: need at least 2 distinct points');
+  return interpolateBSpline2d(distinct, options?.degMax ?? 3);
 }
 
 interface FitOptions {

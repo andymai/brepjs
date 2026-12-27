@@ -613,6 +613,31 @@ describe.skipIf(currentKernel !== 'occt-wasm')('importSTL sewing paths on occt-w
   });
 });
 
+describe.skipIf(currentKernel !== 'occt-wasm')('importSTL input file on occt-wasm', () => {
+  const inputFileExists = (): boolean => {
+    const { FS } = (
+      getKernel() as unknown as { Module: { FS: { readFile(path: string): Uint8Array } } }
+    ).Module;
+    try {
+      FS.readFile('/tmp/import.stl');
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  it('is removed after an import', async () => {
+    using source = box(10, 10, 10);
+    using _imported = unwrap(await importSTL(unwrap(exportSTL(source))));
+    expect(inputFileExists()).toBe(false);
+  });
+
+  it('is removed after a failed import', async () => {
+    expect(isErr(await importSTL(new Blob(['not a mesh'])))).toBe(true);
+    expect(inputFileExists()).toBe(false);
+  });
+});
+
 describe.skipIf(currentKernel !== 'occt-wasm')('IGES on occt-wasm', () => {
   it('exportIGES returns an unsupported-capability error', () => {
     using b = box(10, 10, 10);

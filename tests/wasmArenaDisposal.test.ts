@@ -147,7 +147,7 @@ import type {
   PlanarWire,
   Shape3D,
 } from '@/core/shapeTypes.js';
-import type { BooleanOptions, Result, ValidSolid } from '@/index.js';
+import type { BooleanOptions, Result, Sketch, ValidSolid } from '@/index.js';
 import { getKernel } from '@/kernel/index.js';
 import { subShapeCount, subShapeHashes } from '@/topology/topologyQueryFns.js';
 import { adjacentFaceHashes } from '@/topology/adjacencyFns.js';
@@ -1517,6 +1517,20 @@ describe.skipIf(!isOcctWasm)('occt-wasm arena disposal', () => {
           unwrap(supportExtrude(cw, [0, 0, 0], [0, 0, 10], support.wrapped))[Symbol.dispose]();
         })
       ).toBe(0);
+    });
+
+    it('cloning a sketch with a base face leaks nothing', () => {
+      using solid = box(10, 10, 10);
+      const [face] = getFaces(solid);
+      if (!face) throw new Error('box must have faces');
+      const sketch = drawRectangle(4, 4).sketchOnFace(face, 'original') as Sketch;
+      expect(sketch.baseFace).toBeTruthy();
+      expect(
+        perIterationLeak(() => {
+          sketch.clone().delete();
+        })
+      ).toBe(0);
+      sketch.delete();
     });
 
     it('sketchRoundedRectangle (blueprint sketchOnPlane) leaks nothing', () => {

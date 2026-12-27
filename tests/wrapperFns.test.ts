@@ -9,19 +9,23 @@
  * - Method chaining and composition
  */
 
-import { describe, expect, it, beforeAll } from 'vitest';
-import { initKernel } from './setup.js';
+import { describe, expect, it, beforeAll, vi } from 'vitest';
+import { currentKernel, initKernel } from './setup.js';
 import {
   shape,
   box,
   cylinder,
   sphere,
+  cone,
   polygon,
   line,
   wire,
   translate,
+  rotate,
   fuse,
+  cut,
   measureVolume,
+  mesh,
   unwrap,
   edgeFinder,
   faceFinder,
@@ -30,6 +34,11 @@ import {
   getFaces,
   getEdges,
   getVertices,
+  getSurfaceType,
+  toBREP,
+  getKernel,
+  type Face,
+  type Shape3D,
 } from '@/index.js';
 import { BrepWrapperError } from '@/topology/wrapperFns.js';
 
@@ -357,6 +366,96 @@ describe('WrappedFace', () => {
     );
     const s = shape(f).extrude(10);
     expect(unwrap(measureVolume(s.val))).toBeCloseTo(1000, 0);
+  });
+
+  describe('curved faces', () => {
+    const NO_VOLUME = /sweeps over itself, so the solid would have no volume/;
+    const curved = (s: Shape3D, type = 'CYLINDRE') =>
+      first(getFaces(s).filter((f) => unwrap(getSurfaceType(f)) === type));
+    const kernelExtrude = (f: Face) => getKernel().extrude(f.wrapped, [0, 0, 1], 5);
+    /** A cylinder with an oblique top, so its two boundary curves are different. */
+    const obliqueCylinder = () => {
+      const cutter = rotate(translate(box(60, 60, 60), [-30, -30, 0]), 30, { axis: [1, 0, 0] });
+      return unwrap(cut(cylinder(5, 20), translate(cutter, [0, 0, 10])));
+    };
+
+    it('extrude() throws when the face sweeps over itself', () => {
+      const side = curved(cylinder(5, 10));
+      expect(() => shape(side).extrude(5)).toThrow(NO_VOLUME);
+      expect(() => shape(side).extrude([5, 0, 0])).toThrow(NO_VOLUME);
+      expect(() => shape(curved(obliqueCylinder())).extrude(5)).toThrow(NO_VOLUME);
+    });
+
+    it('revolve() throws when the face sweeps over itself', () => {
+      expect(() => shape(curved(cylinder(5, 10))).revolve()).toThrow(NO_VOLUME);
+      expect(() => shape(curved(sphere(5), 'SPHERE')).revolve()).toThrow(NO_VOLUME);
+    });
+
+    it('extrude() keeps a sweep that encloses a volume', () => {
+      const cutter = translate(box(20, 20, 20), [0, -10, -5]);
+      const half = curved(unwrap(cut(cylinder(5, 10), cutter)));
+      expect(shape(half).extrude([5, 0, 0]).volume()).toBeGreaterThan(0);
+    });
+
+    it('extrude() keeps a sweep of a cylinder side with a narrow slit', () => {
+      const slit = translate(box(10, 0.2, 20), [0, -0.1, -5]);
+      const side = curved(unwrap(cut(cylinder(5, 10), slit)));
+      expect(shape(side).extrude([1, 0, 0]).val).toBeDefined();
+      expect(() => shape(side).extrude(5)).toThrow(NO_VOLUME);
+    });
+
+    it('extrude() gives the same answer for a face that has a coarse mesh', () => {
+      const side = curved(obliqueCylinder());
+      mesh(side, { tolerance: 5, angularTolerance: 1 });
+      expect(() => shape(side).extrude([5, 0, 0])).toThrow(NO_VOLUME);
+    });
+
+    it('extrude() keeps a thin sweep along a face with a small slope', () => {
+      const side = curved(cone(5, 5.01, 10), 'CONE');
+      expect(shape(side).extrude(5).val).toBeDefined();
+    });
+
+    it('extrude() keeps a sweep along a face that is almost a cylinder', () => {
+      const side = curved(cone(5, 5.00005, 100), 'CONE');
+      expect(shape(side).extrude(100).val).toBeDefined();
+    });
+
+    it('extrude() gives the same answer far from the origin', () => {
+      const cutter = translate(box(20, 20, 20), [0, -10, -5]);
+      const half = curved(unwrap(cut(cylinder(5, 10), cutter)));
+      const far = translate(half, [1e6, 1e6, 0]);
+      expect(shape(far).extrude([5, 0, 0]).val).toBeDefined();
+      expect(() => shape(far).extrude(5)).toThrow(NO_VOLUME);
+    });
+
+    // A single brepkit shape cannot be freed.
+    it.skipIf(currentKernel === 'brepkit')(
+      'extrude() frees the solid when the volume check fails',
+      () => {
+        const side = curved(cylinder(5, 10));
+        const kernel = getKernel();
+        const extrude = vi.spyOn(kernel, 'extrude');
+        const translated = vi.spyOn(kernel, 'translate').mockImplementation(() => {
+          throw new Error('no memory');
+        });
+        try {
+          expect(() => shape(side).extrude(5)).toThrow('no memory');
+          const [swept] = extrude.mock.results;
+          expect(swept?.type).toBe('return');
+          expect(() => kernel.volume(swept?.value)).toThrow();
+        } finally {
+          extrude.mockRestore();
+          translated.mockRestore();
+        }
+      }
+    );
+
+    it.skipIf(currentKernel === 'occt')('extrude() adds no triangulation to the solid', () => {
+      const [swept, reference] = [cylinder(5, 10), cylinder(5, 10)];
+      expect(() => shape(curved(swept)).extrude(5)).toThrow(NO_VOLUME);
+      kernelExtrude(curved(reference));
+      expect(unwrap(toBREP(swept))).toHaveLength(unwrap(toBREP(reference)).length);
+    });
   });
 
   it('area() returns face area', () => {

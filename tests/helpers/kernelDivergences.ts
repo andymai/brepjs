@@ -253,6 +253,11 @@ export const divergences: DivergenceMap = {
     },
   },
   brepkit: {
+    // curves.test.ts
+    'curves.fullCircleStart': {
+      kind: 'skip',
+      reason: 'brepkit starts a full circle on its own X axis when it puts the circle on a plane.',
+    },
     // primitiveFns.test.ts: N-sided filling, edges on a surface and exact NURBS surfaces need occt-wasm
     'primitiveFns.nSidedFace': {
       kind: 'not-implemented',
@@ -289,6 +294,14 @@ export const divergences: DivergenceMap = {
       kind: 'skip',
       reason:
         'A clockwise ellipseArcTo path segment is a B-spline edge that runs from the end of the segment to its start: curveStartPoint of the [30, 0] -> [-30, 0] clockwise arc is [-30, 0, 0]. Counterclockwise ellipse arcs and circular arcs either way read in path order.',
+    },
+    // -----------------------------------------------------------------------
+    // curves.test.ts: UV bounds of a trimmed face
+    // -----------------------------------------------------------------------
+    'curves.trimmedFaceUvBounds': {
+      kind: 'not-implemented',
+      reason:
+        'brepkit getSurfaceDomain gives the domain of the surface, not of the trimmed face: -1e6..1e6 for a plane, and 0..2pi in u for the side of a half cylinder.',
     },
     // -----------------------------------------------------------------------
     // projection.test.ts — brepkit HLR (projectEdges) is partial
@@ -834,6 +847,12 @@ export const divergences: DivergenceMap = {
   // excludeTests in kernelRegistry.ts. Add entries here when specific
   // tests need per-test skipping rather than whole-file exclusion.
   'occt-wasm': {
+    // curves.test.ts
+    'curves.fullCircleStart': {
+      kind: 'skip',
+      reason:
+        'occt-wasm starts a full circle on its own X axis when it puts the circle on a plane.',
+    },
     // ---------------------------------------------------------------------
     // modifierFns.test.ts
     // ---------------------------------------------------------------------
