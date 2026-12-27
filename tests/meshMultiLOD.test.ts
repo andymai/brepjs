@@ -33,6 +33,16 @@ describe('meshMultiLOD', () => {
     // Custom fine should have at least as many vertices as default fine
     expect(customLOD.fine.vertices.length).toBeGreaterThanOrEqual(defaultLOD.fine.vertices.length);
   });
+
+  it('takes the angular tolerance of the fine mesh', () => {
+    const triangles = (fineAngularTolerance?: number) => {
+      using s = sphere(10);
+      const lod = meshMultiLOD(s, { coarseTolerance: 10, fineTolerance: 5, fineAngularTolerance });
+      return lod.fine.triangles.length;
+    };
+    expect(triangles(0.05)).toBeGreaterThan(triangles() * 2);
+    expect(triangles(0.1)).toBe(triangles());
+  });
 });
 
 describe('toLODGeometryData', () => {
