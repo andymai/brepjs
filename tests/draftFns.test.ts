@@ -70,6 +70,17 @@ describe('draft', () => {
       expect(unwrapErr(result).code).toBe('DRAFT_NO_FACES');
     });
 
+    it.each([90, -95, NaN])('returns error when the callback returns %d for one face', (bad) => {
+      const b = box(10, 10, 10);
+      const faces = [...findFacesByNormal(b, 'X'), ...findFacesByNormal(b, 'Y')];
+      const result = draft(b, faces, {
+        pullDirection: [0, 0, 1],
+        neutralPlane: [0, 0, 0],
+        angle: (f) => (f === faces[0] ? bad : 5),
+      });
+      expect(unwrapErr(result).code).toBe('DRAFT_INVALID_ANGLE');
+    });
+
     it('returns error when callback returns null for all faces', () => {
       const b = box(10, 10, 10);
       const faces = getFaces(b);
@@ -125,6 +136,25 @@ describe('draft', () => {
         expect(isOk(result)).toBe(true);
         const solid = unwrap(result);
         expect(isSolid(solid)).toBe(true);
+      }
+    );
+
+    it.skipIf(shouldSkipSuite('draftFns.brepkitCallback'))(
+      'leaves a face as it is when the callback returns 0 or null for it',
+      () => {
+        const b = box(10, 10, 10);
+        const faces = [...findFacesByNormal(b, 'X'), ...findFacesByNormal(b, 'Y')];
+        const volumes = [0, null].map((skip) => {
+          const angle = (f: Face): number | null => (f === faces[0] ? skip : 5);
+          const drafted = draft(b, faces, {
+            pullDirection: [0, 0, 1],
+            neutralPlane: [0, 0, 0],
+            angle,
+          });
+          return unwrap(measureVolume(unwrap(drafted)));
+        });
+        expect(volumes[0]).toBe(volumes[1]);
+        expect(volumes[0]).not.toBeCloseTo(1000, 0);
       }
     );
 
