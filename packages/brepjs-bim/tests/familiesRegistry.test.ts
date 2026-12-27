@@ -246,6 +246,35 @@ describe('registry families through familiesToBim', () => {
     expect(projected.idByKeyPath.has('g/cabin')).toBe(true);
   });
 
+  it.each([
+    ['an archetype', () => Door({ key: 'entry', width: 1000, height: 2100, at: [500, 0] })],
+    [
+      'semantics on a nested element',
+      () => {
+        const Lamp = family('Lamp', () => el('Box', { size: [100, 100, 100] }), {
+          semantics: { kind: 'occurrence', category: 'PROXY' },
+        });
+        const Niche = family('Niche', () => el('Group', {}, [Lamp({ key: 'lamp' })]), {
+          role: 'fill',
+        });
+        return Niche({ key: 'entry' });
+      },
+    ],
+  ])('rejects a fill with %s in a Proxy instead of dropping it', (_name, fill) => {
+    const Cabin = family(
+      'Cabin',
+      () => el('Geometry', { node: csg.box(3000, 200, 2700), voids: [fill()] }),
+      { semantics: { kind: 'occurrence', category: 'PROXY' } }
+    );
+    const tree = resolve(Storey({ key: 'g', items: [Cabin({ key: 'cabin' })] }));
+    using ev = new csg.Evaluator();
+    const projected = familiesToBim(tree, { project: PROJECT, bodyEvaluator: ev });
+    expect(isOk(projected)).toBe(false);
+    if (projected.ok) return;
+    expect(projected.error.code).toBe('FAMILIES_UNSUPPORTED_FILL');
+    expect(projected.error.metadata?.['keyPath']).toMatch(/^g\/cabin\/voids:entry\/fill/);
+  });
+
   it('rejects an anonymous void instead of silently diverging the IFC body', () => {
     const Hole = family<{ readonly size?: number }>('Hole', () =>
       el('Box', { size: [500, 500, 500] })

@@ -12,6 +12,7 @@
 import { csg } from 'brepjs';
 import { IDENTITY_PROPS, isFamily, typeNameOf, type Element } from './element.js';
 import type { EngineeringSemantics } from './engineeringSemantics.js';
+import { isIRNode } from './irNode.js';
 import { linkOrigin } from './sourceLocation.js';
 
 export type TransformOp =
@@ -147,10 +148,6 @@ function expandFragments(children: readonly Element[]): Element[] {
     else out.push(c);
   }
   return out;
-}
-
-function isIRNode(v: unknown): v is csg.IRNode {
-  return typeof v === 'object' && v !== null && 'structuralHash' in v && 'kind' in v;
 }
 
 function baseGeometry(intrinsic: Element): csg.IRNode {

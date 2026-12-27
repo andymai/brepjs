@@ -1,10 +1,11 @@
 import { authoring } from '../src/model/authoring.js';
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterEach } from 'vitest';
 import { measureVolume, unwrap } from 'brepjs';
 import { initKernel } from '../../../tests/setup.js';
 import { BimDocument } from '../src/model/bimDocument.js';
 import { toIfc } from '../src/serialize/toIfc.js';
 import { fromIfc } from '../src/import/fromIfc.js';
+import { disposeImportedModel, type ImportedModel } from '../src/import/importedModel.js';
 
 beforeAll(async () => {
   await initKernel();
@@ -12,15 +13,23 @@ beforeAll(async () => {
 
 const META = { applicationName: 'brepjs-bim', applicationVersion: '0.1.0' };
 
-interface BuiltModel {
-  readonly model: BimDocument;
+const importedModels: ImportedModel[] = [];
+
+async function importIfc(bytes: Uint8Array): ReturnType<typeof fromIfc> {
+  const imported = await fromIfc(bytes);
+  if (imported.ok) importedModels.push(imported.value);
+  return imported;
 }
+
+afterEach(() => {
+  for (const imported of importedModels.splice(0)) disposeImportedModel(imported);
+});
 
 /**
  * Builds a representative model: project/site/building/storey + a wall (with a
  * custom Pset), a slab, a circular column, and a door cut into the wall.
  */
-function buildRoundTripModel(): BuiltModel {
+function buildRoundTripModel(): BimDocument {
   const model = new BimDocument();
   const initResult = model.init({ name: 'RoundTrip Project' });
   if (!initResult.ok) throw new Error(initResult.error.message);
@@ -84,16 +93,16 @@ function buildRoundTripModel(): BuiltModel {
   if (!door.ok) throw new Error(door.error.message);
   model.placeIn(door.value, storeyId);
 
-  return { model };
+  return model;
 }
 
 describe('Phase 4 round-trip — fromIfc(toIfc(model))', () => {
   it('reconstructs the spatial tree shape with preserved GlobalIds', async () => {
-    const { model } = buildRoundTripModel();
+    using model = buildRoundTripModel();
     const bytes = await toIfc(model, META);
     if (!bytes.ok) throw new Error(bytes.error.message);
 
-    const imported = await fromIfc(bytes.value);
+    const imported = await importIfc(bytes.value);
     if (!imported.ok) throw new Error(imported.error.message);
     const m = imported.value;
 
@@ -113,11 +122,11 @@ describe('Phase 4 round-trip — fromIfc(toIfc(model))', () => {
   });
 
   it('preserves element count and categories', async () => {
-    const { model } = buildRoundTripModel();
+    using model = buildRoundTripModel();
     const bytes = await toIfc(model, META);
     if (!bytes.ok) throw new Error(bytes.error.message);
 
-    const imported = await fromIfc(bytes.value);
+    const imported = await importIfc(bytes.value);
     if (!imported.ok) throw new Error(imported.error.message);
     const cats = imported.value.elements.map((e) => e.category).sort();
 
@@ -131,11 +140,11 @@ describe('Phase 4 round-trip — fromIfc(toIfc(model))', () => {
   });
 
   it('preserves GlobalIds byte-for-byte', async () => {
-    const { model } = buildRoundTripModel();
+    using model = buildRoundTripModel();
     const bytes = await toIfc(model, META);
     if (!bytes.ok) throw new Error(bytes.error.message);
 
-    const imported = await fromIfc(bytes.value);
+    const imported = await importIfc(bytes.value);
     if (!imported.ok) throw new Error(imported.error.message);
 
     const wallGuid = model.getWalls()[0]?.guid;
@@ -155,11 +164,11 @@ describe('Phase 4 round-trip — fromIfc(toIfc(model))', () => {
   });
 
   it('reconstructs the slab solid with PARAMETRIC fidelity and exact volume', async () => {
-    const { model } = buildRoundTripModel();
+    using model = buildRoundTripModel();
     const bytes = await toIfc(model, META);
     if (!bytes.ok) throw new Error(bytes.error.message);
 
-    const imported = await fromIfc(bytes.value);
+    const imported = await importIfc(bytes.value);
     if (!imported.ok) throw new Error(imported.error.message);
 
     const slab = imported.value.elements.find((e) => e.category === 'SLAB');
@@ -173,11 +182,11 @@ describe('Phase 4 round-trip — fromIfc(toIfc(model))', () => {
   });
 
   it('preserves the door void in the retained tessellated Wall Body', async () => {
-    const { model } = buildRoundTripModel();
+    using model = buildRoundTripModel();
     const bytes = await toIfc(model, META);
     if (!bytes.ok) throw new Error(bytes.error.message);
 
-    const imported = await fromIfc(bytes.value);
+    const imported = await importIfc(bytes.value);
     if (!imported.ok) throw new Error(imported.error.message);
 
     const wall = imported.value.elements.find((e) => e.category === 'WALL');
@@ -194,11 +203,11 @@ describe('Phase 4 round-trip — fromIfc(toIfc(model))', () => {
   });
 
   it('reads back Pset values and material', async () => {
-    const { model } = buildRoundTripModel();
+    using model = buildRoundTripModel();
     const bytes = await toIfc(model, META);
     if (!bytes.ok) throw new Error(bytes.error.message);
 
-    const imported = await fromIfc(bytes.value);
+    const imported = await importIfc(bytes.value);
     if (!imported.ok) throw new Error(imported.error.message);
 
     const wall = imported.value.elements.find((e) => e.category === 'WALL');
@@ -214,11 +223,11 @@ describe('Phase 4 round-trip — fromIfc(toIfc(model))', () => {
   });
 
   it('reads back the door→opening void/fill relation', async () => {
-    const { model } = buildRoundTripModel();
+    using model = buildRoundTripModel();
     const bytes = await toIfc(model, META);
     if (!bytes.ok) throw new Error(bytes.error.message);
 
-    const imported = await fromIfc(bytes.value);
+    const imported = await importIfc(bytes.value);
     if (!imported.ok) throw new Error(imported.error.message);
 
     const wall = imported.value.elements.find((e) => e.category === 'WALL');
@@ -231,11 +240,11 @@ describe('Phase 4 round-trip — fromIfc(toIfc(model))', () => {
   });
 
   it('produces no error-severity diagnostics for a clean round-trip', async () => {
-    const { model } = buildRoundTripModel();
+    using model = buildRoundTripModel();
     const bytes = await toIfc(model, META);
     if (!bytes.ok) throw new Error(bytes.error.message);
 
-    const imported = await fromIfc(bytes.value);
+    const imported = await importIfc(bytes.value);
     if (!imported.ok) throw new Error(imported.error.message);
 
     const errors = imported.value.diagnostics.issues.filter((i) => i.severity === 'error');
@@ -243,11 +252,11 @@ describe('Phase 4 round-trip — fromIfc(toIfc(model))', () => {
   });
 
   it('exposes a byExpressId lookup map consistent with the element list', async () => {
-    const { model } = buildRoundTripModel();
+    using model = buildRoundTripModel();
     const bytes = await toIfc(model, META);
     if (!bytes.ok) throw new Error(bytes.error.message);
 
-    const imported = await fromIfc(bytes.value);
+    const imported = await importIfc(bytes.value);
     if (!imported.ok) throw new Error(imported.error.message);
     const m = imported.value;
 

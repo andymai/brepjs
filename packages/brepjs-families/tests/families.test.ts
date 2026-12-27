@@ -86,6 +86,12 @@ const Storey = family<{ readonly walls: readonly Element[] }>('Storey', (p) =>
   el('Group', {}, p.walls)
 );
 
+const bogusNode = {
+  kind: 'Bogus',
+  structuralHash: 1n,
+  freeParams: new Set<string>(),
+} as unknown as csg.IRNode;
+
 describe('end to end', () => {
   it('materializes the bin with correct volume', () => {
     using ev = new csg.Evaluator();
@@ -441,6 +447,16 @@ describe('intrinsic vocabulary', () => {
 
   it('Geometry without an IR node throws with a clear message', () => {
     const Bad = family('Bad', () => el('Geometry', { node: { not: 'a node' } }));
+    expect(() => resolve(Bad({ key: 'b' }))).toThrow(/requires a csg IR node/);
+  });
+
+  it.each([
+    ['of an unknown kind', { kind: 'Bogus', structuralHash: 1n }],
+    ['without its operand', { kind: 'Translate', structuralHash: 1n }],
+    ['with an unknown child', csg.compound([bogusNode])],
+    ['with an unknown second operand', csg.fuse(csg.box(1, 1, 1), bogusNode)],
+  ])('Geometry with a node %s throws with a clear message', (_, node) => {
+    const Bad = family('Bad', () => el('Geometry', { node }));
     expect(() => resolve(Bad({ key: 'b' }))).toThrow(/requires a csg IR node/);
   });
 

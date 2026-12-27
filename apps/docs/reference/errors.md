@@ -314,7 +314,7 @@ An element declares an `archetype` or `semantics` that no projection branch hand
 
 ### `FAMILIES_UNSUPPORTED_FILL` / `FAMILIES_OPENING_OUTSIDE_WALL`
 
-A fill-role element whose archetype is neither `door` nor `window` was placed in `voids`, or an opening was synthesized under a host whose archetype is not `wall` (for example a slab). Wall openings are the mapped case.
+A fill-role element whose archetype is neither `door` nor `window` was placed in `voids`, or an opening was synthesized under a host whose archetype is not `wall` (for example a slab). Wall openings are the mapped case. A `PROXY` occurrence keeps the cut of a fill that has no archetype and no semantics. A Door, a Window or another declared element in its `voids` reports `FAMILIES_UNSUPPORTED_FILL`.
 
 **Fix**: Declare `archetype: 'door'` or `'window'` on the filler and `archetype: 'wall'` on the host; use plain voids for anonymous cuts elsewhere.
 
