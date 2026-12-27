@@ -26,7 +26,7 @@ Kernel capability flags (`kernelRegistry.ts`): `projection`, `constraintSketch`,
 | `tolerance`        | numeric result differs beyond default epsilon |
 | `topology-differs` | valid but structurally different result       |
 
-Tests gate with `skipIfDiverges(ctx, key)` (`:548-556`). Cross-kernel assertions use `expectClose` / `expectKernelsAgree` (`:566-589`). Register every confirmed divergence here with an upstream issue link, then gate the affected test.
+Tests gate with `skipIfDiverges(ctx, key)`. Cross-kernel assertions use `expectClose` / `expectKernelsAgree`. All three functions are in `tests/helpers/kernelDivergences.ts`. Register every confirmed divergence here with an upstream issue link, then gate the affected test.
 
 ## Localizing a divergence (the in-repo technique)
 

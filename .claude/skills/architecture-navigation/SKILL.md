@@ -107,7 +107,7 @@ npx eslint src/ --quiet           # .oc / .wrapped bans
 npm run validate                  # typecheck + lint + boundaries + format + changed tests
 ```
 
-Where each gate runs: pre-commit Tier 1 (staged boundaries, parallel with lint-staged and typecheck), CI `quality` job in `.github/workflows/ci.yml` (full boundaries + `check:patterns` + `knip`), and `scripts/validate-change.sh` via `npm run validate`. See the quality-gates skill for the full gate matrix.
+Where each gate runs: pre-commit Tier 1 (staged boundaries, parallel with lint-staged and the two type checks), CI `quality` job in `.github/workflows/ci.yml` (full boundaries + `check:patterns` + `knip`), and `scripts/validate-change.sh` via `npm run validate`. See the quality-gates skill for the full gate matrix.
 
 ## Additional resources
 

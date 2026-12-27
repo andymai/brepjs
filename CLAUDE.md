@@ -42,12 +42,12 @@ Monorepo packages:
 - `npm run check:patterns`: AST pattern checker (double-casts, async withKernel, missing `using`, long functions, deep nesting)
 - `npm run check:patterns:baseline`: Regenerate pattern baseline after fixing violations
 - `npm run validate`: typecheck + lint + boundaries + format + changed tests (in order)
-- `npx vitest run tests/booleanFns.test.ts`: Run a single test file
+- `npx vitest run --project occt-wasm tests/booleanFns.test.ts`: Run a single test file (without `--project`, it runs on all four kernels)
 - `npm run docs:generate-lookup`: Regenerate `docs/function-lookup.md`
 
 ## Git hooks
 
-- **Pre-commit**: lint-staged (ESLint + Prettier + pattern checker) + typecheck (src and tests) + boundary check (parallel), then changed-file tests (no coverage thresholds). Set `FULL_TESTS=1` for full coverage run
+- **Pre-commit**: lint-staged (ESLint + Prettier + pattern checker) + typecheck (src and tests) + boundary check (parallel), then changed-file tests (no coverage thresholds) if you stage a new, changed or renamed file under `src/` or `tests/` (at the root or in a package), or a root `vitest.*` file. `FULL_TESTS=1` always runs the full suite with coverage instead
 - **Pre-push**: `knip` (unused-code detection) only. The full test suite is **not** run on push — CI's sharded `test` job (`test:ci`) is the full gate, and pre-commit already runs changed-file tests
 - Bypass: `--no-verify` (not recommended)
 
@@ -92,8 +92,8 @@ Monorepo packages:
 
 - Tests in `/tests/`, setup in `tests/setup.ts` (WASM init)
 - Test naming: `<moduleName>.test.ts` (e.g. `shapeFns.test.ts`), `api*.test.ts` for public API
-- Vitest globals enabled, 30s timeout, forks pool, `--max-old-space-size=6144`
-- Coverage thresholds enforced; see `vitest.config.ts`
+- Vitest globals enabled, 90s timeout, forks pool, `--max-old-space-size=6144`
+- `npm run test:full` enforces the coverage thresholds in `vitest.config.ts`; the CI `coverage` job does not block a PR
 
 ## Commits
 
