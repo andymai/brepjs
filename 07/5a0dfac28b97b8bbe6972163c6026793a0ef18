@@ -1,0 +1,19 @@
+tests/draftFns.test.ts
+  s_32617c5617c1c7::t_9003568270596e 283-286,350-355
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "075a0dfac28b97b8bbe6972163c6026793a0ef18",
+  "prompts": {},
+  "sessions": {
+    "s_32617c5617c1c7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "60d842fe-6d65-4c46-b58f-959f3b16bc2d",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
