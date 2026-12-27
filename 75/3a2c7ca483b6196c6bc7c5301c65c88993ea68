@@ -1,0 +1,48 @@
+src/core/kernelErrorTranslation.ts
+  s_3196af81a9ca84::t_ea596ffd526a2e 84-85
+src/core/errors.ts
+  s_3196af81a9ca84::t_ea596ffd526a2e 44
+tests/helpers/kernelDivergences.ts
+  s_3196af81a9ca84::t_5be50da5a481ee 127-134,344-347,709-713
+packages/brepjs-bim/tests/modelOpeningFailures.test.ts
+  s_3196af81a9ca84::t_3483d0e9c40ee0 185-186
+packages/brepjs-bim/tests/wallQuantityNativeFailures.test.ts
+  s_3196af81a9ca84::t_3483d0e9c40ee0 88-89
+docs/errors.md
+  s_3196af81a9ca84::t_21d8368d2bbdfe 71
+tests/nativeResultCasting.test.ts
+  s_3196af81a9ca84::t_3483d0e9c40ee0 64-65
+src/topology/booleanFns.ts
+  s_3196af81a9ca84::t_ea596ffd526a2e 115-162,164-165,167-173,184-186,218-226,246,271-273,282-284,319-327,347,372-374,383-385,414-422,438,466-468,584-585,587,620-631,652-654,665,667-668,698-700,733-743,763-765,773,775-776
+  s_3196af81a9ca84::t_3483d0e9c40ee0 163,166
+packages/brepjs-bim/tests/bodyNativeFailures.test.ts
+  s_3196af81a9ca84::t_3483d0e9c40ee0 69
+docs/kernel-conformance.md
+  s_3196af81a9ca84::t_21d8368d2bbdfe 3,34-35
+packages/brepjs-bim/tests/bodyMaterialNative.test.ts
+  s_3196af81a9ca84::t_3483d0e9c40ee0 118
+tests/booleanFns.test.ts
+  s_3196af81a9ca84::t_ebc004a3efce2b 777,784,787,803,808-809,811-817,819-822,836
+  s_3196af81a9ca84::t_3d4ac8be2e40f0 45,786,824-830,832-835,837-839,841-845
+  s_3196af81a9ca84::t_5be50da5a481ee 43,695,698,702-703,724-726,736-737,741-742,746-761,765-766,771,775,778,781-783,788-789,791-802,804-807,810,818,823,831,840
+  s_3196af81a9ca84::t_7927b02c3bb8a0 1-3,7-12,40,44,694,696-697,699-701,704,706,708,710-723,727-731,733-735,738-740,743-745,762-764,768-770,772-774,776,779-780,785
+  s_3196af81a9ca84::t_3483d0e9c40ee0 705,732,767
+  s_3196af81a9ca84::t_cb87aa505659d6 707,709,790
+  s_3196af81a9ca84::t_5fa5b643f52852 846-847
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "753a2c7ca483b6196c6bc7c5301c65c88993ea68",
+  "prompts": {},
+  "sessions": {
+    "s_3196af81a9ca84": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5eed595b-bd59-425a-aa9f-bfcadfdf50dc",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
