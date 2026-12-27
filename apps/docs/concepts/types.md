@@ -169,10 +169,10 @@ Reading this signature you know:
 - `profile` is a wire (kind brand)
 - The wire is 2D (dimension brand)
 - The wire is closed (validity brand)
-- The result is a solid that has passed BRepCheck (validity brand)
+- The function promises a valid solid (validity brand). The brand does not prove that a check ran: see [What `ValidSolid` means](./tolerance#what-validsolid-means)
 - The operation is fallible (`Result`)
 
-All four facts are checked by the compiler.
+The compiler checks these types at each call.
 
 ## When brands get in the way
 

@@ -123,20 +123,17 @@ if (isOk(result)) {
 ### Heal first, then operate
 
 ```typescript
-import { box, cylinder, cut, heal, isOk, unwrap } from 'brepjs/quick';
+import { andThen, box, cylinder, cut, healSolid, isOk, isValid, ok } from 'brepjs/quick';
 
 const a = box(20, 20, 20);
 const b = cylinder(5, 25);
 
-let result = cut(a, b);
-if (!isOk(result) && result.error.code === 'CUT_NOT_3D') {
-  // Inputs may have minor invalidity. Heal them.
-  const healedA = unwrap(heal(a));
-  const healedB = unwrap(heal(b));
-  result = cut(healedA, healedB);
-}
+// A boolean can return Ok for an invalid operand, so check each operand first.
+const readyA = isValid(a) ? ok(a) : healSolid(a);
+const readyB = isValid(b) ? ok(b) : healSolid(b);
+const result = andThen(readyA, (base) => andThen(readyB, (tool) => cut(base, tool)));
 if (isOk(result)) {
-  console.log('Cut after heal');
+  console.log('Cut with valid operands');
 }
 ```
 

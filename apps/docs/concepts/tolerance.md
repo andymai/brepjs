@@ -48,7 +48,7 @@ void healed;
 
 ## What `BRepCheck` validates
 
-When a primitive returns `ValidSolid`, that means the shape passed `BRepCheck`, OpenCascade's validity checker. Concretely, `BRepCheck` verifies:
+`BRepCheck` is OpenCascade's validity checker. On the OCCT kernels, `isValid(shape)` and `validSolid(solid)` run it. Concretely, `BRepCheck` verifies:
 
 | Check                   | Failure means                                                            |
 | ----------------------- | ------------------------------------------------------------------------ |
@@ -57,10 +57,35 @@ When a primitive returns `ValidSolid`, that means the shape passed `BRepCheck`, 
 | Face orientation        | The face's normal is consistent across its surface                       |
 | Shell closure           | All edges are shared by exactly two faces (the shell is watertight)      |
 | Solid validity          | The solid has at least one outer shell, optional inner shells (cavities) |
-| Self-intersection       | No surface crosses itself                                                |
+| Self-intersection       | No wire crosses itself on its face                                       |
 | Tolerance compatibility | Sub-shape tolerances are propagated correctly to parents                 |
 
-Most of these are invariants brepjs's [validity types](./types) encode at compile time: `ClosedWire`, `OrientedFace`, `ManifoldShell`, `ValidSolid`. The runtime check is performed when you build via a smart constructor (`closedWire(w)`, `manifoldShell(s)`); it asserts that the type-level claim is also true at runtime.
+The check does not find a surface that crosses itself. For example, `torus(3, 5)` passes on the OCCT kernels.
+
+### What `ValidSolid` means
+
+brepjs's [validity types](./types) give names to these invariants: `ClosedWire`, `OrientedFace`, `ManifoldShell`, `ValidSolid`. A smart constructor (`closedWire(w)`, `manifoldShell(s)`, `validSolid(s)`) or a type guard (`isValidSolid(s)`) checks the invariant at runtime.
+
+A function that returns `ValidSolid` does not always run the check:
+
+- `healSolid`, `solidFromShell`, `shell`, `offset`, `draft`, and `removeFaces` run it on their result, and return an `Err` if it fails.
+- The primitives, `solid`, `extrudeAll`, the booleans, `fillet`, `chamfer`, `moveFaces`, and `stretch` only set the type.
+
+For example, `cylinder(0, 10)` on the OCCT kernels returns an invalid solid, and its type is `ValidSolid`. If you are not sure about a solid, run the check yourself:
+
+<!-- @run-test -->
+
+```typescript
+import { cylinder, isOk, validSolid } from 'brepjs/quick';
+
+const rod = cylinder(5, 10);
+const checked = validSolid(rod); // Result<ValidSolid, string>
+if (!isOk(checked)) {
+  console.error(checked.error);
+}
+```
+
+The type also does not tell you that the result is one solid. On the OCCT kernels, a boolean of two or more shapes returns a compound, so `isSolid(result)` is `false`. Count the solids with `getSolids(result).length`.
 
 ## When shapes go invalid
 

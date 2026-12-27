@@ -21,7 +21,7 @@ torus(20, 3); // major radius, minor radius
 console.log(unwrap(measureVolume(box(10, 10, 10)))); // 1000
 ```
 
-All five return `ValidSolid`: a solid that has passed `BRepCheck`.
+All five have the return type `ValidSolid`, so you can pass the result directly to `fillet` or `shell`. They do not run the validity check. With a bad dimension, the kernel can throw, or it can return an invalid solid: on the OCCT kernels, `cylinder(0, 20)` does the second. If a dimension comes from user input, call `isValid(shape)` on the result.
 
 ### `box(w, d, h, options?)`
 

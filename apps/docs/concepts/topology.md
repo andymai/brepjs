@@ -119,7 +119,7 @@ console.log('Shells:', shells.length); // 1: the outer shell of the box
 
 ### Solid
 
-A 3D volume bounded by one or more shells (one outer, possibly inner shells for cavities). The most common output type. Every primitive (`box`, `cylinder`, `sphere`) returns a `ValidSolid`: a solid that has passed `BRepCheck`.
+A 3D volume bounded by one or more shells (one outer, possibly inner shells for cavities). The most common output type. Every primitive (`box`, `cylinder`, `sphere`) has the return type `ValidSolid`. The type does not prove that the validity check ran: see [What `ValidSolid` means](./tolerance#what-validsolid-means).
 
 ```typescript
 import { box, sphere, measureVolume, unwrap } from 'brepjs/quick';
@@ -141,7 +141,7 @@ const assembly = compound([box(10, 10, 10), sphere(5)]);
 console.log('Compound volume:', unwrap(measureVolume(assembly)).toFixed(2)); // 1523.60
 ```
 
-A `CompSolid` is a set of solids that share faces; a compound of separate solids is still a `Compound`. Compound is the fallback type when an operation can return multiple disconnected pieces (e.g. a boolean that splits a shape in two).
+A `CompSolid` is a set of solids that share faces; a compound of separate solids is still a `Compound`. Compound is the fallback type when an operation can return multiple disconnected pieces (e.g. a boolean that splits a shape in two, on the OCCT kernels).
 
 ## Types that group across levels
 

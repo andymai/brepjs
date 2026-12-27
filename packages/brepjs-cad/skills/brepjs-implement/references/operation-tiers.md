@@ -27,8 +27,8 @@ additively (a `cut` with an angled tool), or drop it. Re-running the same chamfe
 ## Assemblies (furniture, kits, many parts)
 
 Reach for `compound([...])`, not `fuseAll`: faster, and each part stays distinct. Only `fuseAll`
-when you truly need one watertight solid (and use `{ unsafe: true }` over `Shape3D[]`). Color the
-GLB preview with `export const materials`. See `booleans.md`.
+when you truly need one watertight solid. Color the GLB preview with `export const materials`. See
+`booleans.md`.
 
 ## Mechanisms (anything that moves — hinge, slider, gear, crank, linkage)
 

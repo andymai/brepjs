@@ -25,7 +25,7 @@ Terms used throughout brepjs documentation, in alphabetical order. Where a term 
 
 **Branded type**: a TypeScript phantom property attached to a base type to enforce nominal typing. `Edge`, `Wire`, `Face` are all the same JavaScript object shape but cannot be substituted for each other. See [Types That Prove Geometry Is Valid](../concepts/types).
 
-**`BRepCheck`**: OpenCascade's validity checker. A solid passing `BRepCheck` is a `ValidSolid`. See [Tolerance and Validity](../concepts/tolerance).
+**`BRepCheck`**: OpenCascade's validity checker. `isValid` and `validSolid` run it on the OCCT kernels. See [Tolerance and Validity](../concepts/tolerance).
 
 **`BrepError`**: the error type carried by `Result.error`. Has `code` (stable string), `message` (human-readable), `suggestion` (optional recovery hint), `cause` (optional underlying error).
 
@@ -193,7 +193,7 @@ Terms used throughout brepjs documentation, in alphabetical order. Where a term 
 
 ## V
 
-**`ValidSolid`**: validity-branded solid that has passed `BRepCheck`. Returned by primitive constructors (`box`, `cylinder`, `sphere`).
+**`ValidSolid`**: validity-branded solid. `validSolid` runs the validity check before it sets the brand. The primitive constructors (`box`, `cylinder`, `sphere`) only set the brand. See [What `ValidSolid` means](../concepts/tolerance#what-validsolid-means).
 
 **Validity brand**: phantom property encoding a topological invariant (`ClosedWire`, `OrientedFace`, `ManifoldShell`, `ValidSolid`).
 
