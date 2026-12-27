@@ -50,6 +50,7 @@ jobs:
               - 'tests/**'
               - 'packages/**'
               - 'apps/mesh2solid/**'
+              - 'apps/playground/**'
               - 'scripts/**'
               - 'package.json'
               - 'package-lock.json'
