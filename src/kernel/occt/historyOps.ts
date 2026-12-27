@@ -241,9 +241,9 @@ export function filletWithHistory(
     for (const edge of edges) {
       const r = typeof radius === 'function' ? radius(edge) : radius;
       if (Array.isArray(r)) {
-        builder.Add_3(r[0], r[1], oc.TopoDS_Cast.Edge(edge));
+        builder.Add_3(r[0], r[1], own(oc.TopoDS_Cast.Edge(edge)));
       } else {
-        builder.Add_2(r, oc.TopoDS_Cast.Edge(edge));
+        builder.Add_2(r, own(oc.TopoDS_Cast.Edge(edge)));
       }
     }
     builder.Build(own(new oc.Message_ProgressRange_1()));
@@ -255,7 +255,8 @@ export function filletWithHistory(
 function mapEdgesToFaces(
   oc: KernelInstance,
   shape: KernelShape,
-  hashUpperBound: number
+  hashUpperBound: number,
+  ownFace: (face: KernelShape) => KernelShape
 ): Map<number, KernelShape> {
   const edgeFaceMap = new Map<number, KernelShape>();
   withOwned((own) => {
@@ -267,7 +268,7 @@ function mapEdgesToFaces(
       )
     );
     for (; faceExplorer.More(); faceExplorer.Next()) {
-      const face = oc.TopoDS_Cast.Face(faceExplorer.Current());
+      const face = ownFace(oc.TopoDS_Cast.Face(faceExplorer.Current()));
       withOwned((ownEdge) => {
         const edgeExplorer = ownEdge(
           new oc.TopExp_Explorer_2(
@@ -293,17 +294,17 @@ export function chamferWithHistory(
   inputFaceHashes: number[],
   hashUpperBound: number
 ): OperationResult {
-  const edgeFaceMap = mapEdgesToFaces(oc, shape, hashUpperBound);
   return withOwned((own) => {
+    const edgeFaceMap = mapEdgesToFaces(oc, shape, hashUpperBound, own);
     const builder = own(new oc.BRepFilletAPI_MakeChamfer(shape));
     for (const edge of edges) {
       const d = typeof distance === 'function' ? distance(edge) : distance;
       const adjacentFace = edgeFaceMap.get(oc.shapeHashCode(edge, hashUpperBound));
       if (Array.isArray(d) && adjacentFace) {
-        builder.Add_3(d[0], d[1], oc.TopoDS_Cast.Edge(edge), adjacentFace);
+        builder.Add_3(d[0], d[1], own(oc.TopoDS_Cast.Edge(edge)), adjacentFace);
       } else {
         const dist = Array.isArray(d) ? d[0] : d;
-        builder.Add_2(dist, oc.TopoDS_Cast.Edge(edge));
+        builder.Add_2(dist, own(oc.TopoDS_Cast.Edge(edge)));
       }
     }
     builder.Build(own(new oc.Message_ProgressRange_1()));
@@ -411,7 +412,7 @@ export function draftWithHistory(
     for (const face of faces) {
       const angle = typeof angleDeg === 'function' ? angleDeg(face) : angleDeg;
       const angleRad = (angle * Math.PI) / 180;
-      builder.Add(oc.TopoDS_Cast.Face(face), dir, angleRad, pln, true);
+      builder.Add(own(oc.TopoDS_Cast.Face(face)), dir, angleRad, pln, true);
     }
     builder.Build(own(new oc.Message_ProgressRange_1()));
     return modifierWithEvolution(oc, builder, shape, inputFaceHashes, hashUpperBound);
