@@ -1,0 +1,27 @@
+packages/brepjs-cad/tests/report.test.ts
+  s_d09804764b7aab::t_dd6540082343dc 113,130
+src/operations/patternFns.ts
+  s_d09804764b7aab::t_dd6540082343dc 19,21,26,29-30,143-144,156,165-171
+src/operations/compoundOpsFns.ts
+  s_d09804764b7aab::t_dd6540082343dc 13-14,162,179,194-196,220,334,344-346
+tests/compoundOpsFns.test.ts
+  s_d09804764b7aab::t_dd0e7429303786 41-46
+tests/patterns.test.ts
+  s_d09804764b7aab::t_dd0e7429303786 2,13,30-31,43,48,66-79
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7da9772fa84ac4a8622efd28124bd803cd9801f4",
+  "prompts": {},
+  "sessions": {
+    "s_d09804764b7aab": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "aa7286f6-000f-470b-a785-60dcdf8b6eb4",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
