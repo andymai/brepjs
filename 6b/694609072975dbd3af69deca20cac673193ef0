@@ -1,0 +1,45 @@
+docs/kernel-swap.md
+  s_3479ed95b87665::t_778963d03c0909 205
+.claude/skills/quality-gates/SKILL.md
+  s_3479ed95b87665::t_778963d03c0909 153-155
+tests/parity/README.md
+  s_3479ed95b87665::t_778963d03c0909 27-34
+.claude/skills/kernel-abstraction/references/adapter-wiring.md
+  s_3479ed95b87665::t_778963d03c0909 121
+.claude/skills/writing-tests/SKILL.md
+  s_3479ed95b87665::t_778963d03c0909 78,91
+.claude/skills/kernel-abstraction/SKILL.md
+  s_3479ed95b87665::t_778963d03c0909 70,87
+.claude/skills/debugging-geometry/SKILL.md
+  s_3479ed95b87665::t_778963d03c0909 98
+.claude/skills/debugging-geometry/references/kernel-divergence.md
+  s_3479ed95b87665::t_778963d03c0909 11,14
+apps/docs/concepts/kernels.md
+  s_3479ed95b87665::t_778963d03c0909 92
+.claude/skills/writing-tests/references/multi-kernel.md
+  s_3479ed95b87665::t_03331b2b609f80 119
+  s_3479ed95b87665::t_778963d03c0909 9
+apps/docs/extending/conformance.md
+  s_3479ed95b87665::t_778963d03c0909 126
+  s_3479ed95b87665::t_03331b2b609f80 21
+apps/docs/extending/custom-ops.md
+  s_3479ed95b87665::t_778963d03c0909 155
+apps/docs/families/for-bim-professionals.md
+  s_3479ed95b87665::t_778963d03c0909 40
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6b694609072975dbd3af69deca20cac673193ef0",
+  "prompts": {},
+  "sessions": {
+    "s_3479ed95b87665": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ef1974bf-e2fc-43c6-b531-4eab3cad0e9a",
+        "model": "unknown"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
