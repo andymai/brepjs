@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.199.6](https://github.com/andymai/brepjs/compare/brepjs-cad-v0.199.5...brepjs-cad-v0.199.6) (2026-12-27)
+
+
+### Bug Fixes
+
+* return an error when a size is not a finite number ([#2935](https://github.com/andymai/brepjs/issues/2935)) ([977da14](https://github.com/andymai/brepjs/commit/977da14daa707e47be71f033c403a7b4b793095f))
+
 ## [0.199.5](https://github.com/andymai/brepjs/compare/brepjs-cad-v0.199.4...brepjs-cad-v0.199.5) (2026-12-27)
 
 
