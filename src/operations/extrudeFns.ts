@@ -191,6 +191,14 @@ export function extrudeAll(entries: readonly ExtrudeAllEntry[]): Result<ValidSol
   for (let i = 0; i < entries.length; i++) {
     const e = entries[i];
     if (!e) continue;
+    if (kernel.isNull(e.face.wrapped)) {
+      return err(
+        validationError(
+          BrepErrorCode.NULL_SHAPE_INPUT,
+          `extrudeAll: entry ${i} has a null shape as its face`
+        )
+      );
+    }
     const vec: Vec3 = typeof e.height === 'number' ? [0, 0, e.height] : e.height;
     const len = vecLength(vec);
     if (len < 1e-10) {

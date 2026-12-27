@@ -749,6 +749,37 @@ describe.skipIf(!isOcctWasm)('occt-wasm arena disposal', () => {
         })
       ).toBe(0);
     });
+
+    it.each([
+      ['the default options', {}],
+      ['sewTolerance', { sewTolerance: 0.01 }],
+      ['fixSelfIntersection', { fixSelfIntersection: true }],
+    ])('autoHeal of an invalid shape leaks nothing with %s', (_name, options) => {
+      const isValidSpy = vi.spyOn(getKernel(), 'isValid');
+      const healInvalid = (invalid: AnyShape<Dimension>) => {
+        isValidSpy.mockReturnValueOnce(false);
+        const { shape, report } = unwrap(autoHeal(invalid, options));
+        expect(report.alreadyValid).toBe(false);
+        shape[Symbol.dispose]();
+      };
+      try {
+        expect(
+          perIterationLeak(() => {
+            using b = box(10, 10, 10);
+            healInvalid(b);
+          })
+        ).toBe(0);
+        expect(
+          perIterationLeak(() => {
+            using edge = line([0, 0, 0], [10, 0, 0]);
+            using w = unwrap(wire([edge]));
+            healInvalid(w);
+          })
+        ).toBe(0);
+      } finally {
+        isValidSpy.mockRestore();
+      }
+    });
   });
 
   describe('modifier ops leak nothing when inputs and result are disposed', () => {
@@ -1397,6 +1428,37 @@ describe.skipIf(!isOcctWasm)('occt-wasm arena disposal', () => {
         })
       ).toBe(0);
     });
+
+    it.each(['sewAndSolidify', 'fixShape'] as const)(
+      'roof leaks nothing when %s and the sew fallback fail',
+      (step) => {
+        const failing = vi.spyOn(getKernel(), step).mockImplementation(() => {
+          throw new Error('no solid');
+        });
+        const isValidSpy = vi.spyOn(getKernel(), 'isValid').mockReturnValue(false);
+        try {
+          expect(
+            perIterationLeak(() => {
+              using f = unwrap(
+                polygon([
+                  [0, 0, 0],
+                  [10, 0, 0],
+                  [10, 10, 0],
+                  [0, 10, 0],
+                ])
+              );
+              const w = getWires(f)[0];
+              if (!w) throw new Error('polygon face must have a wire');
+              const r = roof(unwrap(closedWire(w)) as ClosedWire & PlanarWire);
+              expect(isErr(r)).toBe(true);
+            })
+          ).toBe(0);
+        } finally {
+          isValidSpy.mockRestore();
+          failing.mockRestore();
+        }
+      }
+    );
   });
 
   describe('compound-op + sweep-variant + blueprint-sketch ops leak nothing', () => {
