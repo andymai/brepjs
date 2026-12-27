@@ -236,11 +236,11 @@ export function curvePointAtParam(
 
 /** Check if a curve (edge or wire) is closed. */
 export function curveIsClosed(oc: KernelInstance, shape: KernelShape): boolean {
-  const isWire = shape.ShapeType() === oc.TopAbs_ShapeEnum.TopAbs_WIRE;
-  const adaptor = isWire
-    ? new oc.BRepAdaptor_CompCurve_2(shape, false)
-    : new oc.BRepAdaptor_Curve_2(shape);
-
+  // The composite curve of a wire ends early where the outline touches itself.
+  if (shape.ShapeType() === oc.TopAbs_ShapeEnum.TopAbs_WIRE) {
+    return oc.BRep_Tool.IsClosed_1(shape);
+  }
+  const adaptor = new oc.BRepAdaptor_Curve_2(shape);
   const result = adaptor.IsClosed();
   adaptor.delete();
   return result;

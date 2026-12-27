@@ -217,6 +217,21 @@ describe('Sketcher 3D', () => {
     sketch.delete();
   });
 
+  it('takes a closed outline that touches itself at a corner', () => {
+    const sketch = new Sketcher()
+      .hLine(1)
+      .vLine(1)
+      .hLine(1)
+      .vLine(1)
+      .hLine(-1)
+      .vLine(-1)
+      .hLine(-1)
+      .close();
+    using outline = sketch.face();
+    expect(unwrap(measureArea(outline))).toBeCloseTo(2, 6);
+    sketch.delete();
+  });
+
   it('refuses an open wire as a hole of a face', () => {
     const outer = new Sketcher().hLine(10).vLine(10).hLine(-10).close();
     const open = new Sketcher().movePointerTo([2, 2]).hLine(4).vLine(4).done();
