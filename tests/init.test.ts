@@ -182,6 +182,30 @@ describe('init() before a kernel is registered', () => {
     expect(BrepKernel).toHaveBeenCalledTimes(1);
   });
 
+  it('gives the reason for each package that did not load', async () => {
+    const fresh = await import('@/kernel/index.js');
+    const offline = new Error('offline');
+    load.mockRejectedValueOnce(offline);
+
+    const error = await fresh.init().catch((e: unknown) => e as Error);
+    expect(error).toMatchObject({
+      message: expect.stringContaining('no kernel package found') as string,
+      cause: {
+        errors: [
+          { message: 'occt-wasm did not load', cause: offline },
+          {
+            message: 'brepjs-opencascade did not load',
+            cause: { message: 'brepjs-opencascade is not installed' },
+          },
+          {
+            message: 'brepkit-wasm did not load',
+            cause: { message: 'brepkit-wasm is not installed' },
+          },
+        ],
+      },
+    });
+  });
+
   it('gives a kernel that the caller registers when the load fails', async () => {
     const fresh = await import('@/kernel/index.js');
     const own = fresh.OcctWasmAdapter.fromKernel(await OcctKernel.init());
