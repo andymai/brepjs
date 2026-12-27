@@ -72,6 +72,25 @@ describe('manifold 2D curve types', () => {
     });
   });
 
+  it.each([true, false])('gives the direction of a full circle and ellipse (sense %s)', (sense) => {
+    const directions = (kernel: string): boolean[] =>
+      withKernel(kernel, () => {
+        const k = getKernel2D();
+        const circle = k.makeCircle2d(1, 2, 10, sense);
+        const ellipse = k.makeEllipse2d(1, 2, 10, 5, 1, 1, sense);
+        const read = () => [
+          k.getCurve2dCircleData(circle)?.isDirect ?? sense,
+          k.getCurve2dEllipseData(ellipse)?.isDirect ?? sense,
+        ];
+        const forward = read();
+        k.reverseCurve2d(circle);
+        k.reverseCurve2d(ellipse);
+        return [...forward, ...read()];
+      });
+    expect(directions('manifold')).toEqual([sense, sense, !sense, !sense]);
+    expect(directions('occt-wasm')).toEqual([sense, sense, !sense, !sense]);
+  });
+
   it('writes ellipses to SVG with both radii', () => {
     withKernel('manifold', () => {
       const plain = arcRadii(drawEllipse(10, 5).toSVGPaths());

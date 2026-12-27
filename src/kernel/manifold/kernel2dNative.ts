@@ -480,6 +480,11 @@ function isCircular(c: ConicC): boolean {
   return Math.abs(ru - rv) <= 1e-9 * ru && Math.abs(uv) <= 1e-9 * ru * rv;
 }
 
+/** True when the conic runs counter-clockwise; a reversal swaps the parameter bounds. */
+function runsCounterClockwise(c: ConicC): boolean {
+  return c.u[0] * c.v[1] - c.u[1] * c.v[0] >= 0 === c.a1 >= c.a0;
+}
+
 /**
  * Principal axes of a conic. An affine map can leave U and V as conjugate radii
  * that are not at right angles; turning the parameter by φ, with
@@ -964,7 +969,12 @@ function makeNativeKernel2DOps(
     getCurve2dCircleData: (h) => {
       const c = asC(h);
       if (c.k !== 'conic' || !isCircular(c)) return null;
-      return { cx: c.c[0], cy: c.c[1], radius: Math.hypot(c.u[0], c.u[1]), isDirect: true };
+      return {
+        cx: c.c[0],
+        cy: c.c[1],
+        radius: Math.hypot(c.u[0], c.u[1]),
+        isDirect: runsCounterClockwise(c),
+      };
     },
     getCurve2dEllipseData: (h) => {
       const c = asC(h);
@@ -974,7 +984,7 @@ function makeNativeKernel2DOps(
         majorRadius: Math.hypot(major[0], major[1]),
         minorRadius: Math.hypot(minor[0], minor[1]),
         xAxisAngle: Math.atan2(major[1], major[0]),
-        isDirect: major[0] * minor[1] - major[1] * minor[0] >= 0,
+        isDirect: runsCounterClockwise(c),
       };
     },
 
