@@ -22,18 +22,30 @@ beforeAll(async () => {
 }, 30000);
 
 describe('getNurbsCurveData', () => {
-  it('returns null for a line edge', () => {
-    const edge = line([0, 0, 0], [10, 0, 0]);
+  it('returns null for a line edge, and its exact form on brepkit', () => {
+    using edge = line([0, 0, 0], [10, 0, 0]);
     const data = getNurbsCurveData(edge);
-    if (!isBrepkit) {
+    if (isBrepkit) {
+      expect(data).toMatchObject({ degree: 1, isRational: false });
+      expect(data?.poles).toEqual([
+        [0, 0, 0],
+        [10, 0, 0],
+      ]);
+    } else {
       expect(data).toBeNull();
     }
   });
 
-  it('returns null for a circle edge', () => {
-    const edge = circle(5);
+  it('returns null for a circle edge, and its exact form on brepkit', () => {
+    using edge = circle(5);
     const data = getNurbsCurveData(edge);
-    if (!isBrepkit) {
+    if (isBrepkit) {
+      expect(data).toMatchObject({ degree: 2, isRational: true });
+      for (const [i, [x, y]] of (data?.poles ?? []).entries()) {
+        const w = data?.weights[i] ?? 0;
+        expect(Math.hypot(x, y) * w).toBeCloseTo(5, 9);
+      }
+    } else {
       expect(data).toBeNull();
     }
   });
@@ -66,40 +78,18 @@ describe('getNurbsCurveData', () => {
 });
 
 describe('getNurbsSurfaceData', () => {
-  it('returns null for a planar face', (ctx) => {
-    skipIfDiverges(ctx, 'nurbsFns.planarFaceSurface');
-    const b = box(10, 10, 10);
+  it('returns null for a planar face', () => {
+    using b = box(10, 10, 10);
     const faces = getFaces(b);
-    if (faces.length > 0) {
-      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- test: box always has faces
-      const data = getNurbsSurfaceData(faces[0]!);
-      expect(data).toBeNull();
-    }
+    expect(faces).toHaveLength(6);
+    for (const face of faces) expect(getNurbsSurfaceData(face)).toBeNull();
   });
 
-  it('returns null for a cylindrical face', (ctx) => {
-    skipIfDiverges(ctx, 'nurbsFns.cylindricalFaceSurface');
-    // Cylinder faces are not BSpline
-    const cyl = cylinder(5, 10);
+  it('returns null for the side and the caps of a cylinder', () => {
+    using cyl = cylinder(5, 10);
     const faces = getFaces(cyl);
-    for (const face of faces) {
-      const data = getNurbsSurfaceData(face);
-      // Cylinder faces should return null (not BSpline)
-      // Some may be planar (top/bottom caps), some cylindrical
-      if (data !== null) {
-        expect(data.degreeU).toBeGreaterThanOrEqual(1);
-      }
-    }
-  });
-
-  it('returns null for a planar box face (not BSpline)', () => {
-    const b = box(10, 10, 10);
-    const faces = getFaces(b);
-    // All box faces are planar — getNurbsSurfaceData should return null
-    for (const face of faces) {
-      const data = getNurbsSurfaceData(face);
-      expect(data).toBeNull();
-    }
+    expect(faces.length).toBeGreaterThan(0);
+    for (const face of faces) expect(getNurbsSurfaceData(face)).toBeNull();
   });
 
   it('extracts data from a BSpline surface (fillet face)', (ctx) => {

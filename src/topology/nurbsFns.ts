@@ -4,7 +4,8 @@ import type { NurbsCurveData, NurbsSurfaceData } from '@/kernel/types.js';
 
 /**
  * Extract NURBS data from a BSpline or Bezier edge.
- * Returns null if the edge is not a NURBS curve (e.g., line, circle).
+ * Returns null if the edge is not a NURBS curve (e.g., line, circle). The
+ * brepkit kernel gives the exact NURBS form of a line or a circle instead.
  */
 export function getNurbsCurveData(edge: Edge): NurbsCurveData | null {
   const kernel = getKernel();
