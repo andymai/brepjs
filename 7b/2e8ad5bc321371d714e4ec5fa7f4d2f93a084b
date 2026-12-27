@@ -1,0 +1,19 @@
+src/kernel/occt/modifierOps.ts
+  s_16e4c3aefa66e5::t_e4e41b49d8842c 401,405
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7b2e8ad5bc321371d714e4ec5fa7f4d2f93a084b",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
