@@ -38,7 +38,7 @@ The bold rows are the honest summary: brepjs leads on type safety, structured er
 
 ### Invalid geometry is a compile error
 
-brepjs distinguishes `Edge`, `Wire`, and `Face` at the type level, and stamps `ClosedWire`, `OrientedFace`, and `ValidSolid` onto shapes proven to satisfy those invariants. An operation like `extrude` requires an `OrientedFace`, so a wire you forgot to close won't type-check. Replicad treats most shapes as a single `Shape` type, so the same mistake reaches runtime.
+brepjs distinguishes `Edge`, `Wire`, and `Face` at the type level, and has the brands `ClosedWire`, `OrientedFace`, and `ValidSolid` for operations that need a closed wire, an oriented face, or a valid solid. An operation like `extrude` requires an `OrientedFace`, so a wire you forgot to close won't type-check. Replicad treats most shapes as a single `Shape` type, so the same mistake reaches runtime.
 
 ### Errors are values, not exceptions
 

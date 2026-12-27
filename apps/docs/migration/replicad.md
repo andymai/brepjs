@@ -16,7 +16,7 @@ description: 'Coming from Replicad. Both wrap OpenCascade. What is the same, wha
 
 ## What's different
 
-- **Branded types and validity types.** brepjs distinguishes `Edge`, `Wire`, `Face` at the type level, and stamps `ClosedWire`, `OrientedFace`, `ValidSolid` on shapes proven to satisfy invariants. Replicad treats most shapes as a single `Shape` type.
+- **Branded types and validity types.** brepjs distinguishes `Edge`, `Wire`, `Face` at the type level, and has the brands `ClosedWire`, `OrientedFace`, `ValidSolid` for operations that need a closed wire, an oriented face, or a valid solid. Replicad treats most shapes as a single `Shape` type.
 - **`Result<T, BrepError>`** for fallible operations. brepjs returns `Result` from booleans, fillets, imports, exports; Replicad throws.
 - **Two API styles.** Functional (`fuse(a, b)`, `fillet(s, edges, r)`) is the canonical surface; the fluent `shape()` wrapper provides a chainable view that matches Replicad's `.fuse().fillet()` style.
 - **Pluggable kernel.** brepjs supports OpenCascade and brepkit (Rust-based) behind one API; Replicad is OpenCascade-only.

@@ -119,7 +119,7 @@ console.log('Shells:', shells.length); // 1: the outer shell of the box
 
 ### Solid
 
-A 3D volume bounded by one or more shells (one outer, possibly inner shells for cavities). The most common output type. Every primitive (`box`, `cylinder`, `sphere`) returns a `ValidSolid`: a solid that has passed `BRepCheck`.
+A 3D volume bounded by one or more shells (one outer, possibly inner shells for cavities). The most common output type. Every primitive (`box`, `cylinder`, `sphere`) has the return type `ValidSolid`. The type does not prove that the validity check ran: see [What `ValidSolid` means](./tolerance#what-validsolid-means).
 
 ```typescript
 import { box, sphere, measureVolume, unwrap } from 'brepjs/quick';

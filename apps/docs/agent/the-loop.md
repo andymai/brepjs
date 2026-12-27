@@ -53,7 +53,7 @@ Trust the JSON over the render. The render shows shape; the JSON shows dimension
 - Change the **smallest responsible section**, re-verify, repeat. Don't rewrite the whole part on one failure.
 - Let the `code`/`hints` localize the cause:
   - `FILLET_FAILED` → reduce the radius relative to the local edge length.
-  - `*_NOT_3D` → the operation didn't produce a solid: check the inputs are closed solids, or shrink a fillet or shell size the geometry can't fit.
+  - `*_NOT_3D` → the operation ran but gave no 3D shape: look at its inputs (solids for a boolean, wires for `loft` and `sweep`, a face or a wire for `revolve`), or shrink a fillet or shell size the geometry can't fit.
   - `FILLET_NO_EDGES` → the edge selection matched nothing; fix the finder.
 - A part that _runs_ but reports `ok: false` is wrong, not done. Treat it like a crash.
 

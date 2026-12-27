@@ -41,7 +41,7 @@ graph TD
 
 `primitiveFns.ts` uses validity-branded return types to encode invariants at compile time:
 
-- **`ValidSolid`**: `box()`, `cylinder()`, `sphere()`, `cone()`, `torus()`, `ellipsoid()`, `solid()`
+- **`ValidSolid`**: `box()`, `cylinder()`, `sphere()`, `cone()`, `torus()`, `ellipsoid()`, `solid()` (they only set the type; `validSolid()` runs the check)
 - **`ClosedWire`**: `wireLoop()` (assembles edges and verifies closure)
 - **`OrientedFace`**: `face()`, `filledFace()`, `polygon()`, `subFace()`, `addHoles()`
 
@@ -76,5 +76,5 @@ Prefer the functional API for library code where explicit error handling matters
 2. **`iterTopo` does not deduplicate**: it delegates straight to `getKernel().iterShapes`. If you need unique sub-shapes, dedupe via `getHashCode()` at the call site.
 3. **Fluent facade throws, functional API doesn't**: `shape(x).fillet(...)` throws `BrepWrapperError` on kernel failure; `fillet(x, ...)` returns `Result<T>`. Pick one style per call chain.
 4. **Flat mesh data**: `mesh()` returns `ShapeMesh` with flat `Float32Array` / `Uint32Array` buffers, not nested objects. See `meshFns.ts`.
-5. **Validity brands must round-trip carefully**: applying a transform to a `ValidSolid` does not preserve the brand at the type level; re-validate or use `validSolid()` to re-brand if needed downstream.
+5. **A validity brand is a type, not a check**: a transform returns the type of its input, so `scale(solid, 0)` on occt-wasm returns an invalid solid with the type `ValidSolid`. Use `validSolid()` to run the check.
 6. **All new functionality goes in `*Fns.ts` files**: surface it via `api.ts` for the functional public API, and (if appropriate) add a method on `Wrapped<T>` in `wrapperFns.ts` to expose it through the fluent facade.

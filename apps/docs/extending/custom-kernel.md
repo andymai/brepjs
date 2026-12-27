@@ -146,7 +146,7 @@ Each shape has a tolerance. Operations propagate tolerances to results. If your 
 
 ### Validity invariants
 
-`ValidSolid`, `ClosedWire`, `OrientedFace`, `ManifoldShell` are runtime-checked invariants. Your adapter must implement check functions that brepjs uses behind the smart constructors and type guards. Returning false negatives (saying a valid shape is invalid) breaks programs; false positives (saying invalid is valid) corrupts state downstream.
+The smart constructors and type guards for `ValidSolid`, `ClosedWire`, `OrientedFace`, and `ManifoldShell` check a shape at runtime. Your adapter must implement the check functions that they use. Returning false negatives (saying a valid shape is invalid) breaks programs; false positives (saying invalid is valid) corrupts state downstream.
 
 ### Disposal semantics
 

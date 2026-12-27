@@ -66,7 +66,7 @@ const cyl = cylinder(5, 20); // radius, height
 const sph = sphere(8); // radius
 ```
 
-`box`, `cylinder`, and `sphere` return `ValidSolid` - a branded type representing a watertight 3D shape that passes BRepCheck validation. All primitives are available from both `brepjs/quick` and `brepjs`.
+`box`, `cylinder`, and `sphere` return `ValidSolid` - a branded type for a watertight 3D shape. They do not run the validity check; `isValid(shape)` runs it. All primitives are available from both `brepjs/quick` and `brepjs`.
 
 WASM objects aren't garbage-collected. In loops or long-running apps, use `using` for automatic cleanup:
 

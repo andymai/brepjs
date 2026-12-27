@@ -97,32 +97,34 @@ length `14` → `xMin=-29`). Compute these from the SAME const that places the g
   default export (`export default cut(...)`) slips past `verify` (it auto-unwraps a `Result` default
   export, so `--check` is green) but renders **nothing** in a viewer/mesh path. Always `unwrap()` the
   returned shape.
-- **`fuse` welds only where solids overlap.** Bodies merely touching on a coplanar face/ring may
-  return a loose `Compound` (`ok:true`, not one watertight solid). Overlap the operands +
-  `fuseAll(shapes, { unsafe: true })` to weld; use `compound` for a distinct-bodies assembly. **For
-  MANY operands** (a grille, a stud grid, a space frame), `fuseAll` unsafe routinely leaves a loose
-  N-solid compound even with overlap — fold with a **pairwise `fuse()` reduce** over real overlaps and
-  confirm `getSolids(part).length === 1`.
-  (`references/booleans.md`.) **But a `Compound` result is NOT a failure to chase:** even genuinely
-  overlapping operands often fuse to `shapeType:Compound` (`ok:true`, correct geometry) rather than a
-  single `Solid` — and that's fine, because `shapeType` is report-only/non-authorable and
-  bounds/volume/validity still pass. Don't burn attempts trying to force a `Solid`; only do so (and
-  then only worry) when a **downstream `fillet`/`shell`/`offset`** needs a `ValidSolid` (next rule).
+- **`fuse` welds only where solids overlap or share a face.** Give the operands a real overlap: solids
+  that meet at an edge, a corner, or a tangent line stay separate (`ok:true`), and so do two faces
+  with a gap of 1e-6 mm. Then count: `getSolids(part).length === 1` is one welded part. The same rule
+  applies to `fuseAll(shapes)` for **MANY operands** (a grille, a stud grid, a space frame). If the
+  operands overlap and the count is still more than 1, use
+  `fuseAll(shapes, { strategy: 'pairwise' })`. `{ unsafe: true }` does not weld: it changes only the
+  TypeScript types, and `fuse`/`fuseAll` from `'brepjs'` take any `Shape3D` without it. Use `compound`
+  for a distinct-bodies assembly. (`references/booleans.md`.) **But a `Compound` result is NOT a
+  failure to chase:** even genuinely overlapping operands often fuse to `shapeType:Compound`
+  (`ok:true`, correct geometry) rather than a single `Solid` — and that's fine, because `shapeType`
+  is report-only/non-authorable and bounds/volume/validity still pass. Don't burn attempts trying to force a `Solid`: `fillet`, `shell`,
+  and `offset` also take a one-body `Compound`. For their TypeScript type, see the next two rules.
   The report's `notes` flags a **multi-body Compound and its solid count** — if a part you meant as
-  ONE piece comes back as N bodies, the weld failed (overlap + `fuseAll` unsafe); a count matching a
+  ONE piece comes back as N bodies, the weld failed (overlap the operands); a count matching a
   deliberate assembly is fine.
-- **`fillet`/`chamfer`/`shell`/`offset` need a `ValidSolid`.** Primitives already are one and
-  booleans preserve it, so a primitive-rooted chain feeds them directly. A shape from a 2D-sketch
+- **`fillet`/`chamfer`/`shell`/`offset` need the type `ValidSolid`.** Primitives return it and a
+  boolean keeps the type of its first operand, so a primitive-rooted chain feeds them directly. The
+  type does not prove that a validity check ran; the verify report does. A shape from a 2D-sketch
   `.extrude()`/`.revolve()` (or `loft`/`sweep`) is typed `Shape3D`; passing it to these ops is
   `TS2345`. Lift in two steps: `if (!isSolid(x)) throw …; const solid = unwrap(validSolid(x));`. Or
   build the prism from a primitive when you know you'll `fillet`/`shell` it. (`references/modifiers.md`.)
-- **A loose-`Compound` boolean can't be lifted to `ValidSolid` — fix the boolean, don't lift.** When
-  `fuse`/`fuseAll` only touch (don't overlap) they return a `Compound` (`ok:true`), and `isSolid`
-  returns `false` on it (`shapeType()==='compound'`, not `'solid'` — `isSolid` in `src/core/shapeTypes.ts`).
-  There is **no lift** from a multi-body `Compound` to a `ValidSolid`: `validSolid()` needs one
-  `Solid`, so `if (!isSolid(x)) throw …` just throws, and feeding the Compound onward
-  `KERNEL_FAILED`s. Make the operands actually overlap and `fuseAll(shapes, { unsafe: true })` so the
-  weld yields a single solid **first**, then `fillet`/`shell`. (`references/booleans.md`.)
+- **Lift a boolean of type `Shape3D` through its one body.** `isSolid(x)` is `false` for each boolean
+  of two or more shapes, also when the weld is good, because the result is a `Compound`
+  (`isSolid` in `src/core/shapeTypes.ts`). So take the body out:
+  `const [body, ...rest] = getSolids(x); if (!body || rest.length > 0) throw …; const solid = unwrap(validSolid(body));`.
+  If there is more than one body, **fix the boolean, don't lift**: make the operands overlap and
+  `fuse` again. On separate bodies, `shell` returns `SHELL_FAILED` and `offset` returns
+  `OFFSET_FAILED`. (`references/booleans.md`.)
 - **Select edges/faces; don't fillet/chamfer everything.** `fillet(solid, radius)` with no edge
   list rounds EVERY edge and frequently `FILLET_FAILED`s. Pass `edgeFinder().inDirection('Z').findAll(solid)`.
   `inDirection` matches BOTH ± orientations; discriminate by position with
