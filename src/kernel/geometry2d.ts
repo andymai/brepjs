@@ -412,6 +412,20 @@ export function makeEllipse2d(
   };
 }
 
+/**
+ * The arc of an ellipse from the angle `start` to the angle `end`, in the
+ * direction of the ellipse. Angles a full turn apart give the whole ellipse.
+ */
+export function trimEllipse(ellipse: Ellipse2d, start: number, end: number): Curve2dObj {
+  // A clockwise ellipse evaluates the angle -t, so the range changes its sign.
+  const direction = ellipse.sense ? 1 : -1;
+  const tStart = direction * start;
+  let tEnd = direction * end;
+  const isPoint = Math.abs(end - start) < 1e-9;
+  while (!isPoint && tEnd < tStart + 1e-9) tEnd += 2 * Math.PI;
+  return { __bk2d: 'trimmed', basis: ellipse, tStart, tEnd };
+}
+
 export function makeBezier2d(poles: [number, number][]): Bezier2d {
   return { __bk2d: 'bezier', poles: [...poles] };
 }

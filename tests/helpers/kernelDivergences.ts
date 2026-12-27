@@ -253,6 +253,11 @@ export const divergences: DivergenceMap = {
     },
   },
   brepkit: {
+    // curves.test.ts
+    'curves.fullCircleStart': {
+      kind: 'skip',
+      reason: 'brepkit starts a full circle on its own X axis when it puts the circle on a plane.',
+    },
     // primitiveFns.test.ts: N-sided filling, edges on a surface and exact NURBS surfaces need occt-wasm
     'primitiveFns.nSidedFace': {
       kind: 'not-implemented',
@@ -831,6 +836,12 @@ export const divergences: DivergenceMap = {
   // excludeTests in kernelRegistry.ts. Add entries here when specific
   // tests need per-test skipping rather than whole-file exclusion.
   'occt-wasm': {
+    // curves.test.ts
+    'curves.fullCircleStart': {
+      kind: 'skip',
+      reason:
+        'occt-wasm starts a full circle on its own X axis when it puts the circle on a plane.',
+    },
     // ---------------------------------------------------------------------
     // modifierFns.test.ts
     // ---------------------------------------------------------------------

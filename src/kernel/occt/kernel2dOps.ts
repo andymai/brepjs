@@ -15,6 +15,7 @@ import type { Curve2dObj, BBox2d } from '../geometry2d.js';
 import * as g2d from '../geometry2d.js';
 import { splineThroughPoints2d } from '../bspline2dFit.js';
 import { makeBezierEdge } from './extendedConstructorOps.js';
+import { withOwned } from './owned.js';
 import { iterShapes } from './topologyOps.js';
 import { wasmIndex } from '@/utils/vec3.js';
 
@@ -112,12 +113,7 @@ export function makeEllipseArc2d(
   sense?: boolean
 ): Curve2dHandle {
   const ellipse = g2d.makeEllipse2d(cx, cy, major, minor, xDirX, xDirY, sense);
-  // A clockwise ellipse evaluates the angle -t, so the range changes its sign.
-  const direction = sense === false ? -1 : 1;
-  const tStart = direction * start;
-  let tEnd = direction * end;
-  if (tEnd < tStart - 1e-9) tEnd += 2 * Math.PI;
-  return { __bk2d: 'trimmed', basis: ellipse, tStart, tEnd } as Curve2dObj;
+  return g2d.trimEllipse(ellipse, start, end);
 }
 
 export function makeBezier2d(points: [number, number][]): Curve2dHandle {
@@ -750,27 +746,20 @@ function makeBSplineEdge3d(
   poles: [number, number, number][]
 ): KernelShape {
   const { knots, multiplicities, degree, isPeriodic } = curve;
-  const poleArray = new oc.TColgp_Array1OfPnt_2(1, poles.length);
-  poles.forEach(([x, y, z], i) => {
-    const pole = new oc.gp_Pnt_3(x, y, z);
-    poleArray.SetValue_1(i + 1, pole);
-    pole.delete();
-  });
-  const knotArray = new oc.TColStd_Array1OfReal_2(1, knots.length);
-  knots.forEach((knot, i) => knotArray.SetValue_1(i + 1, knot));
-  const multArray = new oc.TColStd_Array1OfInteger_2(1, multiplicities.length);
-  multiplicities.forEach((mult, i) => multArray.SetValue_1(i + 1, mult));
+  return withOwned((own) => {
+    const poleArray = own(new oc.TColgp_Array1OfPnt_2(1, poles.length));
+    poles.forEach(([x, y, z], i) => {
+      poleArray.SetValue_1(i + 1, own(new oc.gp_Pnt_3(x, y, z)));
+    });
+    const knotArray = own(new oc.TColStd_Array1OfReal_2(1, knots.length));
+    knots.forEach((knot, i) => knotArray.SetValue_1(i + 1, knot));
+    const multArray = own(new oc.TColStd_Array1OfInteger_2(1, multiplicities.length));
+    multiplicities.forEach((mult, i) => multArray.SetValue_1(i + 1, mult));
 
-  const spline = new oc.Geom_BSplineCurve_1(poleArray, knotArray, multArray, degree, isPeriodic);
-  const handle = new oc.Handle_Geom_Curve_2(spline);
-  const builder = new oc.BRepBuilderAPI_MakeEdge_24(handle);
-  const edge = builder.Edge();
-  builder.delete();
-  handle.delete();
-  multArray.delete();
-  knotArray.delete();
-  poleArray.delete();
-  return edge;
+    const spline = new oc.Geom_BSplineCurve_1(poleArray, knotArray, multArray, degree, isPeriodic);
+    const handle = own(new oc.Handle_Geom_Curve_2(spline));
+    return own(new oc.BRepBuilderAPI_MakeEdge_24(handle)).Edge();
+  });
 }
 
 function interpolatePoints3d(oc: KernelInstance, points: [number, number, number][]): KernelShape {
@@ -847,18 +836,17 @@ export function liftCurve2dToPlane(
 
       // Full circle: create single OCCT circle edge
       if (flat.__bk2d !== 'trimmed' || Math.abs(flat.tEnd - flat.tStart) >= 2 * Math.PI - 1e-12) {
-        const gpCenter = new oc.gp_Pnt_3(center3d[0], center3d[1], center3d[2]);
-        const gpDir = new oc.gp_Dir_5(axisDir[0], axisDir[1], axisDir[2]);
-        const gpAx2 = new oc.gp_Ax2_4(gpCenter, gpDir);
-        const gpCirc = new oc.gp_Circ_2(gpAx2, circ.radius);
-        const builder = new oc.BRepBuilderAPI_MakeEdge_8(gpCirc);
-        const edge = builder.Edge();
-        builder.delete();
-        gpCirc.delete();
-        gpAx2.delete();
-        gpDir.delete();
-        gpCenter.delete();
-        return edge;
+        const start = lift(...g2d.evaluateCurve2d(c, g2d.curveBounds(c).first));
+        return withOwned((own) => {
+          const gpCenter = own(new oc.gp_Pnt_3(...center3d));
+          const gpDir = own(new oc.gp_Dir_5(...axisDir));
+          const gpStartDir = own(
+            new oc.gp_Dir_5(start[0] - center3d[0], start[1] - center3d[1], start[2] - center3d[2])
+          );
+          const gpAx2 = own(new oc.gp_Ax2_2(gpCenter, gpDir, gpStartDir));
+          const gpCirc = own(new oc.gp_Circ_2(gpAx2, circ.radius));
+          return own(new oc.BRepBuilderAPI_MakeEdge_8(gpCirc)).Edge();
+        });
       }
 
       // Arc (trimmed circle): create arc edge via 3-point construction

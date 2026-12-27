@@ -102,16 +102,7 @@ export function makeEllipseArc2d(
   sense?: boolean
 ): Curve2dHandle {
   const ellipse = bk2d.makeEllipse2d(cx, cy, major, minor, xDirX, xDirY, sense);
-  // The basis evaluates angle = sense ? t : -t, so the trimmed parameter runs
-  // in angle space (CCW) or negated-angle space (CW). Normalise the range so
-  // the linear interpolation tStart..tEnd sweeps the intended direction — the
-  // analog of makeCircleArc2d's wrap. Without it, an arc whose end precedes
-  // its start collapses onto the complementary (wrong-side) arc.
-  const ccw = sense !== false;
-  const tStart = ccw ? start : -start;
-  let tEnd = ccw ? end : -end;
-  if (tEnd < tStart - 1e-9) tEnd += 2 * Math.PI;
-  return { __bk2d: 'trimmed', basis: ellipse, tStart, tEnd } as Curve2dObj;
+  return bk2d.trimEllipse(ellipse, start, end);
 }
 
 export function makeBezier2d(points: [number, number][]): Curve2dHandle {

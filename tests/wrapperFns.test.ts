@@ -25,6 +25,7 @@ import {
   fuse,
   cut,
   measureVolume,
+  mesh,
   unwrap,
   edgeFinder,
   faceFinder,
@@ -394,6 +395,19 @@ describe('WrappedFace', () => {
       const cutter = translate(box(20, 20, 20), [0, -10, -5]);
       const half = curved(unwrap(cut(cylinder(5, 10), cutter)));
       expect(shape(half).extrude([5, 0, 0]).volume()).toBeGreaterThan(0);
+    });
+
+    it('extrude() keeps a sweep of a cylinder side with a narrow slit', () => {
+      const slit = translate(box(10, 0.2, 20), [0, -0.1, -5]);
+      const side = curved(unwrap(cut(cylinder(5, 10), slit)));
+      expect(shape(side).extrude([1, 0, 0]).val).toBeDefined();
+      expect(() => shape(side).extrude(5)).toThrow(NO_VOLUME);
+    });
+
+    it('extrude() gives the same answer for a face that has a coarse mesh', () => {
+      const side = curved(obliqueCylinder());
+      mesh(side, { tolerance: 5, angularTolerance: 1 });
+      expect(() => shape(side).extrude([5, 0, 0])).toThrow(NO_VOLUME);
     });
 
     it('extrude() keeps a thin sweep along a face with a small slope', () => {

@@ -446,6 +446,22 @@ describe('transformCurves', () => {
     expect(curveLength(edge!)).toBeCloseTo(20 * Math.PI, 6);
   });
 
+  it.for([true, false])(
+    'keeps the start of a turned full circle (counterclockwise: %s)',
+    (sense, ctx) => {
+      skipIfDiverges(ctx, 'curves.fullCircleStart');
+      const kernel = getKernel();
+      const circle = new Curve2D(kernel.makeCircle2d(0, 0, 10, sense));
+      const turned = transformCurves([circle], rotateTransform2d(Math.PI / 2));
+
+      const [edge] = curvesAsEdgesOnPlane(turned, unwrap(createNamedPlane('XY')));
+      const [x, y] = curveStartPoint(edge!);
+      expect(x).toBeCloseTo(0, 6);
+      expect(y).toBeCloseTo(10, 6);
+      expect(curvePointAt(edge!, 0.25)[0]).toBeCloseTo(sense ? -10 : 10, 6);
+    }
+  );
+
   it('applies a product of transformations from right to left', () => {
     const kernel = getKernel();
     const point = (t: KernelType) => {
@@ -513,9 +529,11 @@ describe('curvesAsEdgesOnPlane', () => {
     [4, true],
     [6, true],
     [4, false],
+    [2 * Math.PI, true],
+    [2 * Math.PI, false],
   ])('makes one edge of an ellipse arc of %d radians (counterclockwise: %s)', (angle, sense) => {
     const arc = new Curve2D(getKernel().makeEllipseArc2d(3, 1, 10, 5, 0, angle, 1, 0, sense));
-    const swept = sense ? angle : 2 * Math.PI - angle;
+    const swept = sense || angle === 2 * Math.PI ? angle : 2 * Math.PI - angle;
     let length = 0;
     const steps = 20_000;
     for (let i = 0; i < steps; i++) {

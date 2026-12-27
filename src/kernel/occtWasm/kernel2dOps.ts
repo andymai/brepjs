@@ -203,17 +203,7 @@ export function makeEllipseArc2d(
     xDirY ?? 0,
     sense ?? true
   );
-  // Evaluation negates the parameter for sense=false, so the trim range
-  // flips sign with it (same mapping as the circle-arc makers above).
-  if (!(sense ?? true)) {
-    const tStart = -startAngle;
-    let tEnd = -endAngle;
-    if (tEnd < tStart - 1e-9) tEnd += 2 * Math.PI;
-    return c2dWrap({ __bk2d: 'trimmed', basis: full, tStart, tEnd });
-  }
-  let tEnd = endAngle;
-  if (tEnd < startAngle - 1e-9) tEnd += 2 * Math.PI;
-  return c2dWrap({ __bk2d: 'trimmed', basis: full, tStart: startAngle, tEnd });
+  return c2dWrap(ow2d.trimEllipse(full, startAngle, endAngle));
 }
 
 export function makeBezier2d(points: [number, number][]): Curve2dHandle {
