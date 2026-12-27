@@ -85,8 +85,8 @@ for (const authority of ['PARAMETRIC', 'AUTHORITATIVE'] as const) {
               cause: {
                 code: 'IFC_WALL_QUANTITY_DERIVATION_FAILED',
                 cause: {
-                  code: 'BODY_OPERATION_FAILED',
-                  cause: { cause },
+                  code: method === 'fuseAll' ? 'BODY_UNION_FAILED' : 'BODY_OPERATION_FAILED',
+                  cause: method === 'fuseAll' ? { cause: { cause } } : { cause },
                   cleanup: { kind: 'COMPLETE' },
                 },
               },

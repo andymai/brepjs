@@ -25,7 +25,7 @@ The one-call entry point. Dispatches to `ShapeFix_Solid`/`Face`/`Wire` by shape 
 `HealingStepDiagnostic` = `{ name, attempted, succeeded, detail? }`.
 
 - `wiresHealed`/`facesHealed` are `Math.abs(after - before)` **count deltas** (`healingFns.ts`) — a heuristic change-detector, not a repair count.
-- On the invalid path, diagnostic `name`s appear in order: `sew`, `fixSelfIntersection`, then `healSolid`/`healFace`/`healWire` (or `healShape` with `detail:'skipped by options'`), then `finalValidation` (`healingFns.ts`).
+- On the invalid path, diagnostic `name`s appear in order: `fixSelfIntersection`, `sew`, then `healSolid`/`healFace`/`healWire` (or `healShape` with `detail:'skipped by options'`), then `finalValidation` (`healingFns.ts`).
 
 ### The short-circuit (the #1 trap)
 

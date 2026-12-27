@@ -34,6 +34,7 @@ import {
   writeEarthworksFillEntity,
 } from '../ifc-writer/infrastructureWriter.js';
 import { writeZoneEntity, writeSystemEntity } from '../ifc-writer/groupWriter.js';
+import { writeWallAxisRepresentation } from '../ifc-writer/tessellationWriter.js';
 import { prepareBodyEncodings, applyBodyStyle } from './bodyRepresentation.js';
 import { writeDocumentRelationships } from './documentRelationships.js';
 import {
@@ -389,6 +390,7 @@ async function writeDocument(
     openingsBySlab.set(rel.hostLocalId, list);
   }
 
+  let axisContextId: number | undefined;
   for (const [i, wall] of walls.entries()) {
     const productPlacement = placementOf(wall.localId);
     const bodyQuantities = deriveWallQuantities({
@@ -396,11 +398,18 @@ async function writeDocument(
       solids: bodySolids(wall.geometry),
     });
 
+    // A Wall keeps its spec after a Body replacement, so the spec alone does not prove the length.
+    let axisId: number | undefined;
+    if (wall.spec !== null && model.isRecipeQuantityEligible(wall.localId)) {
+      axisContextId ??= writeGeometricSubContext(w, geomContextId, 'Axis');
+      axisId = writeWallAxisRepresentation(w, wall.spec.length, axisContextId);
+    }
     const { localPlacementId, productDefinitionShapeId } = writeBody(
       w,
       wall,
       geomSubContextId,
-      productPlacement
+      productPlacement,
+      axisId
     );
     const wallExpressId = writeWallEntity(
       w,

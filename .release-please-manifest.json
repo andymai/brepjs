@@ -1,9 +1,9 @@
 {
-  ".": "20.33.2",
+  ".": "20.33.3",
   "packages/brepjs-opencascade": "0.16.0",
   "packages/brepjs-voxel-wasm": "0.7.1",
   "packages/brepjs-cad": "0.199.4",
-  "packages/brepjs-bim": "0.33.0",
+  "packages/brepjs-bim": "0.33.2",
   "packages/brepjs-sheetmetal": "0.5.1",
   "packages/brepjs-families": "0.17.1",
   "packages/brepjs-mesh2solid": "0.3.2",

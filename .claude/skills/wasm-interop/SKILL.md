@@ -78,7 +78,7 @@ Handle `.delete()` on occt-wasm and brepkit handles is a **no-op** — those ada
 
 ## Initialization
 
-`init()` (`src/kernel/index.ts`) is idempotent (returns the current kernel id immediately) and tries, in order: **occt-wasm** → **brepjs-opencascade** (`initFromOC`, returns `'occt'`) → **brepkit-wasm**, throwing with install instructions if none load. `brepjs/quick` (`src/quick.ts`) does the same as a top-level `await` but with the brepjs-opencascade fallback only (no brepkit). All three kernel packages are optional peerDependencies (`package.json`).
+`init()` (`src/kernel/index.ts`) is idempotent (returns the current kernel id immediately) and tries, in order: **occt-wasm** → **brepjs-opencascade** (`initFromOC`, returns `'occt'`) → **brepkit-wasm**, throwing with install instructions if none load. `brepjs/quick` (`src/quick.ts`) is a top-level `await init()`, so it tries the same three packages in the same order. All three kernel packages are optional peerDependencies (`package.json`).
 
 **Every optional backend loads through `importOptionalBackend(specifier)`** (`src/kernel/optionalBackend.ts`). The specifier is a **variable** so no bundler (esbuild, Rollup, Vite import-analysis) can statically resolve it — an uninstalled peer stays a runtime import instead of hard-failing the build. A string literal with only a `@vite-ignore` comment regressed when Vite reflowed the comment (#1726). When adding a new optional backend, route it through this function; never write a literal `import('occt-wasm')`.
 
@@ -103,7 +103,7 @@ Vitest test-runner config (pool, workers, memory cap, timeout) is owned by the `
 
 ## Kernel-issue debugging discipline
 
-Reproduce a suspected kernel bug **in JS/TS against the installed WASM first**. A Docker rebuild of the OpenCascade WASM (`ghcr.io/andymai/opencascade.js:v8`, via the brepjs-opencascade `buildWasm`/`buildSingle` scripts, then `wasm-opt`) takes on the order of hours — treat it as the last resort. Complete _all_ C++ facade edits before starting a build. The C++ binding surface (facade classes like `MeshExtractor`, `BooleanBatch`, `BooleanPipeline`, `EvolutionExtractor`, `TopoDS_Cast`, manual `Bnd_Box` bindings) and the emcc flags live in `build-config/brepjs.yml`; see `references/opencascade-build.md` for the inventory and flag list. Note `docs/compatibility.md` still says "WASM SIMD ❌ Not used" — that line is **stale**; the build passes `-msimd128 -mrelaxed-simd`. Trust the yml.
+Reproduce a suspected kernel bug **in JS/TS against the installed WASM first**. A Docker rebuild of the OpenCascade WASM (`ghcr.io/andymai/opencascade.js:v8`, via the brepjs-opencascade `buildWasm`/`buildSingle` scripts, then `wasm-opt`) takes on the order of hours — treat it as the last resort. Complete _all_ C++ facade edits before starting a build. The C++ binding surface (facade classes like `MeshExtractor`, `BooleanBatch`, `BooleanPipeline`, `EvolutionExtractor`, `TopoDS_Cast`, manual `Bnd_Box` bindings) and the emcc flags live in `build-config/brepjs.yml`; see `references/opencascade-build.md` for the inventory and flag list. Note `docs/compatibility.md` still says "WASM SIMD ❌ Not used" — that line is **stale**; the build passes `-msimd128`. Trust the yml.
 
 ## Additional resources
 

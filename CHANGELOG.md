@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.33.3](https://github.com/andymai/brepjs/compare/brepjs-v20.33.2...brepjs-v20.33.3) (2026-12-27)
+
+
+### Bug Fixes
+
+* **topology:** return an error when the kernel throws in a boolean operation ([#2915](https://github.com/andymai/brepjs/issues/2915)) ([a01f809](https://github.com/andymai/brepjs/commit/a01f809b05e43c0afaadc46c611f67355a335aeb))
+
 ## [20.33.2](https://github.com/andymai/brepjs/compare/brepjs-v20.33.1...brepjs-v20.33.2) (2026-12-27)
 
 

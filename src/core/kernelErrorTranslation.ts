@@ -81,6 +81,8 @@ const ERROR_CODE_SUGGESTIONS: Readonly<Record<string, string>> = {
     'Try autoHeal() on both operands before the boolean operation. Check for overlapping faces or zero-thickness geometry.',
   CUT_FAILED:
     'Try autoHeal() on both operands before the boolean operation. Check for overlapping faces or zero-thickness geometry.',
+  INTERSECT_FAILED:
+    'Try autoHeal() on both operands before the boolean operation. Check for overlapping faces or zero-thickness geometry.',
   FUSE_NOT_3D:
     'The boolean result was not a 3D solid. Ensure both input shapes are valid 3D solids, not shells or open surfaces.',
   CUT_NOT_3D:

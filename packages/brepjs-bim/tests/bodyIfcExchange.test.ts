@@ -14,7 +14,7 @@ import {
   bodyExchangeFixture,
   coordinateBounds,
   emittedBody,
-  emittedOpening,
+  emittedRepresentations,
   emittedStyle,
   recordIfcBodyFixture,
   retainedOpeningFixture,
@@ -178,7 +178,7 @@ describe('retained Product Body IFC exchange', () => {
         using reader = unwrap(await SpfReader.create(bytes));
         const exported = emittedBody(reader, fixture.wall.guid);
         expect(exported.items).toHaveLength(2);
-        expect(emittedOpening(reader, fixture.opening.guid)).toEqual([
+        expect(emittedRepresentations(reader, fixture.opening.guid)).toEqual([
           {
             identifier: 'Reference',
             type: 'SweptSolid',

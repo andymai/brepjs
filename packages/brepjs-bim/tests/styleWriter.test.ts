@@ -1,11 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import * as WebIFC from 'web-ifc';
 import { IfcWriter } from '../src/ifc-writer/ifcWriter.js';
-import {
-  writeSurfaceStyle,
-  writeStyledItem,
-  writePresentationLayer,
-} from '../src/ifc-writer/styleWriter.js';
+import { writeSurfaceStyle, writeStyledItem } from '../src/ifc-writer/styleWriter.js';
 
 async function makeWriter(): Promise<IfcWriter> {
   const result = await IfcWriter.create();
@@ -13,7 +9,7 @@ async function makeWriter(): Promise<IfcWriter> {
   return result.value;
 }
 
-// A minimal representation item (a single Cartesian point) usable as a styling/layer target.
+// A minimal representation item (a single Cartesian point) usable as a styling target.
 function writePoint(w: IfcWriter): number {
   return w.writeLine({
     expressID: w.nextId(),
@@ -100,23 +96,6 @@ describe('styleWriter', () => {
     expect((styled['Item'] as { value?: number } | undefined)?.value).toBe(geomItem);
     const styles = (styled['Styles'] ?? []) as Array<{ value: number }>;
     expect(styles.map((s) => s.value)).toContain(styleId);
-    api.CloseModel(mid);
-  });
-
-  it('writes an IfcPresentationLayerAssignment grouping items by layer name', async () => {
-    const w = await makeWriter();
-    const a = writePoint(w);
-    const b = writePoint(w);
-
-    writePresentationLayer(w, 'A-WALL', [a, b]);
-
-    const { api, mid } = await openSaved(w);
-    const layerIds = api.GetLineIDsWithType(mid, WebIFC.IFCPRESENTATIONLAYERASSIGNMENT);
-    expect(layerIds.size()).toBe(1);
-    const layer = api.GetLine(mid, layerIds.get(0)) as Record<string, unknown>;
-    expect((layer['Name'] as { value?: string } | undefined)?.value).toBe('A-WALL');
-    const items = (layer['AssignedItems'] ?? []) as Array<{ value: number }>;
-    expect(items.map((i) => i.value).sort()).toEqual([a, b].sort());
     api.CloseModel(mid);
   });
 });

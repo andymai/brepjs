@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.33.2](https://github.com/andymai/brepjs/compare/brepjs-bim-v0.33.1...brepjs-bim-v0.33.2) (2026-12-27)
+
+
+### Bug Fixes
+
+* **topology:** return an error when the kernel throws in a boolean operation ([#2915](https://github.com/andymai/brepjs/issues/2915)) ([a01f809](https://github.com/andymai/brepjs/commit/a01f809b05e43c0afaadc46c611f67355a335aeb))
+
+## [0.33.1](https://github.com/andymai/brepjs/compare/brepjs-bim-v0.33.0...brepjs-bim-v0.33.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* **bim:** reject a door in the voids of a Proxy instead of dropping it ([#2861](https://github.com/andymai/brepjs/issues/2861)) ([c45867f](https://github.com/andymai/brepjs/commit/c45867f71e875aefbeeead7c147e6c021c4da885))
+* **bim:** write the wall axis in ifc exports again ([#2907](https://github.com/andymai/brepjs/issues/2907)) ([932dad5](https://github.com/andymai/brepjs/commit/932dad5f02ee92067c7ddb7095580b6ba1e6cb2e))
+
 ## [0.33.0](https://github.com/andymai/brepjs/compare/brepjs-bim-v0.32.2...brepjs-bim-v0.33.0) (2026-12-22)
 
 
