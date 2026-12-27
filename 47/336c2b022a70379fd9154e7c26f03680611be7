@@ -1,0 +1,37 @@
+.github/workflows/release-please.yml
+  s_153ab06329dcdb::t_b55de622656203 183
+.github/workflows/publish-brepjs-viewer.yml
+  s_153ab06329dcdb::t_b55de622656203 17,20,24,55-61
+.github/workflows/publish-brepjs-families.yml
+  s_153ab06329dcdb::t_b55de622656203 17,20,24,57-63
+.claude/skills/release-publishing/SKILL.md
+  s_153ab06329dcdb::t_acbe690b835f69 16
+.github/workflows/publish-create-brepjs.yml
+  s_153ab06329dcdb::t_b55de622656203 17,20,24,50-56
+.github/workflows/publish-brepjs-cad.yml
+  s_153ab06329dcdb::t_b55de622656203 17,20,24,69-75
+.github/workflows/publish-brepjs-bim.yml
+  s_153ab06329dcdb::t_b55de622656203 17,20,24,55-61
+.github/workflows/publish-brepjs-mesh2solid.yml
+  s_153ab06329dcdb::t_b55de622656203 21,24,28,62-68
+.github/workflows/publish-brepjs-sheetmetal.yml
+  s_153ab06329dcdb::t_b55de622656203 17,20,24,54-60
+.github/workflows/publish-opencascade.yml
+  s_153ab06329dcdb::t_b55de622656203 57
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "47336c2b022a70379fd9154e7c26f03680611be7",
+  "prompts": {},
+  "sessions": {
+    "s_153ab06329dcdb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d697c025-fa68-4543-bea6-c624416569db",
+        "model": "unknown"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
