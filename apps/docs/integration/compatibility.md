@@ -28,7 +28,7 @@ CI runs on Node 24. Anything with first-class WASM and ESM support should work; 
 | Safari  | 16.4            |
 | Edge    | 113             |
 
-The version floors are set by Resource Detector / `WebAssembly.Memory` features and ECMAScript 2022 syntax in the bundles. Older browsers may work for some operations but are not tested.
+The default `occt-wasm` kernel uses WASM SIMD and WASM exception handling, and the brepjs bundles use ECMAScript 2022 syntax. CI runs only the Chrome version that Puppeteer installs, so it does not test these minimum versions.
 
 For mobile:
 
@@ -92,11 +92,11 @@ The supported pattern is **client-only rendering**: wrap brepjs-using components
 
 ## Bundle size
 
-| Resource                          | Compressed |
-| --------------------------------- | ---------- |
-| `brepjs` (JS, gzipped)            | ~80 KB     |
-| `occt-wasm` WASM (default kernel) | ~6.7 MB    |
-| `brepkit-wasm` WASM (alt)         | ~2.7 MB    |
+| Resource                          | Compressed (gzip) |
+| --------------------------------- | ----------------- |
+| `brepjs` (JS, gzipped)            | ~80 KB            |
+| `occt-wasm` WASM (default kernel) | ~6.9 MB           |
+| `brepkit-wasm` WASM (alt)         | ~5.0 MB           |
 
 The WASM is the dominant cost. brepjs is treeshakeable per sub-path: importing only `brepjs/measurement` skips the topology bundle.
 

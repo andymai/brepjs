@@ -105,8 +105,9 @@ makeBox(width: number, height: number, depth: number): KernelShape {
 
 Both existing idioms throw a recognizable, uniform message:
 
-- occt: add to `makeBrepkitOnlyStubs()` in `src/kernel/occt/defaultAdapter.ts` — `throw new Error('<name> is only available with the brepkit kernel')` — and extend its `satisfies Pick<...>` union.
-- occt-wasm / manifold: `notImplemented('<name>')` → `'occt-wasm: <name> is not yet implemented'` (`occtWasmAdapter.ts`) or the manifold equivalent.
+- occt: add to `makeBrepkitOnlyStubs()` in `src/kernel/occt/defaultAdapter.ts` — `throw new UnsupportedKernelOperationError('<name> is only available with the brepkit kernel')` — and extend its `satisfies Pick<...>` union.
+- occt-wasm: `notImplemented('<name>')` → `'occt-wasm: <name> is not yet implemented'` (`occtWasmAdapter.ts`), also an `UnsupportedKernelOperationError`.
+- manifold: throw `UnsupportedKernelOperationError` in the method. `notImplemented()` in `manifold/helpers.ts` throws a plain `Error`, which `isUnsupportedKernelOperationError()` does not recognize.
 
 Never stub by returning a fabricated value; higher layers turn the throw into a `Result.Err` (result-error-handling skill).
 

@@ -103,26 +103,33 @@ Returns the kernel adapter for the given ID, or the default kernel. Used interna
 
 ## Writing a KernelAdapter
 
-The `KernelAdapter` interface (`src/kernel/types.ts`) defines ~280 members across these categories:
+`KernelAdapter` (`src/kernel/interfaces/index.ts`) combines the interfaces in `src/kernel/interfaces/` with `Kernel2DCapability` (`src/kernel/kernel2dTypes.ts`):
 
-| Category           | Methods | Examples                                                      |
-| ------------------ | ------- | ------------------------------------------------------------- |
-| Shape construction | ~30     | `makeBox`, `makeCylinder`, `makeEdge`, `makeWire`, `makeFace` |
-| Boolean operations | ~6      | `fuse`, `cut`, `intersect`, `section`                         |
-| Transforms         | ~10     | `translate`, `rotate`, `mirror`, `scale`                      |
-| History tracking   | ~12     | `fuseWithHistory`, `translateWithHistory`                     |
-| Measurement        | ~8      | `volume`, `area`, `length`, `boundingBox`                     |
-| Topology queries   | ~12     | `iterShapes`, `shapeType`, `hashCode`, `isNull`, `isSame`     |
-| Geometry queries   | ~15     | `surfaceNormal`, `curvePointAtParam`, `curveIsClosed`         |
-| File I/O           | ~10     | `exportSTEP`, `importSTL`, `toBREP`, `fromBREP`               |
-| Meshing            | 2       | `mesh`, `meshEdges`                                           |
-| Lifecycle          | 1       | `dispose`                                                     |
+| Category               | File                  | Examples                                                  |
+| ---------------------- | --------------------- | --------------------------------------------------------- |
+| Identity and lifecycle | `core.ts`             | `oc`, `kernelId`, `capabilities`, `dispose`, `checkpoint` |
+| Primitives             | `primitiveOps.ts`     | `makeBox`, `makeCylinder`, `makeSphere`                   |
+| Shape construction     | `builderOps.ts`       | `makeVertex`, `makeEdge`, `makeWire`, `makeFace`          |
+| Boolean operations     | `booleanOps.ts`       | `fuse`, `cut`, `intersect`, `section`                     |
+| Sweeps                 | `sweepOps.ts`         | `extrude`, `revolve`, `loft`, `sweep`                     |
+| Modifiers              | `modifierOps.ts`      | `fillet`, `chamfer`, `shell`, `offset`                    |
+| Transforms             | `transformOps.ts`     | `translate`, `rotate`, `mirror`, `scale`                  |
+| History tracking       | `evolutionOps.ts`     | `fuseWithHistory`, `translateWithHistory`                 |
+| Meshing                | `meshOps.ts`          | `mesh`, `meshEdges`                                       |
+| File I/O               | `ioOps.ts`            | `exportSTEP`, `importSTL`, `toBREP`, `fromBREP`           |
+| Measurement            | `measureOps.ts`       | `volume`, `area`, `length`, `boundingBox`                 |
+| Topology queries       | `topologyOps.ts`      | `iterShapes`, `shapeType`, `hashCode`, `isNull`, `isSame` |
+| Curve queries          | `curveOps.ts`         | `curveType`, `curvePointAtParam`, `curveIsClosed`         |
+| Surface queries        | `surfaceOps.ts`       | `surfaceType`, `surfaceNormal`, `uvBounds`                |
+| Validation and repair  | `repairOps.ts`        | `isValid`, `healSolid`, `fixShape`                        |
+| 2D geometry            | `../kernel2dTypes.ts` | `makeLine2d`, `trimCurve2d`, `intersectCurves2d`          |
 
-There is also an optional `Kernel2DCapability` interface (~60 methods) for 2D sketching operations.
+A member with `?` in its declaration is optional. TypeScript requires each other member, and that includes the 2D methods. If your kernel cannot do an operation, throw an error from that method. Do not return an incorrect result.
 
 ### Minimal Skeleton
 
 ```typescript
+import { EXACT_BREP_CAPABILITIES } from 'brepjs';
 import type { KernelAdapter, ShapeType } from 'brepjs';
 
 type KernelShape = Parameters<KernelAdapter['volume']>[0]; // not exported from the brepjs root
@@ -130,6 +137,7 @@ type KernelShape = Parameters<KernelAdapter['volume']>[0]; // not exported from 
 class MyKernel implements KernelAdapter {
   readonly oc = null; // raw WASM instance (used internally by some adapters, can be null)
   readonly kernelId = 'my-kernel';
+  readonly capabilities = EXACT_BREP_CAPABILITIES; // for an exact B-rep kernel; a mesh kernel declares its own
 
   // --- Shape construction ---
   makeBox(width: number, height: number, depth: number): KernelShape {

@@ -203,7 +203,7 @@ const temp = scope.register(someKernelHelper());
 
 ### 5. Kernel Abstraction
 
-All geometry operations go through `KernelAdapter` (defined in `kernel/types.ts`). Layer 2+ code treats shapes as opaque handles - it never calls methods on them directly.
+All geometry operations go through `KernelAdapter` (defined in `kernel/interfaces/index.ts`). Layer 2+ code treats shapes as opaque handles - it never calls methods on them directly.
 
 ```typescript
 // ✅ Correct - pass handle to kernel method

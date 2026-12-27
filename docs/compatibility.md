@@ -1,6 +1,6 @@
 # Compatibility Matrix
 
-> **This page has moved.** The maintained compatibility matrix now lives at **[brepjs.dev/integration/compatibility](https://brepjs.dev/integration/compatibility)**. This older copy predates the occt-wasm default kernel (it still lists `brepjs_single` as the default) and is kept only for inbound-link compatibility.
+> **This page has moved.** The maintained compatibility matrix now lives at **[brepjs.dev/integration/compatibility](https://brepjs.dev/integration/compatibility)**. This copy is kept only for inbound-link compatibility.
 
 ## Runtime Environments
 
@@ -15,14 +15,14 @@
 
 ## Browsers
 
-| Browser         | Tested | Notes              |
-| --------------- | ------ | ------------------ |
-| Chrome 117+     | ✅     | Full support       |
-| Firefox 115+    | ✅     | Full support       |
-| Safari 16.4+    | ✅     | Full support       |
-| Edge (Chromium) | ✅     | Same as Chrome     |
-| Safari < 16.4   | ⚠️     | May need polyfills |
-| IE 11           | ❌     | Not supported      |
+| Browser         | Status | Notes                                        |
+| --------------- | ------ | -------------------------------------------- |
+| Chrome 117+     | ✅     | Full support                                 |
+| Firefox 115+    | ✅     | Full support                                 |
+| Safari 16.4+    | ✅     | Full support                                 |
+| Edge (Chromium) | ✅     | Same as Chrome                               |
+| Safari < 16.4   | ❌     | No WASM SIMD, which the default kernel needs |
+| IE 11           | ❌     | Not supported                                |
 
 ## TypeScript
 
@@ -88,13 +88,13 @@ module.exports = {
 
 brepjs requires WebAssembly support:
 
-| Feature         | Required                         |
-| --------------- | -------------------------------- |
-| Basic WASM      | ✅                               |
-| WASM Exceptions | ✅ (for brepjs-with-exceptions)  |
-| WASM BigInt     | ✅                               |
-| WASM Threads    | ✅ (for brepjs_threaded variant) |
-| WASM SIMD       | ✅ (occt-wasm and brepkit-wasm)  |
+| Feature         | Required                              |
+| --------------- | ------------------------------------- |
+| Basic WASM      | ✅                                    |
+| WASM Exceptions | ✅ (occt-wasm and brepjs-opencascade) |
+| WASM BigInt     | ✅                                    |
+| WASM Threads    | ❌ (no kernel package uses them)      |
+| WASM SIMD       | ✅ (occt-wasm and brepkit-wasm)       |
 
 ### WASM Module Variants
 
@@ -104,27 +104,28 @@ brepjs requires WebAssembly support:
 | ---------------- | ------ | --------------------------------------------------------------- |
 | `occt-wasm.wasm` | ~21 MB | Arena-based OCCT V8, single-threaded, handle-based memory model |
 
-**Alternative kernel** (optional peer dependency):
+**Alternative kernels** (optional peer dependencies):
 
-| Package        | Description                                        |
-| -------------- | -------------------------------------------------- |
-| `brepkit-wasm` | Alternative kernel with growing operation coverage |
+| Package              | Description                                             | How to select it                                                                                                          |
+| -------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `brepjs-opencascade` | Deprecated OCCT build with one variant, `brepjs_single` | `init()` tries it if `occt-wasm` does not load. `initFromOC()` registers it and makes it the default                      |
+| `brepkit-wasm`       | Alternative kernel with growing operation coverage      | `init()` tries it if no OCCT package loads. `registerKernel()` makes it the default only if no other kernel is registered |
 
-All kernels are optional peer dependencies; install whichever you need. See [Custom Kernel Guide](./kernel-swap.md) for initialization details.
+All kernels are optional peer dependencies; install whichever you need. `init()` loads nothing if a kernel is already registered. See [Custom Kernel Guide](./kernel-swap.md) for initialization details and for the Manifold preview kernel.
 
 ## Known Limitations
 
 ### 1. WASM Memory
 
-- Default max: 2 GB
-- Complex models may require memory tuning
-- Node.js: Use `--max-old-space-size=4096`
+- Maximum: 4 GB in `occt-wasm` and `brepjs-opencascade`
+- Node.js: `--max-old-space-size` sets the limit of the JavaScript heap. It does not change the WASM limit
+- Dispose of the shapes that you do not need, so that the kernel can use their memory again. This has no effect in `brepkit-wasm`. See [Memory Management](./memory-management.md)
 
 ### 2. Threading
 
-- Default (`brepjs_single`): Kernel operations are single-threaded and block the main thread
-- Multi-threaded (`brepjs_threaded`): Parallel operations available, requires SharedArrayBuffer and cross-origin isolation (COOP/COEP headers)
-- Consider Web Workers for heavy computation in single-threaded mode
+- Kernel operations are single-threaded and block the thread that calls them
+- No kernel package has a multi-threaded build, so the kernels do not need SharedArrayBuffer or cross-origin isolation (COOP/COEP headers)
+- Consider Web Workers for heavy computation
 
 ### 3. No SSR Support
 

@@ -228,7 +228,7 @@ brepjs is just WASM + JS: these runtimes work for batch jobs (build a STEP file,
 
 - **No DOM**: anything assuming `window`, `document`, or browser globals fails. brepjs's core doesn't use these, but the playground site does.
 - **Memory limits**: workers have caps (Cloudflare: 128 MB per isolate on every plan). Heavy operations may not fit.
-- **Bundle size**: WASM is ~6.7 MB compressed (the default `occt-wasm` kernel). Cloudflare's bundle budget allows this; some embedded runtimes don't.
+- **Bundle size**: WASM is ~6.9 MB compressed with gzip (the default `occt-wasm` kernel). Cloudflare's bundle budget allows this; some embedded runtimes don't.
 
 For server-side STEP generation in Cloudflare:
 
@@ -264,7 +264,7 @@ The bundler emitted the WASM but the deploy host doesn't serve `.wasm` correctly
 
 ### COOP/COEP headers required for SharedArrayBuffer
 
-For multi-threaded WASM (e.g. OpenCascade with pthreads), you need cross-origin isolation:
+No brepjs kernel package has a multi-threaded build, so the kernels do not need these headers. If other code on your page uses `SharedArrayBuffer`, turn on cross-origin isolation:
 
 <!-- @no-test -->
 
@@ -279,8 +279,6 @@ For multi-threaded WASM (e.g. OpenCascade with pthreads), you need cross-origin 
   ]
 }
 ```
-
-The brepjs playground uses single-threaded WASM by default, which doesn't need this, but if you switch to the threaded build, COOP/COEP becomes required.
 
 ## Next steps
 
