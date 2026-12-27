@@ -7,7 +7,18 @@
 
 import { describe, expect, it, beforeAll } from 'vitest';
 import { initKernel } from './setup.js';
-import { box, shape, fillet, chamfer, isErr, loft, line, wire, unwrap } from '@/index.js';
+import {
+  box,
+  shape,
+  fillet,
+  chamfer,
+  isErr,
+  loft,
+  line,
+  wire,
+  unwrap,
+  unwrapErr,
+} from '@/index.js';
 import { kernelError, typeCastError } from '@/core/errors.js';
 
 beforeAll(async () => {
@@ -79,14 +90,11 @@ describe('Error suggestions', () => {
 
   describe('operation error suggestions are defined', () => {
     it('loft error includes suggestion text', () => {
-      // Loft with a single open wire — triggers LOFT_FAILED or LOFT_NOT_3D
       const edge = line([0, 0, 0], [1, 0, 0]);
       const w = unwrap(wire([edge]));
-      const result = loft([w]);
-      if (isErr(result)) {
-        expect(result.error.suggestion).toBeDefined();
-        expect(result.error.suggestion).toContain('profiles');
-      }
+      const error = unwrapErr(loft([w]));
+      expect(error.code).toBe('LOFT_INSUFFICIENT_SECTIONS');
+      expect(error.suggestion).toContain('profiles');
     });
 
     it('SECTION_FAILED errors include suggestion', () => {

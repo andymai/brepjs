@@ -161,6 +161,12 @@ The kernel couldn't build a face from the given wire; the wire may not be planar
 
 **Fix**: Pass at least one profile.
 
+### `LOFT_INSUFFICIENT_SECTIONS`
+
+`loft` got only one section. The wires, the start point, and the end point each count as a section.
+
+**Fix**: Pass two profiles, or one profile with a `startPoint` or an `endPoint`.
+
 ### `LOFT_FAILED`
 
 The kernel couldn't loft the profiles. Profiles may be incompatible or have different orientations.
