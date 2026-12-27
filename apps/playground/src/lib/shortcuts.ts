@@ -70,10 +70,14 @@ export const SHORTCUTS = {
   },
 } as const satisfies Record<string, ShortcutDef>;
 
-export type ShortcutKeyEvent = Pick<
-  KeyboardEvent,
-  'key' | 'code' | 'ctrlKey' | 'metaKey' | 'shiftKey'
->;
+/** The fields of a DOM `KeyboardEvent`, written out because the root tests have no DOM types. */
+export interface ShortcutKeyEvent {
+  readonly key: string;
+  readonly code: string;
+  readonly ctrlKey: boolean;
+  readonly metaKey: boolean;
+  readonly shiftKey: boolean;
+}
 
 export function findShortcut(
   event: ShortcutKeyEvent,
