@@ -1,0 +1,21 @@
+src/kernel/occtWasm/constructionOps.ts
+  s_16e4c3aefa66e5::t_30145c0a83c58c 604-609
+tests/wasmArenaDisposal.test.ts
+  s_16e4c3aefa66e5::t_5ddbd09ee8bb78 1411-1432
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c81ea5e29e69acec0b67587ada2a3f3d20a98a02",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "unknown"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
