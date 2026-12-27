@@ -2293,6 +2293,21 @@ describe('BrepkitAdapter', () => {
     });
   });
 
+  describe('draft (angle callback)', () => {
+    it('keeps the error that the angle callback throws', () => {
+      const adapter = new BrepkitAdapter(createMockBrepKernel());
+      const solid = adapter.makeBox(1, 1, 1);
+      const face = adapter.iterShapes(solid, 'face')[0];
+      if (!face) throw new Error('expected a face');
+      const angle = () => {
+        throw new Error('no angle for this face');
+      };
+      expect(() => adapter.draft(solid, [face], [0, 0, 1], [0, 0, 0], angle)).toThrow(
+        'no angle for this face'
+      );
+    });
+  });
+
   describe('fillet (variable radius)', () => {
     /**
      * A mock kernel whose probe fillet, a 10 mm cube edge rounded from 1 to 2,
