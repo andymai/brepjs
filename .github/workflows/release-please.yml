@@ -180,6 +180,7 @@ jobs:
       always() && !cancelled() &&
       (needs.release-please.outputs.brepjs_release_created == 'true' ||
        (github.event_name == 'workflow_dispatch' && inputs.republish == true))
+    environment: npm-publish
     permissions:
       contents: read
       id-token: write

@@ -54,6 +54,7 @@ jobs:
     if: ${{ inputs.dry_run != true }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    environment: npm-publish
     permissions:
       contents: read
       id-token: write
