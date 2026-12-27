@@ -281,7 +281,8 @@ export function computeMetrics(brep: BrepNs, shape: AnyShape, solids: readonly S
   if (feat.minRadius !== undefined) manufacturability.minRadius = feat.minRadius;
   if (feat.bores.length > 0) manufacturability.bores = feat.bores;
 
-  if (bodies.length <= 1) return { manufacturability };
+  if (bodies.length === 0) return { bodies, manufacturability };
+  if (bodies.length === 1) return { manufacturability };
   if (bodies.length > MAX_BODIES) {
     manufacturability.relationsTruncated = true;
     return { bodies, manufacturability };

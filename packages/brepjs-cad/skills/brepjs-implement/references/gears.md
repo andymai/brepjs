@@ -147,9 +147,14 @@ arc’s ends don’t land on the land radius), giving a self-intersecting loop t
      crawls ~57× too slowly).
    - **worm ↔ wheel:** centre distance `r_worm_pitch + r_wheel_pitch`; rotate the worm by φ and the
      wheel by `φ/ratio` (`ratio = N_wheel / starts`).
-   - **planet ↔ ring (internal):** spacing `r_ring − r_planet` (a subtraction); hold the carrier and
-     rotate the planet in place by θ — the ring is fixed, so there is no second-body ratio. (sun ↔
-     planet is a normal gear↔gear pair.)
+   - **planet ↔ ring (internal):** spacing `r_ring − r_planet` (a subtraction). An internal pair turns
+     in the **same** direction, so one of these two motions is the sweep:
+     - carrier held: rotate the planet in place by θ and the ring by `θ·N_planet/N_ring`.
+     - ring fixed: move the planet centre around the ring axis by φ, and turn the planet to the
+       absolute angle `φ·(1 − N_ring/N_planet)` (negative: it spins against its orbit).
+
+     A planet that rotates in place against a fixed ring jams, also when the pair is correct. (sun ↔
+     planet is a normal gear↔gear pair while the carrier is held.)
 
    Mesh sweeps are **expensive** — `intersect` on two high-face-count involute gears is seconds per
    call, and a multi-mesh assembly (a planetary's sun+3-planet+ring) can blow the CLI timeout. Keep

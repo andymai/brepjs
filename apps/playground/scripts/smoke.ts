@@ -31,9 +31,7 @@ page.on('requestfailed', (r) =>
   errors.push(`[netfail] ${r.url()} — ${r.failure()?.errorText ?? 'unknown'}`)
 );
 page.on('response', (r) => {
-  if (r.status() >= 400 && !r.url().endsWith('/hero-mesh.bin')) {
-    errors.push(`[net ${r.status()}] ${r.url()}`);
-  }
+  if (r.status() >= 400) errors.push(`[net ${r.status()}] ${r.url()}`);
 });
 page.on('console', (m) => {
   // Capture only errors. WebGL warnings on headless runners are noisy and

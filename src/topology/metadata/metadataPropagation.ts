@@ -112,6 +112,24 @@ export function propagateMetadataByHash(
 }
 
 /**
+ * Propagate metadata through an operation on one shape that reports no
+ * ShapeEvolution but keeps the hash of every face it does not change.
+ *
+ * Those faces keep all their metadata. A face that the operation changed keeps
+ * only its origin, as in {@link propagateMetadataByHash}.
+ */
+export function propagateUnchangedFaceMetadata(
+  input: AnyShape<Dimension>,
+  result: AnyShape<Dimension>
+): void {
+  if (!hasAnyMetadata(input)) return;
+  const kept = new Set(subShapeHashes(result, 'face'));
+  const deleted = new Set(allInputFaceHashes([input]).filter((hash) => !kept.has(hash)));
+  propagateAllMetadata({ modified: new Map(), generated: new Map(), deleted }, [input], result);
+  propagateMetadataByHash([input], result);
+}
+
+/**
  * Propagate all metadata through a *rigid relocation* (a `locate` re-tag).
  *
  * A relocated shape shares the source's TShape, so its faces correspond 1:1 to

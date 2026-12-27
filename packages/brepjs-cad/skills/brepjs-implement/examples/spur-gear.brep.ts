@@ -32,7 +32,8 @@ const rot = (p: [number, number], a: number): [number, number] => [
 
 export default () => {
   const thMax = thetaAt(ra);
-  const phiPitch = Math.atan2(invPt(thetaAt(pr))[1], invPt(thetaAt(pr))[0]);
+  const [xPitch, yPitch] = invPt(thetaAt(pr));
+  const phiPitch = Math.atan2(yPitch, xPitch);
   const offset = halfTooth + phiPitch; // +phiPitch: the +angle flank uses the mirrored involute
 
   // +angle side of one tooth, tip -> base (mirrored involute curves back toward centre).

@@ -14,7 +14,11 @@ async function main(): Promise<void> {
     console.error('usage: pushScorecard <scorecard.json>  (a bench/score.ts Scorecard)');
     process.exit(2);
   }
-  const card = JSON.parse(readFileSync(path, 'utf8')) as Scorecard;
+  const card = JSON.parse(readFileSync(path, 'utf8')) as Scorecard | null;
+  if (!Array.isArray(card?.results)) {
+    console.error(`${path} is not a scorecard: it has no "results" array`);
+    process.exit(2);
+  }
   const telemetry = createTelemetry();
   await telemetry.pushScorecard(card);
   const linked = await telemetry.pushDatasetRun(card);

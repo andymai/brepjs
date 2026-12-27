@@ -68,6 +68,7 @@
       "tests": [
         "fillet with array radius > fillets a radius that runs to zero at one end",
         "fillet with callback returning null or array > callback returning [r1, r2] applies variable fillet",
+        "variableFillet > keeps the tags of the faces that a radius of zero leaves unchanged",
         "variableFillet > rounds an edge whose radius runs to zero"
       ]
     },
