@@ -20,7 +20,23 @@ import {
   isErr,
   unwrap,
   castShape,
+  isEdge,
   isFace,
+  uvBounds,
+  pointOnSurface,
+  curveStartPoint,
+  curveEndPoint,
+  curveIsClosed,
+  curveLength,
+  curvePointAt,
+  getBounds,
+  sketchRectangle,
+  translate,
+  drawCircle,
+  createNamedPlane,
+  type Edge,
+  type Sketch,
+  type Solid,
 } from '@/index.js';
 import {
   curvesAsEdgesOnFace,
@@ -36,6 +52,7 @@ import {
 } from '@/2d/curves.js';
 import { Curve2D } from '@/2d/lib/index.js';
 import { getKernel } from '@/kernel/index.js';
+import type { KernelType } from '@/kernel/types.js';
 import { skipIfDiverges } from './helpers/kernelDivergences.js';
 
 beforeAll(async () => {
@@ -161,6 +178,107 @@ describe('curvesAsEdgesOnFace', () => {
       expect(cylData?.isDirect).toBe(true);
     }
   );
+
+  describe('bounds scale mode covers the whole face', () => {
+    const unitSquare = () => {
+      const kernel = getKernel();
+      return [
+        new Curve2D(kernel.makeLine2d(0, 0, 1, 0)),
+        new Curve2D(kernel.makeLine2d(1, 0, 1, 1)),
+        new Curve2D(kernel.makeLine2d(1, 1, 0, 1)),
+        new Curve2D(kernel.makeLine2d(0, 1, 0, 0)),
+      ];
+    };
+
+    const cylinderSide = (shape: Solid) =>
+      getFaces(shape).find((f) => getKernel().surfaceType(f.wrapped) === 'cylinder')!;
+
+    const expectExtent = (edges: Edge[], expected: number[]) => {
+      const lo = [Infinity, Infinity, Infinity];
+      const hi = [-Infinity, -Infinity, -Infinity];
+      for (const e of edges) {
+        const { lines } = meshEdges(e, { tolerance: 1e-3, angularTolerance: 0.05 });
+        for (let i = 0; i < lines.length; i++) {
+          lo[i % 3] = Math.min(lo[i % 3]!, lines[i]!);
+          hi[i % 3] = Math.max(hi[i % 3]!, lines[i]!);
+        }
+      }
+      expected.forEach((v, i) => {
+        expect([...lo, ...hi][i]).toBeCloseTo(v, 2);
+      });
+    };
+
+    it('on a cylinder', () => {
+      const edges = unwrap(
+        curvesAsEdgesOnFace(unitSquare(), cylinderSide(cylinder(5, 10)), 'bounds')
+      );
+
+      expectExtent(edges, [-5, -5, 0, 5, 5, 10]);
+    });
+
+    it('on a cylinder whose axial range does not start at zero', () => {
+      const cutter = translate(box(20, 20, 20), [-10, -10, -16]);
+      const face = cylinderSide(unwrap(cut(cylinder(5, 10), cutter)));
+      expect(uvBounds(face).vMin).toBeCloseTo(4, 6);
+
+      const edges = unwrap(curvesAsEdgesOnFace(unitSquare(), face, 'bounds'));
+
+      expectExtent(edges, [-5, -5, 4, 5, 5, 10]);
+    });
+
+    it('on a half cylinder whose angular range does not start at zero', (ctx) => {
+      skipIfDiverges(ctx, 'curves.trimmedFaceUvBounds');
+      const cutter = translate(box(20, 20, 20), [0, -10, -5]);
+      const face = cylinderSide(unwrap(cut(cylinder(5, 10), cutter)));
+      expect(uvBounds(face).uMin).toBeCloseTo(Math.PI / 2, 6);
+
+      const edges = unwrap(curvesAsEdgesOnFace(unitSquare(), face, 'bounds'));
+
+      expectExtent(edges, [-5, -5, 0, 0, 5, 10]);
+    });
+
+    it('keeps the proportions of the sketch on a cylinder', () => {
+      const face = cylinderSide(cylinder(5, 10));
+
+      const line = new Curve2D(getKernel().makeLine2d(0.2, 0.1, 0.2, 0.7));
+      const edge = unwrap(curvesAsEdgesOnFace([line], face, 'bounds'))[0]!;
+
+      const [start, end] = [pointOnSurface(face, 0.2, 0.1), pointOnSurface(face, 0.2, 0.7)];
+      curveStartPoint(edge).forEach((v, i) => {
+        expect(v).toBeCloseTo(start[i]!, 6);
+      });
+      curveEndPoint(edge).forEach((v, i) => {
+        expect(v).toBeCloseTo(end[i]!, 6);
+      });
+    });
+
+    it('wraps a circle as an ellipse of half the turn and half the height', () => {
+      const face = cylinderSide(cylinder(5, 10));
+
+      const circle = drawCircle(0.25).translate([0.5, 0.5]);
+      const { wire } = circle.sketchOnFace(face, 'bounds') as Sketch;
+
+      const a = 0.25 * 2 * Math.PI * 5;
+      const b = 0.25 * 10;
+      const h = ((a - b) / (a + b)) ** 2;
+      const ellipsePerimeter = Math.PI * (a + b) * (1 + (3 * h) / (10 + Math.sqrt(4 - 3 * h)));
+      expect(curveIsClosed(wire)).toBe(true);
+      expect(curveLength(wire)).toBeCloseTo(ellipsePerimeter, 2);
+      expect(getBounds(wire).zMin).toBeCloseTo(2.5, 2);
+      expect(getBounds(wire).zMax).toBeCloseTo(7.5, 2);
+    });
+
+    it('on a planar face whose UV range does not start at zero', (ctx) => {
+      skipIfDiverges(ctx, 'curves.trimmedFaceUvBounds');
+      const face = sketchRectangle(10, 6).face();
+      expect(uvBounds(face).uMin).toBeCloseTo(-5, 6);
+      expect(uvBounds(face).vMin).toBeCloseTo(-3, 6);
+
+      const edges = unwrap(curvesAsEdgesOnFace(unitSquare(), face, 'bounds'));
+
+      expectExtent(edges, [-5, -3, 0, 5, 3, 0]);
+    });
+  });
 
   it('returns error for unsupported face type with original scale', () => {
     // A torus face is neither planar nor cylindrical — should fail with original scale
@@ -308,11 +426,127 @@ describe('transformCurves', () => {
     expect(transformed[0]).toBeInstanceOf(Curve2D);
   });
 
+  it('stretches a circle into an ellipse', () => {
+    const kernel = getKernel();
+    const circle = new Curve2D(kernel.makeCircle2d(0, 0, 10));
+
+    const [ellipse] = transformCurves([circle], stretchTransform2d(2, [1, 0]));
+
+    const { width, height } = curvesBoundingBox([ellipse!]);
+    expect(width).toBeCloseTo(40, 6);
+    expect(height).toBeCloseTo(20, 6);
+  });
+
+  it.each([1e-7, 0.5, Math.PI, 5])('puts a full circle turned by %d on a plane', (angle) => {
+    const kernel = getKernel();
+    const circle = new Curve2D(kernel.makeCircle2d(3, 0, 10));
+    const turned = transformCurves([circle], rotateTransform2d(angle));
+
+    const [edge] = curvesAsEdgesOnPlane(turned, unwrap(createNamedPlane('XY')));
+    expect(curveLength(edge!)).toBeCloseTo(20 * Math.PI, 6);
+  });
+
+  it.for([true, false])(
+    'keeps the start of a turned full circle (counterclockwise: %s)',
+    (sense, ctx) => {
+      skipIfDiverges(ctx, 'curves.fullCircleStart');
+      const kernel = getKernel();
+      const circle = new Curve2D(kernel.makeCircle2d(0, 0, 10, sense));
+      const turned = transformCurves([circle], rotateTransform2d(Math.PI / 2));
+
+      const [edge] = curvesAsEdgesOnPlane(turned, unwrap(createNamedPlane('XY')));
+      const [x, y] = curveStartPoint(edge!);
+      expect(x).toBeCloseTo(0, 6);
+      expect(y).toBeCloseTo(10, 6);
+      expect(curvePointAt(edge!, 0.25)[0]).toBeCloseTo(sense ? -10 : 10, 6);
+    }
+  );
+
+  it('applies a product of transformations from right to left', () => {
+    const kernel = getKernel();
+    const point = (t: KernelType) => {
+      const line = new Curve2D(kernel.makeLine2d(1, 2, 3, 2));
+      return transformCurves([line], t)[0]!.firstPoint;
+    };
+    const factors = () => [
+      translationTransform2d([10, 20]),
+      stretchTransform2d(4, [1, 0]),
+      rotateTransform2d(Math.PI / 2),
+      scaleTransform2d(3, [1, 1]),
+      mirrorTransform2d([1, 0], [0, 5], 'axis'),
+    ];
+
+    const product = kernel.createIdentityGTrsf2d();
+    for (const f of factors()) kernel.multiplyGTrsf2d(product, f);
+
+    // mirror (1, 8), scale (1, 22), rotate (-22, 1), stretch (-88, 1), translate (-78, 21)
+    expect(point(product)[0]).toBeCloseTo(-78, 6);
+    expect(point(product)[1]).toBeCloseTo(21, 6);
+  });
+
   it('clones curves when transformation is null', () => {
     const kernel = getKernel();
     const curve = new Curve2D(kernel.makeLine2d(0, 0, 10, 10));
     const result = transformCurves([curve], null);
     expect(result.length).toBe(1);
     expect(result[0]).toBeInstanceOf(Curve2D);
+  });
+});
+
+describe('curvesAsEdgesOnPlane', () => {
+  const liftToXY = (curve: Curve2D) =>
+    curvesAsEdgesOnPlane([curve], unwrap(createNamedPlane('XY')))[0]!;
+
+  it('keeps a spline on the points that it was made for', () => {
+    const spline = new Curve2D(
+      getKernel().makeBSpline2d([
+        [0, 0],
+        [1, 1],
+        [2, 0],
+      ])
+    );
+    const [x, y] = curvePointAt(liftToXY(spline), 0.5);
+    expect(x).toBeCloseTo(1, 6);
+    expect(y).toBeCloseTo(1, 6);
+  });
+
+  it('keeps the control points of a Bezier curve off the edge', () => {
+    const bezier = new Curve2D(
+      getKernel().makeBezier2d([
+        [0, 0],
+        [1, 2],
+        [2, 0],
+      ])
+    );
+    const [x, y] = curvePointAt(liftToXY(bezier), 0.5);
+    expect(x).toBeCloseTo(1, 6);
+    expect(y).toBeCloseTo(1, 6);
+  });
+
+  it.each([
+    [1, true],
+    [2.5, true],
+    [4, true],
+    [6, true],
+    [4, false],
+    [2 * Math.PI, true],
+    [2 * Math.PI, false],
+  ])('makes one edge of an ellipse arc of %d radians (counterclockwise: %s)', (angle, sense) => {
+    const arc = new Curve2D(getKernel().makeEllipseArc2d(3, 1, 10, 5, 0, angle, 1, 0, sense));
+    const swept = sense || angle === 2 * Math.PI ? angle : 2 * Math.PI - angle;
+    let length = 0;
+    const steps = 20_000;
+    for (let i = 0; i < steps; i++) {
+      const t = ((i + 0.5) * swept) / steps;
+      length += (Math.hypot(10 * Math.sin(t), 5 * Math.cos(t)) * swept) / steps;
+    }
+
+    const edge = liftToXY(arc);
+    expect(isEdge(edge)).toBe(true);
+    expect(getEdges(edge)).toHaveLength(1);
+    expect(curveLength(edge) / length).toBeCloseTo(1, 2);
+    const [x, y] = curveEndPoint(edge);
+    expect(x).toBeCloseTo(3 + 10 * Math.cos(angle), 6);
+    expect(y).toBeCloseTo(1 + 5 * Math.sin(angle), 6);
   });
 });

@@ -24,6 +24,7 @@ import {
 } from '@/index.js';
 import type { Dimension, Face, Shape3D } from '@/core/shapeTypes.js';
 import type { ValidSolid } from '@/core/validityTypes.js';
+import { hasAnyMetadata } from '@/topology/metadata/metadataPropagation.js';
 import { skipIfDiverges } from './helpers/kernelDivergences.js';
 
 beforeAll(async () => {
@@ -131,6 +132,11 @@ describe('metadata propagation pipeline', () => {
       expect(origins?.size).toBeGreaterThan(0);
       // No face should have leaked to origin 0 (the pre-fix bug).
       expect([...(origins?.values() ?? [])].every((v) => v === 7)).toBe(true);
+    });
+
+    it('leaves the result of plain shapes without metadata', () => {
+      const fused = unwrap(fuse(box(10, 10, 10), translate(box(10, 10, 10), [5, 0, 0])));
+      expect(hasAnyMetadata(fused)).toBe(false);
     });
 
     it('keeps a tagged tool feature on seam faces when fused into an untagged body', () => {

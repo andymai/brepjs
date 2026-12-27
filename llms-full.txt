@@ -282,7 +282,7 @@ const angled = sketchCircle(5, { plane: myCustomPlane });    // custom Plane obj
 
 Sketcher has the same drawing methods as DrawingPen (both extend `BaseSketcher2d`), but its sagitta and bulge arcs bow the opposite way. Close with `.close()`, `.closeWithMirror()`, `.closeWithCustomCorner()`, or `.done()` (open path) to produce a `Sketch`.
 
-Canned sketch functions — all accept an optional last argument `PlaneConfig = { plane?: PlaneName | Plane, origin?: PointInput | number }`. When `origin` is a number, it offsets the named plane along its normal by that distance:
+Canned sketch functions — all accept an optional last argument `PlaneConfig = { plane?: PlaneName | Plane, origin?: PointInput | number }`. When `origin` is a number, it offsets the plane along its normal by that distance; a point is the new origin of the plane:
 - `sketchCircle(radius, planeConfig?)` — Circle sketch
 - `sketchRectangle(w, h, planeConfig?)` — Rectangle sketch
 - `sketchRoundedRectangle(w, h, r?, planeConfig?)` — Rounded rectangle. `r`: `number` or `{rx?, ry?}`
@@ -1148,10 +1148,9 @@ projectEdges(shape, camera, withHiddenLines?): { visible: Edge[], hidden: Edge[]
 
 Additional projection helpers:
 ```typescript
-import { isProjectionPlane, makeProjectedEdges } from 'brepjs';
+import { isProjectionPlane } from 'brepjs';
 
 isProjectionPlane(plane): plane is ProjectionPlane  // Type guard for ProjectionPlane strings
-makeProjectedEdges(shape, camera, withHiddenLines?): { visible: Edge[], hidden: Edge[] }  // HLR projection
 ```
 
 ## Text

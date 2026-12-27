@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, vi } from 'vitest';
 import { initKernel } from './setup.js';
 import { box } from '@/index.js';
 import { getKernel } from '@/kernel/index.js';
@@ -81,6 +81,21 @@ describe('integration: castShape populates cache', () => {
     castShapeWithKnownType(face, 'face');
     expect(hasCachedType(face)).toBe(true);
     expect(getCachedType(face)).toBe('face');
+  });
+
+  it('castShapeWithKnownType caches no type when the downcast fails', () => {
+    const b = box(10, 10, 10);
+    const k = getKernel();
+    const face = k.iterShapes(b.wrapped, 'face')[0];
+    const downcast = vi.spyOn(k, 'downcast').mockImplementation(() => {
+      throw new Error('not a face');
+    });
+    try {
+      expect(() => castShapeWithKnownType(face, 'face')).toThrow('not a face');
+    } finally {
+      downcast.mockRestore();
+    }
+    expect(hasCachedType(face)).toBe(false);
   });
 
   it('getShapeKind uses cache after castShape', () => {

@@ -23,4 +23,5 @@ export {
   PROJECTION_PLANES,
 } from './projection/projectionPlanes.js';
 
+// eslint-disable-next-line @typescript-eslint/no-deprecated -- a public name until the next major release
 export { makeProjectedEdges } from './projection/makeProjectedEdges.js';

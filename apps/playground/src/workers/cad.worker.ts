@@ -973,6 +973,25 @@ async function handleExportFiles(id: string, code: string) {
   }
 }
 
+// The worker keeps every module that it evaluates, so the shapes in the
+// top-level scope of a program are never collected. Runs and exports can
+// overlap, so the arena is emptied when the last open one ends.
+let openJobs = 0;
+let arenaMark = 0;
+
+async function runInArena(job: () => Promise<void>): Promise<void> {
+  if (!brepjsBlobUrl) return job();
+  const kernel = brepjs.getKernel();
+  if (openJobs === 0) arenaMark = kernel.checkpoint();
+  openJobs++;
+  try {
+    await job();
+  } finally {
+    openJobs--;
+    if (openJobs === 0) kernel.restoreCheckpoint(arenaMark);
+  }
+}
+
 // The bundler keeps shared helpers in this entry chunk, so the lazy `brepjs`
 // chunk imports this file back. WebKit then evaluates the entry a second time
 // in the same worker (https://bugs.webkit.org/show_bug.cgi?id=324459). The
@@ -989,7 +1008,7 @@ function onWorkerMessage(e: MessageEvent<ToWorker>) {
       void handleInit();
       break;
     case 'eval':
-      void handleEval(msg.id, msg.code);
+      void runInArena(() => handleEval(msg.id, msg.code));
       break;
     case 'cancel':
       cancelledIds.add(msg.id);
@@ -999,19 +1018,19 @@ function onWorkerMessage(e: MessageEvent<ToWorker>) {
       setTimeout(() => cancelledIds.delete(msg.id), 5000);
       break;
     case 'export-stl':
-      void handleExportSTL(msg.id, msg.code);
+      void runInArena(() => handleExportSTL(msg.id, msg.code));
       break;
     case 'export-step':
-      void handleExportSTEP(msg.id, msg.code);
+      void runInArena(() => handleExportSTEP(msg.id, msg.code));
       break;
     case 'export-dxf':
-      void handleExportDXF(msg.id, msg.code);
+      void runInArena(() => handleExportDXF(msg.id, msg.code));
       break;
     case 'export-ifc':
-      void handleExportIFC(msg.id, msg.code);
+      void runInArena(() => handleExportIFC(msg.id, msg.code));
       break;
     case 'export-files':
-      void handleExportFiles(msg.id, msg.code);
+      void runInArena(() => handleExportFiles(msg.id, msg.code));
       break;
   }
 }

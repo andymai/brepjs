@@ -135,4 +135,15 @@ describe('face tagging', () => {
     const meta = getTagMetadata(fused, 'top');
     expect(meta).toEqual({ material: 'steel', thickness: 2 });
   });
+
+  it('keeps tag metadata of a shape that has no tagged face', () => {
+    const fused = unwrap(fuse(box(10, 10, 10), box(5, 5, 5)));
+    setTagMetadata(fused, 'top', { material: 'steel' });
+
+    const moved = translate(fused, [5, 0, 0]);
+    const again = unwrap(fuse(moved, box(2, 2, 2)));
+
+    expect(getTagMetadata(moved, 'top')).toEqual({ material: 'steel' });
+    expect(getTagMetadata(again, 'top')).toEqual({ material: 'steel' });
+  });
 });

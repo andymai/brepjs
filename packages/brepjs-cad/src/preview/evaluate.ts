@@ -176,19 +176,15 @@ function esmEntryOf(pkg: { exports?: unknown; module?: unknown }): string | unde
   );
 }
 
+/** The project's copy first: source locations are recorded in the copy that the model imports. */
 export async function importFamilies(entryPath: string): Promise<FamiliesNs | undefined> {
+  const abs = resolveFamiliesEntry(entryPath);
   try {
-    // Dev-dependency install: the CLI lives inside the project's node_modules, so the
-    // bare specifier resolves to the project's copy.
-    return (await import('brepjs-families')) as unknown as FamiliesNs;
+    return (await import(
+      abs === undefined ? 'brepjs-families' : pathToFileURL(abs).href
+    )) as FamiliesNs;
   } catch {
-    const abs = resolveFamiliesEntry(entryPath);
-    if (abs === undefined) return undefined;
-    try {
-      return (await import(pathToFileURL(abs).href)) as FamiliesNs;
-    } catch {
-      return undefined;
-    }
+    return undefined;
   }
 }
 

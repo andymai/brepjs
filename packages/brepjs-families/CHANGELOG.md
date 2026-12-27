@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.17.1](https://github.com/andymai/brepjs/compare/brepjs-families-v0.17.0...brepjs-families-v0.17.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* **bim:** reject a door in the voids of a Proxy instead of dropping it ([#2861](https://github.com/andymai/brepjs/issues/2861)) ([c45867f](https://github.com/andymai/brepjs/commit/c45867f71e875aefbeeead7c147e6c021c4da885))
+
 ## [0.17.0](https://github.com/andymai/brepjs/compare/brepjs-families-v0.16.1...brepjs-families-v0.17.0) (2026-12-22)
 
 
