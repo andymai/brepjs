@@ -30,6 +30,9 @@ import type {
   ValidSolid,
 } from '@/core/shapeTypes.js';
 import type { PlanarFace } from '@/core/validityTypes.js';
+import { isPlanarFace } from '@/core/validityTypes.js';
+import { validationError } from '@/core/errors.js';
+import { vecCross, vecNormalize, vecScale, vecSub } from '@/core/vecOps.js';
 import { isShape3D, isFace, isEdge, isWire } from '@/core/shapeTypes.js';
 import type {
   Shapeable,
@@ -101,6 +104,7 @@ import {
   curveLength,
   curveIsClosed,
 } from './curveFns.js';
+import { sweepsNoVolume } from './sweptVolume.js';
 import { normalAt, faceCenter, getSurfaceType, outerWire, innerWires } from './faceFns.js';
 import { linearPattern, circularPattern } from '@/operations/patternFns.js';
 import { sweep as _sweep } from '@/operations/extrudeFns.js';
@@ -538,6 +542,31 @@ function createWrappedCurve<T extends Edge | Wire>(val: T): WrappedCurve<T> {
   };
 }
 
+/** Sweep a face of the fluent API, which can be curved. */
+function sweepFace<S extends Shape3D>(
+  face: Face,
+  operation: 'extrude' | 'revolve',
+  displacement: (point: Vec3) => Vec3,
+  sweepPlanar: (face: OrientedFace & PlanarFace) => Result<S>
+): S {
+  const solid = unwrapOrThrow(sweepPlanar(asOrientedPlanarFace(face)));
+  try {
+    if (isPlanarFace(face) || !sweepsNoVolume(face, displacement)) return solid;
+    throw new BrepWrapperError(
+      validationError(
+        'SWEEP_WITHOUT_VOLUME',
+        `${operation}: the curved face sweeps over itself, so the solid would have no volume`,
+        undefined,
+        { operation },
+        'Use a planar face, or a part of the curved face that faces the sweep direction.'
+      )
+    );
+  } catch (e) {
+    solid[Symbol.dispose]();
+    throw e;
+  }
+}
+
 function createWrappedFace<F extends Face>(val: F): WrappedFace<F> {
   const base = createWrappedBase(val);
 
@@ -550,9 +579,29 @@ function createWrappedFace<F extends Face>(val: F): WrappedFace<F> {
     outerWire: () => outerWire(val),
     innerWires: () => innerWires(val),
 
-    // Wrapped faces from the fluent API are always oriented and planar
-    extrude: (height) => wrap3D(unwrapOrThrow(extrude(asOrientedPlanarFace(val), height))),
-    revolve: (opts) => wrap3D(unwrapOrThrow(revolve(asOrientedPlanarFace(val), opts))),
+    extrude: (height) => {
+      const vec: Vec3 = typeof height === 'number' ? [0, 0, height] : height;
+      return wrap3D(
+        sweepFace(
+          val,
+          'extrude',
+          () => vec,
+          (f) => extrude(f, vec)
+        )
+      );
+    },
+    revolve: (opts = {}) => {
+      const { axis = [0, 0, 1], at = [0, 0, 0], angle = 2 * Math.PI } = opts;
+      const turn = vecScale(vecNormalize(axis), angle);
+      return wrap3D(
+        sweepFace(
+          val,
+          'revolve',
+          (point) => vecCross(turn, vecSub(point, at)),
+          (f) => revolve(f, opts)
+        )
+      );
+    },
   };
 }
 

@@ -273,12 +273,20 @@ export function mountCodeCad(
     render();
   }
 
+  // disconnect() does not take back an entry that is already in the queue.
+  let destroyed = false;
+  const visibility = new IntersectionObserver((entries) => {
+    if (destroyed) return;
+    cancelAnimationFrame(raf);
+    if (entries.at(-1)?.isIntersecting) raf = requestAnimationFrame(tick);
+  });
+
   if (reduceMotion) {
     showStep(data.frames.length - 1, false);
     controls.addEventListener('change', render);
     render();
   } else {
-    raf = requestAnimationFrame(tick);
+    visibility.observe(canvas);
   }
 
   return {
@@ -291,6 +299,8 @@ export function mountCodeCad(
     },
     setColorScheme: applyColorScheme,
     destroy(): void {
+      destroyed = true;
+      visibility.disconnect();
       cancelAnimationFrame(raf);
       controls.dispose();
       ro.disconnect();

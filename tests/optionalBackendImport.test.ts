@@ -34,10 +34,15 @@ describe('importOptionalBackend', () => {
 
   // Without webpackIgnore, every webpack/Next.js consumer gets a "Critical
   // dependency" warning on each compile and a stubbed-out import.
-  it.each(['src/kernel/optionalBackend.ts', 'scripts/build-quick.js'])(
-    '%s tells webpack to leave the backend import alone',
-    (file) => {
-      expect(read(file)).toMatch(/import\(\s*\/\*\s*webpackIgnore:\s*true\s*\*\/[^)]*specifier\)/);
-    }
-  );
+  it('tells webpack to leave the backend import alone', () => {
+    expect(read('src/kernel/optionalBackend.ts')).toMatch(
+      /import\(\s*\/\*\s*webpackIgnore:\s*true\s*\*\/[^)]*specifier\)/
+    );
+  });
+
+  // A kernel that brepjs/quick loads by itself replaces the one from init().
+  it.each(['src/quick.ts', 'scripts/build-quick.js'])('%s leaves the load to init()', (file) => {
+    expect(read(file)).toMatch(/^await init\(\);$/m);
+    expect(read(file)).not.toMatch(/\bimport\(/);
+  });
 });

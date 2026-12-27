@@ -6,7 +6,7 @@
  * IfcOpenShell) by proving the emitted file MEANS what the source said.
  */
 
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { initKernel } from '../../../tests/setup.js';
 import { csg, isOk, isShape3D, unwrap, measureVolume } from 'brepjs';
 import { resolve, evaluateModel } from 'brepjs-families';
@@ -14,7 +14,11 @@ import { familiesToBim } from '../src/familiesAdapter.js';
 import { toIfc } from '../src/serialize/toIfc.js';
 import { fromIfc } from '../src/import/fromIfc.js';
 import { deriveIfcGuidSync, makeAuthoredElementKey } from '../src/identity/guidDerivation.js';
-import type { ImportedElement, ImportedModel } from '../src/import/importedModel.js';
+import {
+  disposeImportedModel,
+  type ImportedElement,
+  type ImportedModel,
+} from '../src/import/importedModel.js';
 import {
   buildSampleBuilding,
   SAMPLE_META,
@@ -50,6 +54,8 @@ beforeAll(async () => {
   imported = unwrap(await fromIfc(bytes));
   byGuid = new Map(imported.elements.map((e) => [e.guid, e]));
 }, 60000);
+
+afterAll(() => disposeImportedModel(imported));
 
 describe('families IFC round trip', () => {
   it('every key-path GlobalId survives with the right category', () => {

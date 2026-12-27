@@ -147,7 +147,8 @@ export default class Sketch implements SketchInterface {
       defaultOrigin: this.defaultOrigin,
       defaultDirection: this.defaultDirection,
     });
-    if (this.baseFace) sketch.baseFace = createFace(unwrap(copyShape(this.baseFace.wrapped)));
+    // The setter takes its own copy.
+    if (this.baseFace) sketch.baseFace = this.baseFace;
     return sketch;
   }
 

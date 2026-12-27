@@ -170,7 +170,7 @@ function runTwoOperandBoolean(
     applyGlue(oc, op, optimisation);
     applyBooleanDefaults(op, fuzzyValue);
     op.Build(progress);
-    if (simplify) op.SimplifyResult(true, true, SIMPLIFY_TOLERANCE);
+    if (simplify && !op.HasErrors()) op.SimplifyResult(true, true, SIMPLIFY_TOLERANCE);
     return op.Shape();
   } finally {
     op?.delete();

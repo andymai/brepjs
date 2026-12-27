@@ -205,17 +205,13 @@ function matchFacesGeometrically(
   const orig = originalShape as BrepkitHandle;
   if (orig.type !== 'solid') return;
 
-  const inputFaceIds = toArray(bk.getSolidFaces(orig.id));
-  const hashCount = Math.min(inputFaceIds.length, inputFaceHashes.length);
+  const wanted = new Set(inputFaceHashes);
+  const inputSigs: FaceSignature[] = toArray(bk.getSolidFaces(orig.id))
+    .filter((fid) => wanted.has(fid % hashUpperBound))
+    .map((fid) => snapshotFaceSignature(bk, fid, fid % hashUpperBound));
   // Every entry of the evolution is keyed by an input face. With none to key
   // by, a signature for each output face is a mesh of it for nothing.
-  if (hashCount === 0) return;
-
-  const inputSigs: FaceSignature[] = [];
-  for (let i = 0; i < hashCount; i++) {
-    const fid = wasmIndex(inputFaceIds, i);
-    inputSigs.push(snapshotFaceSignature(bk, fid, inputFaceHashes[i] ?? fid % hashUpperBound));
-  }
+  if (inputSigs.length === 0) return;
 
   const outputSigs: FaceSignature[] = outputFaceIds.map((fid) =>
     snapshotFaceSignature(bk, fid, fid % hashUpperBound)

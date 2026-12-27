@@ -15,12 +15,12 @@ import type { KernelAdapter } from '@/kernel/interfaces/index.js';
 import type { Curve2dHandle, BBox2dHandle } from '@/kernel/kernel2dTypes.js';
 import type { Curve2dObj } from '../geometry2d.js';
 import * as bk2d from '../geometry2d.js';
+import { splineThroughPoints2d } from '../bspline2dFit.js';
 import {
   isBrepkitHandle,
   noop,
   unwrap,
   edgeHandle,
-  wireHandle,
   faceHandle,
   c2d,
   c2dBasis,
@@ -102,16 +102,7 @@ export function makeEllipseArc2d(
   sense?: boolean
 ): Curve2dHandle {
   const ellipse = bk2d.makeEllipse2d(cx, cy, major, minor, xDirX, xDirY, sense);
-  // The basis evaluates angle = sense ? t : -t, so the trimmed parameter runs
-  // in angle space (CCW) or negated-angle space (CW). Normalise the range so
-  // the linear interpolation tStart..tEnd sweeps the intended direction — the
-  // analog of makeCircleArc2d's wrap. Without it, an arc whose end precedes
-  // its start collapses onto the complementary (wrong-side) arc.
-  const ccw = sense !== false;
-  const tStart = ccw ? start : -start;
-  let tEnd = ccw ? end : -end;
-  if (tEnd < tStart - 1e-9) tEnd += 2 * Math.PI;
-  return { __bk2d: 'trimmed', basis: ellipse, tStart, tEnd } as Curve2dObj;
+  return bk2d.trimEllipse(ellipse, start, end);
 }
 
 export function makeBezier2d(points: [number, number][]): Curve2dHandle {
@@ -120,30 +111,9 @@ export function makeBezier2d(points: [number, number][]): Curve2dHandle {
 
 export function makeBSpline2d(
   points: [number, number][],
-  _options?: Record<string, unknown>
+  options?: { degMax?: number }
 ): Curve2dHandle {
-  // Approximate: use points as control points with uniform knots
-  const n = points.length;
-  const degree = Math.min(3, n - 1);
-  const knots: number[] = [];
-  const mults: number[] = [];
-  knots.push(0);
-  mults.push(degree + 1);
-  const nInternal = n - degree - 1;
-  for (let i = 1; i <= nInternal; i++) {
-    knots.push(i / (nInternal + 1));
-    mults.push(1);
-  }
-  knots.push(1);
-  mults.push(degree + 1);
-  return {
-    __bk2d: 'bspline',
-    poles: [...points],
-    knots,
-    multiplicities: mults,
-    degree,
-    isPeriodic: false,
-  } as Curve2dObj;
+  return splineThroughPoints2d(points, options);
 }
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -409,7 +379,6 @@ export function multiplyGTrsf2d(base: KernelType, other: KernelType): void {
 }
 
 export function transformCurve2dGeneral(curve: Curve2dHandle, gtrsf: KernelType): Curve2dHandle {
-  // Apply full affine transform: sample curve, transform points, refit as Bezier
   const c = c2d(curve);
   const m = (gtrsf.m as number[] | undefined) ?? [1, 0, 0, 0, 1, 0, 0, 0, 1];
   const tx = Number(gtrsf.tx) || 0,
@@ -428,8 +397,8 @@ export function transformCurve2dGeneral(curve: Curve2dHandle, gtrsf: KernelType)
     return bk2d.translateCurve2d(c, tx, ty);
   }
   // A similarity (uniform scale, rotation, reflection, translation) maps every
-  // curve kind onto itself, so it is applied exactly; only a true affinity
-  // falls through to the sampled fit below.
+  // curve kind onto itself; only a true affinity can turn a circle into an
+  // ellipse.
   const colLen0 = Math.hypot(m0, m3);
   const colLen1 = Math.hypot(m1, m4);
   const colDot = m0 * m1 + m3 * m4;
@@ -453,16 +422,7 @@ export function transformCurve2dGeneral(curve: Curve2dHandle, gtrsf: KernelType)
     }
     return tx !== 0 || ty !== 0 ? bk2d.translateCurve2d(out, tx, ty) : out;
   }
-  // General affinity: sample, transform, refit as Bezier polyline
-  const bounds = bk2d.curveBounds(c);
-  const N = 20;
-  const pts: [number, number][] = [];
-  for (let i = 0; i <= N; i++) {
-    const t = bounds.first + ((bounds.last - bounds.first) * i) / N;
-    const [px, py] = bk2d.evaluateCurve2d(c, t);
-    pts.push([m0 * px + m1 * py + tx, m3 * px + m4 * py + ty]);
-  }
-  return bk2d.makeBezier2d(pts);
+  return bk2d.affineCurve2d(c, { a: m0, b: m1, c: m3, d: m4, tx, ty });
 }
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -929,30 +889,18 @@ export function liftCurve2dToPlane(
       const axis: [number, number, number] =
         cross >= 0 ? planeZ : [-planeZ[0], -planeZ[1], -planeZ[2]];
 
-      // Keep each segment's eccentric-angle span < π so the trimmed-arc
-      // reconstruction from its endpoints is unambiguous.
-      const angularSpan =
-        c.__bk2d === 'trimmed' ? Math.abs((c as any).tEnd - (c as any).tStart) : 2 * Math.PI;
-      const nSegments = angularSpan > Math.PI ? 4 : angularSpan > Math.PI / 2 ? 2 : 1;
-      const segmentSpan = span / nSegments;
-      const edgeIds: number[] = [];
-      for (let seg = 0; seg < nSegments; seg++) {
-        const [su, sv] = bk2d.evaluateCurve2d(c, bounds.first + seg * segmentSpan);
-        const [eu, ev] = bk2d.evaluateCurve2d(c, bounds.first + (seg + 1) * segmentSpan);
-        edgeIds.push(
-          bk.makeEllipseArc3d(
-            ...lift(su, sv),
-            ...lift(eu, ev),
-            ...center3d,
-            ...axis,
-            ...refDir,
-            ell.majorRadius,
-            ell.minorRadius
-          )
-        );
-      }
-      if (edgeIds.length === 1) return edgeHandle(wasmIndex(edgeIds, 0));
-      return wireHandle(bk.makeWire(edgeIds, false));
+      const end = bk2d.evaluateCurve2d(c, bounds.last);
+      return edgeHandle(
+        bk.makeEllipseArc3d(
+          ...lift(p0u, p0v),
+          ...lift(...end),
+          ...center3d,
+          ...axis,
+          ...refDir,
+          ell.majorRadius,
+          ell.minorRadius
+        )
+      );
     }
 
     /* eslint-enable @typescript-eslint/no-explicit-any */

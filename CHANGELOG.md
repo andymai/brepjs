@@ -1,5 +1,19 @@
 # Changelog
 
+## [20.32.5](https://github.com/andymai/brepjs/compare/brepjs-v20.32.4...brepjs-v20.32.5) (2026-12-27)
+
+
+### Bug Fixes
+
+* **topology:** read the positionOnCurve parameter as a fraction of the curve ([#2870](https://github.com/andymai/brepjs/issues/2870)) ([0c1ae02](https://github.com/andymai/brepjs/commit/0c1ae02a1fbf2e0465b584488628ba47caeb662a))
+
+## [20.32.4](https://github.com/andymai/brepjs/compare/brepjs-v20.32.3...brepjs-v20.32.4) (2026-12-27)
+
+
+### Bug Fixes
+
+* **bim:** reject a door in the voids of a Proxy instead of dropping it ([#2861](https://github.com/andymai/brepjs/issues/2861)) ([c45867f](https://github.com/andymai/brepjs/commit/c45867f71e875aefbeeead7c147e6c021c4da885))
+
 ## [20.32.3](https://github.com/andymai/brepjs/compare/brepjs-v20.32.2...brepjs-v20.32.3) (2026-12-22)
 
 

@@ -37,10 +37,7 @@ export function sketchText(
   } = {}
 ): Sketches {
   const textBp = textBlueprints(text, textConfig);
-  const results =
-    typeof planeConfig.plane === 'string' || planeConfig.plane === undefined
-      ? textBp.sketchOnPlane(planeConfig.plane, planeConfig.origin)
-      : textBp.sketchOnPlane(planeConfig.plane);
+  const results = textBp.sketchOnPlane(planeConfig.plane, planeConfig.origin);
   return new Sketches(
     results.map((item) =>
       Array.isArray(item) ? new CompoundSketch(item.map(wrapSketchData)) : wrapSketchData(item)
