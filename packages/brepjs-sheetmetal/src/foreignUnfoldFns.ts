@@ -9,6 +9,8 @@ import {
   validationError,
   getFaces,
   getEdges,
+  getWires,
+  getCurveType,
   getSurfaceType,
   pointOnSurface,
   normalAt,
@@ -673,9 +675,47 @@ function boundsFootprint(face: Face): number {
   return Math.max(dx * dy, dy * dz, dx * dz);
 }
 
-/** Points on both sides of a flat, over all their faces. */
-function sampleFlat(flat: DetectedFlat): Sample[] {
-  return flat.sides.flat().flatMap((face) => sampleFace(face, 4));
+interface Range {
+  min: number;
+  max: number;
+}
+
+/**
+ * Reach of a flat along a direction, over the outlines of both its sides. The UV
+ * bounds of a face do not give it: they follow the axes of the plane, which an
+ * imported file can turn by any angle.
+ */
+function outlineRange(flat: DetectedFlat, direction: Vec3): Range {
+  const range: Range = { min: Infinity, max: -Infinity };
+  for (const face of flat.sides.flat()) {
+    using outline = outerWire(face);
+    for (const edge of getEdges(outline)) {
+      const reach = (t: number) => vecDot(curvePointAt(edge, t), direction);
+      const straight = getCurveType(edge) === 'LINE';
+      range.min = Math.min(range.min, -highest((t) => -reach(t), straight));
+      range.max = Math.max(range.max, highest(reach, straight));
+    }
+  }
+  return range;
+}
+
+const CURVE_STEPS = 24;
+const GOLDEN = (Math.sqrt(5) - 1) / 2;
+
+/** Highest value on [0, 1] of a coordinate along an edge: at an end, or at a turn of the curve. */
+function highest(value: (t: number) => number, straight: boolean): number {
+  if (straight) return Math.max(value(0), value(1));
+  const values = Array.from({ length: CURVE_STEPS + 1 }, (_, i) => value(i / CURVE_STEPS));
+  const best = Math.max(...values);
+  const at = values.indexOf(best);
+  let lo = Math.max(0, at - 1) / CURVE_STEPS;
+  let hi = Math.min(CURVE_STEPS, at + 1) / CURVE_STEPS;
+  while (hi - lo > 1e-6) {
+    const step = (hi - lo) * GOLDEN;
+    if (value(hi - step) > value(lo + step)) hi = lo + step;
+    else lo = hi - step;
+  }
+  return Math.max(best, value((lo + hi) / 2));
 }
 
 interface InPlaneSize {
@@ -691,10 +731,11 @@ function panelSize(face: Face, thickness: number): InPlaneSize | null {
 
 /**
  * The rim at the open end of a closed profile has an outline as wide as the part, but
- * its material is a band along the outline, only a thickness wide. Openings do not
- * count: the edges of many slots would make a perforated panel look like a band.
+ * its material is a band along the outline, only a thickness wide. It has one opening
+ * at most. Many slots can leave a perforated panel with as little material.
  */
 function isRim(face: Face, thickness: number): boolean {
+  if (getWires(face).length > 2) return false;
   using outline = outerWire(face);
   const area = measureArea(face);
   const length = measureLength(outline);
@@ -1112,10 +1153,11 @@ function layoutForeign(
   const outline = buildRectOutline2(bbox);
   if (!outline.ok) return outline;
   const [width, height] = [bbox.x1 - bbox.x0, bbox.y1 - bbox.y0];
-  if (developedArea < width * height * (1 - GEOM_TOL)) {
+  const missing = width * height - developedArea;
+  if (missing > GEOM_TOL * (width + height)) {
     warnings.push({
       code: 'DEVELOPMENT_APPROXIMATE',
-      message: `the outline is the ${width.toFixed(1)}×${height.toFixed(1)} rectangle around the pattern, and the part covers ${((100 * developedArea) / (width * height)).toFixed(1)}% of it; openings and cut-off corners are not in the outline`,
+      message: `the outline is the ${width.toFixed(1)}×${height.toFixed(1)} rectangle around the pattern, and ${missing.toFixed(1)} of its ${(width * height).toFixed(1)} area is not sheet; openings and cut-off corners are not in the outline`,
     });
   }
   for (const edge of outline.value) scope.register(edge);
@@ -1177,11 +1219,16 @@ function planeBasis(normal: Vec3, axis: Vec3): { along: Vec3; out: Vec3 } {
   return { along, out };
 }
 
-/** AABB rectangle of a placed flat in 2D (mapping its mid-surface sample corners). */
+/** AABB rectangle of a placed flat in 2D. */
 function flatRect2(p: PlacedFlat): Rect2 {
-  const samples = sampleFlat(p.flat);
-  const pts2 = samples.map((s) => mapPoint(p, s.point));
-  return rectFrom(pts2);
+  const along = (axis: 0 | 1): Range => {
+    const direction = vecAdd(vecScale(p.a, p.a2[axis]), vecScale(p.b, p.b2[axis]));
+    const { min, max } = outlineRange(p.flat, direction);
+    const shift = p.o2[axis] - vecDot(p.o3, direction);
+    return { min: min + shift, max: max + shift };
+  };
+  const [x, y] = [along(0), along(1)];
+  return { x0: x.min, y0: y.min, x1: x.max, y1: y.max };
 }
 
 interface ChildPlacement {
@@ -1253,15 +1300,8 @@ function projectToPlane(p: Vec3, n: Vec3, o: Vec3): Vec3 {
 
 /** In-plane run extent of a flat along `out` (perpendicular to the bend axis). */
 function inPlaneRun(flat: DetectedFlat, out: Vec3): number {
-  const samples = sampleFlat(flat);
-  let min = Infinity;
-  let max = -Infinity;
-  for (const s of samples) {
-    const v = vecDot(s.point, out);
-    min = Math.min(min, v);
-    max = Math.max(max, v);
-  }
-  return Number.isFinite(max - min) ? max - min : 0;
+  const { min, max } = outlineRange(flat, out);
+  return max - min;
 }
 
 /** Run direction of a child flat pointing away from the bend axis. */

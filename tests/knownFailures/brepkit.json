@@ -4,7 +4,6 @@
     "packages/brepjs-sheetmetal/tests/foreignUnfold.test.ts": {
       "tracking": "andymai/brepkit#3066",
       "tests": [
-        "unfoldForeignSolid — a panel in coplanar pieces > joins a panel that has a seam on one side only",
         "unfoldForeignSolid — a panel in coplanar pieces > joins the first line of a contour flange to the base",
         "unfoldForeignSolid — a panel in coplanar pieces > joins the lead of a jog on xmin to the base",
         "unfoldForeignSolid — a panel in coplanar pieces > joins the lead of a jog on ymax to the base",
@@ -18,8 +17,6 @@
         "unfoldForeignSolid — a panel with a large opening > at thickness 2 > keeps a base that is a frame 5 wide",
         "unfoldForeignSolid — a panel with a large opening > at thickness 2 > keeps a flange that is a frame",
         "unfoldForeignSolid — a panel with a large opening > at thickness 2 > keeps two frames that share a bend",
-        "unfoldForeignSolid — a panel with a large opening > keeps a flat ring",
-        "unfoldForeignSolid — a panel with a large opening > says when the part does not fill the outline",
         "unfoldForeignSolid — author→solid→foreign-unfold oracle (reads only the solid) > L-bracket (two perpendicular flanges)",
         "unfoldForeignSolid — author→solid→foreign-unfold oracle (reads only the solid) > U-channel (chain of two opposite flanges)",
         "unfoldForeignSolid — author→solid→foreign-unfold oracle (reads only the solid) > at thickness 1 (inner radius 2) > as authored > 4-sided tray",
@@ -73,7 +70,6 @@
         "unfoldForeignSolid — author→solid→foreign-unfold oracle (reads only the solid) > single 90° bend (one flat + one flange)",
         "unfoldForeignSolid — bend-direction detection > detects a down-fold flange as direction \"down\"",
         "unfoldForeignSolid — bend-direction detection > detects an up-fold flange as direction \"up\"",
-        "unfoldForeignSolid — developed area of a partial layout > counts only the root when a bend axis crosses the flats",
         "unfoldForeignSolid — developed area of a partial layout > does not read a 1 wide slot as the sheet at thickness 1",
         "unfoldForeignSolid — developed area of a partial layout > does not read a 1 wide slot as the sheet at thickness 3",
         "unfoldForeignSolid — developed area of a partial layout > does not read the web between two slots as the sheet",
@@ -96,9 +92,7 @@
     },
     "tests/playgroundExamplesBim.test.ts": {
       "tracking": "andymai/brepkit#3000",
-      "tests": [
-        "playground examples > evaluates and meshes: bim-steel-beam"
-      ]
+      "tests": ["playground examples > evaluates and meshes: bim-steel-beam"]
     },
     "tests/playgroundExamplesMechanicalAL.test.ts": {
       "tracking": "andymai/brepkit#2372, andymai/brepkit#2396, andymai/brepkit#2502",
@@ -116,9 +110,7 @@
     },
     "tests/playgroundExamplesShowcase.test.ts": {
       "tracking": "andymai/brepkit#2372, andymai/brepkit#2396, andymai/brepkit#2502",
-      "tests": [
-        "playground examples > evaluates and meshes: robot-arm"
-      ]
+      "tests": ["playground examples > evaluates and meshes: robot-arm"]
     }
   }
 }

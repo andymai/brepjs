@@ -20,6 +20,8 @@ import {
   getSurfaceType,
   curveStartPoint,
   curveEndPoint,
+  drawEllipse,
+  drawRectangle,
   DisposalScope,
 } from 'brepjs';
 import type { Solid, Face } from 'brepjs';
@@ -482,10 +484,46 @@ describe('unfoldForeignSolid — a panel with a large opening', () => {
     expect(warningsOf(ring)).toEqual([
       {
         code: 'DEVELOPMENT_APPROXIMATE',
-        message: expect.stringMatching(/100\.0×100\.0 rectangle .* covers 14\.9% of it/) as string,
+        message: expect.stringMatching(
+          /100\.0×100\.0 rectangle .* 8507\.7 of its 10000\.0 area is not sheet/
+        ) as string,
       },
     ]);
     expect(warningsOf(plate)).toEqual([]);
+  });
+
+  it('says that a small hole in a large plate is not in the outline', () => {
+    using plate = box(1000, 1000, 1);
+    using drill = cylinder(5, 3, { at: [300, 200, -1] });
+    using drilled = unwrap(cut(plate, drill)) as Solid;
+    const { warnings } = unwrap(unfoldForeignSolid(drilled));
+    expect(warnings.map((w) => w.code)).toEqual(['DEVELOPMENT_APPROXIMATE']);
+    expect(warnings[0]?.message).toContain('78.5 of its 1000000.0 area');
+  });
+});
+
+describe('unfoldForeignSolid — flat size', () => {
+  const sizeOf = (solid: Solid) => {
+    const { totalFlatSize } = unwrap(unfoldForeignSolid(solid, { kFactor: 0.5 })).report;
+    return [...totalFlatSize].sort((a, b) => b - a);
+  };
+
+  it.each([0, 20, 45, 90])('does not depend on a plane axis that is turned by %s°', (angle) => {
+    const plate = drawRectangle(60, 40).rotate(-angle).sketchOnPlane('XY').extrude(2) as Solid;
+    using turned = rotate(plate, angle);
+    const [long, short] = sizeOf(turned);
+    expect(long).toBeCloseTo(60, 6);
+    expect(short).toBeCloseTo(40, 6);
+  });
+
+  it('reaches the end of a curved outline between two samples', () => {
+    const plate = drawEllipse(50, 30).rotate(17).sketchOnPlane('XY').extrude(1) as Solid;
+    const angle = (17 * Math.PI) / 180;
+    const reach = (a: number, b: number) =>
+      2 * Math.hypot(a * Math.cos(angle), b * Math.sin(angle));
+    const [long, short] = sizeOf(plate);
+    expect(long).toBeCloseTo(reach(50, 30), 6);
+    expect(short).toBeCloseTo(reach(30, 50), 6);
   });
 });
 
@@ -753,6 +791,18 @@ describe('unfoldForeignSolid — panel-sized faces at another thickness', () => 
     using scope = new DisposalScope();
     const slots = Array.from({ length: 20 }, (_, i) =>
       scope.register(box(80, 5, 1, { at: [50, 1.5, 2 + 1.9 * i] }))
+    );
+    using slotted = unwrap(cutAll(plain, slots)) as Solid;
+    using plainPart = onBase(plain);
+    using slottedPart = onBase(slotted);
+    expect(wallWarnings(slottedPart)).toEqual(wallWarnings(plainPart));
+  });
+
+  it('gives a wall that is almost all slots the same warning as a plain one', () => {
+    using plain = box(100, 3, 40);
+    using scope = new DisposalScope();
+    const slots = Array.from({ length: 20 }, (_, i) =>
+      scope.register(box(99, 5, 1.9, { at: [50, 1.5, 1 + 2 * i] }))
     );
     using slotted = unwrap(cutAll(plain, slots)) as Solid;
     using plainPart = onBase(plain);

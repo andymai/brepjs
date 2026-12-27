@@ -253,12 +253,18 @@ class ForeignSolidHandle {
     return unwrapOrThrow(unfoldSolid(this.solid, this.opts));
   }
 
-  /** Just the flat pattern from the detected unfold. */
+  /**
+   * Just the flat pattern from the detected unfold. Its outline is the rectangle around
+   * the pattern. Openings and cut-off corners are only in the warnings of {@link unfold}.
+   */
   flatPattern(): FlatPattern {
     return this.unfold().pattern;
   }
 
-  /** Annotated multi-layer DXF of the developed flat pattern. */
+  /**
+   * Annotated multi-layer DXF of the {@link flatPattern}. Read the warnings of
+   * {@link unfold} before you cut from it: the file does not have them.
+   */
   dxf(options?: DxfOptions): string {
     return patternToDXF(this.flatPattern(), options);
   }
