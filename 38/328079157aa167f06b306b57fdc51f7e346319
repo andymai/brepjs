@@ -1,0 +1,21 @@
+src/kernel/index.ts
+  s_16e4c3aefa66e5::t_debd167c2740ff 286-290,300-301,312-313,326-327,336-337
+tests/init.test.ts
+  s_16e4c3aefa66e5::t_947be442677f37 185-208
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "38328079157aa167f06b306b57fdc51f7e346319",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
