@@ -217,9 +217,9 @@ export function loftAdvanced(
   oc: KernelInstance,
   wires: KernelShape[],
   options: {
-    solid?: boolean;
-    ruled?: boolean;
-    tolerance?: number;
+    solid?: boolean | undefined;
+    ruled?: boolean | undefined;
+    tolerance?: number | undefined;
     startVertex?: KernelShape;
     endVertex?: KernelShape;
   } = {}
