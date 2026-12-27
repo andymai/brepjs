@@ -61,7 +61,7 @@ Author parts into a scratch ESM dir so `import 'brepjs'` resolves and the kernel
 ## The loop — per selected example, ≤ 4 attempts (designed parts need the polish pass)
 
 1. **Brief.** Convert the example's `description` to explicit params (mm, datums, features)
-   per SKILL.md step 1. Read the closest `skills/brepjs-implement/examples/*.brep.ts` first. Do **not** read
+   per "Realize the designed object" in the implement skill. Read the closest `skills/brepjs-implement/examples/*.brep.ts` first. Do **not** read
    the playground example's `code` — that's the answer key.
 2. **Author** `<id>.brep.ts` following SKILL.md: short API, `unwrap()` the `Result`-ops,
    `export default () => <shape>`. Snapshot **serially** (the render server is a singleton
@@ -80,7 +80,7 @@ Author parts into a scratch ESM dir so `import 'brepjs'` resolves and the kernel
    escalate to 3 on `tie-good`/low-confidence; decode against your private map, then record the `judge.pass` verdict with its reason.
    Full protocol: `bench/blind-judge.md`.
 6. **Repair + polish.** If `auto.pass` is false, fix the smallest responsible section from
-   the report `hints`. If valid but blobby, do the **polish pass** (SKILL.md step 8). ≤ 4
+   the report `hints`. If valid but blobby, do the **polish pass** (`skills/brepjs-polish/SKILL.md`). ≤ 4
    attempts; track the first attempt vs the eventual (the lift signal).
 
 ## Scorecard

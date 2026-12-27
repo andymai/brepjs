@@ -81,7 +81,7 @@ author part AND the playground reference serially, strip the labels to neutral `
 (coin-flipped per part), and a judge that never saw the heal or which render is whose returns the
 verdict — you only render, shuffle, decode, aggregate. One judge per part, escalate to a panel of 3
 on `tie-good`/`confidence:low` (`tie-blob` re-renders instead — see `bench/blind-judge.md`). Note: clean-room authors stop at `ok:true` with no `--snapshot`, skipping
-the polish pass (SKILL.md authoring step 8), so this measures _first-valid_ design quality — call
+the polish pass (`skills/brepjs-polish/SKILL.md`), so this measures _first-valid_ design quality — call
 that out.
 
 ## 3. Diagnose — verify before healing
