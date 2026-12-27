@@ -1,0 +1,41 @@
+src/topology/wrapperFns.ts
+  s_16e4c3aefa66e5::t_92b93a73c6b800 553-567
+src/kernel/geometry2d.ts
+  s_16e4c3aefa66e5::t_498033f72d086d 739-746
+tests/occtHistoryOps.test.ts
+  s_16e4c3aefa66e5::t_92b93a73c6b800 7,139-151,153-167
+  s_16e4c3aefa66e5::t_eefb038a1e2f03 152,168-169
+src/kernel/occt/booleanOps.ts
+  s_16e4c3aefa66e5::t_498033f72d086d 173
+tests/wrapperFns.test.ts
+  s_16e4c3aefa66e5::t_92b93a73c6b800 405-416,421-422,424-428,432-438
+  s_16e4c3aefa66e5::t_2542d59e455e39 404
+  s_16e4c3aefa66e5::t_902ca3ff6fab8f 12,417-420,423
+  s_16e4c3aefa66e5::t_fb45d4b450534d 429-431
+src/topology/sweptVolume.ts
+  s_16e4c3aefa66e5::t_2542d59e455e39 23-24,42-43,56-64
+  s_16e4c3aefa66e5::t_92b93a73c6b800 4,11,36-41
+  s_16e4c3aefa66e5::t_711adf7dbac73f 15
+  s_16e4c3aefa66e5::t_7525336b5a6ebb 51-55
+tests/curve2dOps.test.ts
+  s_16e4c3aefa66e5::t_92b93a73c6b800 409-411,420,422-423
+  s_16e4c3aefa66e5::t_d0e91663747d51 51
+src/kernel/occt/evolutionOps.ts
+  s_16e4c3aefa66e5::t_711adf7dbac73f 209-218,231,234-235,255-257,273-275
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ad2e39ed62241fabeb67cc3e16d7999fa596ec8a",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
