@@ -1,0 +1,34 @@
+packages/brepjs-bim/tests/phase2Geometry.test.ts
+  s_9c6399a8cd3846::t_be809728e7f91b 8,10,131-216
+  s_9c6399a8cd3846::t_1832af04c9db58 217-218
+packages/brepjs-bim/tests/helpers/ifcBodyFixture.ts
+  s_9c6399a8cd3846::t_be809728e7f91b 214,216
+packages/brepjs-bim/tests/openingRepresentation.test.ts
+  s_9c6399a8cd3846::t_be809728e7f91b 13,42,169
+packages/brepjs-bim/examples/sample-building-families.ifc
+  s_9c6399a8cd3846::t_a29978a26388ca 108-268,270-281,283-340
+  s_9c6399a8cd3846::t_7f118f535220ff 4,6
+packages/brepjs-bim/src/serialize/bodyRepresentation.ts
+  s_9c6399a8cd3846::t_67d01f9dbca672 8-11,97-98,103-111
+  s_9c6399a8cd3846::t_6b4e6ac0c4aa68 7
+packages/brepjs-bim/src/ifc-writer/tessellationWriter.ts
+  s_9c6399a8cd3846::t_67d01f9dbca672 137-138,157-160,194-195,197
+packages/brepjs-bim/tests/bodyIfcExchange.test.ts
+  s_9c6399a8cd3846::t_be809728e7f91b 17,181
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "81a17a7a7799334ad9705b780abc5f2683b2d329",
+  "prompts": {},
+  "sessions": {
+    "s_9c6399a8cd3846": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b4493453-27cd-4cdb-b413-f001c7405416",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
