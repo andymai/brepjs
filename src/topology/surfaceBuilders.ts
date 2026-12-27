@@ -10,7 +10,13 @@ import { type Result, ok, err, andThen } from '@/core/result.js';
 import { type BrepError, validationError, kernelError } from '@/core/errors.js';
 import { DisposalScope } from '@/core/disposal.js';
 import type { Dimension, ClosedWire, Edge, Face, OrientedFace, Wire } from '@/core/shapeTypes.js';
-import { createEdge, createFace, disposeResultShape, isFace } from '@/core/shapeTypes.js';
+import {
+  createEdge,
+  createFace,
+  createWire,
+  disposeResultShape,
+  isFace,
+} from '@/core/shapeTypes.js';
 import type { PlanarFace, PlanarWire } from '@/core/validityTypes.js';
 import { isClosedWire, isPlanarFace } from '@/core/validityTypes.js';
 import { cast } from './cast.js';
@@ -108,9 +114,18 @@ export function fill<D extends Dimension = '3D'>(
  * @param wire - Wire that defines the boundary on that surface.
  */
 export function makeNewFaceWithinFace(originFace: Face, wire: ClosedWire): OrientedFace {
-  return createFace(
-    getKernel().makeFaceOnSurface(originFace.wrapped, wire.wrapped)
-  ) as OrientedFace;
+  const kernel = getKernel();
+  const face = kernel.makeFaceOnSurface(originFace.wrapped, wire.wrapped);
+  if (kernel.isValid(face)) return createFace(face) as OrientedFace;
+  kernel.dispose(face);
+  // On a curved surface the face has no area until the wire has curves in the
+  // parameters of that surface. The kernel writes them into the edges, so it gets a copy.
+  using scope = new DisposalScope();
+  const copy = scope.register(createWire(kernel.copyShape(wire.wrapped)));
+  const fitted = scope.register(
+    createWire(kernel.fixWireOnFace(copy.wrapped, originFace.wrapped, 1e-9))
+  );
+  return createFace(kernel.makeFaceOnSurface(originFace.wrapped, fitted.wrapped)) as OrientedFace;
 }
 
 /**

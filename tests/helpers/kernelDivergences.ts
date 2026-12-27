@@ -509,6 +509,13 @@ export const divergences: DivergenceMap = {
     },
 
     // -----------------------------------------------------------------------
+    'sketcher2d.faceOnCylinder': {
+      kind: 'tolerance',
+      relativeTol: 0.025,
+      metric: 'area',
+      reason:
+        'brepkit has no trimmed cylinder face, so it fills the outline with a B-spline surface: a patch of 62.832 mm2 on a cylinder of radius 5 measures 61.532.',
+    },
     // sketchFns.test.ts
     // -----------------------------------------------------------------------
     'sketchFns.revolveHoled': {

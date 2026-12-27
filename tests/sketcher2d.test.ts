@@ -1,5 +1,6 @@
 import { describe, expect, it, beforeAll } from 'vitest';
 import { initKernel } from './setup.js';
+import { expectClose, getToleranceFor } from './helpers/kernelDivergences.js';
 import FaceSketcher from '@/sketching/faceSketcher.js';
 import { BlueprintSketcher } from '@/2d/blueprints/blueprintSketcher.js';
 import { Drawing } from '@/sketching/drawing.js';
@@ -18,7 +19,10 @@ import {
   sketchRectangle,
   makeBaseBox,
   box,
+  cylinder,
   drawCircle,
+  faceGeomType,
+  isValid,
   getEdges,
   getFaces,
   measureArea,
@@ -620,6 +624,31 @@ describe('FaceSketcher', () => {
       .close();
     expect(sketch).toBeDefined();
   });
+
+  it.each(['a FaceSketcher', 'a drawing'])(
+    '%s gives a face on the side of a cylinder',
+    (source) => {
+      using rod = cylinder(5, 20);
+      const side = getFaces(rod).find((f) => faceGeomType(f) === 'CYLINDRE')!; // eslint-disable-line @typescript-eslint/no-non-null-assertion
+      const sketch =
+        source === 'a drawing'
+          ? (drawCircle(2).sketchOnFace(side, 'original') as Sketch)
+          : new FaceSketcher(side, [0.1, 0.1])
+              .lineTo([0.3, 0.1])
+              .lineTo([0.3, 0.6])
+              .lineTo([0.1, 0.6])
+              .close();
+      const expected = source === 'a drawing' ? 4 * Math.PI : 20 * Math.PI;
+      using patch = sketch.face();
+      expect(isValid(patch)).toBe(true);
+      expectClose(
+        unwrap(measureArea(patch)),
+        expected,
+        getToleranceFor('sketcher2d.faceOnCylinder')?.relativeTol
+      );
+      sketch.delete();
+    }
+  );
 });
 
 describe('tangentArcTo edge cases', () => {

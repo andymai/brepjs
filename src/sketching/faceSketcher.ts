@@ -1,10 +1,10 @@
 import Sketch from './sketch.js';
 import { DisposalScope } from '@/core/disposal.js';
 import { getKernel } from '@/kernel/index.js';
-import { assembleWire } from '@/topology/shapeHelpers.js';
+import { assembleWire, makeNewFaceWithinFace } from '@/topology/shapeHelpers.js';
 import { unwrap } from '@/core/result.js';
 import type { ClosedWire, Wire, Face, PlanarWire } from '@/core/shapeTypes.js';
-import { createEdge, createFace } from '@/core/shapeTypes.js';
+import { createEdge, createFace, isPlanarFace } from '@/core/shapeTypes.js';
 import { uvBounds, pointOnSurface, normalAt } from '@/topology/faceFns.js';
 import { curveStartPoint, curveIsClosed } from '@/topology/curveFns.js';
 import { copyShape } from '@/topology/cast.js';
@@ -84,7 +84,9 @@ export default class FaceSketcher extends BaseSketcher2d implements GenericSketc
     // curved supports. Sketch.wire's nominal type assumes the common XY case.
     const sketch = new Sketch(wire as ClosedWire & PlanarWire);
     if (curveIsClosed(wire)) {
-      const face = scope.register(sketch.clone().face());
+      const face = scope.register(
+        isPlanarFace(this.face) ? sketch.face() : makeNewFaceWithinFace(this.face, sketch.wire)
+      );
       const origin = pointOnSurface(face, 0.5, 0.5);
       const normal = normalAt(face);
       const direction = vecScale(normal, -1);

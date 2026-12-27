@@ -93,6 +93,7 @@ import {
   loadFont,
   getWires,
   getFaces,
+  faceGeomType,
   getEdges,
   variableFillet,
   getVertices,
@@ -1528,6 +1529,19 @@ describe.skipIf(!isOcctWasm)('occt-wasm arena disposal', () => {
       expect(
         perIterationLeak(() => {
           sketch.clone().delete();
+        })
+      ).toBe(0);
+      sketch.delete();
+    });
+
+    it('the face of a sketch on a curved face leaks nothing', () => {
+      using rod = cylinder(5, 20);
+      const side = getFaces(rod).find((f) => faceGeomType(f) === 'CYLINDRE');
+      if (!side) throw new Error('cylinder must have a side');
+      const sketch = drawCircle(2).sketchOnFace(side, 'original') as Sketch;
+      expect(
+        perIterationLeak(() => {
+          sketch.face()[Symbol.dispose]();
         })
       ).toBe(0);
       sketch.delete();
