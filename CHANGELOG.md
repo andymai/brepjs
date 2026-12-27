@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.33.2](https://github.com/andymai/brepjs/compare/brepjs-v20.33.1...brepjs-v20.33.2) (2026-12-27)
+
+
+### Bug Fixes
+
+* **2d:** turn the axes of an ellipse the right way in SVG paths ([#2900](https://github.com/andymai/brepjs/issues/2900)) ([508e25e](https://github.com/andymai/brepjs/commit/508e25eadae3bc0559dc9eb134cf700eea0bcda2))
+
 ## [20.33.1](https://github.com/andymai/brepjs/compare/brepjs-v20.33.0...brepjs-v20.33.1) (2026-12-27)
 
 
