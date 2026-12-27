@@ -1,0 +1,24 @@
+tests/svgPathRegression.test.ts
+  s_16e4c3aefa66e5::t_d91c0bf145f4aa 14,40-52
+  s_16e4c3aefa66e5::t_3086c95bd1d527 53-54
+tests/svgPath.test.ts
+  s_16e4c3aefa66e5::t_d91c0bf145f4aa 105
+src/2d/lib/svgPath.ts
+  s_16e4c3aefa66e5::t_a151d42899878a 110
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5aedfc42ce8c434500c03e34f38db1d6dfce80a3",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
