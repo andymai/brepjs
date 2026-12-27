@@ -10,13 +10,13 @@ import type { NonEmpty } from '../types/body.js';
 export interface TessellationResult {
   readonly bodyItemIds: readonly number[];
   readonly productDefinitionShapeId: number;
-  /** True when the IfcFacetedBrep fallback was used because mesh() failed. */
   readonly usedFallback: false;
 }
 
 export interface TessellationFallbackResult {
   readonly bodyItemIds: readonly number[];
   readonly productDefinitionShapeId: number;
+  /** mesh() failed, so the body is a degenerate IfcFacetedBrep. */
   readonly usedFallback: true;
   readonly fallbackReason: string;
 }
