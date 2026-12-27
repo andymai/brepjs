@@ -1,0 +1,318 @@
+packages/brepjs-bim/tests/phase4RoundTrip.test.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 2,8,16-21,24-27,32,96,101,105,125,129,143,147,167,171,185,189,206,210,226,230,243,247,255,259
+tests/init.test.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 5-6,8-17,36-187
+  s_16e4c3aefa66e5::t_ac4b514573d8dc 188
+tests/optionalBackendImport.test.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 37-47
+tests/importFns.test.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 616-640
+src/text/sketchText.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 40
+scripts/build-quick.js
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 17-19
+tests/sketchPlaneOrigin.test.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 1-34,36-72,74-133
+  s_16e4c3aefa66e5::t_b40a9b21bb75ee 35,73
+tests/faceTagFns.test.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 138-148
+packages/brepjs-bim/scripts/requirementsExchange.in
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 1-4
+src/core/README.md
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 673,678-679
+knip.config.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 22,26-27,35
+src/kernel/brepkit/kernel2dOps.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 18,105,114,116,400-401,425,892-903
+packages/brepjs-cad/tests/snapshot/static.test.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 2,93-117,145-151,154-155
+  s_16e4c3aefa66e5::t_d19f672aeaff69 152-153
+.github/workflows/ci.yml
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 393
+src/topology/surfaceBuilders.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 13,34-35,37,49
+tests/wasmArenaDisposal.test.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 150,158-159,1227-1263,1524-1536
+  s_16e4c3aefa66e5::t_430733f6badb3d 1537
+packages/brepjs-families/CHANGELOG.md
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 3-9
+tests/parity/roundtrip.test.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 96,98
+llms.txt
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 294,1160
+src/kernel/bspline2dFit.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 8-9,190-206
+  s_16e4c3aefa66e5::t_18452e5194b2f3 207-208
+llms-full.txt
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 285,1151
+packages/brepjs-manifold/src/index.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 8,10-18
+docs/kernel-swap.md
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 50
+apps/docs/.vitepress/theme/components/ContactForm.vue
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 22-23,57-61,64-66,70,78,209-218
+  s_16e4c3aefa66e5::t_29388cf1f66504 219
+src/kernel/brepkit/evolutionOps.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 208-211,214
+src/sketching/drawFns.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 19,29
+src/kernel/occt/evolutionOps.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 209-218,230-238,253,255-257,273-275
+tests/voxelEngineLoad.test.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 1-10
+tests/textBlueprints.test.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 8,166-176
+  s_16e4c3aefa66e5::t_46fb8850a28723 177
+packages/brepjs-viewer/src/hoverCursor.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 1-44
+tests/booleanFns.test.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 1,36,318-333,548-558
+  s_16e4c3aefa66e5::t_e06c62aa9b28fe 559
+tests/playgroundDraftPersistence.test.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 1-104
+src/kernel/brepkit/geometryOps.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 603,605,607,611-615,706,714-715,735
+src/projection/README.md
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 10,18
+src/quick.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 1,3
+tests/curve2dGeometry.test.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 31-32,119-153,157-168
+tests/csg/csgColor.test.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 24,110-120,137
+  s_16e4c3aefa66e5::t_cdba27e2942247 138
+src/topology/metadata/faceTagFns.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 24,26-28,171
+tests/docsHeroRenderer.test.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 1-104
+apps/playground/src/hooks/useDraftPersistence.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 1,4,6,16-19,22-31,33,35-37,45,51-63,66,69-70,72-73,75-83,86-95
+packages/brepjs-families/package.json
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 3
+src/2d/blueprints/blueprint.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 240,244
+packages/brepjs-cad/tests/manufacturability.test.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 3-18,135-223
+src/csg/serialize.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 996-999
+packages/brepjs-cad/src/preview/server.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 3,78-83
+tests/brepkitAdapter.test.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 1067-1077,1090-1103,1352-1379
+  s_16e4c3aefa66e5::t_af84b49fe4d57a 1380-1381
+packages/brepjs-families/src/occurrenceIntent.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 3,34
+tests/positionFns.test.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 3-20,26-38,40-96
+src/kernel/occtWasm/kernel2dOps.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 19,206,223,328,333-336,338,341-345,353-368,372,379-382,384-398,402-411,415-422,426-427,431-441,445
+src/topology/metadata/colorFns.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 35,51-52,54-57,60-62,76-77,79-84,86,96-97,107-108
+packages/brepjs-bim/scripts/setupGherkinRunner.sh
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 28,40-44
+src/topology/adjacencyFns.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 333
+packages/brepjs-families/tests/engineeringSemantics.test.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 2,71-73,108-116,133-140,256-267
+  s_16e4c3aefa66e5::t_1d968d26fbf55b 268-269
+packages/brepjs-bim/src/familiesAdapter.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 641-650,1693-1706
+packages/brepjs-bim/tests/familiesRegistry.test.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 249-277
+src/topology/sweptVolume.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 1-92
+tests/wrapperFns.test.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 12-13,19,24,26,28,37-41,371-458
+  s_16e4c3aefa66e5::t_08acd030f36f92 459-460
+src/projection/cameraFns.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 16,115
+apps/docs/reference/errors.md
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 152-157,323
+packages/brepjs-viewer/tests/hoverCursor.test.tsx
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 1-140
+src/index.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 426
+packages/brepjs-cad/package.json
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 3
+src/kernel/geometry2d.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 415-430,755-762
+src/kernel/occt/booleanPipelineOps.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 4-5,21-23,30,32-35,37-41,46-47,49-50
+packages/brepjs-bim/tests/familiesRoundTrip.test.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 9,17-21,58
+  s_16e4c3aefa66e5::t_a97c913b570e6c 59
+src/sketching/cannedSketches.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 12,47,71,118,184,261
+src/kernel/occt/historyOps.ts
+  s_16e4c3aefa66e5::t_6e86ba7c9937e6 244,246
+  s_16e4c3aefa66e5::t_bddab26bde09b3 304,307,415
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 25,40-44,56-62,73-79,90-94,106-123,150-151,154,165,237-243,245,247,249-257,260-270,272-286,297,299-303,305-306,308,310-312,324-341,351-356,367-381,408-411,417,419
+  s_16e4c3aefa66e5::t_34c5d80b0543e6 258-259,271,298
+.size-limit.json
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 3
+tests/playgroundFinderSnippet.test.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 1-97
+tests/occtHistoryOps.test.ts
+  s_16e4c3aefa66e5::t_1c115499a527de 50
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 1-49,51-187
+tests/threemfImport.test.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 541-554
+packages/brepjs-bim/scripts/requirementsExchange.txt
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 1-617
+packages/brepjs-families/src/irNode.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 1-16
+src/sketching/sketch.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 150-151
+packages/brepjs-bim/scripts/requirementsGherkin.txt
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 1-817
+src/topology/booleanFns.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 18-25,394-395,459,752-753,756-758,1106-1111
+tests/booleanDiagnostics.test.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 1,3-4,46-79,82-90
+tests/colorFns.test.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 15,34-53
+  s_16e4c3aefa66e5::t_6f35fd0edda44f 54
+src/projection.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 26
+tests/curves.test.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 23,25-39,55,182-282,429-486,495-551
+  s_16e4c3aefa66e5::t_aafb9bbc5deb3c 552
+tests/curve2dOps.test.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 51,409-411,420,422-423
+tests/transformCopy.test.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 2,170-175
+  s_16e4c3aefa66e5::t_9d6fbe156d3e49 176-177
+src/kernel/capabilities.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 68-70
+tests/playgroundWorkerArena.test.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 1-187
+packages/brepjs-bim/scripts/requirementsGherkin.in
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 1-22
+src/topology/wrapperFns.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 33-35,107,545-569,582-604
+src/kernel/manifold/meshHandle.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 3,42,44
+src/kernel/occt/booleanOps.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 173
+src/projection/makeProjectedEdges.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 26,63-75
+  s_16e4c3aefa66e5::t_5d3dca08237881 76
+packages/brepjs-vscode/webview/Viewer.tsx
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 27-35,40-43
+packages/brepjs-vscode/src/preview.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 24-27,38,63,71-81,85,89,93-95,97,99-100,103-106,109-110
+packages/brepjs-families/tests/families.test.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 89-94,453-459
+  s_16e4c3aefa66e5::t_6d04755c7ddaf0 460-462
+packages/brepjs-cad/src/preview/evaluate.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 179,181,183-185,187
+docs/kernel-conformance.md
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 3,35
+packages/brepjs-vscode/src/cli.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 1,83-89,91
+src/core/planeOps.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 104-107,121-122,129-133,144,148
+src/core/shapeTypes.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 429
+src/gear/gearFns.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 245,251,257,480-481,493-494
+src/kernel/index.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 3,29,201-205,215,253-254,268-274,276-285,292-294,298,305-306,310,317,324
+  s_16e4c3aefa66e5::t_178d499e04d704 325
+packages/brepjs-cad/src/verify/manufacturability.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 1,34-35,164-241,251,253,255,257-267
+packages/brepjs-cad/tests/preview.test.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 3-11,16,83-109
+src/kernel/occt/kernel2dOps.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 16-18,116,125,127,344,743-764,835-836,838-849,862-863,867
+src/sketching/drawing.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 233-238
+apps/playground/src/lib/finderSnippet.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 10-14,17-23,26,30-32,35,40,45
+tests/booleanPipeline.test.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 15-17,19-20,83-99
+  s_16e4c3aefa66e5::t_cefd2f6f405800 100
+tests/helpers/kernelDivergences.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 256-260,274-279,299-306,687-691,850-855
+packages/brepjs-vscode/webview/vite.config.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 9-10
+src/csg/builders.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 525-528
+tests/playgroundToastContainer.test.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 1-45
+packages/brepjs-cad/src/snapshot/static.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 2-3,43,50,52-56,80-84,90-94,142-145
+packages/brepjs-families/src/resolve.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 15
+apps/docs/.vitepress/theme/components/CodeCadHero.vue
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 194,359,368,396
+packages/brepjs-cad/CHANGELOG.md
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 3-9
+src/topology/positionFns.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 9,19-20,27-34,37-39
+tests/metadataPropagation.test.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 27,137-139
+  s_16e4c3aefa66e5::t_b12971e848c893 140-141
+src/io/threemfImportFns.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 216-217,219,223,229,231-232,252,281,301
+.release-please-manifest.json
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 2,5,8
+src/kernel/occtWasm/ioOps.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 278,280,286-292
+src/2d/curves.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 168-169,171-172,187-193
+  s_16e4c3aefa66e5::t_bbada96ed8bf14 194-195
+CHANGELOG.md
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 3-16
+tests/vscodePreview.test.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 1-113
+packages/brepjs-voxel/src/index.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 25,34-35,37-43,45,60
+tests/manifoldInit.test.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 1,29-39
+  s_16e4c3aefa66e5::t_53619e8eb4c1be 40
+scripts/check-dist-backend-imports.mjs
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 14,29
+src/kernel/occt/owned.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 1-16
+apps/playground/src/workers/cad.worker.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 976-994,1011,1021,1024,1027,1030,1033
+package.json
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 3
+src/sketching/sketcher.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 1-2,45-46,50
+tests/shapeTypeCache.test.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 1,86-98
+  s_16e4c3aefa66e5::t_f1d9218d62760b 99-100
+apps/docs/.vitepress/theme/components/codeCadRenderer.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 276-283,289,302-303
+src/kernel/occtWasm/transformOps.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 7,87-92
+packages/brepjs-viewer/src/Renderer.tsx
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 5,92,95,104-105
+packages/brepjs-viewer/src/EdgeRenderer.tsx
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 4,106,110,152-153
+apps/playground/src/components/shared/ToastContainer.tsx
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 10-14
+tests/adjacencyFns.test.ts
+  s_16e4c3aefa66e5::t_76e2dfe1f1eccd 1,15,102-109
+  s_16e4c3aefa66e5::t_17a3cab9078a5a 110-112
+package-lock.json
+  s_16e4c3aefa66e5::t_4f12ffdc0805cc 3,9,15117,15314
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "65e572f082c3063ab167d3505a9149d60f8e72d8",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
