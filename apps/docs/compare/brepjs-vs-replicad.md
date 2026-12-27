@@ -22,7 +22,7 @@ Both are exact B-Rep, both export STEP, both are open source. Neither is a toy.
 | ------------------- | --------------------------------------------------------------------- | ---------------------------------------------- |
 | Geometry            | Exact B-Rep (OpenCascade)                                             | Exact B-Rep (OpenCascade)                      |
 | Language            | TypeScript-first                                                      | TypeScript / JavaScript                        |
-| Type safety         | Branded types; invalid geometry fails to compile                      | Standard TypeScript types                      |
+| Type safety         | Branded types; the wrong kind of shape fails to compile               | Standard TypeScript types                      |
 | Errors              | `Result<T, BrepError>` with codes + suggestions                       | Throws exceptions                              |
 | Runtime             | Browser and Node                                                      | Browser                                        |
 | Kernel              | OpenCascade WASM; pluggable (Rust `brepkit` in development)           | OpenCascade WASM                               |

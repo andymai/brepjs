@@ -1,9 +1,9 @@
 ---
-title: Types That Prove Geometry Is Valid
+title: Types That Stop the Wrong Shape
 description: 'Branded types, phantom dimensions, and validity brands prove your geometry compiles only when it is structurally valid.'
 ---
 
-# Types That Prove Geometry Is Valid
+# Types That Stop the Wrong Shape
 
 This is the chapter that explains what makes brepjs different. Most code-CAD libraries treat shapes as a single "thing" (`Shape`, `Geometry`, `Solid`) and let runtime errors find your bugs. brepjs uses TypeScript's type system to encode topological invariants at compile time. A wire that hasn't been proven closed cannot be passed to `face()`. A face whose normal hasn't been determined cannot be passed to `extrude()`. The compiler refuses, and you find the bug while typing.
 

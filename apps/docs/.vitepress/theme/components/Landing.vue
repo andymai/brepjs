@@ -281,17 +281,17 @@ onBeforeUnmount(() => observer?.disconnect());
         </div>
       </section>
 
-      <!-- ──────────────────── IF IT COMPILES, IT'S VALID ──────────────────── -->
+      <!-- ──────────────────── THE WRONG KIND OF SHAPE DOESN'T COMPILE ──────────────────── -->
       <section class="band alt" data-reveal>
         <div class="wrap split">
           <div>
             <p class="eyebrow">Type safety</p>
-            <h2>If it compiles, the geometry is valid.</h2>
+            <h2>The wrong kind of shape doesn't compile.</h2>
             <p class="lead">
               Branded types, <code>Result&lt;T, E&gt;</code>, and phantom types encode topological
-              invariants in the type system. A <code>ClosedWire</code>, an
-              <code>OrientedFace</code>, a <code>ValidSolid</code> mean exactly what they say.
-              Malformed geometry doesn't fail at runtime — it fails to compile.
+              invariants in the type system. An operation that needs a <code>ValidSolid</code> does
+              not accept a face or an open wire. An operation such as <code>fuse</code> or
+              <code>fillet</code> returns a <code>Result</code>, so your code can handle a failure.
             </p>
           </div>
           <div
@@ -658,7 +658,7 @@ onBeforeUnmount(() => observer?.disconnect());
             ><img src="/logo.svg" alt="" width="26" height="26" /><span>brepjs</span></a
           >
           <p class="foot-egg">
-            Exact, code-first CAD for TypeScript — real B-Rep solids, proven valid at compile time,
+            Exact, code-first CAD for TypeScript — real B-Rep solids, type-checked at compile time,
             and STEP that drops into the tools you already own.
           </p>
         </div>
