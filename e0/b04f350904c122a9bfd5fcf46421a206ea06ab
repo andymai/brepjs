@@ -1,0 +1,25 @@
+.claude/skills/debugging-geometry/references/healing.md
+  s_16e4c3aefa66e5::t_a4826857a34bc5 17
+src/topology/healingFns.ts
+  s_16e4c3aefa66e5::t_c2ae040fd64c78 171,202,261-276,278-285
+tests/autoHeal.test.ts
+  s_16e4c3aefa66e5::t_48669e70574a01 20-22,172-215,220,223
+tests/wasmArenaDisposal.test.ts
+  s_16e4c3aefa66e5::t_5c33e6cd9bf6e8 751-781
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e0b04f350904c122a9bfd5fcf46421a206ea06ab",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
