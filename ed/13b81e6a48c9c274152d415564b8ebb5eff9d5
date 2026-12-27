@@ -1,0 +1,22 @@
+packages/brepjs-bim/VALIDATION.md
+  s_9c6399a8cd3846::t_c71ad1204097d7 23
+packages/brepjs-bim/scripts/validateIfc.py
+  s_9c6399a8cd3846::t_c71ad1204097d7 17,64,66,69
+  s_9c6399a8cd3846::t_e284330499c650 18,67
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ed13b81e6a48c9c274152d415564b8ebb5eff9d5",
+  "prompts": {},
+  "sessions": {
+    "s_9c6399a8cd3846": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b4493453-27cd-4cdb-b413-f001c7405416",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
