@@ -1,0 +1,27 @@
+tests/parity/transforms.test.ts
+  s_16e4c3aefa66e5::t_ba9d508e56a187 77-87
+tests/shapeRefIntegration.test.ts
+  s_16e4c3aefa66e5::t_6d085052733808 25-26,42-46,60,79,82,85,88-89,92,126,138,141-142,171,200,224,245,262,276,279,283-287,301,314,317,321-324,336,349,352
+tests/sweepFns.test.ts
+  s_16e4c3aefa66e5::t_509027374ca8f9 100-103
+tests/sweepSketchOrientation.test.ts
+  s_16e4c3aefa66e5::t_7c450b05aa0ed7 70-73,76-79
+tests/wasmArenaDisposal.test.ts
+  s_16e4c3aefa66e5::t_a7254608113cbc 109-111,662,666-667,674-688,712
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e906480337490bfe3bfdf80813686fe2e4dc9686",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
