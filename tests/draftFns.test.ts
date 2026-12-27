@@ -280,8 +280,10 @@ describe('draft', () => {
   // ------------------------------------------------------------------
 
   describe.skipIf(shouldSkipSuite('draftFns.roundedCorners'))('rounded corners', () => {
-    const roundedPlate = (cornerRadius: number) =>
-      drawRoundedRectangle(22, 16, cornerRadius).sketchOnPlane('XY', 0).extrude(15) as ValidSolid;
+    const roundedPlate = (cornerRadius: number) => {
+      using profile = drawRoundedRectangle(22, 16, cornerRadius);
+      return profile.sketchOnPlane('XY', 0).extrude(15) as ValidSolid;
+    };
     const draftOneSide = (plate: ValidSolid) =>
       draft(plate, [getFaces(plate)[0]!], {
         pullDirection: [0, 0, 1],
@@ -345,8 +347,12 @@ describe('draft', () => {
           spy.mockRestore();
         }
       };
-      const firstOf = (shape: KernelShape, type: 'shell' | 'face') =>
-        getKernel().iterShapes(shape, type)[0]!;
+      const firstOf = (shape: KernelShape, type: 'shell' | 'face') => {
+        const kernel = getKernel();
+        const [first, ...others] = kernel.iterShapes(shape, type);
+        for (const other of others) kernel.dispose(other);
+        return first!;
+      };
 
       it.each(['a shell', 'a compound of two solids'])('returns an error for %s', (kind) => {
         using b = box(10, 10, 10);
