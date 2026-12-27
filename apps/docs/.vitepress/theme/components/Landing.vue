@@ -685,7 +685,15 @@ onBeforeUnmount(() => observer?.disconnect());
         </nav>
       </div>
       <div class="wrap foot-base">
-        <span>Released under the Apache 2.0 License. © 2024–2026 Andy Aragon</span>
+        <span
+          >Released under the
+          <a
+            href="https://github.com/andymai/brepjs/blob/main/LICENSE"
+            target="_blank"
+            rel="noopener"
+            >Apache 2.0 License</a
+          >. © 2024–2026 Andy Aragon</span
+        >
         <span class="mono">Exact CAD geometry, written in TypeScript.</span>
       </div>
     </footer>
@@ -1576,6 +1584,13 @@ pre.term {
   border-top: 1px solid var(--line);
   font-size: 13px;
   color: var(--ink-2);
+}
+.foot-base a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.foot-base a:hover {
+  color: var(--teal-200);
 }
 .foot-base .mono {
   font-family: var(--f-mono);

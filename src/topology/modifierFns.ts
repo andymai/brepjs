@@ -32,17 +32,19 @@ import type { BrepError } from '@/core/errors.js';
 import {
   getSuggestionForCode,
   kernelError,
+  safeIndex,
   unsupportedError,
   validationError,
   BrepErrorCode,
 } from '@/core/errors.js';
-import { getEdges } from './shapeFns.js';
+import { getEdges, isSameShape } from './shapeFns.js';
 import { getFaces, subShapeHashes } from './topologyQueryFns.js';
 import {
   allInputFaceHashes,
   collectInputFaceHashes,
   propagateAllMetadata,
   propagateMetadataByHash,
+  propagateUnchangedFaceMetadata,
 } from './metadata/metadataPropagation.js';
 import { checkThickResult, kernelRefusal, type ThickResultSpec } from './thickResultCheck.js';
 import type { Vec3 } from '@/core/types.js';
@@ -1143,27 +1145,14 @@ export function stretch(
 
 /** Specification for a radius point along a variable-radius fillet. */
 export interface VariableFilletRadius {
+  /** Normalized position on the edge (0 = start, 1 = end). */
   readonly param: number;
   readonly radius: number;
 }
 
-/**
- * Apply a variable-radius fillet to an edge.
- *
- * The radius varies along the edge according to the provided spec points.
- * Each point specifies a normalized parameter (0 = start, 1 = end) and radius.
- * A radius may be 0, so the fillet runs out to nothing there, as long as one
- * is positive.
- *
- * **Cross-kernel note:** occt-wasm and brepkit build a constant or linear
- * (start/end, <=2-point) profile and return `UNSUPPORTED_CAPABILITY` for one of
- * more points. The opencascade.js kernel does not implement it.
- */
-export function variableFillet(
-  shape: ValidSolid,
-  edge: Edge,
+function validateFilletRadii(
   radii: ReadonlyArray<VariableFilletRadius>
-): Result<ValidSolid> {
+): Result<VariableFilletRadius[]> {
   if (radii.length === 0) {
     return err(
       validationError(
@@ -1172,34 +1161,108 @@ export function variableFillet(
       )
     );
   }
-  if (radii.some((r) => r.radius < 0) || radii.every((r) => r.radius === 0)) {
+  if (radii.some((r) => !(r.param >= 0 && r.param <= 1))) {
     return err(
       validationError(
         BrepErrorCode.VARIABLE_FILLET_FAILED,
-        'Radius values must not be negative, and one must be positive'
+        'Each radius param must be between 0 (start) and 1 (end)'
       )
     );
   }
+  if (
+    radii.some((r) => !Number.isFinite(r.radius) || r.radius < 0) ||
+    radii.every((r) => r.radius === 0)
+  ) {
+    return err(
+      validationError(
+        BrepErrorCode.VARIABLE_FILLET_FAILED,
+        'Radius values must be finite and not negative, and one must be positive'
+      )
+    );
+  }
+  return ok([...radii].sort((a, b) => a.param - b.param));
+}
 
+function isForeignEdge(shape: Shape3D, edge: Edge): boolean {
+  return !getEdges(shape).some((own) => isSameShape(own, edge));
+}
+
+function buildVariableFillet(
+  shape: ValidSolid,
+  edge: Edge,
+  points: ReadonlyArray<VariableFilletRadius>
+): { shape: KernelShape; evolution?: ShapeEvolution } {
   const kernel = getKernel();
+  const start = safeIndex(points, 0).radius;
+  const end = safeIndex(points, points.length - 1).radius;
+  if (points.length <= 2) {
+    try {
+      return kernel.filletWithHistory(
+        shape.wrapped,
+        [edge.wrapped],
+        start === end ? start : [start, end],
+        collectInputFaceHashes([shape]),
+        HASH_CODE_MAX
+      );
+    } catch (e) {
+      // occt-wasm builds a radius that runs to 0 only without face history.
+      if (!isUnsupportedKernelOperationError(e)) throw e;
+    }
+  }
+  const spec = JSON.stringify({
+    edge: kernel.hashCode(edge.wrapped, HASH_CODE_MAX),
+    radii: points.map((r) => ({ param: r.param, radius: r.radius })),
+  });
+  return { shape: kernel.filletVariable(shape.wrapped, spec) };
+}
+
+/**
+ * Apply a variable-radius fillet to an edge.
+ *
+ * The radius varies along the edge according to the provided spec points, in
+ * any order. Each point specifies a normalized parameter (0 = start, 1 = end)
+ * and radius. A radius may be 0, so the fillet runs out to nothing there, as
+ * long as one is positive.
+ *
+ * Face tags, colors, and origins carry over as in {@link fillet}. On occt-wasm,
+ * a radius that runs to 0 keeps the tags and colors only of the faces that the
+ * fillet does not change. Before occt-wasm 5.9, that is so for each linear radius.
+ *
+ * **Cross-kernel note:** occt-wasm, brepkit and opencascade.js build a constant
+ * radius, or a linear one between a point at 0 and a point at 1, and return
+ * `UNSUPPORTED_CAPABILITY` for another profile.
+ */
+export function variableFillet(
+  shape: ValidSolid,
+  edge: Edge,
+  radii: ReadonlyArray<VariableFilletRadius>
+): Result<ValidSolid> {
+  const validated = validateFilletRadii(radii);
+  if (isErr(validated)) return validated;
+  const points = validated.value;
+  const [first, second] = points;
+  if (
+    points.length === 2 &&
+    first?.radius !== second?.radius &&
+    (first?.param !== 0 || second?.param !== 1)
+  ) {
+    return err(
+      filletUnsupportedError(new Error('its two radius points are not at the ends of the edge'))
+    );
+  }
+
   try {
-    const spec = JSON.stringify({
-      edge: kernel.hashCode(edge.wrapped, HASH_CODE_MAX),
-      radii: radii.map((r) => ({ param: r.param, radius: r.radius })),
-    });
-    const result = kernel.filletVariable(shape.wrapped, spec);
-    const wrapped = castResultShape(result);
-    if (!isShape3D(wrapped)) {
-      disposeResultShape(wrapped);
+    if (isForeignEdge(shape, edge)) {
       return err(
-        kernelError(
+        validationError(
           BrepErrorCode.VARIABLE_FILLET_FAILED,
-          'Variable-radius fillet did not produce a 3D shape'
+          'The edge is not an edge of the solid'
         )
       );
     }
-    if (!isSolid(wrapped)) {
-      disposeResultShape(wrapped);
+    const { shape: result, evolution } = buildVariableFillet(shape, edge, points);
+    const wrapped = soleSolid(castResultShape(result));
+    if (!wrapped) {
       return err(
         kernelError(
           BrepErrorCode.VARIABLE_FILLET_FAILED,
@@ -1207,6 +1270,8 @@ export function variableFillet(
         )
       );
     }
+    if (evolution) propagateAllMetadata(evolution, [shape], wrapped);
+    else propagateUnchangedFaceMetadata(shape, wrapped);
     return ok(wrapped as ValidSolid);
   } catch (e) {
     if (isUnsupportedKernelOperationError(e)) return err(filletUnsupportedError(e));

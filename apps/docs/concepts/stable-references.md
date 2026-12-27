@@ -23,12 +23,16 @@ The through-line: identity rides on the already-stable face roles, not on the fr
 ## Naming and resolving a face
 
 ```typescript
-import { box, faceFinder } from 'brepjs/quick';
+import { box, faceFinder, normalAt, unwrap } from 'brepjs/quick';
 import { createRef, resolveRef } from 'brepjs/shapeRef';
 
 // Author time: pick a face however you like, then give it a stable name.
 const part = box(20, 20, 20);
-const topFace = faceFinder().inDirection([0, 0, 1]).findAll(part)[0];
+const topFace = unwrap(
+  faceFinder()
+    .when((f) => normalAt(f)[2] > 0.9)
+    .findUnique(part)
+);
 const topRef = createRef('box', 'box:top', topFace); // captures a geometric hint of that face
 
 // Later, an upstream edit rebuilds the model — every face hash is now different.

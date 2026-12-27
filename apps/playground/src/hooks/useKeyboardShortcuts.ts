@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import type { ShortcutDef } from '../lib/shortcuts';
+import { findShortcut, type ShortcutDef } from '../lib/shortcuts';
 
 type ShortcutActions = Record<string, () => void>;
 
@@ -22,23 +22,11 @@ export function useKeyboardShortcuts(actions: ShortcutActions, shortcuts: Shortc
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      const ctrl = e.ctrlKey || e.metaKey;
-      const inEditable = isEditableTarget(e.target);
-      for (const def of shortcutsRef.current) {
-        // Shift changes the printed char (Shift+\ → '|'), so a `\` binding can
-        // never match on e.key when it requires Shift — match the physical key.
-        const keyMatches =
-          def.key === '\\' ? e.code === 'Backslash' : e.key.toLowerCase() === def.key.toLowerCase();
-        if (ctrl === def.ctrl && e.shiftKey === def.shift && keyMatches) {
-          // Skip layout toggles (Ctrl+B / Ctrl+\\) when the user is typing —
-          // those overlap with Monaco's own keybindings.
-          if (inEditable && def.inEditor === false) return;
-          e.preventDefault();
-          const action = actionsRef.current[def.id] as (() => void) | undefined;
-          if (action) action();
-          return;
-        }
-      }
+      const def = findShortcut(e, shortcutsRef.current, isEditableTarget(e.target));
+      if (!def) return;
+      e.preventDefault();
+      const action = actionsRef.current[def.id] as (() => void) | undefined;
+      if (action) action();
     };
     // Bubble phase, not capture: lets Monaco handle text-editing keys first
     // (e.g. Backspace, arrow keys) without our handler ever seeing them.

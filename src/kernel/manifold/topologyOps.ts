@@ -64,7 +64,21 @@ function shapeType(shape: KernelShape): ShapeType {
   return occt.shapeType(brep);
 }
 
+interface SubShape {
+  readonly __manifoldSub: true;
+  readonly parent: object;
+  readonly subType: ShapeType;
+  readonly index: number;
+}
+
+function isSubShape(shape: unknown): shape is SubShape {
+  return typeof shape === 'object' && shape !== null && '__manifoldSub' in shape;
+}
+
 function isSame(a: KernelShape, b: KernelShape): boolean {
+  if (isSubShape(a) && isSubShape(b)) {
+    return a.parent === b.parent && a.subType === b.subType && a.index === b.index;
+  }
   const sa = asManifoldShape(a);
   const sb = asManifoldShape(b);
   if (!sa || !sb) return false;

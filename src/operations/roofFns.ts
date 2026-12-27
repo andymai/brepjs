@@ -10,7 +10,7 @@
 import { getKernel } from '@/kernel/index.js';
 import type { KernelShape } from '@/kernel/types.js';
 import type { ClosedWire, Dimension, Wire } from '@/core/shapeTypes.js';
-import { createSolid } from '@/core/shapeTypes.js';
+import { createSolid, disposeResultShape } from '@/core/shapeTypes.js';
 import { DEG2RAD } from '@/core/constants.js';
 import type { PlanarWire, ValidSolid } from '@/core/validityTypes.js';
 import { isValidSolid } from '@/core/validityTypes.js';
@@ -264,17 +264,20 @@ export function roof(
       );
     }
 
+    let solid: KernelShape;
     try {
-      const solid = kernel.sewAndSolidify(triFaces, 1e-6);
+      solid = kernel.sewAndSolidify(triFaces, 1e-6);
       const fixed = kernel.fixShape(solid);
       // fixShape returns a fresh slot on arena kernels; release the pre-fix solid.
       if (fixed !== solid) kernel.dispose(solid);
       return ok(createSolid(fixed) as ValidSolid);
     } catch (solidifyErr) {
+      if (solid) kernel.dispose(solid);
       try {
         const sewn = createSolid(kernel.sew(triFaces, 1e-6));
         // sew() doesn't guarantee a valid solid — validate before branding
         if (isValidSolid(sewn)) return ok(sewn);
+        disposeResultShape(sewn);
         return err(
           kernelError(BrepErrorCode.ROOF_FAILED, 'Sew fallback produced invalid solid', solidifyErr)
         );

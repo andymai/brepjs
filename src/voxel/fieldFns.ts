@@ -3,6 +3,7 @@ import { validationError, computationError } from '@/core/errors.js';
 import { createKernelHandle, type Deletable } from '@/core/disposal.js';
 import type { KernelMeshResult } from '@/kernel/types.js';
 import type { AnyShape, Dimension } from '@/core/shapeTypes.js';
+import { BrepWrapperError } from '@/topology/wrapperFns.js';
 import { type VoxelMeshInput, validateMesh, resolveEngine } from './signFns.js';
 import type { WasmVoxelField } from './engine.js';
 import { shapeToMeshInput } from './shapeMesh.js';
@@ -103,7 +104,11 @@ export interface VoxelFieldHandle {
   shell(thickness: number): VoxelFieldHandle;
   /** Reinitialize φ to a true SDF while preserving the zero set. */
   reinit(): VoxelFieldHandle;
-  /** Surface-Nets contour the current field to a mesh (the field stays alive). */
+  /**
+   * Surface-Nets contour the current field to a mesh (the field stays alive).
+   *
+   * @throws BrepWrapperError when the field has no surface left.
+   */
   contour(): KernelMeshResult;
 }
 
@@ -161,7 +166,7 @@ function makeHandle(raw: WasmVoxelField): VoxelFieldHandle {
     },
     contour() {
       const mesh = meshFromField(this.value);
-      if (isErr(mesh)) throw new Error(mesh.error.message);
+      if (isErr(mesh)) throw new BrepWrapperError(mesh.error);
       return mesh.value;
     },
   };
