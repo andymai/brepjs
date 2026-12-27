@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.33.1](https://github.com/andymai/brepjs/compare/brepjs-v20.33.0...brepjs-v20.33.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* **kernel:** read the B-spline of a face on occt-wasm ([#2893](https://github.com/andymai/brepjs/issues/2893)) ([73b2437](https://github.com/andymai/brepjs/commit/73b24372cb97f4c9fde218055bbfaf565ee3baec))
+
 ## [20.33.0](https://github.com/andymai/brepjs/compare/brepjs-v20.32.8...brepjs-v20.33.0) (2026-12-27)
 
 
