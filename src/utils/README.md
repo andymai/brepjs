@@ -1,6 +1,6 @@
 # Utils
 
-Low-level helper functions with no internal imports (Layer 0 foundation).
+Low-level helper functions that import nothing from other folders in `src/` (Layer 0 foundation).
 
 ## Key Files
 
