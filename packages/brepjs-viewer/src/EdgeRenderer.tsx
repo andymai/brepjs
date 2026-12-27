@@ -158,7 +158,6 @@ export default function EdgeRenderer({
     <lineSegments geometry={geometry} renderOrder={1} raycast={raycastLines} {...handlers}>
       <lineBasicMaterial
         color="#000000"
-        depthTest={true}
         linewidth={2}
         clippingPlanes={clippingPlanes ?? null}
       />
