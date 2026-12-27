@@ -9,7 +9,7 @@ Terms used throughout brepjs documentation, in alphabetical order. Where a term 
 
 ## A
 
-**`autoHeal`**: operation that runs OpenCascade's `ShapeFix_Shape` to repair gaps, sew faces, fix orientations, and propagate tolerances. Always call on imported shapes before further operations. See [Healing & Sewing](../advanced/healing).
+**`autoHeal`**: operation that runs OpenCascade's `ShapeFix` solid, face, and wire fixers to repair gaps, fix orientations, and propagate tolerances. It sews faces only if you set `sewTolerance`. Always call on imported shapes before further operations. See [Healing & Sewing](../advanced/healing).
 
 **Adapter** (kernel adapter): a class implementing `KernelAdapter` that bridges brepjs to a specific geometry kernel. Two ship: occt-wasm (the default) and brepkit. See [Writing a Custom Kernel](../extending/custom-kernel).
 
