@@ -70,6 +70,33 @@ export const SHORTCUTS = {
   },
 } as const satisfies Record<string, ShortcutDef>;
 
+/** The fields of a DOM `KeyboardEvent`, written out because the root tests have no DOM types. */
+export interface ShortcutKeyEvent {
+  readonly key: string;
+  readonly code: string;
+  readonly ctrlKey: boolean;
+  readonly metaKey: boolean;
+  readonly shiftKey: boolean;
+}
+
+export function findShortcut(
+  event: ShortcutKeyEvent,
+  shortcuts: readonly ShortcutDef[],
+  inEditable: boolean
+): ShortcutDef | undefined {
+  const ctrl = event.ctrlKey || event.metaKey;
+  return shortcuts.find((def) => {
+    if (inEditable && def.inEditor === false) return false;
+    // Shift changes the printed char (Shift+\ → '|'), so a `\` binding can
+    // never match on event.key when it requires Shift — match the physical key.
+    const keyMatches =
+      def.key === '\\'
+        ? event.code === 'Backslash'
+        : event.key.toLowerCase() === def.key.toLowerCase();
+    return ctrl === def.ctrl && event.shiftKey === def.shift && keyMatches;
+  });
+}
+
 export const isMac =
   typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent);
 
