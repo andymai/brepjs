@@ -35,14 +35,17 @@ import {
   removeFaces,
   shape,
   curveStartPoint,
+  curveEndPoint,
   chamferWithEvolution,
+  intersect,
+  measureVolumeProps,
   registerKernel,
   withKernel,
 } from '@/index.js';
 import { fillet as filletFn, shell as shellFn } from '@/topology/modifierFns.js';
 import { UnsupportedKernelOperationError } from '@/kernel/unsupported.js';
 import { castResultShape } from '@/core/shapeTypes.js';
-import type { Result } from '@/index.js';
+import type { Result, Vec3 } from '@/index.js';
 import type { Edge, Face, Shape3D, ValidSolid } from '@/core/shapeTypes.js';
 
 beforeAll(async () => {
@@ -780,6 +783,21 @@ describe('variableFillet validation', () => {
     expect(isErr(result)).toBe(true);
     expect(unwrapErr(result).code).toBe('VARIABLE_FILLET_FAILED');
   });
+
+  it.each([-5, 9, NaN, Infinity])('rejects the param %s', (param) => {
+    using b = box(10, 10, 10);
+    const result = variableFillet(b, getEdges(b)[0]!, [
+      { param: 0, radius: 1 },
+      { param, radius: 2 },
+    ]);
+    expect(unwrapErr(result)).toMatchObject({ kind: 'VALIDATION', code: 'VARIABLE_FILLET_FAILED' });
+  });
+
+  it('rejects a radius that is not finite', () => {
+    using b = box(10, 10, 10);
+    const result = variableFillet(b, getEdges(b)[0]!, [{ param: 0, radius: NaN }]);
+    expect(unwrapErr(result)).toMatchObject({ kind: 'VALIDATION', code: 'VARIABLE_FILLET_FAILED' });
+  });
 });
 
 // occt-wasm and brepkit build a constant or linear (<=2-point) profile; neither
@@ -867,6 +885,63 @@ describe.skipIf(currentKernel !== 'occt-wasm' && currentKernel !== 'brepkit')(
       ]) {
         using rounded = unwrap(variableFillet(b, edge, radii));
         expect(unwrap(measureVolume(rounded))).toBeCloseTo(exact, 6);
+      }
+    });
+
+    it('gives the same solid for the radius points in any order', () => {
+      using b = box(10, 10, 10);
+      const edge = getEdges(b)[0]!;
+      const start = { param: 0, radius: 1 };
+      const end = { param: 1, radius: 3 };
+      using ascending = unwrap(variableFillet(b, edge, [start, end]));
+      using descending = unwrap(variableFillet(b, edge, [end, start]));
+      const expected = unwrap(measureVolumeProps(ascending)).centerOfMass;
+      const actual = unwrap(measureVolumeProps(descending)).centerOfMass;
+      actual.forEach((v, i) => {
+        expect(v).toBeCloseTo(expected[i]!, 6);
+      });
+    });
+
+    it('puts the radius of param 0 at the start of the edge', () => {
+      using b = box(10, 10, 10);
+      const edge = getEdges(b)[0]!;
+      using rounded = unwrap(
+        variableFillet(b, edge, [
+          { param: 0, radius: 1 },
+          { param: 1, radius: 4 },
+        ])
+      );
+      const removedAt = (end: Vec3) => {
+        using corner = box(4, 4, 4, { at: end, centered: true });
+        using kept = unwrap(intersect(corner, rounded));
+        return 8 - unwrap(measureVolume(kept));
+      };
+      expect(removedAt(curveEndPoint(edge))).toBeGreaterThan(2 * removedAt(curveStartPoint(edge)));
+    });
+
+    it('rejects two radius points that are not at the ends of the edge', () => {
+      using b = box(10, 10, 10);
+      const result = variableFillet(b, getEdges(b)[0]!, [
+        { param: 0.4, radius: 1 },
+        { param: 0.5, radius: 3 },
+      ]);
+      expect(unwrapErr(result).code).toBe('UNSUPPORTED_CAPABILITY');
+    });
+
+    it('takes a constant radius from points anywhere on the edge', () => {
+      using b = box(10, 10, 10);
+      const edge = getEdges(b)[0]!;
+      using uniform = unwrap(fillet(b, [edge], 2));
+      const expected = unwrap(measureVolume(uniform));
+      for (const params of [[0.5], [0.2, 0.7]]) {
+        using rounded = unwrap(
+          variableFillet(
+            b,
+            edge,
+            params.map((param) => ({ param, radius: 2 }))
+          )
+        );
+        expect(unwrap(measureVolume(rounded))).toBeCloseTo(expected, 6);
       }
     });
 

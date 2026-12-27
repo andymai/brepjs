@@ -1143,27 +1143,14 @@ export function stretch(
 
 /** Specification for a radius point along a variable-radius fillet. */
 export interface VariableFilletRadius {
+  /** Normalized position on the edge (0 = start, 1 = end). */
   readonly param: number;
   readonly radius: number;
 }
 
-/**
- * Apply a variable-radius fillet to an edge.
- *
- * The radius varies along the edge according to the provided spec points.
- * Each point specifies a normalized parameter (0 = start, 1 = end) and radius.
- * A radius may be 0, so the fillet runs out to nothing there, as long as one
- * is positive.
- *
- * **Cross-kernel note:** occt-wasm and brepkit build a constant or linear
- * (start/end, <=2-point) profile and return `UNSUPPORTED_CAPABILITY` for one of
- * more points. The opencascade.js kernel does not implement it.
- */
-export function variableFillet(
-  shape: ValidSolid,
-  edge: Edge,
+function validateFilletRadii(
   radii: ReadonlyArray<VariableFilletRadius>
-): Result<ValidSolid> {
+): Result<VariableFilletRadius[]> {
   if (radii.length === 0) {
     return err(
       validationError(
@@ -1172,12 +1159,57 @@ export function variableFillet(
       )
     );
   }
-  if (radii.some((r) => r.radius < 0) || radii.every((r) => r.radius === 0)) {
+  if (radii.some((r) => !(r.param >= 0 && r.param <= 1))) {
     return err(
       validationError(
         BrepErrorCode.VARIABLE_FILLET_FAILED,
-        'Radius values must not be negative, and one must be positive'
+        'Each radius param must be between 0 (start) and 1 (end)'
       )
+    );
+  }
+  if (
+    radii.some((r) => !Number.isFinite(r.radius) || r.radius < 0) ||
+    radii.every((r) => r.radius === 0)
+  ) {
+    return err(
+      validationError(
+        BrepErrorCode.VARIABLE_FILLET_FAILED,
+        'Radius values must be finite and not negative, and one must be positive'
+      )
+    );
+  }
+  return ok([...radii].sort((a, b) => a.param - b.param));
+}
+
+/**
+ * Apply a variable-radius fillet to an edge.
+ *
+ * The radius varies along the edge according to the provided spec points, in
+ * any order. Each point specifies a normalized parameter (0 = start, 1 = end)
+ * and radius. A radius may be 0, so the fillet runs out to nothing there, as
+ * long as one is positive.
+ *
+ * **Cross-kernel note:** occt-wasm and brepkit build a constant radius, or a
+ * linear one between a point at 0 and a point at 1, and return
+ * `UNSUPPORTED_CAPABILITY` for another profile. The opencascade.js kernel does
+ * not implement it.
+ */
+export function variableFillet(
+  shape: ValidSolid,
+  edge: Edge,
+  radii: ReadonlyArray<VariableFilletRadius>
+): Result<ValidSolid> {
+  const validated = validateFilletRadii(radii);
+  if (isErr(validated)) return validated;
+  const points = validated.value;
+  const [first, second] = points;
+  if (
+    points.length === 2 &&
+    first?.radius !== second?.radius &&
+    (first?.param !== 0 || second?.param !== 1)
+  ) {
+    return err(
+      filletUnsupportedError(new Error('its two radius points are not at the ends of the edge'))
     );
   }
 
@@ -1185,7 +1217,7 @@ export function variableFillet(
   try {
     const spec = JSON.stringify({
       edge: kernel.hashCode(edge.wrapped, HASH_CODE_MAX),
-      radii: radii.map((r) => ({ param: r.param, radius: r.radius })),
+      radii: points.map((r) => ({ param: r.param, radius: r.radius })),
     });
     const result = kernel.filletVariable(shape.wrapped, spec);
     const wrapped = castResultShape(result);
