@@ -1,0 +1,43 @@
+llms.txt
+  s_31f12b7beaa94d::t_ea92c1378ccc6c 1548,1554
+tests/kernelDivergenceCoverage.test.ts
+  s_31f12b7beaa94d::t_ea92c1378ccc6c 4-6,36-37,72-73
+llms-full.txt
+  s_31f12b7beaa94d::t_ea92c1378ccc6c 1539,1545
+.github/workflows/release-please.yml
+  s_31f12b7beaa94d::t_ea92c1378ccc6c 78-81
+src/core/kernelBoundary.ts
+  s_31f12b7beaa94d::t_ea92c1378ccc6c 5-8,11,19,22,27,32,64,67,77,87,102,109,129
+  s_31f12b7beaa94d::t_210a973c56842d 9-10
+src/kernel/index.ts
+  s_31f12b7beaa94d::t_602156f17fee73 258-259
+  s_31f12b7beaa94d::t_ea92c1378ccc6c 89-96
+src/topology/primitiveFns.ts
+  s_31f12b7beaa94d::t_ea92c1378ccc6c 394-396
+src/core/README.md
+  s_31f12b7beaa94d::t_ea92c1378ccc6c 188,191-195,198-199,202-204,215,229,232,631,647
+  s_31f12b7beaa94d::t_210a973c56842d 190,197
+  s_31f12b7beaa94d::t_f7598bbb32d011 196
+src/core/disposal.ts
+  s_31f12b7beaa94d::t_ea92c1378ccc6c 159-163
+apps/docs/concepts/topology.md
+  s_31f12b7beaa94d::t_ea92c1378ccc6c 192
+src/core/validityTypes.ts
+  s_31f12b7beaa94d::t_ea92c1378ccc6c 7-8,90-92
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "116933b66c77428a76678ff740bc853cf033e7d2",
+  "prompts": {},
+  "sessions": {
+    "s_31f12b7beaa94d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "755f6ddc-b06b-47c6-8de2-1d493e4f2df5",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
