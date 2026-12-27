@@ -67,9 +67,15 @@ describe('sweepSketch orientation', () => {
       sweptBounds.xMax - spineBounds.xMax,
       spineBounds.xMin - sweptBounds.xMin
     );
+    const overhangY = Math.max(
+      sweptBounds.yMax - spineBounds.yMax,
+      spineBounds.yMin - sweptBounds.yMin
+    );
 
     // Overhang should be roughly the positive-X extent of the profile
-    expect(overhangX).toBeGreaterThan(1.0);
-    expect(overhangX).toBeLessThan(3.0);
+    for (const overhang of [overhangX, overhangY]) {
+      expect(overhang).toBeGreaterThan(1.0);
+      expect(overhang).toBeLessThan(3.0);
+    }
   });
 });

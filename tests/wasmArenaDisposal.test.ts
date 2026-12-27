@@ -106,6 +106,9 @@ import {
   edgesOfFace,
   verticesOfFace,
   facesOfEdge,
+  wiresOfFace,
+  verticesOfEdge,
+  facesOfVertex,
   adjacentFaces,
   sharedEdges,
   measureVolume,
@@ -656,14 +659,31 @@ describe.skipIf(!isOcctWasm)('occt-wasm arena disposal', () => {
       const parent = box(10, 10, 10);
       const faces = getFaces(parent);
       const edges = getEdges(parent);
+      const vertices = getVertices(parent);
       const f0 = faces[0];
       const f1 = faces[1];
       const e0 = edges[0];
-      if (!f0 || !f1 || !e0) throw new Error('box must have faces and edges');
+      const v0 = vertices[0];
+      if (!f0 || !f1 || !e0 || !v0) throw new Error('box must have faces, edges and vertices');
 
       expect(
         perIterationLeak(() => {
           disposeAll(edgesOfFace(f0));
+        })
+      ).toBe(0);
+      expect(
+        perIterationLeak(() => {
+          disposeAll(wiresOfFace(f0));
+        })
+      ).toBe(0);
+      expect(
+        perIterationLeak(() => {
+          disposeAll(verticesOfEdge(e0));
+        })
+      ).toBe(0);
+      expect(
+        perIterationLeak(() => {
+          disposeAll(facesOfVertex(parent, v0));
         })
       ).toBe(0);
       expect(
@@ -689,6 +709,7 @@ describe.skipIf(!isOcctWasm)('occt-wasm arena disposal', () => {
 
       disposeAll(faces);
       disposeAll(edges);
+      disposeAll(vertices);
       parent[Symbol.dispose]();
     });
   });
