@@ -1,10 +1,15 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion -- test array indexing */
-import { describe, expect, it, beforeAll } from 'vitest';
+import { describe, expect, it, beforeAll, vi } from 'vitest';
 import { initKernel } from './setup.js';
 import { shouldSkipSuite, skipIfDiverges } from './helpers/kernelDivergences.js';
 import {
   box,
+  colorFaces,
+  drawRoundedRectangle,
+  findFacesByTag,
+  getFaceColor,
   isSolid,
+  isValid,
   getFaces,
   getBounds,
   measureVolume,
@@ -13,8 +18,13 @@ import {
   unwrap,
   unwrapErr,
   draft,
+  tagFaces,
 } from '@/index.js';
+import { getDisposalStats } from '@/core/disposal.js';
+import { getKernel } from '@/kernel/index.js';
+import type { KernelShape } from '@/kernel/types.js';
 import type { Face, Solid } from '@/core/shapeTypes.js';
+import type { ValidSolid } from '@/core/validityTypes.js';
 import { faceFinder } from '@/query/finderFns.js';
 
 beforeAll(async () => {
@@ -262,6 +272,162 @@ describe('draft', () => {
         6
       );
     });
+  });
+
+  // ------------------------------------------------------------------
+  // Tangent sides tilt together. At a height of 15, a tilt of 4 degrees moves
+  // a side by 1.05, which is wider than a corner radius of 1.
+  // ------------------------------------------------------------------
+
+  describe.skipIf(shouldSkipSuite('draftFns.roundedCorners'))('rounded corners', () => {
+    const roundedPlate = (cornerRadius: number) => {
+      using profile = drawRoundedRectangle(22, 16, cornerRadius);
+      return profile.sketchOnPlane('XY', 0).extrude(15) as ValidSolid;
+    };
+    const draftOneSide = (plate: ValidSolid) =>
+      draft(plate, [getFaces(plate)[0]!], {
+        pullDirection: [0, 0, 1],
+        neutralPlane: [0, 0, 0],
+        angle: 4,
+      });
+
+    it('returns an error when the tilt is wider than the corner radius', () => {
+      using plate = roundedPlate(1);
+      const error = unwrapErr(draftOneSide(plate));
+      expect(error.code).toBe('DRAFT_FAILED');
+      expect(error.message).toMatch(/smaller angle or a larger corner radius/);
+    });
+
+    it('disposes the result that is not valid', () => {
+      using plate = roundedPlate(1);
+      // The first draft fills the topology cache of the plate.
+      draftOneSide(plate);
+      const liveHandles = getDisposalStats().liveHandles;
+      expect(isErr(draftOneSide(plate))).toBe(true);
+      expect(getDisposalStats().liveHandles).toBe(liveHandles);
+    });
+
+    it('drafts a corner that is wider than the tilt', () => {
+      using plate = roundedPlate(2);
+      using drafted = unwrap(draftOneSide(plate));
+      expect(isSolid(drafted)).toBe(true);
+      expect(isValid(drafted)).toBe(true);
+      expect(unwrap(measureVolume(drafted))).toBeCloseTo(4674.9, 1);
+    });
+  });
+
+  // ------------------------------------------------------------------
+  // The kernel can hand back a valid shape that is not one solid. No input is
+  // known to cause it, so these tests replace the shape of the kernel result
+  // and keep its face history.
+  // ------------------------------------------------------------------
+
+  describe.skipIf(shouldSkipSuite('draftFns.replacedResult'))(
+    'a kernel result of another type',
+    () => {
+      const TILT = { pullDirection: [0, 0, 1], neutralPlane: [0, 0, 0], angle: 5 } as const;
+
+      const draftWithResult = (
+        solid: ValidSolid,
+        faces: Face[],
+        replace: (drafted: KernelShape) => KernelShape
+      ) => {
+        const kernel = getKernel();
+        const original = kernel.draftWithHistory.bind(kernel);
+        const spy = vi.spyOn(kernel, 'draftWithHistory').mockImplementation((...args) => {
+          const { shape, evolution } = original(...args);
+          const replaced = replace(shape);
+          expect(kernel.isValid(replaced)).toBe(true);
+          if (replaced !== shape) kernel.dispose(shape);
+          return { shape: replaced, evolution };
+        });
+        try {
+          return draft(solid, faces, TILT);
+        } finally {
+          spy.mockRestore();
+        }
+      };
+      const firstOf = (shape: KernelShape, type: 'shell' | 'face') => {
+        const kernel = getKernel();
+        const [first, ...others] = kernel.iterShapes(shape, type);
+        for (const other of others) kernel.dispose(other);
+        return first!;
+      };
+
+      it.each(['a shell', 'a compound of two solids'])('returns an error for %s', (kind) => {
+        using b = box(10, 10, 10);
+        using other = box(10, 10, 10, { at: [50, 0, 0] });
+        const sides = findFacesByNormal(b, 'X');
+        const run = () =>
+          draftWithResult(b, sides, (drafted) =>
+            kind === 'a shell'
+              ? firstOf(drafted, 'shell')
+              : getKernel().makeCompound([drafted, other.wrapped])
+          );
+        const error = unwrapErr(run());
+        expect(error.code).toBe('DRAFT_FAILED');
+        expect(error.message).toMatch(/not one solid/);
+        expect(error.message).not.toMatch(/corner radius/);
+
+        const liveHandles = getDisposalStats().liveHandles;
+        expect(isErr(run())).toBe(true);
+        expect(getDisposalStats().liveHandles).toBe(liveHandles);
+      });
+
+      it('keeps DRAFT_NOT_3D for a face', () => {
+        using b = box(10, 10, 10);
+        const result = draftWithResult(b, findFacesByNormal(b, 'X'), (drafted) =>
+          firstOf(drafted, 'face')
+        );
+        expect(unwrapErr(result).code).toBe('DRAFT_NOT_3D');
+      });
+
+      it.each(['bare', 'in a compound'])('keeps tags and colors on one solid, %s', (kind) => {
+        using b = box(10, 10, 10);
+        const [side] = findFacesByNormal(b, 'X');
+        // The draft trims this face, so its tag and color need the face history.
+        const [neighbour] = findFacesByNormal(b, 'Y');
+        tagFaces(b, [neighbour!], 'neighbour');
+        colorFaces(b, [neighbour!], '#ff0000');
+
+        using drafted = unwrap(
+          draftWithResult(b, [side!], (shape) =>
+            kind === 'bare' ? shape : getKernel().makeCompound([shape])
+          )
+        );
+        expect(isSolid(drafted)).toBe(true);
+        expect(unwrap(measureVolume(drafted))).toBeCloseTo(
+          1000 - 500 * Math.tan((5 * Math.PI) / 180),
+          6
+        );
+        const tagged = findFacesByTag(drafted, 'neighbour');
+        expect(tagged).toHaveLength(1);
+        expect(getFaceColor(drafted, tagged[0]!)).toEqual([1, 0, 0, 1]);
+      });
+    }
+  );
+
+  it('disposes the result when the validity check throws', () => {
+    using b = box(10, 10, 10);
+    const sides = findFacesByNormal(b, 'X');
+    const isValidSpy = vi.spyOn(getKernel(), 'isValid').mockImplementation(() => {
+      throw new Error('check stopped');
+    });
+    const liveHandles = getDisposalStats().liveHandles;
+    try {
+      const result = draft(b, sides, {
+        pullDirection: [0, 0, 1],
+        neutralPlane: [0, 0, 0],
+        angle: 5,
+      });
+      expect(unwrapErr(result)).toMatchObject({
+        code: 'DRAFT_FAILED',
+        message: 'Draft operation failed: check stopped',
+      });
+      expect(getDisposalStats().liveHandles).toBe(liveHandles);
+    } finally {
+      isValidSpy.mockRestore();
+    }
   });
 
   // ------------------------------------------------------------------

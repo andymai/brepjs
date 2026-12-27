@@ -269,6 +269,15 @@ export const divergences: DivergenceMap = {
       kind: 'not-implemented',
       reason: 'manifold rejects a per-face draft angle callback.',
     },
+    'draftFns.roundedCorners': {
+      kind: 'not-implemented',
+      reason: 'manifold ignores the draft: a rounded plate keeps its full volume.',
+    },
+    'draftFns.replacedResult': {
+      kind: 'not-implemented',
+      reason:
+        'manifold ignores the draft, its iterShapes gives no shell, and it reads a compound of two boxes as one solid.',
+    },
   },
   brepkit: {
     // curves.test.ts
@@ -443,6 +452,11 @@ export const divergences: DivergenceMap = {
     'draftFns.perFaceAngles': {
       kind: 'not-implemented',
       reason: 'brepkit rejects several distinct draft angles in one call.',
+    },
+    'draftFns.roundedCorners': {
+      kind: 'not-implemented',
+      reason:
+        'brepkit rejects a draft of one side next to a round corner. A draft of all the sides in one call works.',
     },
     'stepConfigFns.units': {
       kind: 'not-implemented',
