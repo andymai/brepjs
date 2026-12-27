@@ -7,6 +7,7 @@
 import { describe, expect, it, beforeAll } from 'vitest';
 import { initKernel } from './setup.js';
 import { skipIfDiverges } from './helpers/kernelDivergences.js';
+import { itRefusesNonFinite } from './helpers/refusedSize.js';
 import {
   box,
   drill,
@@ -32,6 +33,21 @@ import {
 beforeAll(async () => {
   await initKernel();
 }, 30000);
+
+describe('a size that is not finite', () => {
+  itRefusesNonFinite('drill radius', ['makeCylinder'], 'DRILL_INVALID_RADIUS', (radius) =>
+    drill(box(50, 50, 20), { at: [25, 25], radius })
+  );
+  itRefusesNonFinite('drill depth', ['makeCylinder'], 'DRILL_INVALID_DEPTH', (depth) =>
+    drill(box(50, 50, 20), { at: [25, 25], radius: 5, depth })
+  );
+  itRefusesNonFinite('pocket', ['extrude'], 'POCKET_INVALID_DEPTH', (depth) =>
+    pocket(box(50, 50, 20), { profile: drawRectangle(20, 10), depth })
+  );
+  itRefusesNonFinite('boss', ['extrude'], 'BOSS_INVALID_HEIGHT', (height) =>
+    boss(box(50, 50, 20), { profile: drawRectangle(20, 10), height })
+  );
+});
 
 // ---------------------------------------------------------------------------
 // drill

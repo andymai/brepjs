@@ -77,7 +77,7 @@ The kernel couldn't build the fillet. Usually the radius is bigger than the loca
 
 ### `INVALID_FILLET_RADIUS`
 
-The radius is zero or negative. A `[r1, r2]` pair gives this error when one value is negative, or when both are zero. A pair with one zero passes this check, but `fillet` on `occt-wasm` returns `UNSUPPORTED_CAPABILITY` for it.
+The radius is zero, negative, or not finite. A `[r1, r2]` pair gives this error when one value is negative or not finite, or when both are zero. A pair with one zero passes this check, but `fillet` on `occt-wasm` returns `UNSUPPORTED_CAPABILITY` for it.
 
 `INVALID_CHAMFER_DISTANCE` is the chamfer equivalent, but both values of a `[d1, d2]` pair must be greater than zero. This code also comes back when a chamfer callback returns plain distances for some edges and `{ distance, angle }` for others, since one chamfer can't mix the two.
 
@@ -109,7 +109,7 @@ The fillet produced something other than a 3D shape. `CHAMFER_NOT_3D` is the cha
 
 ### `INVALID_THICKNESS`
 
-The shell thickness is zero or negative. `NO_FACES` means no faces to remove were passed.
+The shell thickness is zero, negative, or not finite. `NO_FACES` means no faces to remove were passed.
 
 **Fix**: Pass a positive thickness and at least one face.
 
@@ -144,6 +144,12 @@ A polygon needs at least 3 points.
 `extrude` got a zero-length extrusion vector. `ZERO_LENGTH_EXTRUSION` is the same mistake in the sweep-based extrusions (`twistExtrude`, `complexExtrude`).
 
 **Fix**: Pass a non-zero height or vector.
+
+### `EXTRUDE_INVALID_VECTOR`
+
+The height or the vector of an extrusion is `NaN` or infinite. `REVOLVE_INVALID_ANGLE`, `TWIST_INVALID_ANGLE`, `OFFSET_INVALID_DISTANCE`, `THICKEN_INVALID_THICKNESS` and `DRILL_INVALID_DEPTH` are the same mistake in the other operations.
+
+**Fix**: Look for a division by zero or a missing value in the calculation of the size.
 
 ### `EXTRUDE_VECTOR_IN_PLANE`
 

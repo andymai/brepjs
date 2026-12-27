@@ -1,6 +1,7 @@
 import { describe, expect, it, beforeAll } from 'vitest';
 import { initKernel } from './setup.js';
 import { skipIfDiverges } from './helpers/kernelDivergences.js';
+import { NON_FINITE, withoutKernel } from './helpers/refusedSize.js';
 import Sketcher from '@/sketching/sketcher.js';
 import {
   drawCircle,
@@ -61,6 +62,25 @@ describe('sketchExtrude', () => {
     using solid = sketchExtrude(sketch, 5);
     expect(isCompound(solid)).toBe(true);
     expect(unwrap(measureVolume(solid))).toBeCloseTo(1000, 3);
+  });
+});
+
+describe('an extrusion distance that is not finite', () => {
+  const profiles = {
+    plain: () => drawRectangle(10, 10),
+    holed: () => drawRectangle(10, 10).cut(drawCircle(2)),
+  };
+  const configs = [{}, { twistAngle: 45 }, { extrusionProfile: { profile: 'linear' as const } }];
+
+  it.each(Object.entries(profiles))('is refused for a %s sketch', (_, draw) => {
+    for (const config of configs) {
+      const sketch = draw().sketchOnPlane('XY');
+      for (const distance of NON_FINITE) {
+        withoutKernel(['extrude', 'makeLineEdge'], () => {
+          expect(() => sketch.extrude(distance, config)).toThrow('EXTRUDE_INVALID_VECTOR');
+        });
+      }
+    }
   });
 });
 

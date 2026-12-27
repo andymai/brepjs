@@ -1,0 +1,38 @@
+import { expect, it, vi } from 'vitest';
+import { getKernel, unwrapErr } from '@/index.js';
+import type { Result } from '@/index.js';
+import type { KernelAdapter } from '@/kernel/types.js';
+
+export const NON_FINITE = [NaN, Infinity, -Infinity];
+
+/**
+ * Run `call` with kernel methods that throw, and assert that it reaches none of them. A real kernel
+ * call with a size that is not finite can block the thread, and a test timeout cannot stop that.
+ */
+export function withoutKernel(methods: (keyof KernelAdapter)[], call: () => void): void {
+  const spies = methods.map((method) =>
+    vi.spyOn(getKernel(), method as 'extrude').mockImplementation(() => {
+      throw new Error(`the call reached kernel.${method}`);
+    })
+  );
+  try {
+    call();
+    for (const spy of spies) expect(spy).not.toHaveBeenCalled();
+  } finally {
+    for (const spy of spies) spy.mockRestore();
+  }
+}
+
+/** Test that `call` refuses each size that is not finite with `code`, before the kernel runs. */
+export function itRefusesNonFinite(
+  name: string,
+  methods: (keyof KernelAdapter)[],
+  code: string,
+  call: (size: number) => Result<unknown>
+): void {
+  it.each(NON_FINITE)(`${name} refuses %s before the kernel runs`, (size) => {
+    withoutKernel(methods, () => {
+      expect(unwrapErr(call(size))).toMatchObject({ kind: 'VALIDATION', code });
+    });
+  });
+}

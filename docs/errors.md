@@ -108,15 +108,21 @@ Input validation errors.
 | `UNSUPPORTED_PROFILE`         | Extrusion profile not supported        | Use supported profile type              |
 | `INVALID_FILLET_RADIUS`       | Radius <= 0 (a pair can have one 0)    | Use a positive radius value             |
 | `INVALID_CHAMFER_DISTANCE`    | Distance <= 0 (or either in a pair)    | Use a positive distance value           |
-| `INVALID_THICKNESS`           | Shell thickness must be positive       | Use a positive thickness value          |
+| `INVALID_THICKNESS`           | Shell wall is not positive and finite  | Use a positive thickness value          |
+| `THICKEN_INVALID_THICKNESS`   | The thicken thickness is not finite    | Give a finite thickness                 |
 | `INVALID_EDGE_SELECTION`      | Fillet/chamfer 2nd arg is not edges    | Call `fillet(shape, edges, radius)`     |
 | `NO_FACES`                    | No faces specified for shell           | Provide at least one face               |
 | `FACE_NOT_IN_SHAPE`           | A picked face belongs to another shape | Pick faces from the shape being edited  |
 | `ZERO_OFFSET`                 | Offset distance cannot be zero         | Use a non-zero offset value             |
+| `OFFSET_INVALID_DISTANCE`     | The offset distance is not finite      | Give a finite distance                  |
 | `MOVE_FACES_INVALID_DISTANCE` | A moveFaces distance is not finite     | Give each face a finite distance        |
 | `STRETCH_INVALID_DISTANCE`    | The stretch distance is not finite     | Give a finite distance                  |
+| `EXTRUDE_INVALID_VECTOR`      | Extrusion vector length is not finite  | Give a finite height or vector          |
+| `REVOLVE_INVALID_ANGLE`       | The revolve angle is not finite        | Give a finite angle                     |
+| `DRILL_INVALID_DEPTH`         | The drill depth is not finite          | Give a finite depth, or leave it out    |
 | `ZERO_LENGTH_EXTRUSION`       | Extrusion vector has zero length       | Use a non-zero extrusion vector         |
 | `ZERO_TWIST_ANGLE`            | Twist angle cannot be zero             | Use a non-zero angle                    |
+| `TWIST_INVALID_ANGLE`         | The twist angle is not finite          | Give a finite angle                     |
 | `LOFT_EMPTY`                  | Loft requires at least one wire        | Provide wire profiles                   |
 | `LOFT_INSUFFICIENT_SECTIONS`  | Loft got only one section              | Add a profile, a start or an end point  |
 | `NOT_A_SOLID`                 | Input shape is not a solid             | Provide a solid shape                   |

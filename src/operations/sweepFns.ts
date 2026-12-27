@@ -27,7 +27,13 @@ import {
   unsupportedError,
   BrepErrorCode,
 } from '@/core/errors.js';
-import { buildLawFromProfile, type ExtrusionProfile, type SweepOptions } from './extrudeUtils.js';
+import { refuseNonFinite } from '@/core/sizeChecks.js';
+import {
+  buildLawFromProfile,
+  refuseNonFiniteVector,
+  type ExtrusionProfile,
+  type SweepOptions,
+} from './extrudeUtils.js';
 
 // Re-export types from consolidated modules
 export type { ExtrusionProfile, SweepOptions } from './extrudeUtils.js';
@@ -282,7 +288,8 @@ export function sweep(
  * @param center - Start point of the extrusion spine.
  * @param normal - Direction and length of the extrusion.
  * @param support - kernel support surface that constrains the sweep.
- * @returns `Result` containing the swept 3D shape.
+ * @returns `Result` containing the swept 3D shape; Err `EXTRUDE_INVALID_VECTOR` when the length of
+ *   `normal` is not finite.
  */
 export function supportExtrude(
   wire: ClosedWire<Dimension>,
@@ -290,6 +297,8 @@ export function supportExtrude(
   normal: Vec3,
   support: KernelType
 ): Result<Shape3D> {
+  const vectorErr = refuseNonFiniteVector(normal, 'supportExtrude');
+  if (vectorErr) return vectorErr;
   const endPoint = vecAdd(center, normal);
   // sweep is immutable and does not consume the spine, so dispose it on every exit.
   using spine = makeSpineWire(center, endPoint);
@@ -309,6 +318,7 @@ export function supportExtrude(
  * @param profileShape - Optional scaling profile applied along the extrusion.
  * @param shellMode - When `true`, return `[shell, startWire, endWire]` instead of a solid.
  * @returns `Result` containing the extruded shape, or a shell tuple in shell mode; Err
+ *   `EXTRUDE_INVALID_VECTOR` when the length of `normal` is not finite, and
  *   `UNSUPPORTED_CAPABILITY` for a profile on a kernel without a scaling-law sweep (brepkit).
  */
 export function complexExtrude(
@@ -347,6 +357,8 @@ export function complexExtrude(
       validationError('ZERO_LENGTH_EXTRUSION', 'Extrusion vector cannot have zero length')
     );
   }
+  const vectorErr = refuseNonFiniteVector(normal, 'complexExtrude');
+  if (vectorErr) return vectorErr;
   const endPoint = vecAdd(center, normal);
   // sweep is immutable and does not consume the spine — dispose it on every exit.
   using spine = makeSpineWire(center, endPoint);
@@ -373,7 +385,9 @@ export function complexExtrude(
  * @param profileShape - Optional scaling profile applied along the extrusion.
  * @param shellMode - When `true`, return `[shell, startWire, endWire]` instead of a solid.
  * @returns `Result` containing the twisted extruded shape, or a shell tuple in shell mode;
- *   Err `UNSUPPORTED_CAPABILITY` for a profile on a kernel without a scaling-law sweep (brepkit).
+ *   Err `TWIST_INVALID_ANGLE` or `EXTRUDE_INVALID_VECTOR` when the angle or the length of `normal`
+ *   is not finite, and `UNSUPPORTED_CAPABILITY` for a profile on a kernel without a scaling-law
+ *   sweep (brepkit).
  */
 export function twistExtrude(
   wire: ClosedWire<Dimension>,
@@ -412,12 +426,16 @@ export function twistExtrude(
   if (Math.abs(angleDegrees) < 1e-10) {
     return err(validationError('ZERO_TWIST_ANGLE', 'Twist angle cannot be zero'));
   }
+  const angleErr = refuseNonFinite(angleDegrees, BrepErrorCode.TWIST_INVALID_ANGLE, 'Twist angle');
+  if (angleErr) return angleErr;
   const extrusionLength = vecLength(normal);
   if (extrusionLength < 1e-10) {
     return err(
       validationError('ZERO_LENGTH_EXTRUSION', 'Extrusion vector cannot have zero length')
     );
   }
+  const vectorErr = refuseNonFiniteVector(normal, 'twistExtrude');
+  if (vectorErr) return vectorErr;
 
   const endPoint = vecAdd(center, normal);
   // sweep is immutable and consumes neither spine — dispose both on every exit.
