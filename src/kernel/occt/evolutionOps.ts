@@ -206,6 +206,16 @@ export function buildEvolution(
   return { modified, generated, deleted };
 }
 
+/** Add the evolution to a result, and free the result when that fails. */
+function withEvolution(shape: KernelShape, evolution: () => ShapeEvolution): OperationResult {
+  try {
+    return { shape, evolution: evolution() };
+  } catch (e) {
+    shape.delete();
+    throw e;
+  }
+}
+
 /**
  * Wrap a transform operation with shape evolution tracking.
  */
@@ -218,12 +228,11 @@ export function transformWithEvolution(
 ): OperationResult {
   const transformer = new oc.BRepBuilderAPI_Transform_2(shape, trsf, true, false);
   try {
-    const resultShape = transformer.Shape();
-    const evolution =
+    return withEvolution(transformer.Shape(), () =>
       inputFaceHashes.length === 0
         ? EMPTY_EVOLUTION
-        : buildEvolution(oc, transformer, shape, inputFaceHashes, hashUpperBound);
-    return { shape: resultShape, evolution };
+        : buildEvolution(oc, transformer, shape, inputFaceHashes, hashUpperBound)
+    );
   } finally {
     transformer.delete();
   }
@@ -242,11 +251,10 @@ export function booleanWithEvolution(
   diagnostics?: BooleanDiagnostics
 ): DiagnosticOperationResult {
   if (simplify && !diagnostics?.hasErrors) boolOp.SimplifyResult(true, true, 1e-3);
-  const resultShape = boolOp.Shape();
-  const evolution = buildEvolution(oc, boolOp, inputShapes, inputFaceHashes, hashUpperBound);
   return {
-    shape: resultShape,
-    evolution,
+    ...withEvolution(boolOp.Shape(), () =>
+      buildEvolution(oc, boolOp, inputShapes, inputFaceHashes, hashUpperBound)
+    ),
     diagnostics: diagnostics ?? { hasErrors: false, hasWarnings: false, messages: [] },
   };
 }
@@ -262,7 +270,7 @@ export function modifierWithEvolution(
   inputFaceHashes: number[],
   hashUpperBound: number
 ): OperationResult {
-  const resultShape = builder.Shape();
-  const evolution = buildEvolution(oc, builder, inputShape, inputFaceHashes, hashUpperBound);
-  return { shape: resultShape, evolution };
+  return withEvolution(builder.Shape(), () =>
+    buildEvolution(oc, builder, inputShape, inputFaceHashes, hashUpperBound)
+  );
 }

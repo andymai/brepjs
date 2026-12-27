@@ -550,17 +550,21 @@ function sweepFace<S extends Shape3D>(
   sweepPlanar: (face: OrientedFace & PlanarFace) => Result<S>
 ): S {
   const solid = unwrapOrThrow(sweepPlanar(asOrientedPlanarFace(face)));
-  if (isPlanarFace(face) || !sweepsNoVolume(face, displacement)) return solid;
-  solid[Symbol.dispose]();
-  throw new BrepWrapperError(
-    validationError(
-      'SWEEP_WITHOUT_VOLUME',
-      `${operation}: the curved face sweeps over itself, so the solid would have no volume`,
-      undefined,
-      { operation },
-      'Use a planar face, or a part of the curved face that faces the sweep direction.'
-    )
-  );
+  try {
+    if (isPlanarFace(face) || !sweepsNoVolume(face, displacement)) return solid;
+    throw new BrepWrapperError(
+      validationError(
+        'SWEEP_WITHOUT_VOLUME',
+        `${operation}: the curved face sweeps over itself, so the solid would have no volume`,
+        undefined,
+        { operation },
+        'Use a planar face, or a part of the curved face that faces the sweep direction.'
+      )
+    );
+  } catch (e) {
+    solid[Symbol.dispose]();
+    throw e;
+  }
 }
 
 function createWrappedFace<F extends Face>(val: F): WrappedFace<F> {

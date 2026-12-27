@@ -9,7 +9,7 @@
  * - Method chaining and composition
  */
 
-import { describe, expect, it, beforeAll } from 'vitest';
+import { describe, expect, it, beforeAll, vi } from 'vitest';
 import { currentKernel, initKernel } from './setup.js';
 import {
   shape,
@@ -400,6 +400,41 @@ describe('WrappedFace', () => {
       const side = curved(cone(5, 5.01, 10), 'CONE');
       expect(shape(side).extrude(5).val).toBeDefined();
     });
+
+    it('extrude() keeps a sweep along a face that is almost a cylinder', () => {
+      const side = curved(cone(5, 5.00005, 100), 'CONE');
+      expect(shape(side).extrude(100).val).toBeDefined();
+    });
+
+    it('extrude() gives the same answer far from the origin', () => {
+      const cutter = translate(box(20, 20, 20), [0, -10, -5]);
+      const half = curved(unwrap(cut(cylinder(5, 10), cutter)));
+      const far = translate(half, [1e6, 1e6, 0]);
+      expect(shape(far).extrude([5, 0, 0]).val).toBeDefined();
+      expect(() => shape(far).extrude(5)).toThrow(NO_VOLUME);
+    });
+
+    // A single brepkit shape cannot be freed.
+    it.skipIf(currentKernel === 'brepkit')(
+      'extrude() frees the solid when the volume check fails',
+      () => {
+        const side = curved(cylinder(5, 10));
+        const kernel = getKernel();
+        const extrude = vi.spyOn(kernel, 'extrude');
+        const translated = vi.spyOn(kernel, 'translate').mockImplementation(() => {
+          throw new Error('no memory');
+        });
+        try {
+          expect(() => shape(side).extrude(5)).toThrow('no memory');
+          const [swept] = extrude.mock.results;
+          expect(swept?.type).toBe('return');
+          expect(() => kernel.volume(swept?.value)).toThrow();
+        } finally {
+          extrude.mockRestore();
+          translated.mockRestore();
+        }
+      }
+    );
 
     it.skipIf(currentKernel === 'occt')('extrude() adds no triangulation to the solid', () => {
       const [swept, reference] = [cylinder(5, 10), cylinder(5, 10)];

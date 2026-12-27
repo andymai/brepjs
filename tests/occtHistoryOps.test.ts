@@ -4,7 +4,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import { makeHistoryOps } from '@/kernel/occt/historyOps.js';
-import { booleanWithEvolution } from '@/kernel/occt/evolutionOps.js';
+import { booleanWithEvolution, modifierWithEvolution } from '@/kernel/occt/evolutionOps.js';
 import type { KernelType } from '@/kernel/types.js';
 
 const HASH_MAX = 2147483647;
@@ -133,6 +133,37 @@ describe('opencascade.js history operations delete what they made when the kerne
     operations[operation]?.(ops);
     expect(created()).toBeGreaterThan(0);
     expect(live.size).toBe(0);
+  });
+});
+
+describe('an evolution that fails', () => {
+  const evolutionOC = {
+    EvolutionExtractor: {
+      extract: () => ({
+        getModifiedPtr: () => {
+          throw new Error(FAILURE);
+        },
+        delete: vi.fn(),
+      }),
+    },
+  } as KernelType;
+  const failing = () => {
+    const result = { delete: vi.fn() };
+    return { result, builder: { Shape: () => result } as KernelType };
+  };
+
+  it('frees the result of a modifier', () => {
+    const { result, builder } = failing();
+    const run = () => modifierWithEvolution(evolutionOC, builder, shape, [1], HASH_MAX);
+    expect(run).toThrow(FAILURE);
+    expect(result.delete).toHaveBeenCalledTimes(1);
+  });
+
+  it('frees the result of a boolean', () => {
+    const { result, builder } = failing();
+    const run = () => booleanWithEvolution(evolutionOC, builder, [shape], [1], HASH_MAX, false);
+    expect(run).toThrow(FAILURE);
+    expect(result.delete).toHaveBeenCalledTimes(1);
   });
 });
 

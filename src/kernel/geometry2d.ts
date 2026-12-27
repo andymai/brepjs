@@ -736,7 +736,14 @@ function affineBasis(c: Curve2dObj, m: Affine2d): MappedCurve {
  */
 export function affineCurve2d(c: Curve2dObj, m: Affine2d): Curve2dObj {
   const flat = flattenTrimmed(c);
-  if (flat.__bk2d !== 'trimmed') return affineBasis(flat, m).curve;
+  if (flat.__bk2d !== 'trimmed') {
+    const { curve, mapParam } = affineBasis(flat, m);
+    if (flat.__bk2d !== 'circle' && flat.__bk2d !== 'ellipse') return curve;
+    // The axes of the image can start at another point of the curve.
+    const tStart = mapParam(0);
+    if (Math.abs(tStart) <= 1e-12) return curve;
+    return { __bk2d: 'trimmed', basis: curve, tStart, tEnd: mapParam(2 * Math.PI) };
+  }
   const { curve, mapParam } = affineBasis(flat.basis, m);
   return {
     __bk2d: 'trimmed',
