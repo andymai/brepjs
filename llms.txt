@@ -1157,10 +1157,9 @@ projectEdges(shape, camera, withHiddenLines?): { visible: Edge[], hidden: Edge[]
 
 Additional projection helpers:
 ```typescript
-import { isProjectionPlane, makeProjectedEdges } from 'brepjs';
+import { isProjectionPlane } from 'brepjs';
 
 isProjectionPlane(plane): plane is ProjectionPlane  // Type guard for ProjectionPlane strings
-makeProjectedEdges(shape, camera, withHiddenLines?): { visible: Edge[], hidden: Edge[] }  // HLR projection
 ```
 
 ## Text
