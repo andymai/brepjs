@@ -179,6 +179,28 @@ function finalizeShape3D(
 // Draft callback resolution
 // ---------------------------------------------------------------------------
 
+function draftAngleError(angle: number): BrepError | undefined {
+  if (Math.abs(angle) < 1e-10) {
+    return validationError(
+      BrepErrorCode.DRAFT_INVALID_ANGLE,
+      'Draft angle cannot be zero',
+      undefined,
+      undefined,
+      'Provide a non-zero angle in degrees'
+    );
+  }
+  if (!(Math.abs(angle) < 90)) {
+    return validationError(
+      BrepErrorCode.DRAFT_INVALID_ANGLE,
+      'Draft angle must be between -90 and 90 degrees (exclusive)',
+      undefined,
+      undefined,
+      'Typical draft angles are 1-5 degrees for injection molding'
+    );
+  }
+  return undefined;
+}
+
 /**
  * When the user supplies a per-face callback for draft angle, pre-filter
  * faces and build a hash-indexed lookup for the kernel.
@@ -186,19 +208,21 @@ function finalizeShape3D(
 function resolveDraftCallback(
   faces: ReadonlyArray<Face>,
   angle: DraftAngle
-): {
+): Result<{
   filteredFaces: Face[];
   kernelAngle: number | ((face: KernelShape) => number);
-} {
+}> {
   if (typeof angle !== 'function') {
-    return { filteredFaces: [...faces], kernelAngle: angle };
+    return ok({ filteredFaces: [...faces], kernelAngle: angle });
   }
 
   const filteredFaces: Face[] = [];
   const hashToAngle = new Map<number, number>();
   for (const face of faces) {
     const a = angle(face);
-    if (a === null || a === 0 || Math.abs(a) >= 90) continue;
+    if (a === null || a === 0) continue;
+    const angleErr = draftAngleError(a);
+    if (angleErr) return err(angleErr);
     filteredFaces.push(face);
     hashToAngle.set(getKernel().hashCode(face.wrapped, HASH_CODE_MAX), a);
   }
@@ -210,7 +234,7 @@ function resolveDraftCallback(
     }
     return a;
   };
-  return { filteredFaces, kernelAngle };
+  return ok({ filteredFaces, kernelAngle });
 }
 
 /**
@@ -761,28 +785,8 @@ function validateDraftInputs(
   if (isErr(check)) return check;
 
   if (typeof angle === 'number') {
-    if (Math.abs(angle) < 1e-10) {
-      return err(
-        validationError(
-          BrepErrorCode.DRAFT_INVALID_ANGLE,
-          'Draft angle cannot be zero',
-          undefined,
-          undefined,
-          'Provide a non-zero angle in degrees'
-        )
-      );
-    }
-    if (Math.abs(angle) >= 90) {
-      return err(
-        validationError(
-          BrepErrorCode.DRAFT_INVALID_ANGLE,
-          'Draft angle must be between -90 and 90 degrees (exclusive)',
-          undefined,
-          undefined,
-          'Typical draft angles are 1-5 degrees for injection molding'
-        )
-      );
-    }
+    const angleErr = draftAngleError(angle);
+    if (angleErr) return err(angleErr);
   }
 
   if (faces.length === 0) {
@@ -811,7 +815,7 @@ function validateDraftInputs(
  * @param faces - Faces to draft.
  * @param pullDirection - Mold opening direction vector.
  * @param neutralPlane - A point on the plane where faces are not displaced.
- * @param angle - Constant angle in degrees, or per-face callback returning degrees (null to skip).
+ * @param angle - Constant angle in degrees, or per-face callback returning degrees (null or 0 to skip).
  */
 export function draft(
   shape: ValidSolid,
@@ -824,15 +828,17 @@ export function draft(
   if (inputErr) return inputErr;
 
   try {
-    const { filteredFaces, kernelAngle } = resolveDraftCallback(faces, angle);
+    const resolved = resolveDraftCallback(faces, angle);
+    if (isErr(resolved)) return resolved;
+    const { filteredFaces, kernelAngle } = resolved.value;
     if (filteredFaces.length === 0) {
       return err(
         validationError(
           BrepErrorCode.DRAFT_NO_FACES,
-          'No faces with valid draft angle',
+          'The angle callback skipped every face',
           undefined,
           undefined,
-          'Check that the angle callback returns non-zero values between -90 and 90 degrees'
+          'Return an angle other than 0 for at least one face'
         )
       );
     }

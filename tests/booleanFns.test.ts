@@ -315,6 +315,25 @@ describe('boolean edge cases', () => {
       expect(getFaces(simplifiedShape).length).toBeLessThan(getFaces(unwrap(plain)).length);
     });
 
+    it.each(['fuseAll', 'cutAll'] as const)(
+      'suggests a recovery when %s does not give a 3D shape',
+      (name) => {
+        using a = box(10, 10, 10);
+        using b = box(5, 5, 20);
+        const kernel = getKernel();
+        const face = getFaces(a)[0];
+        if (!face) throw new Error('expected a face');
+        const spy = vi.spyOn(kernel, name).mockReturnValue(kernel.copyShape(face.wrapped));
+        try {
+          const options = { trackEvolution: false };
+          const result = name === 'fuseAll' ? fuseAll([a, b], options) : cutAll(a, [b], options);
+          expect(unwrapErr(result).suggestion).toContain('valid 3D solids');
+        } finally {
+          spy.mockRestore();
+        }
+      }
+    );
+
     it('pairwise strategy simplifies only the final fuse', () => {
       const boxes = [0, 10, 20, 30, 40].map((x) => boxAt(x, 0, 0, x + 10, 10, 10));
       const fuse = vi.spyOn(getKernel(), 'fuseWithHistory');

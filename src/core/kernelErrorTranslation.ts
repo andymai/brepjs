@@ -87,6 +87,10 @@ const ERROR_CODE_SUGGESTIONS: Readonly<Record<string, string>> = {
     'The boolean result was not a 3D solid. Ensure both input shapes are valid 3D solids, not shells or open surfaces.',
   INTERSECT_NOT_3D:
     'The boolean result was not a 3D solid. Ensure both input shapes are valid 3D solids, not shells or open surfaces.',
+  FUSE_ALL_NOT_3D:
+    'The boolean result was not a 3D solid. Ensure all input shapes are valid 3D solids, not shells or open surfaces.',
+  CUT_ALL_NOT_3D:
+    'The boolean result was not a 3D solid. Ensure all input shapes are valid 3D solids, not shells or open surfaces.',
   SWEEP_FAILED:
     'Ensure the spine curve has no sharp corners or self-intersections. Try simplifying the profile or using a smoother path.',
   LOFT_FAILED:
