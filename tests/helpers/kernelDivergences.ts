@@ -211,12 +211,12 @@ export const divergences: DivergenceMap = {
     'modifierFns.filletCylindricalEdge': {
       kind: 'skip',
       reason:
-        'manifold is a mesh kernel. Its fillet of 2 (6164.80) is outside the ±0.1% band around the B-rep volume. Its fillet of 0.5 (6275.454) is inside.',
+        'manifold is a mesh kernel. Each test allows ±0.1% around the B-rep volume of its own fillet. The fillet of 2 (6164.80) is 0.25% below 6180.134. The fillet of 0.5 (6275.454) is 0.02% below 6276.519.',
     },
     'extrudeFns.revolveCircularProfile': {
       kind: 'skip',
       reason:
-        'manifold is a mesh kernel. Its revolved circle and its torus primitive (789.5287) are 0.04 below 2π²Rr², and the tolerance is 0.005. Its washer (376.9817) is inside the tolerance.',
+        'manifold is a mesh kernel. Its revolved circle and its torus primitive (789.5287) are 0.04 below 2π²Rr², and the tolerance of that test is 0.005. Its washer (376.9817) is 0.009 below its analytic volume, and the tolerance of that test is 0.05.',
     },
     // -----------------------------------------------------------------------
     // modifierFns / draftFns / chamferAngle exact edge treatments
