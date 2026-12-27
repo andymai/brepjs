@@ -653,12 +653,14 @@ function makeNativeKernel2DOps(
     if (c.k === 'bezier') return o.makeBezier2d(c.pts);
     const ru = Math.hypot(c.u[0], c.u[1]);
     const rv = Math.hypot(c.v[0], c.v[1]);
-    const full = Math.abs(Math.abs(c.a1 - c.a0) - 2 * Math.PI) < 1e-9;
+    const span = c.a1 - c.a0;
+    const full = Math.abs(span - FULL_TURN) < 1e-9;
     const direct = runsCounterClockwise(c);
-    if (isCircular(c)) {
+    // Three points cannot tell an arc over one turn from the rest of it.
+    if (isCircular(c) && (full || span < FULL_TURN)) {
       if (full) return o.makeCircle2d(c.c[0], c.c[1], ru, direct);
       const p0 = conicPoint(c, c.a0);
-      const pm = conicPoint(c, c.a0 + withinTurn(c.a1 - c.a0) / 2);
+      const pm = conicPoint(c, c.a0 + span / 2);
       const p1 = conicPoint(c, c.a1);
       return o.makeArc2dThreePoints(p0[0], p0[1], pm[0], pm[1], p1[0], p1[1]);
     }

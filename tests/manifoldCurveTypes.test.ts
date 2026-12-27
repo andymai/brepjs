@@ -175,6 +175,18 @@ describe('manifold 2D curve types', () => {
     });
   });
 
+  it('offsets a circle arc over one turn on its whole length', () => {
+    withKernel('manifold', () => {
+      const k = getKernel2D();
+      const arc = k.makeEllipseArc2d(0, 0, 5, 5, 0, 2 * Math.PI + 0.1);
+      const box = k.createBoundingBox2d();
+      k.addCurveToBBox2d(box, k.offsetCurve2d(arc, 1), 1e-6);
+      const { xMin, xMax, yMin, yMax } = k.getBBox2dBounds(box);
+      expect(xMax - xMin).toBeCloseTo(12, 1);
+      expect(yMax - yMin).toBeCloseTo(12, 1);
+    });
+  });
+
   it('loads an arc that an older version saved with a decreasing range', () => {
     withKernel('manifold', () => {
       const k = getKernel2D();
