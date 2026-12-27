@@ -4,6 +4,7 @@
     "packages/brepjs-sheetmetal/tests/foreignUnfold.test.ts": {
       "tracking": "andymai/brepkit#3066",
       "tests": [
+        "unfoldForeignSolid — a panel in coplanar pieces > adds the angles of a bend with a seam through both sides",
         "unfoldForeignSolid — a panel in coplanar pieces > gives a bend between the pieces and a flange its two flats",
         "unfoldForeignSolid — a panel in coplanar pieces > joins a bend that has a seam on its inner side",
         "unfoldForeignSolid — a panel in coplanar pieces > joins a bend that has a seam on its outer side",

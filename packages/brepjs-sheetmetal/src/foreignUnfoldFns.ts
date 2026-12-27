@@ -587,8 +587,7 @@ function isOver(point: Vec3, side: PanelSide): boolean {
 
 /**
  * Depth of the material behind most of a side. A pocket makes the material thinner under
- * a part of the side only, so its floor does not give the depth. The sample points are
- * few, so what lies behind the side counts for no more than its own area.
+ * a part of the side only, so its floor does not give the depth.
  */
 function depthBehind(sides: PanelSide[], side: PanelSide): number | null {
   const behind = sides
@@ -607,13 +606,38 @@ function depthBehind(sides: PanelSide[], side: PanelSide): number | null {
     }
   }
   const areaAt = new Map<number, number>();
-  for (const [{ other, depth }, overlap] of overlaps) {
+  const parts = [...overlaps].map(([{ other, depth }, sampled]) => ({
+    depth,
+    sampled,
+    limit: weigh(other.faces).area ?? Infinity,
+  }));
+  for (const [i, area] of limitedShares(parts).entries()) {
+    const depth = parts[i]?.depth ?? 0;
     const known = [...areaAt.keys()].find((d) => Math.abs(d - depth) <= GEOM_TOL) ?? depth;
-    const area = Math.min(overlap, weigh(other.faces).area ?? overlap);
     areaAt.set(known, (areaAt.get(known) ?? 0) + area);
   }
   const [widest] = [...areaAt].sort((p, q) => q[1] - p[1] || p[0] - q[0]);
   return widest?.[0] ?? behind.find(({ other }) => sidesOppose(side, other))?.depth ?? null;
+}
+
+/**
+ * Sampled areas, corrected by the true area of each part. The sample points are few, so
+ * narrow parts can get too many of them. What a part has over its limit goes to the
+ * parts below theirs.
+ */
+function limitedShares(parts: { sampled: number; limit: number }[]): number[] {
+  const areas = parts.map(({ sampled }) => sampled);
+  for (;;) {
+    let excess = 0;
+    for (const [i, { limit }] of parts.entries()) {
+      excess += Math.max(0, (areas[i] ?? 0) - limit);
+      areas[i] = Math.min(areas[i] ?? 0, limit);
+    }
+    const open = parts.flatMap(({ limit }, i) => ((areas[i] ?? 0) < limit ? [i] : []));
+    const total = open.reduce((sum, i) => sum + (areas[i] ?? 0), 0);
+    if (excess <= GEOM_TOL || total === 0) return areas;
+    for (const i of open) areas[i] = (areas[i] ?? 0) * (1 + excess / total);
+  }
 }
 
 /**
@@ -957,8 +981,9 @@ function seamLength(faces: Face[]): number {
   return length;
 }
 
-interface FittedFace {
-  face: Face;
+/** One side of a bend. A seam along the axis can leave it in several faces. */
+interface FittedArc {
+  faces: Face[];
   fit: FittedCylinder;
 }
 
@@ -968,15 +993,48 @@ interface FittedFace {
  * alone also matches separate features that happen to line up, such as matching
  * corner rounds or holes on two parallel walls.
  */
-function isBendMate(a: FittedFace, b: FittedFace, thickness: number): boolean {
-  const axis = a.fit.axisDir;
-  if (Math.abs(vecDot(axis, b.fit.axisDir)) < 0.99) return false;
-  if (distanceToAxis(b.fit.axisOrigin, a.fit.axisOrigin, axis) > GEOM_TOL * 10) return false;
+function isBendMate(a: FittedArc, b: FittedArc, thickness: number): boolean {
+  if (!isCoaxial(a.fit, b.fit)) return false;
   const radiusGap = Math.abs(a.fit.radius - b.fit.radius);
   if (Math.abs(radiusGap - thickness) > thickness * 0.5 + GEOM_TOL) return false;
-  const ra = axialRange(a.face, axis);
-  const rb = axialRange(b.face, axis);
+  return overlapAlongAxis(a, b);
+}
+
+function isCoaxial(a: FittedCylinder, b: FittedCylinder): boolean {
+  return (
+    Math.abs(vecDot(a.axisDir, b.axisDir)) >= 0.99 &&
+    distanceToAxis(b.axisOrigin, a.axisOrigin, a.axisDir) <= GEOM_TOL * 10
+  );
+}
+
+function overlapAlongAxis(a: FittedArc, b: FittedArc): boolean {
+  const [ra, rb] = [a, b].map(({ faces }) =>
+    faces
+      .map((face) => axialRange(face, a.fit.axisDir))
+      .reduce((p, q) => ({ min: Math.min(p.min, q.min), max: Math.max(p.max, q.max) }))
+  ) as [Range, Range];
   return Math.min(ra.max, rb.max) - Math.max(ra.min, rb.min) > GEOM_TOL;
+}
+
+/** True for two pieces of one cylinder with a seam along the axis between them. */
+function isNextArc(a: FittedArc, b: FittedArc): boolean {
+  return (
+    isCoaxial(a.fit, b.fit) &&
+    Math.abs(a.fit.radius - b.fit.radius) <= GEOM_TOL * 10 &&
+    overlapAlongAxis(a, b) &&
+    a.faces.some((face) => b.faces.some((other) => facesShareEdge(face, other)))
+  );
+}
+
+function joinArcs(pieces: FittedArc[]): FittedArc[] {
+  return pieces.reduce<FittedArc[]>((arcs, piece) => {
+    const next = arcs.filter((arc) => isNextArc(arc, piece));
+    const joined = [...next, piece].reduce((a, b) => ({
+      faces: [...a.faces, ...b.faces],
+      fit: { ...a.fit, angleSpan: Math.min(2 * Math.PI, a.fit.angleSpan + b.fit.angleSpan) },
+    }));
+    return [...arcs.filter((arc) => !next.includes(arc)), joined];
+  }, []);
 }
 
 /**
@@ -985,7 +1043,7 @@ function isBendMate(a: FittedFace, b: FittedFace, thickness: number): boolean {
  * seam divides one side only, the pieces of that side all go with the whole face.
  */
 function pairBends(cyl: Face[], thickness: number, warnings: SheetMetalWarning[]): DetectedBend[] {
-  const fitted: FittedFace[] = [];
+  const pieces: FittedArc[] = [];
   for (const face of cyl) {
     const fit = fitCylinder(face);
     if (fit === null) {
@@ -995,10 +1053,11 @@ function pairBends(cyl: Face[], thickness: number, warnings: SheetMetalWarning[]
       });
       continue;
     }
-    fitted.push({ face, fit });
+    pieces.push({ faces: [face], fit });
   }
 
-  const groups: FittedFace[][] = [];
+  const fitted = joinArcs(pieces);
+  const groups: FittedArc[][] = [];
   const left = new Set(fitted);
   for (const a of fitted) {
     if (!left.delete(a)) continue;
@@ -1015,7 +1074,7 @@ function pairBends(cyl: Face[], thickness: number, warnings: SheetMetalWarning[]
 
   return groups.map((group, i) => {
     const [first, ...others] = [...group].sort((a, b) => a.fit.radius - b.fit.radius);
-    const inner = (first as FittedFace).fit;
+    const inner = (first as FittedArc).fit;
     const fit = others.reduce(
       (widest, { fit: next }) =>
         next.angleSpan > widest.angleSpan * (1 + FIT_RESIDUAL_TOL) ? next : widest,
@@ -1023,11 +1082,13 @@ function pairBends(cyl: Face[], thickness: number, warnings: SheetMetalWarning[]
     );
     return {
       id: `bend-${i}`,
-      faces: group.map(({ face }) => face),
+      faces: group.flatMap(({ faces }) => faces),
       fit,
       innerRadius: inner.radius,
       angleDeg: (fit.angleSpan * 180) / Math.PI,
-      spans: mergeRanges(group.map(({ face }) => axialRange(face, fit.axisDir))),
+      spans: mergeRanges(
+        group.flatMap(({ faces }) => faces.map((face) => axialRange(face, fit.axisDir)))
+      ),
     };
   });
 }
@@ -1089,12 +1150,7 @@ function buildBendGraph(
 }
 
 function isSameBend(a: DetectedBend, b: DetectedBend): boolean {
-  const { axisDir, axisOrigin } = a.fit;
-  return (
-    Math.abs(vecDot(axisDir, b.fit.axisDir)) > 0.99 &&
-    distanceToAxis(b.fit.axisOrigin, axisOrigin, axisDir) <= GEOM_TOL * 10 &&
-    Math.abs(a.innerRadius - b.innerRadius) <= GEOM_TOL * 10
-  );
+  return isCoaxial(a.fit, b.fit) && Math.abs(a.innerRadius - b.innerRadius) <= GEOM_TOL * 10;
 }
 
 function withPart(bend: DetectedBend, part: DetectedBend): DetectedBend {
