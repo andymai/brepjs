@@ -41,6 +41,7 @@ import {
   report,
   validate,
 } from './api.js';
+import { disposePattern } from './internal.js';
 import type {
   SheetMetalPart,
   FlatPattern,
@@ -80,6 +81,13 @@ function unwrapOrThrow<T>(result: Result<T>): T {
     throw new SheetMetalError(result.error);
   }
   return result.value;
+}
+
+/** The DXF of a pattern that nothing else uses: the shapes of the pattern are freed. */
+function patternToDXF(pattern: FlatPattern, options?: DxfOptions): string {
+  const dxf = toDXF(pattern, options);
+  disposePattern(pattern);
+  return unwrapOrThrow(dxf);
 }
 
 /** A built part already mitered/operated on, re-entering the fluent chain. */
@@ -211,7 +219,7 @@ class SheetMetalPartHandle {
 
   /** Annotated multi-layer DXF of the developed flat pattern. */
   dxf(options?: DxfOptions): string {
-    return unwrapOrThrow(toDXF(this.flatPattern(), options));
+    return patternToDXF(this.flatPattern(), options);
   }
 
   /** Manufacturability warnings (advisory, never throws). */
@@ -245,14 +253,20 @@ class ForeignSolidHandle {
     return unwrapOrThrow(unfoldSolid(this.solid, this.opts));
   }
 
-  /** Just the flat pattern from the detected unfold. */
+  /**
+   * Just the flat pattern from the detected unfold. Its outline is the rectangle around
+   * the pattern. Openings and cut-off corners are only in the warnings of {@link unfold}.
+   */
   flatPattern(): FlatPattern {
     return this.unfold().pattern;
   }
 
-  /** Annotated multi-layer DXF of the developed flat pattern. */
+  /**
+   * Annotated multi-layer DXF of the {@link flatPattern}. Read the warnings of
+   * {@link unfold} before you cut from it: the file does not have them.
+   */
   dxf(options?: DxfOptions): string {
-    return unwrapOrThrow(toDXF(this.flatPattern(), options));
+    return patternToDXF(this.flatPattern(), options);
   }
 }
 

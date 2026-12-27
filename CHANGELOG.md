@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.32.8](https://github.com/andymai/brepjs/compare/brepjs-v20.32.7...brepjs-v20.32.8) (2026-12-27)
+
+
+### Bug Fixes
+
+* **operations:** return an error for a loft with one section, and heal the wire in autoHeal ([#2872](https://github.com/andymai/brepjs/issues/2872)) ([1a7335c](https://github.com/andymai/brepjs/commit/1a7335c1f5f5e6eff1d682aeef42a47cc316a5cf))
+
 ## [20.32.7](https://github.com/andymai/brepjs/compare/brepjs-v20.32.6...brepjs-v20.32.7) (2026-12-27)
 
 

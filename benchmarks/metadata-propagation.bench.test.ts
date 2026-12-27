@@ -13,7 +13,15 @@
  *   BENCH_KERNELS=occt-wasm npx vitest run benchmarks/metadata-propagation.bench.test.ts
  */
 import { describe, it, beforeAll } from 'vitest';
-import { box, cylinder, fuseAll, translate, getKernel, unwrap } from '../src/index.js';
+import {
+  box,
+  cylinder,
+  fuseAll,
+  translate,
+  getKernel,
+  unwrap,
+  DisposalScope,
+} from '../src/index.js';
 import { collectInputFaceHashes } from '../src/topology/metadata/metadataPropagation.js';
 import { setShapeOrigin } from '../src/topology/metadata/originTrackingFns.js';
 import { HASH_CODE_MAX } from '../src/core/constants.js';
@@ -48,13 +56,12 @@ describe('Metadata propagation — input face-hash collection', () => {
     {
       label: 'fused-12-boxes-72f',
       make: () => {
+        using scope = new DisposalScope();
         const parts = Array.from({ length: 12 }, (_, i) => {
           using b = box(3, 3, 3);
-          return translate(b, [i * 4, 0, 0]);
+          return scope.track(translate(b, [i * 4, 0, 0]));
         });
-        const fused = unwrap(fuseAll(parts));
-        for (const p of parts) p[Symbol.dispose]();
-        return fused;
+        return unwrap(fuseAll(parts));
       },
     },
   ];

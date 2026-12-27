@@ -1,4 +1,4 @@
-import { describe, expect, it, beforeAll } from 'vitest';
+import { describe, expect, it, beforeAll, vi } from 'vitest';
 import { initKernel } from './setup.js';
 import { shouldSkipSuite, skipIfDiverges } from './helpers/kernelDivergences.js';
 import {
@@ -21,6 +21,7 @@ import {
   isOk,
   isErr,
   unwrap,
+  unwrapErr,
   isSolid,
   isShape3D,
   isWire,
@@ -106,6 +107,25 @@ describe('extrudeFns', () => {
       const all = extrudeAll([{ face: triangle, height: 20 }]);
       expect(isErr(all)).toBe(true);
       if (isErr(all)) expect(all.error.code).toBe('EXTRUDE_ALL_VECTOR_IN_PLANE');
+    });
+
+    it('names the extrudeAll entry whose face is null', () => {
+      using first = sketchRectangle(10, 10).face();
+      using second = sketchRectangle(5, 5).face();
+      const kernel = getKernel();
+      const spy = vi.spyOn(kernel, 'isNull').mockImplementation((s) => s === second.wrapped);
+      try {
+        const error = unwrapErr(
+          extrudeAll([
+            { face: first, height: 5 },
+            { face: second, height: 5 },
+          ])
+        );
+        expect(error).toMatchObject({ kind: 'VALIDATION', code: 'NULL_SHAPE_INPUT' });
+        expect(error.message).toContain('entry 1');
+      } finally {
+        spy.mockRestore();
+      }
     });
 
     it('extrudes a face along a vector that is almost in its plane', () => {

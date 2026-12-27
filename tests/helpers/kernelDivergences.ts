@@ -44,6 +44,11 @@ export const isBrepkit: boolean = currentKernelId === 'brepkit';
 
 export const divergences: DivergenceMap = {
   manifold: {
+    // checkBoolean.test.ts
+    'checkBoolean.notValid': {
+      kind: 'not-implemented',
+      reason: 'The Manifold checkBoolean only reports empty operands.',
+    },
     // primitiveFns.test.ts: N-sided filling, edges on a surface and exact NURBS surfaces need occt-wasm
     'primitiveFns.nSidedFace': {
       kind: 'not-implemented',

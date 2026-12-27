@@ -6,7 +6,7 @@ import type {
   JogSpec,
   SheetMetalPart,
 } from './types.js';
-import { normalizeSolid } from './internal.js';
+import { BuildScope, normalizeSolid } from './internal.js';
 import { developedLength } from './allowanceFns.js';
 import { worldFrames } from './authorFns.js';
 import { ROOT_FLAT_ID } from './featureTreeFns.js';
@@ -104,6 +104,7 @@ export function jog(part: SheetMetalPart, spec: JogSpec): Result<SheetMetalPart>
   }
 
   let frame: SegmentFrame = initialSegmentFrame(edge, regionFrame.n, offset);
+  using scope = new BuildScope();
   let solid: Solid = part.solid;
   const bends: BendFeature[] = [];
   const segments: JogFeature['segments'] = [];
@@ -114,7 +115,7 @@ export function jog(part: SheetMetalPart, spec: JogSpec): Result<SheetMetalPart>
   {
     const built = buildLineLeg(solid, frame, span, thickness, spec.position);
     if (!built.ok) return built;
-    solid = built.value.solid;
+    solid = scope.register(built.value.solid);
     frame = built.value.frame;
     segments.push({ kind: 'line', dev: spec.position });
     devTotal += spec.position;
@@ -135,7 +136,7 @@ export function jog(part: SheetMetalPart, spec: JogSpec): Result<SheetMetalPart>
       direction: o.dir,
     });
     if (!built.ok) return built;
-    solid = built.value.solid;
+    solid = scope.register(built.value.solid);
     frame = built.value.frame;
 
     const devResult = developedLength(angleDeg, thickness, { ...rule, innerRadius: radius });
@@ -158,7 +159,7 @@ export function jog(part: SheetMetalPart, spec: JogSpec): Result<SheetMetalPart>
     if (o.step !== undefined) {
       const stepBuilt = buildLineLeg(solid, frame, span, thickness, o.step);
       if (!stepBuilt.ok) return stepBuilt;
-      solid = stepBuilt.value.solid;
+      solid = scope.register(stepBuilt.value.solid);
       frame = stepBuilt.value.frame;
       segments.push({ kind: 'line', dev: o.step });
       devTotal += o.step;
@@ -169,7 +170,7 @@ export function jog(part: SheetMetalPart, spec: JogSpec): Result<SheetMetalPart>
   {
     const built = buildLineLeg(solid, frame, span, thickness, runOut);
     if (!built.ok) return built;
-    solid = built.value.solid;
+    solid = scope.register(built.value.solid);
     segments.push({ kind: 'line', dev: runOut });
     devTotal += runOut;
   }
@@ -187,9 +188,11 @@ export function jog(part: SheetMetalPart, spec: JogSpec): Result<SheetMetalPart>
     segments,
   };
 
+  const single = normalizeSolid(solid, scope);
+  if (!single.ok) return single;
   return ok({
     ...part,
-    solid: normalizeSolid(solid),
+    solid: scope.release(single.value),
     bends: [...part.bends, ...bends],
     jogs: [...(part.jogs ?? []), feature],
   });

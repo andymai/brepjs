@@ -20,7 +20,7 @@ import type {
 } from './types.js';
 import { featureTree, type FeatureTree, ROOT_FLAT_ID } from './featureTreeFns.js';
 import { developedLength } from './allowanceFns.js';
-import { sideFromAxisDir } from './internal.js';
+import { BuildScope, patternShapes, sideFromAxisDir } from './internal.js';
 
 type Pt2 = [number, number];
 
@@ -68,14 +68,16 @@ export function unfold(part: SheetMetalPart): Result<UnfoldResult> {
     }
   }
 
+  using scope = new BuildScope();
+
   // Contour-flange developed strips lay out straight along their base edge; compute
   // them first so their rectangles join the outline union below.
-  const contourResult = buildContourDevelopments(part);
+  const contourResult = buildContourDevelopments(part, scope);
   if (!contourResult.ok) return contourResult;
 
   // Hems and jogs lay their multi-bend developed strips out straight along their
   // region edge (the base or a flange), exactly like a contour flange.
-  const hemJogResult = buildHemJogDevelopments(part, layout);
+  const hemJogResult = buildHemJogDevelopments(part, layout, scope);
   if (!hemJogResult.ok) return hemJogResult;
 
   const rects: Rect[] = [];
@@ -104,17 +106,18 @@ export function unfold(part: SheetMetalPart): Result<UnfoldResult> {
   }
   const outlineResult = buildOutline(rects, layout, miters, notches);
   if (!outlineResult.ok) return outlineResult;
+  scope.register(outlineResult.value);
   layout.developedArea -= removedNotchArea(rects, notches);
   for (const t of part.tabs ?? []) layout.developedArea += t.area;
 
-  const holesResult = buildHoles(part);
+  const holesResult = buildHoles(part, scope);
   if (!holesResult.ok) return holesResult;
   for (const c of part.cutouts ?? []) layout.developedArea -= c.area;
 
-  const formsResult = buildForms(part);
+  const formsResult = buildForms(part, scope);
   if (!formsResult.ok) return formsResult;
 
-  const loftedResult = buildLoftedDevelopments(part);
+  const loftedResult = buildLoftedDevelopments(part, scope);
   if (!loftedResult.ok) return loftedResult;
   for (const lf of part.loftedFlanges ?? []) {
     layout.developedArea += lf.developedArea;
@@ -165,6 +168,7 @@ export function unfold(part: SheetMetalPart): Result<UnfoldResult> {
 
   const report = reportFromLayout(layout);
 
+  for (const shape of patternShapes(pattern)) scope.release(shape);
   return ok({ pattern, report, warnings });
 }
 
@@ -383,14 +387,16 @@ function bendLineEdge(p: PlacedFlange): Edge {
  * feature's already-mapped `loop` (which {@link addCutout} positioned via the
  * region's developed frame, so the loop sits at the cutout's matching flat-pattern
  * spot). Emitted as interior holes of the pattern; the outer outline is unchanged.
+ * `scope` owns the wires.
  */
-function buildHoles(part: SheetMetalPart): Result<Wire[]> {
+function buildHoles(part: SheetMetalPart, scope: BuildScope): Result<Wire[]> {
   const wires: Wire[] = [];
   for (const c of part.cutouts ?? []) {
     const loop = c.loop;
     if (loop.length < 3) {
       return err(validationError('CUTOUT_LOOP_TOO_SMALL', `cutout loop has ${loop.length} points, need ≥ 3`));
     }
+    using edgeScope = new BuildScope();
     const edges: Edge[] = [];
     for (let i = 0; i < loop.length; i += 1) {
       const a = loop[i];
@@ -398,11 +404,11 @@ function buildHoles(part: SheetMetalPart): Result<Wire[]> {
       if (a === undefined || b === undefined) {
         return err(validationError('CUTOUT_LOOP_FAILED', 'failed to index cutout loop'));
       }
-      edges.push(line([a[0], a[1], 0], [b[0], b[1], 0]));
+      edges.push(edgeScope.register(line([a[0], a[1], 0], [b[0], b[1], 0])));
     }
     const wire = wireLoop(edges);
     if (!wire.ok) return wire;
-    wires.push(wire.value);
+    wires.push(scope.register(wire.value));
   }
   return ok(wires);
 }
@@ -418,9 +424,10 @@ interface FormWires {
  * footprint as a closed {@link Wire}, plus each louver hinge as an {@link Edge}. The
  * loops were already mapped into developed coordinates when the form was recorded
  * (via the region's developed frame), so this just traces them. Forms are net-
- * material-neutral, so the outer outline and developed area are untouched.
+ * material-neutral, so the outer outline and developed area are untouched. `scope`
+ * owns the wires and edges.
  */
-function buildForms(part: SheetMetalPart): Result<FormWires> {
+function buildForms(part: SheetMetalPart, scope: BuildScope): Result<FormWires> {
   const cuts: Wire[] = [];
   const markers: Wire[] = [];
   const hinges: Edge[] = [];
@@ -428,16 +435,16 @@ function buildForms(part: SheetMetalPart): Result<FormWires> {
     for (const path of form.cuts) {
       const cutWire = openPathWire(path);
       if (!cutWire.ok) return cutWire;
-      cuts.push(cutWire.value);
+      cuts.push(scope.register(cutWire.value));
     }
     for (const loop of form.markers) {
       const markerWire = closedLoopWire(loop);
       if (!markerWire.ok) return markerWire;
-      markers.push(markerWire.value);
+      markers.push(scope.register(markerWire.value));
     }
     if (form.hinge !== undefined) {
       const [a, b] = form.hinge;
-      hinges.push(line([a[0], a[1], 0], [b[0], b[1], 0]));
+      hinges.push(scope.register(line([a[0], a[1], 0], [b[0], b[1], 0])));
     }
   }
   return ok({ cuts, markers, hinges });
@@ -447,14 +454,15 @@ function buildForms(part: SheetMetalPart): Result<FormWires> {
  * Closed developed-plane {@link Wire}s for recorded lofted/ruled transition flanges.
  * Each feature's triangulated `developedLoop` was already laid out flat when the
  * flange was authored, so this just traces it into a wire; the boundary is non-
- * rectilinear so it rides separately from the rectilinear-union outline.
+ * rectilinear so it rides separately from the rectilinear-union outline. `scope`
+ * owns the wires.
  */
-function buildLoftedDevelopments(part: SheetMetalPart): Result<Wire[]> {
+function buildLoftedDevelopments(part: SheetMetalPart, scope: BuildScope): Result<Wire[]> {
   const wires: Wire[] = [];
   for (const lf of part.loftedFlanges ?? []) {
     const w = closedLoopWire(lf.developedLoop);
     if (!w.ok) return w;
-    wires.push(w.value);
+    wires.push(scope.register(w.value));
   }
   return ok(wires);
 }
@@ -472,9 +480,12 @@ interface ContourDevelopments {
  * returned for the outer-outline union. One bend line per arc segment is placed at
  * that segment's cumulative developed offset out from the base edge — the EXACT
  * arc-length sum, so the strip length equals Σ segment developed lengths with no
- * error.
+ * error. `scope` owns the bend-line edges.
  */
-function buildContourDevelopments(part: SheetMetalPart): Result<ContourDevelopments> {
+function buildContourDevelopments(
+  part: SheetMetalPart,
+  scope: BuildScope
+): Result<ContourDevelopments> {
   const strips: Rect[] = [];
   const bendLines: FlatPattern['bendLines'] = [];
   const baseFrame: Frame2 = {
@@ -499,7 +510,7 @@ function buildContourDevelopments(part: SheetMetalPart): Result<ContourDevelopme
         const b = add2(a, scale2(along, cf.span));
         bendLines.push({
           id: seg.bendId ?? cf.id,
-          line: line([a[0], a[1], 0], [b[0], b[1], 0]),
+          line: scope.register(line([a[0], a[1], 0], [b[0], b[1], 0])),
           angleDeg: seg.angleDeg ?? 0,
           direction: seg.direction ?? 'up',
           inward: [-out[0], -out[1]] as [number, number],
@@ -524,9 +535,14 @@ interface HemJogDevelopments {
  * developed-plane {@link Frame2} comes from the tree layout (so a hem on a flange
  * lands on that flange's developed face). Each sub-bend (a hem curl arc or a jog
  * step arc) gets a bend line at its EXACT cumulative developed offset out from the
- * edge — Σ segment developed lengths, so the strip length is exact.
+ * edge — Σ segment developed lengths, so the strip length is exact. `scope` owns the
+ * bend-line edges.
  */
-function buildHemJogDevelopments(part: SheetMetalPart, layout: TreeLayout): Result<HemJogDevelopments> {
+function buildHemJogDevelopments(
+  part: SheetMetalPart,
+  layout: TreeLayout,
+  scope: BuildScope
+): Result<HemJogDevelopments> {
   const strips: Rect[] = [];
   const bendLines: FlatPattern['bendLines'] = [];
 
@@ -587,7 +603,7 @@ function buildHemJogDevelopments(part: SheetMetalPart, layout: TreeLayout): Resu
         const b = add2(a, scale2(along, s.span));
         bendLines.push({
           id: seg.bendId ?? s.region,
-          line: line([a[0], a[1], 0], [b[0], b[1], 0]),
+          line: scope.register(line([a[0], a[1], 0], [b[0], b[1], 0])),
           angleDeg: seg.angleDeg ?? 0,
           direction: seg.direction ?? 'up',
           inward: [-out[0], -out[1]] as [number, number],
@@ -604,6 +620,7 @@ function closedLoopWire(loop: Pt2[]): Result<Wire> {
   if (loop.length < 3) {
     return err(validationError('FORM_LOOP_TOO_SMALL', `form loop has ${loop.length} points, need ≥ 3`));
   }
+  using scope = new BuildScope();
   const edges: Edge[] = [];
   for (let i = 0; i < loop.length; i += 1) {
     const a = loop[i];
@@ -611,7 +628,7 @@ function closedLoopWire(loop: Pt2[]): Result<Wire> {
     if (a === undefined || b === undefined) {
       return err(validationError('FORM_LOOP_FAILED', 'failed to index form loop'));
     }
-    edges.push(line([a[0], a[1], 0], [b[0], b[1], 0]));
+    edges.push(scope.register(line([a[0], a[1], 0], [b[0], b[1], 0])));
   }
   return wireLoop(edges);
 }
@@ -621,6 +638,7 @@ function openPathWire(path: Pt2[]): Result<Wire> {
   if (path.length < 2) {
     return err(validationError('FORM_PATH_TOO_SHORT', `form cut path has ${path.length} points, need ≥ 2`));
   }
+  using scope = new BuildScope();
   const edges: Edge[] = [];
   for (let i = 0; i + 1 < path.length; i += 1) {
     const a = path[i];
@@ -628,7 +646,7 @@ function openPathWire(path: Pt2[]): Result<Wire> {
     if (a === undefined || b === undefined) {
       return err(validationError('FORM_LOOP_FAILED', 'failed to index form cut path'));
     }
-    edges.push(line([a[0], a[1], 0], [b[0], b[1], 0]));
+    edges.push(scope.register(line([a[0], a[1], 0], [b[0], b[1], 0])));
   }
   return wire(edges);
 }
@@ -678,6 +696,7 @@ function buildOutline(
   if (corners.length < 3) {
     return err(validationError('OUTLINE_BUILD_FAILED', 'developed outline has fewer than 3 vertices'));
   }
+  using scope = new BuildScope();
   const edges: Edge[] = [];
   for (let i = 0; i < corners.length; i += 1) {
     const from = corners[i];
@@ -685,7 +704,7 @@ function buildOutline(
     if (from === undefined || to === undefined) {
       return err(validationError('OUTLINE_BUILD_FAILED', 'failed to index outline corners'));
     }
-    edges.push(line([from[0], from[1], 0], [to[0], to[1], 0]));
+    edges.push(scope.register(line([from[0], from[1], 0], [to[0], to[1], 0])));
   }
   return wireLoop(edges);
 }

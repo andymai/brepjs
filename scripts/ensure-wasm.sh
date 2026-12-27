@@ -25,8 +25,8 @@ if [ -n "$EXPECTED_VERSION" ] && [ -f "$MARKER" ] && [ -f "$VERSION_FILE" ]; the
 fi
 
 # Use a unique temp directory to avoid race conditions on shared runners
-TMPDIR=$(mktemp -d)
-trap 'rm -rf "$TMPDIR"' EXIT
+WORK_DIR=$(mktemp -d)
+trap 'rm -rf "$WORK_DIR"' EXIT
 
 echo "⬇ Downloading WASM runtime files v${EXPECTED_VERSION:-latest} (not tracked in git)..."
 # Download directly from npm registry via curl (avoids monorepo workspace resolution issues with npm pack)
@@ -36,9 +36,13 @@ if [ -z "$TARBALL_URL" ]; then
   echo "❌ Failed to resolve tarball URL for brepjs-opencascade@${EXPECTED_VERSION:-latest}"
   exit 1
 fi
-curl -fsSL "$TARBALL_URL" -o "$TMPDIR/package.tgz"
-tar -xzf "$TMPDIR/package.tgz" -C "$TMPDIR"
-cp "$TMPDIR"/package/src/*.js "$TMPDIR"/package/src/*.wasm "$WASM_DIR/"
-cp "$TMPDIR"/package/src/*.d.ts "$WASM_DIR/" 2>/dev/null || true
+for attempt in 1 2 3; do
+  curl -fsSL "$TARBALL_URL" -o "$WORK_DIR/package.tgz" && break
+  [ "$attempt" -lt 3 ] || exit 1
+  sleep 2
+done
+tar -xzf "$WORK_DIR/package.tgz" -C "$WORK_DIR"
+cp "$WORK_DIR"/package/src/*.js "$WORK_DIR"/package/src/*.wasm "$WASM_DIR/"
+cp "$WORK_DIR"/package/src/*.d.ts "$WASM_DIR/" 2>/dev/null || true
 [ -n "$EXPECTED_VERSION" ] && echo "$EXPECTED_VERSION" > "$VERSION_FILE"
 echo "✅ WASM runtime files restored to $WASM_DIR (v${EXPECTED_VERSION:-latest})"

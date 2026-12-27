@@ -81,7 +81,7 @@ describe('meshFns', () => {
       expect(fine.vertices.length).toBeGreaterThanOrEqual(coarse.vertices.length);
     });
 
-    it.skipIf(shouldSkipSuite('meshFns.angularDensity'))(
+    it.skipIf(currentKernel === 'manifold')(
       'a tighter angularTolerance produces a denser mesh on curved geometry',
       () => {
         clearMeshCache();
@@ -149,23 +149,20 @@ describe('meshFns', () => {
       }
     );
 
-    it.skipIf(currentKernel === 'manifold' || shouldSkipSuite('meshFns.edgeDeflection'))(
-      'meshEdges edge density is scale-invariant at the relative default',
-      () => {
-        // Segments per edge go as sqrt(r / deflection); the relative default's
-        // deflection grows linearly with r, so the count is scale-invariant.
-        // Under the absolute tier default the 10x larger sphere would carry
-        // ~sqrt(10) times the segments.
-        using a = sphere(2000);
-        using b = sphere(20000);
-        const small = meshEdges(a, { cache: false });
-        const large = meshEdges(b, { cache: false });
-        expect(small.lines.length).toBeGreaterThan(0);
-        const ratio = large.lines.length / small.lines.length;
-        expect(ratio).toBeGreaterThan(0.7);
-        expect(ratio).toBeLessThan(1.4);
-      }
-    );
+    itBrep('meshEdges edge density is scale-invariant at the relative default', () => {
+      // Segments per edge go as sqrt(r / deflection); the relative default's
+      // deflection grows linearly with r, so the count is scale-invariant.
+      // Under the absolute tier default the 10x larger sphere would carry
+      // ~sqrt(10) times the segments.
+      using a = sphere(2000);
+      using b = sphere(20000);
+      const small = meshEdges(a, { cache: false });
+      const large = meshEdges(b, { cache: false });
+      expect(small.lines.length).toBeGreaterThan(0);
+      const ratio = large.lines.length / small.lines.length;
+      expect(ratio).toBeGreaterThan(0.7);
+      expect(ratio).toBeLessThan(1.4);
+    });
 
     itBrep('exportSTL tessellates large shapes at the relative default', (ctx) => {
       skipIfDiverges(ctx, 'meshFns.sphereTriangleCount');
@@ -260,7 +257,7 @@ describe('meshFns', () => {
       expect(mesh2).not.toBe(mesh1);
     });
 
-    it.skipIf(currentKernel === 'manifold' || shouldSkipSuite('meshFns.edgeAngularTolerance'))(
+    it.skipIf(currentKernel === 'manifold')(
       'edge density follows angularTolerance, not just the chord deflection',
       () => {
         // A 1-unit chord deflection alone puts ~5 segments on an r=5 circle.

@@ -15,17 +15,17 @@ beforeAll(async () => {
 
 describe('BooleanOptions.simplify', () => {
   it('fuse with simplify produces the correct solid', () => {
-    const box1 = box(10, 10, 10);
-    const box2 = translate(box1, [5, 0, 0]);
-    const fused = unwrap(fuse(box1, box2, { simplify: true }));
+    using box1 = box(10, 10, 10);
+    using box2 = translate(box1, [5, 0, 0]);
+    using fused = unwrap(fuse(box1, box2, { simplify: true }));
     const vol = unwrap(measureVolume(fused));
     expect(vol).toBeCloseTo(1500, 0);
   });
 
   it('cut with simplify produces the correct solid', () => {
-    const box1 = box(10, 10, 10);
-    const box2 = translate(box1, [5, 0, 0]);
-    const c = unwrap(cut(box1, box2, { simplify: true }));
+    using box1 = box(10, 10, 10);
+    using box2 = translate(box1, [5, 0, 0]);
+    using c = unwrap(cut(box1, box2, { simplify: true }));
     const vol = unwrap(measureVolume(c));
     expect(vol).toBeCloseTo(500, 0);
   });

@@ -10,10 +10,6 @@ import {
   rotate,
   translate,
   getBounds,
-  getSolids,
-  isValid,
-  curveStartPoint,
-  curveEndPoint,
   vecAdd,
   vecSub,
   vecScale,
@@ -28,8 +24,9 @@ import type {
   ReliefSpec,
   SheetMetalPart,
 } from './types.js';
-import { normalizeSolid } from './internal.js';
-import { unfold } from './unfoldFns.js';
+import { BuildScope, normalizeSolid, oneValidBody } from './internal.js';
+import { featureTree } from './featureTreeFns.js';
+import { layoutTree } from './unfoldFns.js';
 import { developedLength } from './allowanceFns.js';
 
 const EPS = 1e-6;
@@ -77,20 +74,23 @@ export function addBendRelief(
     );
   }
 
-  let solid = part.solid;
+  using scope = new BuildScope();
+  for (const tool of geo.tools3d) scope.register(tool);
+  let cutSolid = part.solid;
   for (const tool of geo.tools3d) {
-    const result = cut(solid, tool);
+    const result = cut(cutSolid, tool);
     if (!result.ok) return result;
-    solid = normalizeSolid(result.value);
+    const single = normalizeSolid(scope.register(result.value), scope);
+    if (!single.ok) return single;
+    cutSolid = single.value;
   }
-  if (!isValid(solid) || getSolids(solid).length > 1) {
-    return err(
-      validationError(
-        'RELIEF_SEVERED_SOLID',
-        `addBendRelief: slot (width ${width}, depth ${depth}) severs flange '${flangeId}' into multiple bodies; reduce width/depth`
-      )
-    );
-  }
+  const solid = oneValidBody(
+    cutSolid,
+    scope,
+    'RELIEF_SEVERED_SOLID',
+    `addBendRelief: slot (width ${width}, depth ${depth}) severs flange '${flangeId}' into multiple bodies; reduce width/depth`
+  );
+  if (!solid.ok) return solid;
 
   const feature: ReliefFeature = {
     kind: 'bend',
@@ -101,13 +101,19 @@ export function addBendRelief(
     notches: geo.notches2d,
   };
 
-  return ok({ ...part, solid, reliefs: [...(part.reliefs ?? []), feature] });
+  return ok({
+    ...part,
+    solid: scope.release(solid.value),
+    reliefs: [...(part.reliefs ?? []), feature],
+  });
 }
 
 /**
  * Add a bend relief to every partial-span bend (a flange that does not span its
  * full parent edge). Full-span flanges are skipped — they have no mid-edge bend
- * terminus to relieve. Convenience over calling {@link addBendRelief} per flange.
+ * terminus to relieve. Convenience over calling {@link addBendRelief} per flange. When
+ * no flange needs a relief, the result is `part` itself, so its solid is the solid of
+ * the input.
  */
 export function autoBendReliefs(
   part: SheetMetalPart,
@@ -118,10 +124,9 @@ export function autoBendReliefs(
     // Let addBendRelief own the needed/not-needed decision rather than recomputing
     // the relief geometry here just to peek (which also allocated throwaway tools).
     const next = addBendRelief(current, flange.id, spec);
-    if (!next.ok) {
-      if (next.error.code === 'BEND_RELIEF_NOT_NEEDED') continue;
-      return next;
-    }
+    if (!next.ok && next.error.code === 'BEND_RELIEF_NOT_NEEDED') continue;
+    if (current !== part) current.solid?.[Symbol.dispose]();
+    if (!next.ok) return next;
     current = next.value;
   }
   return ok(current);
@@ -171,19 +176,18 @@ export function cornerRelief(
   const flangeA = part.flanges.find((f) => f.id === flangeIdA);
   const flangeB = part.flanges.find((f) => f.id === flangeIdB);
   const geo = cornerReliefGeometry(part, axisA, axisB, bendA, bendB, side, flangeA, flangeB);
-  const tool = squareTool(part.solid, geo.cornerXY, side);
+  using scope = new BuildScope();
+  const tool = scope.register(squareTool(part.solid, geo.cornerXY, side));
   const result = cut(part.solid, tool);
   if (!result.ok) return result;
 
-  const solid = normalizeSolid(result.value);
-  if (!isValid(solid) || getSolids(solid).length > 1) {
-    return err(
-      validationError(
-        'RELIEF_SEVERED_SOLID',
-        `cornerRelief: notch (side ${side}) severs the part into multiple bodies; reduce width/depth`
-      )
-    );
-  }
+  const solid = oneValidBody(
+    scope.register(result.value),
+    scope,
+    'RELIEF_SEVERED_SOLID',
+    `cornerRelief: notch (side ${side}) severs the part into multiple bodies; reduce width/depth`
+  );
+  if (!solid.ok) return solid;
 
   const feature: ReliefFeature = {
     kind: 'corner',
@@ -197,7 +201,7 @@ export function cornerRelief(
 
   return ok({
     ...part,
-    solid,
+    solid: scope.release(solid.value),
     reliefs: [...(part.reliefs ?? []), feature],
     miters: [...(part.miters ?? []), { flangeA: flangeIdA, flangeB: flangeIdB, gap: 0 }],
   });
@@ -232,6 +236,7 @@ function reliefDims(
 }
 
 interface BendReliefGeometry {
+  /** The receiver owns these. */
   tools3d: Solid[];
   notches2d: NotchRect[];
 }
@@ -283,8 +288,8 @@ function bendReliefGeometry(
 /**
  * Developed-plane notch rectangles for a bend relief, located at the bend-line ends
  * and cutting into the PARENT rectangle (opposite the develop-out direction). The
- * unfold is the source of truth for 2D placement, so we read the developed bend
- * line straight from it and offset inward.
+ * layout that the unfold uses is the source of truth for 2D placement, so we read the
+ * developed bend line straight from it and offset inward.
  */
 function bendNotches2d(
   part: SheetMetalPart,
@@ -321,20 +326,21 @@ interface DevelopedBendLine {
 }
 
 /**
- * Locate a flange's bend line in the developed plane by re-running the unfold and
- * matching by flange id — the unfold owns 2D placement, so the notch always
+ * Locate a flange's bend line in the developed plane by re-running the unfold's
+ * layout and matching by flange id — the layout owns 2D placement, so the notch always
  * coincides with the real developed geometry. Matching by id (not by geometric
  * signature) keeps placement correct when several flanges share the same
  * span/angle/direction, as in {@link autoBendReliefs}.
  */
 function developedBendLine(part: SheetMetalPart, flange: FlangeFeature): DevelopedBendLine | undefined {
-  const unfolded = unfold({ ...part, reliefs: undefined });
-  if (!unfolded.ok) return undefined;
-  const bl = unfolded.value.pattern.bendLines.find((b) => b.id === flange.id);
-  if (bl === undefined) return undefined;
-  const a = toPt2(curveStartPoint(bl.line));
-  const b = toPt2(curveEndPoint(bl.line));
-  return { bendA: a, bendB: b, inward: bl.inward };
+  const tree = featureTree(part);
+  if (!tree.ok) return undefined;
+  const layout = layoutTree(part, tree.value, part.baseLength, part.width);
+  if (!layout.ok) return undefined;
+  const placed = layout.value.flats.find((flat) => flat.id === flange.id);
+  if (placed?.kind !== 'flange') return undefined;
+  const [vx, vy] = placed.frame.v;
+  return { bendA: placed.bendA, bendB: placed.bendB, inward: [-vx, -vy] };
 }
 
 interface CornerReliefGeometry {
@@ -444,10 +450,11 @@ function slotTool3d(
   // into the parent rather than out into the flange.
   const rotPerp: Vec3 = [-along[1], along[0], 0];
   const y0 = vecDot(rotPerp, inward) >= 0 ? 0 : -depth;
-  let tool: Solid = box(width, depth, thickness + 2 * margin);
-  tool = translate(tool, [-width / 2, y0, -margin]);
-  tool = orientXY(tool, along);
-  return translate(tool, [at[0], at[1], 0]);
+  using scope = new BuildScope();
+  const block = scope.register(box(width, depth, thickness + 2 * margin));
+  const centred = scope.register(translate(block, [-width / 2, y0, -margin]));
+  const oriented = scope.register(orientXY(centred, along));
+  return translate(oriented, [at[0], at[1], 0]);
 }
 
 /**
@@ -461,19 +468,18 @@ function squareTool(solid: Solid, cornerXY: Pt2, side: number): Solid {
   const b = getBounds(solid);
   const margin = 2;
   const h = side / 2;
-  const tool = box(side, side, b.zMax - b.zMin + 2 * margin);
-  return translate(tool, [cornerXY[0] - h, cornerXY[1] - h, b.zMin - margin]);
+  using block = box(side, side, b.zMax - b.zMin + 2 * margin);
+  return translate(block, [cornerXY[0] - h, cornerXY[1] - h, b.zMin - margin]);
 }
 
-/** Rotate a shape about +Z so its local +X axis points along `xT` (in the XY plane). */
+/**
+ * Rotate a shape about +Z so its local +X axis points along `xT` (in the XY plane).
+ * Returns `shape` itself when it points there already.
+ */
 function orientXY(shape: Solid, xT: Vec3): Solid {
   const deg = (Math.atan2(xT[1], xT[0]) * 180) / Math.PI;
   if (Math.abs(deg) < 1e-9) return shape;
   return rotate(shape, deg, { at: [0, 0, 0], axis: Z_AXIS });
-}
-
-function toPt2(v: Vec3): Pt2 {
-  return [v[0], v[1]];
 }
 
 function dist2(a: Pt2, b: Pt2): number {

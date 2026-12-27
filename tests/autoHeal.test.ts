@@ -17,6 +17,9 @@ import {
   getKernel,
   isOk,
   isErr,
+  getBounds,
+  line,
+  wire,
 } from '@/index.js';
 
 beforeAll(async () => {
@@ -166,16 +169,88 @@ describe('autoHeal — healing pipeline (invalid shape paths)', () => {
     }
   });
 
-  it('applies self-intersection fix when enabled', () => {
-    const b = box(10, 10, 10);
+  it('returns the wire that the self-intersection fix gives', () => {
+    using edge = line([0, 0, 0], [10, 0, 0]);
+    using broken = unwrap(wire([edge]));
+    const spy = mockKernelIsValid('first-false');
+    const fixSpy = vi
+      .spyOn(getKernel(), 'fixSelfIntersection')
+      .mockImplementation((w) => getKernel().translate(w, 0, 0, 7));
+
+    try {
+      const result = unwrap(autoHeal(broken, { fixSelfIntersection: true }));
+      using healed = result.shape;
+      expect(getBounds(healed).zMin).toBeCloseTo(7, 5);
+      expect(result.report.diagnostics).toContainEqual({
+        name: 'fixSelfIntersection',
+        attempted: true,
+        succeeded: true,
+      });
+    } finally {
+      fixSpy.mockRestore();
+      spy.mockRestore();
+    }
+  });
+
+  it('fixes a wire that sewing turns into a compound', () => {
+    using edge = line([0, 0, 0], [10, 0, 0]);
+    using broken = unwrap(wire([edge]));
+    const spy = mockKernelIsValid('first-false');
+    const fixSpy = vi
+      .spyOn(getKernel(), 'fixSelfIntersection')
+      .mockImplementation((w) => getKernel().translate(w, 0, 0, 7));
+    const sewSpy = vi
+      .spyOn(getKernel(), 'sew')
+      .mockImplementation((shapes) => getKernel().makeCompound(shapes));
+
+    try {
+      const { shape, report } = unwrap(
+        autoHeal(broken, { fixSelfIntersection: true, sewTolerance: 0.01 })
+      );
+      using healed = shape;
+      expect(getBounds(healed).zMin).toBeCloseTo(7, 5);
+      expect(report.diagnostics).toMatchObject([
+        { name: 'fixSelfIntersection', attempted: true, succeeded: true },
+        { name: 'sew', attempted: true, succeeded: true },
+        {},
+        {},
+      ]);
+    } finally {
+      sewSpy.mockRestore();
+      fixSpy.mockRestore();
+      spy.mockRestore();
+    }
+  });
+
+  it('reports a self-intersection fix that fails', () => {
+    using edge = line([0, 0, 0], [10, 0, 0]);
+    using broken = unwrap(wire([edge]));
+    const spy = mockKernelIsValid('first-false');
+    const fixSpy = vi.spyOn(getKernel(), 'fixSelfIntersection').mockImplementation(() => {
+      throw new Error('no fix');
+    });
+
+    try {
+      const result = unwrap(autoHeal(broken, { fixSelfIntersection: true }));
+      using _healed = result.shape;
+      const siDiag = result.report.diagnostics.find((d) => d.name === 'fixSelfIntersection');
+      expect(siDiag).toMatchObject({ attempted: true, succeeded: false });
+    } finally {
+      fixSpy.mockRestore();
+      spy.mockRestore();
+    }
+  });
+
+  it('does not report a self-intersection fix for the wires in a solid', () => {
+    using b = box(10, 10, 10);
     const spy = mockKernelIsValid('first-false');
 
     try {
       const result = unwrap(autoHeal(b, { fixSelfIntersection: true }));
+      using _healed = result.shape;
       expect(result.report.alreadyValid).toBe(false);
       const siDiag = result.report.diagnostics.find((d) => d.name === 'fixSelfIntersection');
-      expect(siDiag).toBeDefined();
-      expect(siDiag!.attempted).toBe(true);
+      expect(siDiag).toMatchObject({ attempted: false, succeeded: false });
     } finally {
       spy.mockRestore();
     }

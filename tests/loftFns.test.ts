@@ -12,11 +12,12 @@ import {
   isOk,
   isErr,
   unwrap,
+  unwrapErr,
   type AnyShape,
   type Dimension,
   type Wire,
 } from '@/index.js';
-import { loft as loftDirect } from '@/operations/loftFns.js';
+import { loft as loftDirect, loftAll } from '@/operations/loftFns.js';
 
 beforeAll(async () => {
   await initKernel();
@@ -67,6 +68,33 @@ describe('loft', () => {
   it('returns error for empty wires', () => {
     const result = loft([]);
     expect(isErr(result)).toBe(true);
+  });
+
+  it.each([
+    ['a solid', {}, false],
+    ['a shell', {}, true],
+    ['a guided loft', { start: 'normal' }, false],
+  ] as const)('refuses one profile for %s', (_name, config, returnShell) => {
+    using circle = sketchCircle(5).wire;
+    const error = unwrapErr(loftDirect([circle], config, returnShell));
+    expect(error).toMatchObject({ kind: 'VALIDATION', code: 'LOFT_INSUFFICIENT_SECTIONS' });
+  });
+
+  it.each([
+    ['startPoint', { startPoint: [0, 0, -5] }],
+    ['endPoint', { endPoint: [0, 0, 5] }],
+  ] as const)('lofts one profile to a %s', (_name, config) => {
+    using circle = sketchCircle(5).wire;
+    using cone = unwrap(loft([circle], { ...config }));
+    expect(unwrap(measureVolume(cone))).toBeCloseTo((Math.PI * 25 * 5) / 3, 3);
+  });
+
+  it('names the loftAll entry that has one profile', () => {
+    using bottom = sketchCircle(5).wire;
+    using top = translate(bottom, [0, 0, 10]);
+    const error = unwrapErr(loftAll([{ wires: [bottom, top] }, { wires: [bottom] }]));
+    expect(error).toMatchObject({ kind: 'VALIDATION', code: 'LOFT_INSUFFICIENT_SECTIONS' });
+    expect(error.message).toContain('entry 1');
   });
 
   it('lofts with startPoint and endPoint', () => {
