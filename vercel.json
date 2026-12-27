@@ -34,7 +34,7 @@
         { "key": "Cross-Origin-Embedder-Policy", "value": "require-corp" },
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' blob: 'unsafe-eval' 'wasm-unsafe-eval' https://va.vercel-scripts.com https://us-assets.i.posthog.com; worker-src 'self' blob:; connect-src 'self' https://us.i.posthog.com https://us-assets.i.posthog.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:"
+          "value": "default-src 'self'; script-src 'self' blob: 'unsafe-eval' https://va.vercel-scripts.com https://us-assets.i.posthog.com; worker-src 'self' blob:; connect-src 'self' https://us.i.posthog.com https://us-assets.i.posthog.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:"
         }
       ]
     },
@@ -45,7 +45,7 @@
         { "key": "Cross-Origin-Embedder-Policy", "value": "require-corp" },
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval' https://va.vercel-scripts.com https://us-assets.i.posthog.com; worker-src 'self' blob:; connect-src 'self' https://us.i.posthog.com https://us-assets.i.posthog.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:"
+          "value": "default-src 'self'; script-src 'self' 'unsafe-eval' https://va.vercel-scripts.com https://us-assets.i.posthog.com; worker-src 'self' blob:; connect-src 'self' https://us.i.posthog.com https://us-assets.i.posthog.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:"
         }
       ]
     },
