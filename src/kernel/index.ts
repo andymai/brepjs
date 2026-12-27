@@ -315,7 +315,8 @@ async function loadAvailableKernel(): Promise<string> {
     const bk = (await importOptionalBackend('brepkit-wasm')) as any;
     if (typeof bk.default === 'function') await bk.default();
     if (_defaultKernelId) return _defaultKernelId;
-    registerKernel('brepkit', new BrepkitAdapter(new bk.BrepKernel()));
+    const BrepKernel = bk.BrepKernel ?? bk.default?.BrepKernel;
+    registerKernel('brepkit', new BrepkitAdapter(new BrepKernel()));
     return 'brepkit';
   } catch {
     // brepkit not available either

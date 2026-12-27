@@ -165,6 +165,23 @@ describe('init() before a kernel is registered', () => {
     expect(fresh.getKernel('occt').kernelId).toBe('occt');
   });
 
+  it.each([
+    { name: 'by name', shape: (exports: object) => exports },
+    { name: 'on the default export', shape: (exports: object) => ({ default: exports }) },
+  ])('loads a brepkit-wasm that gives BrepKernel $name', async ({ shape }) => {
+    const fresh = await import('@/kernel/index.js');
+    const { importOptionalBackend } = await import('@/kernel/optionalBackend.js');
+    const BrepKernel = vi.fn();
+    vi.mocked(importOptionalBackend)
+      .mockRejectedValueOnce(new Error('occt-wasm is not installed'))
+      .mockRejectedValueOnce(new Error('brepjs-opencascade is not installed'))
+      .mockResolvedValueOnce(shape({ BrepKernel }));
+
+    await expect(fresh.init()).resolves.toBe('brepkit');
+    expect(fresh.getKernel().kernelId).toBe('brepkit');
+    expect(BrepKernel).toHaveBeenCalledTimes(1);
+  });
+
   it('gives a kernel that the caller registers when the load fails', async () => {
     const fresh = await import('@/kernel/index.js');
     const own = fresh.OcctWasmAdapter.fromKernel(await OcctKernel.init());
