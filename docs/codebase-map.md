@@ -26,7 +26,7 @@ Quick reference for navigating the brepjs source. See `CLAUDE.md` for rules and 
 
 | Module     | Key Files                                  | Purpose                                           |
 | ---------- | ------------------------------------------ | ------------------------------------------------- |
-| **kernel** | `types.ts`, `interfaces/`                  | `KernelAdapter` interface (~280 members)          |
+| **kernel** | `types.ts`, `interfaces/`                  | `KernelAdapter` interface and shared kernel types |
 |            | `occtWasm/occtWasmAdapter.ts`              | occt-wasm kernel adapter (default)                |
 |            | `occt/defaultAdapter.ts`                   | OpenCascade kernel adapter                        |
 |            | `brepkit/brepkitAdapter.ts`                | brepkit kernel adapter                            |
