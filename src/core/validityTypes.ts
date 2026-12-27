@@ -2,12 +2,13 @@
  * Topological validity phantom brands (ADR-0005).
  *
  * Phantom types that encode topological invariants as type-level brands.
- * Smart constructors prove validity at runtime; type guards narrow in-place.
+ * Smart constructors check the invariant at runtime; type guards narrow in-place.
+ * A brand on its own does not prove that a check ran: many functions only set it.
  *
- * - ClosedWire<D> — wire forms a closed loop
- * - OrientedFace<D> — face has consistent normal orientation
- * - ManifoldShell — shell is watertight
- * - ValidSolid — solid passes BRepCheck validation
+ * - ClosedWire<D>: wire forms a closed loop
+ * - OrientedFace<D>: face has consistent normal orientation
+ * - ManifoldShell: shell is watertight
+ * - ValidSolid: solid passes the validity check of the kernel
  */
 
 // Type-only imports — erased at runtime, no circular dependency
@@ -28,7 +29,7 @@ declare const __closed: unique symbol;
 declare const __oriented: unique symbol;
 /** Phantom brand: shell is manifold (watertight, no dangling faces). */
 declare const __manifold: unique symbol;
-/** Phantom brand: solid passes BRepCheck validation. */
+/** Phantom brand: solid passes the validity check of the kernel. */
 declare const __valid: unique symbol;
 
 // ---------------------------------------------------------------------------
@@ -36,16 +37,17 @@ declare const __valid: unique symbol;
 // ---------------------------------------------------------------------------
 
 /**
- * A wire proven to form a closed loop.
- * The only way to obtain a `ClosedWire` is through smart constructors
- * (`closedWire()`, `rectangleWire()`, etc.) or type guards (`isClosedWire()`).
+ * A wire that forms a closed loop.
+ * `closedWire()`, `wireLoop()` and `isClosedWire()` check this. Other functions,
+ * such as `outerWire()`, only set the type.
  * Assignable to `Wire<D>` — a subtype, not a separate type.
  */
 export type ClosedWire<D extends Dimension = '3D'> = Wire<D> & { readonly [__closed]: true };
 
 /**
- * A face with proven consistent normal orientation.
- * Obtained via `orientedFace()` or `isOrientedFace()`.
+ * A face with consistent normal orientation.
+ * `orientedFace()` and `isOrientedFace()` check only that the kernel accepts the
+ * face as valid. Other functions, such as `face()`, only set the type.
  * Assignable to `Face<D>`.
  */
 export type OrientedFace<D extends Dimension = '3D'> = Face<D> & { readonly [__oriented]: true };
@@ -58,8 +60,10 @@ export type OrientedFace<D extends Dimension = '3D'> = Face<D> & { readonly [__o
 export type ManifoldShell = Shell & { readonly [__manifold]: true };
 
 /**
- * A solid proven to pass BRepCheck validation.
- * Obtained via `validSolid()` or `isValidSolid()`.
+ * A solid that passes the validity check of the kernel.
+ * `validSolid()` and `isValidSolid()` run the check, and so do some operations,
+ * such as `healSolid()`. Others, such as the primitives and the booleans, only
+ * set the type. If you are not sure about a solid, run the check.
  * Assignable to `Solid`.
  */
 export type ValidSolid = Solid & { readonly [__valid]: true };
@@ -79,8 +83,10 @@ export function isClosedWire<D extends Dimension>(wire: Wire<D>): wire is Closed
 /**
  * Type guard — check if a face is valid and thus safe to use in operations.
  *
- * Uses kernel validity (BRepCheck_Analyzer) which verifies geometric and
- * topological correctness. Faces produced by kernel operations (makeFace,
+ * Uses the validity check of the kernel. The OCCT kernels run
+ * `BRepCheck_Analyzer`, which verifies geometric and topological correctness.
+ * brepkit checks solids only, so each brepkit face passes. manifold accepts only
+ * a handle that has a mesh. Faces produced by kernel operations (makeFace,
  * extrude, revolve, boolean ops) are oriented by construction. For faces
  * from STEP/IGES imports or external sources, validity does not guarantee
  * consistent normal orientation — use with caution or re-orient first.
@@ -120,7 +126,9 @@ export function isManifoldShell(shell: Shell): shell is ManifoldShell {
 }
 
 /**
- * Type guard — check if a solid passes BRepCheck validation.
+ * Type guard: check if a solid passes the validity check of the kernel. The OCCT
+ * kernels run `BRepCheck_Analyzer`, brepkit runs `validateSolidRelaxed`, and
+ * manifold makes sure that the mesh is not empty and has no error status.
  */
 export function isValidSolid(solid: Solid): solid is ValidSolid {
   return getKernel().isValid(solid.wrapped);
@@ -138,8 +146,8 @@ export function isValidSolid(solid: Solid): solid is ValidSolid {
  * ```ts
  * const w = wire([e1, e2, e3]);
  * const closed = closedWire(unwrap(w));
- * if (isOk(closed)) {
- *   const f = face(closed.value); // ClosedWire accepted
+ * if (isOk(closed) && isPlanarWire(closed.value)) {
+ *   const f = face(closed.value); // face() takes a ClosedWire & PlanarWire
  * }
  * ```
  */
@@ -149,7 +157,7 @@ export function closedWire<D extends Dimension>(wire: Wire<D>): Result<ClosedWir
 }
 
 /**
- * Prove that a face is oriented, returning a branded `OrientedFace` on success.
+ * Run the `isOrientedFace()` check, returning a branded `OrientedFace` on success.
  */
 export function orientedFace<D extends Dimension>(face: Face<D>): Result<OrientedFace<D>, string> {
   if (isOrientedFace(face)) return ok(face);
@@ -181,14 +189,16 @@ declare const __planar: unique symbol;
 
 /**
  * A face whose underlying surface is a geometric plane.
- * Obtained via `planarFace()` or `isPlanarFace()`.
+ * `planarFace()`, `isPlanarFace()` and `face()` check this. Other functions, such
+ * as `sketchFace()`, can set the type without a check.
  * Assignable to `Face<D>`.
  */
 export type PlanarFace<D extends Dimension = '3D'> = Face<D> & { readonly [__planar]: true };
 
 /**
  * A wire whose edges all lie in a common plane.
- * Obtained via `planarWire()` or `isPlanarWire()`.
+ * `planarWire()` and `isPlanarWire()` check this. The wire of a `Sketch` has this
+ * type without a check.
  * Assignable to `Wire<D>`.
  */
 export type PlanarWire<D extends Dimension = '3D'> = Wire<D> & { readonly [__planar]: true };
