@@ -1,0 +1,34 @@
+src/topology/modifierFns.ts
+  s_1b71db991c3b33::t_dbe05dcedd2d52 579
+  s_1b71db991c3b33::t_eb5f782be25c7a 88,300,487-491,493-494,496-499,507,578,592-593,1329-1332,1359-1361
+docs/errors.md
+  s_1b71db991c3b33::t_eb5f782be25c7a 109-111
+apps/docs/reference/errors.md
+  s_1b71db991c3b33::t_eb5f782be25c7a 84,114
+packages/brepjs-cad/skills/brepjs-verify/SKILL.md
+  s_1b71db991c3b33::t_eb5f782be25c7a 63-64
+  s_1b71db991c3b33::t_dbe05dcedd2d52 65-67
+tests/errorSuggestions.test.ts
+  s_1b71db991c3b33::t_eb5f782be25c7a 111,127-131,135-140
+  s_1b71db991c3b33::t_fc11feeb761f34 11,18-19,27,29,89-110,112-126
+  s_1b71db991c3b33::t_237a433d26d5a2 132-134
+src/topology/evolutionFns.ts
+  s_1b71db991c3b33::t_dbe05dcedd2d52 403
+  s_1b71db991c3b33::t_eb5f782be25c7a 311,402,420,431
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "987071af56a6d37ce174f28aae031f660182793e",
+  "prompts": {},
+  "sessions": {
+    "s_1b71db991c3b33": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3dd69b34-d29c-4299-940b-20662e76d54c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
