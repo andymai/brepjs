@@ -1,0 +1,22 @@
+tests/shapeRef.test.ts
+  s_16e4c3aefa66e5::t_63bfd3a4553445 353-355,357,362-363,365-372
+  s_16e4c3aefa66e5::t_daa2e4594c0757 319,325,373
+src/topology/shapeRef/scoring.ts
+  s_16e4c3aefa66e5::t_63bfd3a4553445 24-29,40-41,52
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8375dad0b085d4ee58888db62dc11af03eac741c",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
