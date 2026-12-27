@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.32.7](https://github.com/andymai/brepjs/compare/brepjs-v20.32.6...brepjs-v20.32.7) (2026-12-27)
+
+
+### Bug Fixes
+
+* **topology:** find a large face again after it moves more than 10 units ([#2873](https://github.com/andymai/brepjs/issues/2873)) ([7f65598](https://github.com/andymai/brepjs/commit/7f655980cb1bc4d21c0610caa379ef0c89ea6493))
+
 ## [20.32.6](https://github.com/andymai/brepjs/compare/brepjs-v20.32.5...brepjs-v20.32.6) (2026-12-27)
 
 
