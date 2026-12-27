@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll } from 'vitest';
-import { initKernel } from './setup.js';
+import { currentKernel, initKernel } from './setup.js';
 import { box, sphere, meshMultiLOD, toLODGeometryData } from '@/index.js';
 
 beforeAll(async () => {
@@ -34,7 +34,8 @@ describe('meshMultiLOD', () => {
     expect(customLOD.fine.vertices.length).toBeGreaterThanOrEqual(defaultLOD.fine.vertices.length);
   });
 
-  it('takes the angular tolerance of the fine mesh', () => {
+  // Manifold gives the mesh that a shape already has, at any tolerance.
+  it.skipIf(currentKernel === 'manifold')('takes the angular tolerance of the fine mesh', () => {
     const triangles = (fineAngularTolerance?: number) => {
       using s = sphere(10);
       const lod = meshMultiLOD(s, { coarseTolerance: 10, fineTolerance: 5, fineAngularTolerance });
