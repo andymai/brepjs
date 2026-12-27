@@ -1101,8 +1101,9 @@ function makeNativeKernel2DOps(
         : occtOr('serializeCurve2d').serializeCurve2d(toOcct(c)),
     deserializeCurve2d: (data) => {
       if (data.startsWith('{"__nativeC2d"')) {
-        const parsed = JSON.parse(data) as { c: LineC | ConicC | BezierC };
-        return { __nativeC2d: true, ...parsed.c };
+        const { c } = JSON.parse(data) as { c: LineC | ConicC | BezierC };
+        // Data of an older version can hold a parameter range that decreases.
+        return c.k === 'conic' ? conic(c.c, c.u, c.v, c.a0, c.a1) : { __nativeC2d: true, ...c };
       }
       return occtOr('deserializeCurve2d').deserializeCurve2d(data);
     },

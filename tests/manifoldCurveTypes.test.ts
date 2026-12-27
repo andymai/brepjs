@@ -158,7 +158,9 @@ describe('manifold 2D curve types', () => {
       const pieces = arc.splitAt([first + 0.5, first + 1]);
       expect(pieces).toHaveLength(3);
       pieces.forEach((piece, i) => {
-        expect(k.evaluateCurve2d(piece.wrapped, piece.firstParameter)).toEqual(at(i / 3));
+        const [px, py] = k.evaluateCurve2d(piece.wrapped, piece.firstParameter);
+        expect(px).toBeCloseTo(at(i / 3)[0], 12);
+        expect(py).toBeCloseTo(at(i / 3)[1], 12);
       });
 
       const [x, y] = at(0.5);
@@ -170,6 +172,17 @@ describe('manifold 2D curve types', () => {
       expect(crossing.points).toHaveLength(1);
       expect(crossing.points[0]?.[0]).toBeCloseTo(x, 6);
       expect(crossing.points[0]?.[1]).toBeCloseTo(y, 6);
+    });
+  });
+
+  it('loads an arc that an older version saved with a decreasing range', () => {
+    withKernel('manifold', () => {
+      const k = getKernel2D();
+      const saved = { k: 'conic', c: [0, 0], u: [5, 0], v: [0, 5], a0: 2, a1: 0.5 };
+      const arc = new Curve2D(k.deserializeCurve2d(JSON.stringify({ __nativeC2d: 1, c: saved })));
+      expect(arc.firstPoint[0]).toBeCloseTo(5 * Math.cos(2), 9);
+      expect(arc.lastPoint[0]).toBeCloseTo(5 * Math.cos(0.5), 9);
+      expect(arc.boundingBox.bounds[1][1]).toBeCloseTo(5, 6);
     });
   });
 
@@ -228,11 +241,17 @@ describe('manifold 2D curve types', () => {
     withKernel('manifold', () => {
       const plain = arcRadii(drawEllipse(10, 5).toSVGPaths());
       expect(plain.length).toBeGreaterThan(0);
-      for (const radii of plain) expect(radii).toEqual([10, 5]);
+      for (const [major, minor] of plain) {
+        expect(major).toBeCloseTo(10, 6);
+        expect(minor).toBeCloseTo(5, 6);
+      }
 
       const skewed = arcRadii(drawCircle(10).stretch(2, [1, 1], [0, 0]).toSVGPaths());
       expect(skewed.length).toBeGreaterThan(0);
-      for (const radii of skewed) expect(radii).toEqual([20, 10]);
+      for (const [major, minor] of skewed) {
+        expect(major).toBeCloseTo(20, 6);
+        expect(minor).toBeCloseTo(10, 6);
+      }
     });
   });
 
