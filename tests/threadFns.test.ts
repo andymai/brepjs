@@ -1,5 +1,6 @@
 import { describe, expect, it, beforeAll } from 'vitest';
 import { initKernel } from './setup.js';
+import { itRefusesNonFinite } from './helpers/refusedSize.js';
 import {
   thread,
   cylinder,
@@ -15,6 +16,24 @@ import {
 beforeAll(async () => {
   await initKernel();
 }, 30000);
+
+describe('a thread option that is not finite', () => {
+  const codes = {
+    radius: 'THREAD_INVALID_RADIUS',
+    pitch: 'THREAD_INVALID_PITCH',
+    height: 'THREAD_INVALID_HEIGHT',
+    depth: 'THREAD_INVALID_DEPTH',
+    toothHalfWidth: 'THREAD_INVALID_TOOTH_WIDTH',
+    crest: 'THREAD_INVALID_CREST',
+    sectionsPerTurn: 'THREAD_INVALID_SECTIONS',
+  };
+  for (const [option, code] of Object.entries(codes)) {
+    // -Infinity sections are too few, which has its own code.
+    const values = option === 'sectionsPerTurn' ? [NaN, Infinity] : undefined;
+    const build = (value: number) => thread({ radius: 5, pitch: 1, height: 2, [option]: value });
+    itRefusesNonFinite(option, ['makeLineEdge'], code, build, values);
+  }
+});
 
 describe('thread', () => {
   it('builds an external thread ridge that projects to the major radius', () => {

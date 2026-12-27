@@ -31,7 +31,7 @@ import { type Result, ok, err } from '@/core/result.js';
 import { typeCastError, validationError, kernelError, BrepErrorCode } from '@/core/errors.js';
 import { recordExtrudeRoles } from '@/topology/shapeRef/extrudeRoleFns.js';
 import { getCachedSurfaceType } from '@/topology/topologyQueryFns.js';
-import { refuseNonFinite, refuseNonFiniteVector } from '@/core/sizeChecks.js';
+import { refuseNonFinite, refuseNonFiniteVec, refuseNonFiniteVector } from '@/core/sizeChecks.js';
 
 export type { ExtrusionProfile, SweepOptions } from './extrudeUtils.js';
 
@@ -132,7 +132,8 @@ export function extrude(
  * @param direction - Direction vector of the rotation axis. Defaults to Z-up.
  * @param angle - Rotation angle in **radians**. Defaults to 2π (a full revolution).
  * @returns `Result` containing the revolved 3D shape, or an error if the result is not 3D:
- *   `REVOLVE_INVALID_ANGLE` when the angle is not finite.
+ *   `REVOLVE_INVALID_ANGLE` when the angle is not finite, `REVOLVE_INVALID_AXIS` when the center or
+ *   the direction is not finite.
  */
 export function revolve(
   face: (OrientedFace<Dimension> & PlanarFace<Dimension>) | Wire<Dimension>,
@@ -143,7 +144,11 @@ export function revolve(
   if (getKernel().isNull(face.wrapped)) {
     return err(validationError(BrepErrorCode.NULL_SHAPE_INPUT, 'revolve: face is a null shape'));
   }
-  const sizeErr = refuseNonFinite(angle, BrepErrorCode.REVOLVE_INVALID_ANGLE, 'Revolve angle');
+  const { REVOLVE_INVALID_ANGLE, REVOLVE_INVALID_AXIS } = BrepErrorCode;
+  const sizeErr =
+    refuseNonFinite(angle, REVOLVE_INVALID_ANGLE, 'Revolve angle') ??
+    refuseNonFinite(vecLength(direction), REVOLVE_INVALID_AXIS, 'The length of the revolve axis') ??
+    refuseNonFiniteVec(center, REVOLVE_INVALID_AXIS, 'The revolve center');
   if (sizeErr) return sizeErr;
 
   try {

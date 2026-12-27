@@ -14,6 +14,7 @@
 import { describe, expect, it, beforeAll, vi } from 'vitest';
 import { readFile, access } from 'node:fs/promises';
 import { initKernel } from './setup.js';
+import { withoutKernel } from './helpers/refusedSize.js';
 import {
   box,
   castResultShape,
@@ -2280,6 +2281,21 @@ describe.skipIf(!isOcctWasm)('occt-wasm arena disposal', () => {
           if (!ok) throw new Error('not 3d');
         })
       ).toBe(0);
+    });
+
+    it.each([
+      ['Sketch', () => drawRectangle(10, 20)],
+      ['CompoundSketch', () => drawRectangle(10, 20).cut(drawRectangle(2, 2))],
+    ])('a refused %s.extrude or .revolve releases its face', (_, draw) => {
+      const sketch = draw().sketchOnPlane('XY');
+      const zero = { extrusionDirection: [0, 0, 0] as [number, number, number] };
+      withoutKernel(['revolveVec'], () => {
+        const refused = () => {
+          expect(() => sketch.extrude(5, zero)).toThrow('EXTRUDE_ZERO_VECTOR');
+          expect(() => sketch.revolve([NaN, 0, 0])).toThrow('REVOLVE_INVALID_AXIS');
+        };
+        expect(perIterationLeak(refused)).toBe(0);
+      });
     });
 
     it('Sketch.revolve leaks nothing', () => {

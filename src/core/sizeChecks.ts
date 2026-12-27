@@ -25,6 +25,12 @@ export function refuseNonPositive(size: number, code: string, label: string): Re
   return err(validationError(code, `${label} must be positive and finite, got ${size}`));
 }
 
+/** Err with `code` when a component of `vec` is NaN or infinite, as in {@link refuseNonFinite}. */
+export function refuseNonFiniteVec(vec: readonly number[], code: string, label: string): Refusal {
+  if (vec.every(Number.isFinite)) return undefined;
+  return err(validationError(code, `${label} must have finite values, got [${vec.join(', ')}]`));
+}
+
 /** Err `EXTRUDE_INVALID_VECTOR` when the length of an extrusion vector is not finite. */
 export function refuseNonFiniteVector(vec: Vec3, caller: string): Refusal {
   const label = `${caller}: the length of the extrusion vector`;

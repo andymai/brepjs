@@ -13,6 +13,7 @@ import type { Vec3 } from '@/core/types.js';
 import type { Dimension, Wire, Shape3D } from '@/core/shapeTypes.js';
 import { type Result, err, isOk } from '@/core/result.js';
 import { validationError } from '@/core/errors.js';
+import { refuseNonFinite, refuseNonPositive } from '@/core/sizeChecks.js';
 import { DisposalScope } from '@/core/disposal.js';
 import { line, wire } from '@/topology/primitiveFns.js';
 import { loft } from './loftFns.js';
@@ -48,7 +49,8 @@ export interface ThreadOptions {
  * Build a helical screw-thread ridge by lofting rotated tooth sections.
  *
  * @param options - {@link ThreadOptions}.
- * @returns `Result` with the thread-ridge solid, or an error.
+ * @returns `Result` with the thread-ridge solid, or an error with a `THREAD_` code when an option
+ *   is out of its range or not finite.
  *
  * @example External thread (Ø12 rod, 2.5 mm pitch):
  * ```ts
@@ -74,16 +76,21 @@ export function thread(options: ThreadOptions): Result<Shape3D> {
     inward = false,
   } = options;
 
-  if (!(radius > 0)) return err(validationError('THREAD_INVALID_RADIUS', 'radius must be > 0'));
-  if (!(pitch > 0)) return err(validationError('THREAD_INVALID_PITCH', 'pitch must be > 0'));
-  if (!(height > 0)) return err(validationError('THREAD_INVALID_HEIGHT', 'height must be > 0'));
-  if (!(depth > 0)) return err(validationError('THREAD_INVALID_DEPTH', 'depth must be > 0'));
-  if (crest < 0 || crest >= toothHalfWidth) {
+  const sizeErr =
+    refuseNonPositive(radius, 'THREAD_INVALID_RADIUS', 'radius') ??
+    refuseNonPositive(pitch, 'THREAD_INVALID_PITCH', 'pitch') ??
+    refuseNonPositive(height, 'THREAD_INVALID_HEIGHT', 'height') ??
+    refuseNonPositive(depth, 'THREAD_INVALID_DEPTH', 'depth') ??
+    refuseNonFinite(toothHalfWidth, 'THREAD_INVALID_TOOTH_WIDTH', 'toothHalfWidth');
+  if (sizeErr) return sizeErr;
+  if (!(crest >= 0 && crest < toothHalfWidth)) {
     return err(validationError('THREAD_INVALID_CREST', 'crest must be >= 0 and < toothHalfWidth'));
   }
   if (sectionsPerTurn < 3) {
     return err(validationError('THREAD_TOO_FEW_SECTIONS', 'sectionsPerTurn must be >= 3'));
   }
+  const countErr = refuseNonFinite(sectionsPerTurn, 'THREAD_INVALID_SECTIONS', 'sectionsPerTurn');
+  if (countErr) return countErr;
 
   const turns = height / pitch;
   const nSec = Math.max(2, Math.round(turns * sectionsPerTurn));

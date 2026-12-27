@@ -118,8 +118,11 @@ Input validation errors.
 | `MOVE_FACES_INVALID_DISTANCE` | A moveFaces distance is not finite     | Give each face a finite distance        |
 | `STRETCH_INVALID_DISTANCE`    | The stretch distance is not finite     | Give a finite distance                  |
 | `EXTRUDE_INVALID_VECTOR`      | Extrusion vector length is not finite  | Give a finite height or vector          |
+| `EXTRUDE_INVALID_END_FACTOR`  | The end factor is not finite           | Give a finite end factor                |
 | `REVOLVE_INVALID_ANGLE`       | The revolve angle is not finite        | Give a finite angle                     |
+| `REVOLVE_INVALID_AXIS`        | The axis or its point is not finite    | Give a finite axis and point            |
 | `DRILL_INVALID_DEPTH`         | The drill depth is NaN or -Infinity    | Give a finite depth, or leave it out    |
+| `DRILL_INVALID_AXIS`          | The drill axis or point is not finite  | Give a finite `axis` and `at`           |
 | `ZERO_LENGTH_EXTRUSION`       | Extrusion vector has zero length       | Use a non-zero extrusion vector         |
 | `ZERO_TWIST_ANGLE`            | Twist angle cannot be zero             | Use a non-zero angle                    |
 | `TWIST_INVALID_ANGLE`         | The twist angle is not finite          | Give a finite angle                     |
@@ -128,9 +131,15 @@ Input validation errors.
 | `NOT_A_SOLID`                 | Input shape is not a solid             | Provide a solid shape                   |
 | `NOT_A_FACE`                  | Input shape is not a face              | Provide a face shape                    |
 | `NOT_A_WIRE`                  | Input shape is not a wire              | Provide a wire shape                    |
-| `PATTERN_INVALID_COUNT`       | Pattern count must be at least 1       | Use count >= 1                          |
+| `PATTERN_INVALID_COUNT`       | Pattern count is < 1 or not finite     | Use a finite count >= 1                 |
 | `PATTERN_ZERO_DIRECTION`      | Pattern direction cannot be zero       | Provide non-zero direction vector       |
 | `PATTERN_ZERO_AXIS`           | Pattern axis cannot be zero            | Provide non-zero axis vector            |
+| `PATTERN_INVALID_DIRECTION`   | The pattern direction is not finite    | Give a finite direction vector          |
+| `PATTERN_INVALID_SPACING`     | The pattern spacing is not finite      | Give a finite spacing                   |
+| `PATTERN_INVALID_AXIS`        | The pattern axis/center is not finite  | Give a finite axis and center           |
+| `PATTERN_INVALID_ANGLE`       | The pattern angle is not finite        | Give a finite angle                     |
+| `THREAD_INVALID_TOOTH_WIDTH`  | `toothHalfWidth` is not finite         | Give a finite `toothHalfWidth`          |
+| `THREAD_INVALID_SECTIONS`     | `sectionsPerTurn` is not finite        | Give a finite `sectionsPerTurn`         |
 | `CAMERA_ZERO_DIRECTION`       | Camera direction is zero-length        | Provide non-zero direction vector       |
 | `WIRE_NOT_CLOSED`             | Wire does not form a closed loop       | Ensure start and end points coincide    |
 

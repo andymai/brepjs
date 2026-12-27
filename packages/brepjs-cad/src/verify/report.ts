@@ -200,12 +200,12 @@ const HINT_TABLE: Record<string, { fix: string; nextStep: string }> = {
       'Rewrite the call as fillet(solid, edges, radius) or chamfer(solid, edges, distance) and re-verify.',
   },
   INVALID_FILLET_RADIUS: {
-    fix: 'The fillet radius is zero or negative, or a `[r1, r2]` pair has a negative value or two zeros.',
+    fix: 'The fillet radius is zero, negative, or not a finite number, or a `[r1, r2]` pair has a negative value, a value that is not finite, or two zeros.',
     nextStep:
       'Set a single radius to a value > 0. In a pair, no value can be negative and one must be > 0. On occt-wasm and brepkit, both must be > 0, but variableFillet on occt-wasm also builds a radius that runs to 0. Then re-verify.',
   },
   INVALID_CHAMFER_DISTANCE: {
-    fix: 'The chamfer distance is zero or negative (one such value in a `[d1, d2]` pair is enough). The other reason is a callback that returns plain distances for some edges and `{ distance, angle }` for others.',
+    fix: 'The chamfer distance is zero, negative, or not a finite number (one such value in a `[d1, d2]` pair is enough). The other reason is a callback that returns plain distances for some edges and `{ distance, angle }` for others.',
     nextStep:
       'Set each distance to a value > 0. For a mixed callback, chamfer the two groups of edges in separate calls. Then re-verify.',
   },
@@ -377,12 +377,23 @@ const HINT_TABLE: Record<string, { fix: string; nextStep: string }> = {
   },
 };
 
+/** The codes for a value that these operations refuse before they build anything. */
+const REFUSED_VALUE_CODE =
+  /^(EXTRUDE|TWIST|REVOLVE|OFFSET|THICKEN|DRILL|PATTERN|THREAD)_INVALID_(?!RESULT)/;
+
+const REFUSED_VALUE_HINT = {
+  fix: 'A value in the call is out of its range, or it is `NaN` or infinite. The message names the value.',
+  nextStep:
+    'For `NaN` or `Infinity`, look for a division by zero or a missing value in the calculation. Correct the value, then re-verify.',
+};
+
 /** Synthetic code attached to validity-check failures (validSolid returns a plain string error). */
 export const VALIDITY_FAILURE_CODE = 'VALIDATION_FAILED';
 
 export function hintFor(info: ErrorInfo): VerifyHint | null {
   if (!info.code) return null;
-  const entry = HINT_TABLE[info.code];
+  const refused = REFUSED_VALUE_CODE.test(info.code) ? REFUSED_VALUE_HINT : undefined;
+  const entry = HINT_TABLE[info.code] ?? refused;
   const fix =
     entry?.fix ??
     info.suggestion ??

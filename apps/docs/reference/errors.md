@@ -147,7 +147,7 @@ A polygon needs at least 3 points.
 
 ### `EXTRUDE_INVALID_VECTOR`
 
-The height or the vector of an extrusion is `NaN` or infinite. `REVOLVE_INVALID_ANGLE`, `TWIST_INVALID_ANGLE`, `OFFSET_INVALID_DISTANCE` and `THICKEN_INVALID_THICKNESS` are the same mistake in the other operations. `DRILL_INVALID_DEPTH` is the same mistake for a depth of `NaN` or `-Infinity`. To drill all the way through, leave the depth out.
+The height or the vector of an extrusion is `NaN` or infinite. These codes are the same mistake for another value or in another operation: `EXTRUDE_INVALID_END_FACTOR`, `TWIST_INVALID_ANGLE`, `REVOLVE_INVALID_ANGLE`, `REVOLVE_INVALID_AXIS`, `DRILL_INVALID_AXIS`, `PATTERN_INVALID_DIRECTION`, `PATTERN_INVALID_SPACING`, `PATTERN_INVALID_AXIS`, `PATTERN_INVALID_ANGLE`, `THREAD_INVALID_TOOTH_WIDTH`, `THREAD_INVALID_SECTIONS`, `OFFSET_INVALID_DISTANCE` and `THICKEN_INVALID_THICKNESS`. An `AXIS` code is for the direction of the axis or for the point that it goes through. `DRILL_INVALID_DEPTH` is the same mistake for a depth of `NaN` or `-Infinity`. To drill all the way through, leave the depth out. A depth of `Infinity` drills from `at` to the end of the shape.
 
 **Fix**: Look for a division by zero or a missing value in the calculation of the size.
 

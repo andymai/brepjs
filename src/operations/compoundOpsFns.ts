@@ -10,7 +10,7 @@ import { ok, err, isErr } from '@/core/result.js';
 import type { ClosedWire, Face, PlanarWire, Shape3D, Wire } from '@/core/shapeTypes.js';
 import type { OrientedFace, PlanarFace } from '@/core/validityTypes.js';
 import { validationError, queryError, BrepErrorCode } from '@/core/errors.js';
-import { refuseNonPositive } from '@/core/sizeChecks.js';
+import { refuseNonFiniteVec, refuseNonPositive } from '@/core/sizeChecks.js';
 import { vecScale, vecNormalize, vecIsZero, vecCross } from '@/core/vecOps.js';
 import type {
   Shapeable,
@@ -28,6 +28,7 @@ import { applyMatrix } from '@/topology/transformFns.js';
 import { fuse, cut, fuseAll } from '@/topology/booleanFns.js';
 import { DisposalScope } from '@/core/disposal.js';
 import { extrude } from './extrudeFns.js';
+import { refuseCount, refuseNonFiniteStep } from './patternFns.js';
 import { faceFinder } from '@/query/finderFns.js';
 import { normalAt, faceCenter } from '@/topology/faceFns.js';
 import { makeFace as _makeFace, makeCylinder as _makeCylinder } from '@/topology/shapeHelpers.js';
@@ -154,9 +155,11 @@ function profileTool(
  *
  * Creates a cylinder at the specified position and cuts it from the shape.
  * If no depth is given, cuts all the way through (computed from bounding box).
+ * A depth of Infinity cuts from `at` to the end of the shape.
  *
  * @returns Err `DRILL_INVALID_RADIUS` when the radius is not positive and
- *   finite, `DRILL_INVALID_DEPTH` when the depth is NaN or -Infinity.
+ *   finite, `DRILL_INVALID_DEPTH` when the depth is NaN or -Infinity,
+ *   `DRILL_INVALID_AXIS` when a value of `at` or `axis` is not finite.
  */
 export function drill<T extends Shape3D>(shape: Shapeable<T>, options: DrillOptions): Result<T> {
   const s = resolve(shape);
@@ -165,7 +168,6 @@ export function drill<T extends Shape3D>(shape: Shapeable<T>, options: DrillOpti
 
   const sizeErr = refuseNonPositive(radius, 'DRILL_INVALID_RADIUS', 'Drill radius');
   if (sizeErr) return sizeErr;
-  // The occt-wasm kernel can cut an infinite depth, so Infinity is left to the kernel.
   if (Number.isNaN(options.depth) || options.depth === -Infinity) {
     const message = `Drill depth cannot be NaN or -Infinity, got ${options.depth}`;
     return err(validationError(BrepErrorCode.DRILL_INVALID_DEPTH, message));
@@ -173,6 +175,10 @@ export function drill<T extends Shape3D>(shape: Shapeable<T>, options: DrillOpti
   if (vecIsZero(axis)) {
     return err(validationError('DRILL_ZERO_AXIS', 'Drill axis cannot be zero'));
   }
+  const axisErr =
+    refuseNonFiniteVec(axis, BrepErrorCode.DRILL_INVALID_AXIS, 'Drill axis') ??
+    refuseNonFiniteVec(at, BrepErrorCode.DRILL_INVALID_AXIS, 'Drill position');
+  if (axisErr) return axisErr;
 
   const dir = vecNormalize(axis);
 
@@ -181,13 +187,13 @@ export function drill<T extends Shape3D>(shape: Shapeable<T>, options: DrillOpti
 
   // Compute depth and starting position
   let tool: Shape3D;
-  if (options.depth !== undefined) {
+  if (options.depth !== undefined && options.depth !== Infinity) {
     // Explicit depth: cylinder starts at pos, extends along dir
     tool = _makeCylinder(radius, options.depth, pos, dir);
   } else {
-    // Through-all: project bounding box onto drill axis to find exact extent,
-    // then add a small overshoot. This avoids creating an oversized tool that
-    // confuses the mesh boolean's inside/outside classification.
+    // Through-all, or infinite from pos: project bounding box onto drill axis to
+    // find exact extent, then add a small overshoot. This avoids creating an
+    // oversized tool that confuses the mesh boolean's inside/outside classification.
     const b = getBounds(s);
     const corners: Vec3[] = [
       [b.xMin, b.yMin, b.zMin],
@@ -210,6 +216,11 @@ export function drill<T extends Shape3D>(shape: Shapeable<T>, options: DrillOpti
     const overshoot = 1;
     tMin -= overshoot;
     tMax += overshoot;
+    if (options.depth === Infinity) {
+      tMin = 0;
+      // A shape that is behind pos leaves nothing to cut: keep the tool small and past it.
+      tMax = Math.max(tMax, overshoot);
+    }
     const depth = tMax - tMin;
     const startPos: Vec3 = [pos[0] + dir[0] * tMin, pos[1] + dir[1] * tMin, pos[2] + dir[2] * tMin];
     tool = _makeCylinder(radius, depth, startPos, dir);
@@ -309,6 +320,9 @@ export function mirrorJoin<T extends Shape3D>(
  *
  * Replicates the shape along two directions with specified counts and spacings,
  * then fuses all copies into a single shape.
+ *
+ * @returns Err `PATTERN_INVALID_COUNT`, `PATTERN_INVALID_DIRECTION` or
+ *   `PATTERN_INVALID_SPACING` when a value is not finite.
  */
 export function rectangularPattern<T extends Shape3D>(
   shape: Shapeable<T>,
@@ -317,9 +331,8 @@ export function rectangularPattern<T extends Shape3D>(
   const s = resolve(shape);
   const { xDir, xCount, xSpacing, yDir, yCount, ySpacing } = options;
 
-  if (xCount < 1 || yCount < 1) {
-    return err(validationError('PATTERN_INVALID_COUNT', 'Pattern counts must be at least 1'));
-  }
+  const countErr = refuseCount(xCount) ?? refuseCount(yCount);
+  if (countErr) return countErr;
   if (vecIsZero(xDir)) {
     return err(validationError('PATTERN_ZERO_DIRECTION', 'X direction cannot be zero'));
   }
@@ -328,6 +341,8 @@ export function rectangularPattern<T extends Shape3D>(
   }
 
   if (xCount === 1 && yCount === 1) return clone(s);
+  const stepErr = refuseNonFiniteStep(xDir, xSpacing) ?? refuseNonFiniteStep(yDir, ySpacing);
+  if (stepErr) return stepErr;
 
   const xNorm = vecNormalize(xDir);
   const yNorm = vecNormalize(yDir);
