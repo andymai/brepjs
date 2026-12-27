@@ -17,6 +17,7 @@
         "unfoldForeignSolid — a panel with a large opening > at thickness 2 > keeps a base that is a frame 5 wide",
         "unfoldForeignSolid — a panel with a large opening > at thickness 2 > keeps a flange that is a frame",
         "unfoldForeignSolid — a panel with a large opening > at thickness 2 > keeps two frames that share a bend",
+        "unfoldForeignSolid — a short closed profile > reads the sheet and not the end cap, which is larger than each panel",
         "unfoldForeignSolid — author→solid→foreign-unfold oracle (reads only the solid) > L-bracket (two perpendicular flanges)",
         "unfoldForeignSolid — author→solid→foreign-unfold oracle (reads only the solid) > U-channel (chain of two opposite flanges)",
         "unfoldForeignSolid — author→solid→foreign-unfold oracle (reads only the solid) > at thickness 1 (inner radius 2) > as authored > 4-sided tray",
@@ -92,7 +93,9 @@
     },
     "tests/playgroundExamplesBim.test.ts": {
       "tracking": "andymai/brepkit#3000",
-      "tests": ["playground examples > evaluates and meshes: bim-steel-beam"]
+      "tests": [
+        "playground examples > evaluates and meshes: bim-steel-beam"
+      ]
     },
     "tests/playgroundExamplesMechanicalAL.test.ts": {
       "tracking": "andymai/brepkit#2372, andymai/brepkit#2396, andymai/brepkit#2502",
@@ -110,7 +113,9 @@
     },
     "tests/playgroundExamplesShowcase.test.ts": {
       "tracking": "andymai/brepkit#2372, andymai/brepkit#2396, andymai/brepkit#2502",
-      "tests": ["playground examples > evaluates and meshes: robot-arm"]
+      "tests": [
+        "playground examples > evaluates and meshes: robot-arm"
+      ]
     }
   }
 }

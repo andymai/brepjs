@@ -31,7 +31,7 @@ import {
   drawRectangle,
   DisposalScope,
 } from 'brepjs';
-import type { Solid, Face, Edge } from 'brepjs';
+import type { Solid, Face, Vec3 } from 'brepjs';
 import { authorPart } from '../src/authorFns.js';
 import { unfold } from '../src/unfoldFns.js';
 import { fitCylinder, unfoldForeignSolid } from '../src/foreignUnfoldFns.js';
@@ -537,23 +537,20 @@ describe('unfoldForeignSolid — flat size', () => {
     const step = 1 / 24;
     const bump = (x: number, at: number, height: number) =>
       height * Math.exp(-(((x - at) / 0.02) ** 2));
-    const points = Array.from({ length: 193 }, (_, i): [number, number] => {
+    const points = Array.from({ length: 193 }, (_, i): Vec3 => {
       const x = i / 192;
-      return [100 * x, 20 + bump(x, 6 * step, 5) + bump(x, 17.5 * step, 6)];
+      return [100 * x, 20 + bump(x, 6 * step, 5) + bump(x, 17.5 * step, 6), 0];
     });
     using scope = new DisposalScope();
-    const top = scope.register(
-      unwrap(bsplineApprox(points.map(([x, y]): [number, number, number] => [x, y, 0]))) as Edge
-    );
-    const [first, last] = [curveStartPoint(top), curveEndPoint(top)];
+    const top = scope.register(unwrap(bsplineApprox(points)));
     const sides = [
-      line(last, [100, 0, 0]),
+      line([100, 20, 0], [100, 0, 0]),
       line([100, 0, 0], [0, 0, 0]),
-      line([0, 0, 0], first),
+      line([0, 0, 0], [0, 20, 0]),
     ].map((edge) => scope.register(edge));
     const outline = scope.register(unwrap(wireLoop([top, ...sides])));
     const base = scope.register(unwrap(face(outline)));
-    const plate = scope.register(unwrap(extrude(base, [0, 0, 1])) as Solid);
+    const plate = scope.register(unwrap(extrude(base, [0, 0, 1])));
     const highest = Math.max(
       ...Array.from({ length: 20001 }, (_, i) => curvePointAt(top, i / 20000)[1])
     );
@@ -801,9 +798,19 @@ describe('unfoldForeignSolid — developed area of a partial layout', () => {
 
 describe('unfoldForeignSolid — a short closed profile', () => {
   it('reads the sheet and not the end cap, which is larger than each panel', () => {
-    const outer = drawPolysides(104, 6).fillet(3);
-    const inner = drawPolysides(104 - 1 / Math.cos(Math.PI / 6), 6).fillet(2);
-    using tube = outer.cut(inner).sketchOnPlane('XY').extrude(5) as Solid;
+    using scope = new DisposalScope();
+    const prism = (radius: number, corner: number) => {
+      const sharp = scope.register(
+        drawPolysides(radius, 6).sketchOnPlane('XY').extrude(5) as Solid
+      );
+      const corners = getEdges(sharp).filter(
+        (edge) => Math.abs(curveStartPoint(edge)[2] - curveEndPoint(edge)[2]) > 1
+      );
+      return scope.register(unwrap(fillet(sharp, corners, corner)));
+    };
+    const outer = prism(104, 3);
+    const inner = prism(104 - 1 / Math.cos(Math.PI / 6), 2);
+    const tube = scope.register(unwrap(cut(outer, inner)));
     const flat = 104 - 2 * 3 * Math.tan(Math.PI / 6);
     const bend = (Math.PI / 3) * 2.5;
     const result = unwrap(unfoldForeignSolid(tube, { kFactor: 0.5 }));
@@ -868,7 +875,7 @@ describe('unfoldForeignSolid — panel-sized faces at another thickness', () => 
       scope.register(box(2, 3, 40, { at: [21 + 2 * i, 21.5, 21] }))
     );
     const divided = pieces.reduce<Solid>(
-      (part, piece) => scope.register(unwrap(fuse(part, piece, { simplify: false })) as Solid),
+      (part, piece) => scope.register(unwrap(fuse(part, piece, { simplify: false }))),
       scope.register(box(140, 60, 1, { at: [70, 30, 0.5] }))
     );
     const expected = wallWarnings(plainPart);
