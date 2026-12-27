@@ -1,0 +1,23 @@
+src/topology/curveBuilders.ts
+  s_16e4c3aefa66e5::t_0d32be9fc54a80 63,73
+src/topology/primitiveFns.ts
+  s_16e4c3aefa66e5::t_2552f3daafc4ea 294
+tests/topology.test.ts
+  s_16e4c3aefa66e5::t_e56d1c848c4d03 476-478
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0a430a91fd7693c476b43d33343fd35e84b11009",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
