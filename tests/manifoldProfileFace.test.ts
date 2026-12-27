@@ -103,15 +103,24 @@ it('keeps a wire closed in another wire, and does not close a gap', () => {
     const loop = k.makeWire(edges);
     const again = k.makeWireFromMixed([loop]);
     const withGap = k.makeWire([edges[0], edges[2]]);
+    const square: Pt[] = [
+      [0, 0, 0],
+      [1, 0, 0],
+      [1, 1, 0],
+      [0, 1, 0],
+    ];
+    const sides = square.map((p, i) => k.makeLineEdge(p, square[(i + 1) % 4] as Pt));
+    const twoSides = k.makeWire([sides[0], sides[2]]);
+    const gapInside = k.makeWireFromMixed([twoSides, sides[3]]);
     try {
-      expect([loop, again, withGap].map((wire) => k.curveIsClosed(wire))).toEqual([
-        true,
-        true,
-        false,
-      ]);
+      expect(
+        [loop, again, withGap, twoSides, gapInside].map((wire) => k.curveIsClosed(wire))
+      ).toEqual([true, true, false, false, false]);
       expect(k.iterShapes(again, 'edge')).toHaveLength(3);
     } finally {
-      for (const shape of [...edges, loop, again, withGap]) k.dispose(shape);
+      for (const shape of [...edges, ...sides, loop, again, withGap, twoSides, gapInside]) {
+        k.dispose(shape);
+      }
     }
   });
 });

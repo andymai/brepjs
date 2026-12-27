@@ -166,10 +166,13 @@ function coincident(a: Vec3, b: Vec3): boolean {
   return length3(sub(a, b)) < EPS_JOIN;
 }
 
-/** Chain edge polylines head-to-tail into one ring (flipping as needed), and say if all ends meet. */
-function chainEdges(edgePts: Pts[]): { ring: Pts; closed: boolean } {
+/**
+ * Chain edge polylines head-to-tail into one ring (flipping as needed). `joined` says if each one
+ * starts where the last one ends, `endsMeet` if the last end is the first start.
+ */
+function chainEdges(edgePts: Pts[]): { ring: Pts; joined: boolean; endsMeet: boolean } {
   const first = edgePts[0];
-  if (!first) return { ring: [], closed: false };
+  if (!first) return { ring: [], joined: true, endsMeet: false };
   const ring: Pts = [...first];
   let joined = true;
   for (let i = 1; i < edgePts.length; i++) {
@@ -185,7 +188,7 @@ function chainEdges(edgePts: Pts[]): { ring: Pts; closed: boolean } {
   }
   const endsMeet = ring.length > 1 && coincident(at3(ring, 0), at3(ring, ring.length - 1));
   if (endsMeet) ring.pop();
-  return { ring, closed: joined && endsMeet };
+  return { ring, joined, endsMeet };
 }
 
 /** Project a planar 3D ring onto its own plane → 2D outline + world frame. */
@@ -329,14 +332,25 @@ export function makeProfileBuilders(module: ManifoldModule): ProfileBuilders {
     return nodes;
   }
 
+  function wireHasGap(shape: KernelShape): boolean {
+    const node = asManifoldShape(shape)?.node as { params?: { hasGap?: boolean } } | undefined;
+    return node?.params?.hasGap === true;
+  }
+
   function wireFrom(items: KernelShape[]): KernelShape {
-    const { ring, closed } = chainEdges(items.map((e) => ringOrPts(e)));
+    const { ring, joined, endsMeet } = chainEdges(items.map((e) => ringOrPts(e)));
+    // The ring does not show a gap in a wire that is a piece of this one.
+    const hasGap = !joined || items.some(wireHasGap);
     // Record the projected 2D outline + frame on the wire too, so loft/sweep
     // (which read profileCrossSection from a wire, not a face) work directly.
     const frame = ring.length >= 3 ? frameFromRing(ring) : undefined;
     return wrap(
       PLACEHOLDER,
-      makeNode('profileWire', { ring, closed, ...frame }, inputNodes(items))
+      makeNode(
+        'profileWire',
+        { ring, closed: endsMeet && !hasGap, ...(hasGap && { hasGap }), ...frame },
+        inputNodes(items)
+      )
     ) as KernelShape;
   }
 
