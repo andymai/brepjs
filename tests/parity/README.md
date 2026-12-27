@@ -58,6 +58,9 @@ fast-check shrinks straight toward them, a nondeterministic CI red. Use
 `fcOffset` for positional offsets rather than a raw `fc.double`, or the
 degeneracy returns.
 
+Use `fcGrid(min, max, step)` for each other range that contains 0, such as an
+angle or a curve position. `fc.double` gives almost only values near 0 there.
+
 ## Adding a test
 
 Use the helpers in `tests/parity/helpers.ts`:

@@ -16,7 +16,7 @@
 import { describe, expect, it, beforeAll } from 'vitest';
 import * as fc from 'fast-check';
 import { initKernel } from '../setup.js';
-import { NUM_RUNS, fcDim } from './helpers.js';
+import { NUM_RUNS, fcDim, fcGrid } from './helpers.js';
 import {
   line,
   circle,
@@ -177,8 +177,8 @@ describe('SPEC: helix length = turns · √(circumference² + pitch²)', () => {
 // Algebraic invariants — line
 // ---------------------------------------------------------------------------
 
-// fast-check double arbitrary with NaN disabled.
-const fcCoord = (): fc.Arbitrary<number> => fc.double({ min: -10, max: 10, noNaN: true });
+const fcCoord = (): fc.Arbitrary<number> => fcGrid(-10, 10, 0.05);
+const fcPosition = (): fc.Arbitrary<number> => fcGrid(0, 1, 0.001);
 
 describe('INVARIANT: line midpoint = (p + q) / 2', () => {
   it('curvePointAt(line, 0.5) bisects the segment', () => {
@@ -208,7 +208,7 @@ describe('INVARIANT: line tangent has unit length', () => {
       fc.property(
         fc.tuple(fcCoord(), fcCoord(), fcCoord()),
         fc.tuple(fcCoord(), fcCoord(), fcCoord()),
-        fc.double({ min: 0, max: 1, noNaN: true }),
+        fcPosition(),
         (p, q, position) => {
           fc.pre(vecLen(vecSub(p, q)) > 1e-3);
           const e = line(p, q);
@@ -245,7 +245,7 @@ describe('INVARIANT: circle circumference is linear in radius', () => {
 describe('INVARIANT: every point on a unit circle is at distance r from center', () => {
   it('|curvePointAt(circle(r), pos)| === r for all pos ∈ [0, 1]', () => {
     fc.assert(
-      fc.property(fcDim(), fc.double({ min: 0, max: 1, noNaN: true }), (r, pos) => {
+      fc.property(fcDim(), fcPosition(), (r, pos) => {
         const c = circle(r);
         const p = curvePointAt(c, pos);
         expect(vecLen(p)).toBeCloseTo(r, 3);
@@ -258,7 +258,7 @@ describe('INVARIANT: every point on a unit circle is at distance r from center',
 describe('INVARIANT: circle tangent is perpendicular to position vector', () => {
   it('curveTangentAt(circle(r), pos) · curvePointAt(circle(r), pos) === 0', () => {
     fc.assert(
-      fc.property(fcDim(), fc.double({ min: 0, max: 1, noNaN: true }), (r, pos) => {
+      fc.property(fcDim(), fcPosition(), (r, pos) => {
         const c = circle(r);
         const p = curvePointAt(c, pos);
         const tan = curveTangentAt(c, pos);

@@ -23,6 +23,18 @@ export const REL_TOL = 1e-6;
 export const fcDim = (): fc.Arbitrary<number> => fc.double({ min: 0.5, max: 50, noNaN: true });
 
 /**
+ * A value on an even grid from `min` to `max`.
+ *
+ * Use it for each range that contains 0. `fc.double` picks among all doubles
+ * with equal weight, and nearly all doubles are close to 0, so such a range
+ * gives almost only values that are 0 in effect.
+ */
+export const fcGrid = (min: number, max: number, step: number): fc.Arbitrary<number> =>
+  fc
+    .integer({ min: Math.round(min / step), max: Math.round(max / step) })
+    .map((index) => index * step);
+
+/**
  * A coordinate offset (can be negative), quantized to a 0.05 mm grid.
  *
  * OCCT booleans return grossly wrong volumes (observed up to ~98% off) when a
@@ -32,8 +44,7 @@ export const fcDim = (): fc.Arbitrary<number> => fc.double({ min: 0.5, max: 50, 
  * smallest non-zero offset (0.05) clear of that band while leaving 0 exact;
  * 1001 grid points is ample coverage for overlap/containment geometry.
  */
-export const fcOffset = (): fc.Arbitrary<number> =>
-  fc.double({ min: -25, max: 25, noNaN: true }).map((x) => Math.round(x / 0.05) * 0.05);
+export const fcOffset = (): fc.Arbitrary<number> => fcGrid(-25, 25, 0.05);
 
 /** Build a box of given dimensions at the origin. */
 export function unitCube(w: number, d: number, h: number): Shape3D {
