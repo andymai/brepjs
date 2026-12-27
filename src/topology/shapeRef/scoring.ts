@@ -23,8 +23,8 @@ export type FaceScorer = (hint: GeometricHint, face: Face) => number;
 const MIN_REACH = 10;
 /**
  * Penalties from just beyond {@link MIN_REACH} to the full reach. The first one is a clear
- * step up from the 1.0 at MIN_REACH, so a face nearer than that always wins. The last one
- * keeps an aligned match above the minimum score.
+ * step up from the 1.0 at MIN_REACH, so of two faces with the same normal, the one within
+ * MIN_REACH wins. The last one keeps an aligned match above the minimum score.
  */
 const FAR_PENALTY = [1.11, 1.49] as const;
 
