@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.33.6](https://github.com/andymai/brepjs/compare/brepjs-v20.33.5...brepjs-v20.33.6) (2026-12-27)
+
+
+### Bug Fixes
+
+* correct the error hints that the code contradicts ([#2932](https://github.com/andymai/brepjs/issues/2932)) ([18d7f91](https://github.com/andymai/brepjs/commit/18d7f91ff58a770a9e172be4b628d39b6cdc81ac))
+
 ## [20.33.5](https://github.com/andymai/brepjs/compare/brepjs-v20.33.4...brepjs-v20.33.5) (2026-12-27)
 
 
