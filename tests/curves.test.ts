@@ -31,6 +31,7 @@ import {
   sketchRectangle,
   translate,
   drawCircle,
+  createNamedPlane,
   type Edge,
   type Sketch,
   type Solid,
@@ -432,6 +433,15 @@ describe('transformCurves', () => {
     const { width, height } = curvesBoundingBox([ellipse!]);
     expect(width).toBeCloseTo(40, 6);
     expect(height).toBeCloseTo(20, 6);
+  });
+
+  it.each([1e-7, 0.5, Math.PI, 5])('puts a full circle turned by %d on a plane', (angle) => {
+    const kernel = getKernel();
+    const circle = new Curve2D(kernel.makeCircle2d(3, 0, 10));
+    const turned = transformCurves([circle], rotateTransform2d(angle));
+
+    const [edge] = curvesAsEdgesOnPlane(turned, unwrap(createNamedPlane('XY')));
+    expect(curveLength(edge!)).toBeCloseTo(20 * Math.PI, 6);
   });
 
   it('applies a product of transformations from right to left', () => {

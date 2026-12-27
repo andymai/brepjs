@@ -808,8 +808,10 @@ export function liftCurve2dToPlane(
         ? planeZ
         : [-planeZ[0], -planeZ[1], -planeZ[2]];
 
+      const flat = g2d.flattenTrimmed(c);
+
       // Full circle: create single OCCT circle edge
-      if (c.__bk2d === 'circle') {
+      if (flat.__bk2d !== 'trimmed' || Math.abs(flat.tEnd - flat.tStart) >= 2 * Math.PI - 1e-12) {
         const gpCenter = new oc.gp_Pnt_3(center3d[0], center3d[1], center3d[2]);
         const gpDir = new oc.gp_Dir_5(axisDir[0], axisDir[1], axisDir[2]);
         const gpAx2 = new oc.gp_Ax2_4(gpCenter, gpDir);
