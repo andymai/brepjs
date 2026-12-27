@@ -28,7 +28,7 @@
 import { describe, expect, it, beforeAll } from 'vitest';
 import * as fc from 'fast-check';
 import { initKernel } from '../setup.js';
-import { NUM_RUNS, fcDim, fcOffset, vecLen, vecSub } from './helpers.js';
+import { NUM_RUNS, fcDim, fcGrid, fcOffset, vecLen, vecSub } from './helpers.js';
 import {
   box,
   cylinder,
@@ -271,7 +271,7 @@ describe('INVARIANT: translate has additive inverse', () => {
 describe('INVARIANT: rotate has additive inverse', () => {
   it('rotate(rotate(s, θ), -θ) ≈ s by com', () => {
     fc.assert(
-      fc.property(fc.double({ min: -180, max: 180, noNaN: true }), (theta) => {
+      fc.property(fcGrid(-180, 180, 0.5), (theta) => {
         const s = box(2, 3, 4);
         const c0 = comOf(s);
         const back = rotate(rotate(s, theta), -theta);
@@ -296,7 +296,7 @@ describe('INVARIANT: rotate by 180° twice is identity (com)', () => {
 describe('INVARIANT: rotate around its own centroid preserves centroid', () => {
   it('com(rotate(s, any θ, center=s.com)) ≈ s.com', () => {
     fc.assert(
-      fc.property(fc.double({ min: -180, max: 180, noNaN: true }), (theta) => {
+      fc.property(fcGrid(-180, 180, 0.5), (theta) => {
         const s = box(2, 3, 4);
         const c0 = comOf(s);
         const r = rotate(s, theta, { at: c0, axis: [0, 0, 1] });

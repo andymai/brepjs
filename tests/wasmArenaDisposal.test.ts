@@ -1408,6 +1408,28 @@ describe.skipIf(!isOcctWasm)('occt-wasm arena disposal', () => {
       ).toBe(0);
     });
 
+    it('a triangulated surface that cannot be oriented leaks nothing', () => {
+      const raw = (
+        getKernel() as unknown as {
+          retainedKernelOwner: { getRawKernel: () => { fixFaceOrientations: () => number } };
+        }
+      ).retainedKernelOwner.getRawKernel();
+      using _failing = vi.spyOn(raw, 'fixFaceOrientations').mockImplementation(() => {
+        throw new Error('no orientation');
+      });
+      const points: V3[] = [
+        [0, 0, 0],
+        [1, 0, 0],
+        [0, 1, 0],
+        [1, 1, 1],
+      ];
+      expect(
+        perIterationLeak(() => {
+          expect(() => getKernel().triangulatedSurface(points, 2, 2)).toThrow('no orientation');
+        })
+      ).toBe(0);
+    });
+
     it('roof leaks nothing', () => {
       expect(
         perIterationLeak(() => {

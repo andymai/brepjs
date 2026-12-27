@@ -174,9 +174,8 @@ function collectDistanceSamples(
   // Tessellation samples — coarse linear deflection (≈1% of bbox diagonal)
   // is enough to seed a witness-point search; refinement comes from picking
   // the closest pair, not from sample density per se.
-  // useTriangulation=true matches brepjs-occt's BRepBndLib.Add(shape, box, true)
-  // semantics — refines the bound via surface analysis when triangulation is
-  // present, falls back to surface-precise AddOptimal otherwise.
+  // useTriangulation=true matches brepjs-occt's BRepBndLib.Add(shape, box, true):
+  // it reads the triangulation where a face has one, and the exact surface where not.
   const bb = k.getBoundingBox(shapeId, true);
   const diag = Math.sqrt(
     (bb.xmax - bb.xmin) ** 2 + (bb.ymax - bb.ymin) ** 2 + (bb.zmax - bb.zmin) ** 2

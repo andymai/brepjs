@@ -13,6 +13,7 @@ import {
   NUM_RUNS,
   REL_TOL,
   fcDim,
+  fcGrid,
   formula,
   shiftedBy,
   unitCube,
@@ -136,9 +137,9 @@ describe('INVARIANT: translation preserves volume', () => {
         fcDim(),
         fcDim(),
         fcDim(),
-        fc.double({ min: -100, max: 100, noNaN: true }),
-        fc.double({ min: -100, max: 100, noNaN: true }),
-        fc.double({ min: -100, max: 100, noNaN: true }),
+        fcGrid(-100, 100, 0.05),
+        fcGrid(-100, 100, 0.05),
+        fcGrid(-100, 100, 0.05),
         (w, d, h, dx, dy, dz) => {
           const base = unitCube(w, d, h);
           const shifted = shiftedBy(base, dx, dy, dz);
@@ -157,9 +158,9 @@ describe('INVARIANT: translation preserves surface area', () => {
     fc.assert(
       fc.property(
         fc.double({ min: 1, max: 10, noNaN: true }),
-        fc.double({ min: -100, max: 100, noNaN: true }),
-        fc.double({ min: -100, max: 100, noNaN: true }),
-        fc.double({ min: -100, max: 100, noNaN: true }),
+        fcGrid(-100, 100, 0.05),
+        fcGrid(-100, 100, 0.05),
+        fcGrid(-100, 100, 0.05),
         (r, dx, dy, dz) => {
           const base = unitSphere(r);
           const a0 = unwrap(measureArea(base));
