@@ -32,6 +32,7 @@ import type { BrepError } from '@/core/errors.js';
 import {
   getSuggestionForCode,
   kernelError,
+  safeIndex,
   unsupportedError,
   validationError,
   BrepErrorCode,
@@ -43,6 +44,7 @@ import {
   collectInputFaceHashes,
   propagateAllMetadata,
   propagateMetadataByHash,
+  propagateUnchangedFaceMetadata,
 } from './metadata/metadataPropagation.js';
 import { checkThickResult, kernelRefusal, type ThickResultSpec } from './thickResultCheck.js';
 import type { Vec3 } from '@/core/types.js';
@@ -1181,6 +1183,35 @@ function validateFilletRadii(
   return ok([...radii].sort((a, b) => a.param - b.param));
 }
 
+function buildVariableFillet(
+  shape: ValidSolid,
+  edge: Edge,
+  points: ReadonlyArray<VariableFilletRadius>
+): { shape: KernelShape; evolution?: ShapeEvolution } {
+  const kernel = getKernel();
+  const start = safeIndex(points, 0).radius;
+  const end = safeIndex(points, points.length - 1).radius;
+  if (points.length <= 2) {
+    try {
+      return kernel.filletWithHistory(
+        shape.wrapped,
+        [edge.wrapped],
+        start === end ? start : [start, end],
+        collectInputFaceHashes([shape]),
+        HASH_CODE_MAX
+      );
+    } catch (e) {
+      // occt-wasm builds a radius that runs to 0 only without face history.
+      if (!isUnsupportedKernelOperationError(e)) throw e;
+    }
+  }
+  const spec = JSON.stringify({
+    edge: kernel.hashCode(edge.wrapped, HASH_CODE_MAX),
+    radii: points.map((r) => ({ param: r.param, radius: r.radius })),
+  });
+  return { shape: kernel.filletVariable(shape.wrapped, spec) };
+}
+
 /**
  * Apply a variable-radius fillet to an edge.
  *
@@ -1188,6 +1219,10 @@ function validateFilletRadii(
  * any order. Each point specifies a normalized parameter (0 = start, 1 = end)
  * and radius. A radius may be 0, so the fillet runs out to nothing there, as
  * long as one is positive.
+ *
+ * Face tags, colors, and origins carry over as in {@link fillet}. On occt-wasm,
+ * a radius that runs to 0 keeps the tags and colors only of the faces that the
+ * fillet does not change.
  *
  * **Cross-kernel note:** occt-wasm and brepkit build a constant radius, or a
  * linear one between a point at 0 and a point at 1, and return
@@ -1213,13 +1248,8 @@ export function variableFillet(
     );
   }
 
-  const kernel = getKernel();
   try {
-    const spec = JSON.stringify({
-      edge: kernel.hashCode(edge.wrapped, HASH_CODE_MAX),
-      radii: points.map((r) => ({ param: r.param, radius: r.radius })),
-    });
-    const result = kernel.filletVariable(shape.wrapped, spec);
+    const { shape: result, evolution } = buildVariableFillet(shape, edge, points);
     const wrapped = castResultShape(result);
     if (!isShape3D(wrapped)) {
       disposeResultShape(wrapped);
@@ -1239,6 +1269,8 @@ export function variableFillet(
         )
       );
     }
+    if (evolution) propagateAllMetadata(evolution, [shape], wrapped);
+    else propagateUnchangedFaceMetadata(shape, wrapped);
     return ok(wrapped as ValidSolid);
   } catch (e) {
     if (isUnsupportedKernelOperationError(e)) return err(filletUnsupportedError(e));

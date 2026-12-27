@@ -873,19 +873,21 @@ describe.skipIf(!isOcctWasm)('occt-wasm arena disposal', () => {
       ).toBe(0);
     });
 
-    it('variableFillet leaks nothing', () => {
-      // Resolves the edge hash via getSubShapes (per-edge arena copies) and unwraps
-      // the primitive's single-solid compound — both release their queried slots.
+    it.each([3, 0])('variableFillet to a radius of %s leaks nothing', (radius) => {
+      // A radius of 0 resolves the edge hash via getSubShapes (per-edge arena copies)
+      // and unwraps the primitive's single-solid compound — both release their queried slots.
       expect(
         perIterationLeak(() => {
           using b = box(10, 10, 10);
+          tagFaces(b, getFaces(b), 'side');
           const edge = getEdges(b)[0];
           if (!edge) return;
-          const r = variableFillet(b, edge, [
-            { param: 0, radius: 1 },
-            { param: 1, radius: 3 },
-          ]);
-          if (isOk(r)) unwrap(r)[Symbol.dispose]();
+          unwrap(
+            variableFillet(b, edge, [
+              { param: 0, radius: 1 },
+              { param: 1, radius },
+            ])
+          )[Symbol.dispose]();
         })
       ).toBe(0);
     });

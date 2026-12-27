@@ -37,8 +37,16 @@ import {
   curveStartPoint,
   curveEndPoint,
   chamferWithEvolution,
+  colorFaces,
+  findFacesByTag,
+  getFaceColor,
+  getFaceOrigins,
+  getFaceTags,
+  getHashCode,
   intersect,
   measureVolumeProps,
+  setShapeOrigin,
+  tagFaces,
   registerKernel,
   withKernel,
 } from '@/index.js';
@@ -943,6 +951,55 @@ describe.skipIf(currentKernel !== 'occt-wasm' && currentKernel !== 'brepkit')(
         );
         expect(unwrap(measureVolume(rounded))).toBeCloseTo(expected, 6);
       }
+    });
+
+    it.each([
+      ['a constant radius', [{ param: 0, radius: 2 }]],
+      [
+        'a linear radius',
+        [
+          { param: 0, radius: 1 },
+          { param: 1, radius: 3 },
+        ],
+      ],
+    ])('keeps the metadata of every face through %s', (_name, radii) => {
+      using b = box(10, 10, 10);
+      getFaces(b).forEach((face, i) => {
+        tagFaces(b, [face], `side-${i}`);
+      });
+      colorFaces(b, getFaces(b), '#ff0000');
+      setShapeOrigin(b, 7);
+      const edge = getEdges(b)[0]!;
+      using rounded = unwrap(variableFillet(b, edge, radii));
+      const tags = getFaceTags(rounded);
+      expect([...tags.keys()].sort()).toEqual([0, 1, 2, 3, 4, 5].map((i) => `side-${i}`));
+      for (const faces of tags.values()) {
+        expect(faces).toHaveLength(1);
+        expect(getFaceColor(rounded, faces[0]!)).toEqual([1, 0, 0, 1]);
+        expect(getFaceOrigins(rounded)?.get(getHashCode(faces[0]!))).toBe(7);
+      }
+    });
+
+    it('keeps the tags of the faces that a radius of zero leaves unchanged', () => {
+      using b = box(40, 30, 20);
+      tagFaces(b, [faceAtHeight(b, 0)], 'bottom');
+      colorFaces(b, [faceAtHeight(b, 0)], '#ff0000');
+      tagFaces(b, [faceAtHeight(b, 20)], 'top');
+      const edge = getEdges(b).find((e) => {
+        const { yMax, zMin } = getBounds(e);
+        return yMax < 1e-9 && zMin > 20 - 1e-9;
+      });
+      if (!edge) throw new Error('box has no top edge at y = 0');
+      using rounded = unwrap(
+        variableFillet(b, edge, [
+          { param: 0, radius: 4 },
+          { param: 1, radius: 0 },
+        ])
+      );
+      const [bottom] = findFacesByTag(rounded, 'bottom');
+      if (!bottom) throw new Error('the bottom face has no tag');
+      expect(getBounds(bottom).zMax).toBeCloseTo(0, 5);
+      expect(getFaceColor(rounded, bottom)).toEqual([1, 0, 0, 1]);
     });
 
     it('rejects a multi-point (>2) profile as unsupported', () => {
