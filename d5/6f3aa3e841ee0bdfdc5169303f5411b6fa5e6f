@@ -1,0 +1,22 @@
+tests/2d.test.ts
+  s_16e4c3aefa66e5::t_803fbcc2e25b85 489,493-511
+  s_16e4c3aefa66e5::t_0b9c8403e8d20b 11,34,490-492
+src/kernel/brepkit/kernel2dOps.ts
+  s_16e4c3aefa66e5::t_8f869c98814ba4 182-183
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d56f3aa3e841ee0bdfdc5169303f5411b6fa5e6f",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
