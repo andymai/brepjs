@@ -1,0 +1,22 @@
+tests/sketcher2d.test.ts
+  s_16e4c3aefa66e5::t_922ac3db7241c6 715,717-726,728-729
+  s_16e4c3aefa66e5::t_f89f6758f5e59e 6,716,727
+src/2d/blueprints/baseSketcher2d.ts
+  s_16e4c3aefa66e5::t_922ac3db7241c6 457-458
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "13f4ae819cdbfcf1dfeb20789135a5daa07ef104",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
