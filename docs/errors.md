@@ -106,8 +106,8 @@ Input validation errors.
 | `POLYGON_MIN_POINTS`          | Polygon requires 3+ points             | Provide at least 3 points               |
 | `UNKNOWN_PLANE`               | Unknown named plane                    | Use valid plane name (XY, YZ, ZX, etc.) |
 | `UNSUPPORTED_PROFILE`         | Extrusion profile not supported        | Use supported profile type              |
-| `INVALID_FILLET_RADIUS`       | Fillet radius must be positive         | Use a positive radius value             |
-| `INVALID_CHAMFER_DISTANCE`    | Chamfer distance must be positive      | Use a positive distance value           |
+| `INVALID_FILLET_RADIUS`       | Radius <= 0 (a pair can have one 0)    | Use a positive radius value             |
+| `INVALID_CHAMFER_DISTANCE`    | Distance <= 0 (or either in a pair)    | Use a positive distance value           |
 | `INVALID_THICKNESS`           | Shell thickness must be positive       | Use a positive thickness value          |
 | `INVALID_EDGE_SELECTION`      | Fillet/chamfer 2nd arg is not edges    | Call `fillet(shape, edges, radius)`     |
 | `NO_FACES`                    | No faces specified for shell           | Provide at least one face               |

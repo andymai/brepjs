@@ -77,7 +77,9 @@ The kernel couldn't build the fillet. Usually the radius is bigger than the loca
 
 ### `INVALID_FILLET_RADIUS`
 
-The radius is zero or negative (for a `[r1, r2]` pair, either value). `INVALID_CHAMFER_DISTANCE` is the chamfer equivalent. It also comes back when a chamfer callback returns plain distances for some edges and `{ distance, angle }` for others, since one chamfer can't mix the two.
+The radius is zero or negative. A `[r1, r2]` pair gives this error when one value is negative, or when both are zero. A pair with one zero passes this check, but `fillet` on `occt-wasm` returns `UNSUPPORTED_CAPABILITY` for it.
+
+`INVALID_CHAMFER_DISTANCE` is the chamfer equivalent, but both values of a `[d1, d2]` pair must be greater than zero. This code also comes back when a chamfer callback returns plain distances for some edges and `{ distance, angle }` for others, since one chamfer can't mix the two.
 
 **Fix**: Pass a positive radius or distance. For a mixed callback, chamfer the two groups of edges in separate calls.
 

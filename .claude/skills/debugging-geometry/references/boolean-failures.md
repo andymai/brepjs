@@ -20,10 +20,11 @@ Symbols in `src/topology/booleanFns.ts`, `src/topology/booleanDiagnosticFns.ts`,
 ## Built-in guards and knobs
 
 - Null operands are rejected pre-kernel via `validateShape3D` → `NULL_SHAPE_INPUT` (`booleanFns.ts`, called in `fuse`, `cut`, `intersect`, `fuseAll`, and `cutAll`).
-- The 3D cast failure names the actual type: "Got COMPOUND instead." / "Got FACE instead." (`booleanFns.ts`) — a compound out of a fuse means the operands didn't merge.
+- When the result is not a 3D shape, the error names its kind: "Got FACE instead." (`castToShape3D` in `booleanFns.ts`). The kind is a vertex, an edge, a wire, or a face, so look for an operand that is not a solid.
+- A compound result is always `Ok` (`isShape3D` in `src/core/shapeTypes.ts`), also when the operands did not merge. A `fuse` of solids that share no volume or face returns `Ok`, and `getSolids(result).length` is more than 1.
 - The FUSE error carries a baked-in suggestion: _"Common causes: overlapping coplanar faces, zero-thickness geometry, or non-manifold input. Try autoHeal() on inputs first."_ (`booleanFns.ts`).
 - `fuzzyValue` (a `BooleanOptions` field, `booleanFns.ts`) widens tolerance for near-coincident geometry.
-- `BOOLEAN_HAS_ERRORS` (`src/core/errors.ts`) — the `brep` CLI hint table reads it as "often coincident faces or near-tangent contact — perturb one operand slightly" (`packages/brepjs-cad/src/verify/report.ts`).
+- When the kernel throws, the error is `FUSE_FAILED`, `CUT_FAILED`, or `INTERSECT_FAILED` (`KERNEL_FAILURE_CODES` in `booleanFns.ts`). The catalog (`src/core/errors.ts`) also has `BOOLEAN_HAS_ERRORS`, but no function in `src/` returns it.
 
 ## The #1126 disjoint-fuse corruption class
 
@@ -39,6 +40,6 @@ Symbols in `src/topology/booleanFns.ts`, `src/topology/booleanDiagnosticFns.ts`,
 ## Recovery sequence (from `docs/getting-started.md`)
 
 1. Read `error.suggestion`.
-2. Check the operands actually overlap.
+2. If the result is `Ok` but looks wrong, measure it. Operands that do not touch give no error: `fuse` returns the separate parts, `cut` returns the base unchanged, and `intersect` returns an empty shape.
 3. `unwrap(autoHeal(shape))` on the operands.
 4. Branch on `error.code` (look it up in `docs/errors.md`).
