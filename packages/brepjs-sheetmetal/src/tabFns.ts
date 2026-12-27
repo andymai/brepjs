@@ -10,14 +10,12 @@ import {
   face,
   extrude,
   fuse,
-  getSolids,
-  isValid,
   isPlanarWire,
   vecAdd,
   vecScale,
 } from 'brepjs';
 import type { TabSpec, TabFeature, SheetMetalPart } from './types.js';
-import { normalizeSolid } from './internal.js';
+import { BuildScope, oneValidBody } from './internal.js';
 import type { FlatFrame } from './authorFns.js';
 import type { Frame2 } from './unfoldFns.js';
 import { regionFrames, regionDevExtent, mapToFrame2, addSlot } from './cutoutFns.js';
@@ -72,17 +70,16 @@ export function addTab(part: SheetMetalPart, spec: TabSpec): Result<SheetMetalPa
   const tool = buildTabSolid(local, world, part.thickness);
   if (!tool.ok) return tool;
 
-  const fused = fuse(part.solid, tool.value);
+  using scope = new BuildScope();
+  const fused = fuse(part.solid, scope.register(tool.value));
   if (!fused.ok) return fused;
-  const solid = normalizeSolid(fused.value);
-  if (!isValid(solid) || getSolids(solid).length > 1) {
-    return err(
-      validationError(
-        'TAB_INVALID_SOLID',
-        `addTab: tab on region '${spec.region}' did not fuse into a single valid body`
-      )
-    );
-  }
+  const solid = oneValidBody(
+    scope.register(fused.value),
+    scope,
+    'TAB_INVALID_SOLID',
+    `addTab: tab on region '${spec.region}' did not fuse into a single valid body`
+  );
+  if (!solid.ok) return solid;
 
   const rect = devRect(local, dev);
   const feature: TabFeature = {
@@ -92,7 +89,11 @@ export function addTab(part: SheetMetalPart, spec: TabSpec): Result<SheetMetalPa
     area: spec.width * spec.length,
   };
 
-  return ok({ ...part, solid, tabs: [...(part.tabs ?? []), feature] });
+  return ok({
+    ...part,
+    solid: scope.release(solid.value),
+    tabs: [...(part.tabs ?? []), feature],
+  });
 }
 
 /** The mating-slot placement for a {@link tabAndSlot} joint. */
@@ -133,13 +134,15 @@ export function tabAndSlot(
   const slotLength = tab.width + clearance;
   const slotWidth = part.thickness + clearance;
 
-  return addSlot(withTab.value, slot.region, {
+  const slotted = addSlot(withTab.value, slot.region, {
     x: slot.x,
     y: slot.y,
     length: slotLength,
     width: slotWidth,
     ...(slot.angleDeg !== undefined ? { angleDeg: slot.angleDeg } : {}),
   });
+  withTab.value.solid?.[Symbol.dispose]();
+  return slotted;
 }
 
 /**
@@ -189,6 +192,7 @@ function buildTabSolid(local: Pt2[], f: FlatFrame, thickness: number): Result<So
   const worldPts: Vec3[] = local.map(([x, y]) =>
     vecAdd(vecAdd(f.origin, vecScale(f.u, x)), vecScale(f.v, y))
   );
+  using scope = new BuildScope();
   const edges = [];
   for (let i = 0; i < worldPts.length; i += 1) {
     const a = worldPts[i];
@@ -196,16 +200,17 @@ function buildTabSolid(local: Pt2[], f: FlatFrame, thickness: number): Result<So
     if (a === undefined || b === undefined) {
       return err(validationError('TAB_TOOL_FAILED', 'failed to index tab rectangle points'));
     }
-    edges.push(line(a, b));
+    edges.push(scope.register(line(a, b)));
   }
   const wire = wireLoop(edges);
   if (!wire.ok) return wire;
+  scope.register(wire.value);
   if (!isPlanarWire(wire.value)) {
     return err(validationError('TAB_TOOL_FAILED', 'tab profile wire is not planar'));
   }
   const profile = face(wire.value);
   if (!profile.ok) return profile;
-  return extrude(profile.value, [f.n[0] * thickness, f.n[1] * thickness, f.n[2] * thickness]);
+  return extrude(scope.register(profile.value), [f.n[0] * thickness, f.n[1] * thickness, f.n[2] * thickness]);
 }
 
 /** Developed-plane axis-aligned rectangle `[x0,y0,x1,y1]` of the local tab rect. */

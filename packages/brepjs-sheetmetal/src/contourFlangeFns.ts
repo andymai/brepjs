@@ -29,7 +29,7 @@ import type {
   ProfileSegment,
   SheetMetalPart,
 } from './types.js';
-import { normalizeSolid } from './internal.js';
+import { BuildScope, normalizeSolid } from './internal.js';
 import { developedLength } from './allowanceFns.js';
 
 export interface SegmentFrame {
@@ -99,6 +99,7 @@ export function authorContourFlange(
     axis: edge.dir,
   };
 
+  using scope = new BuildScope();
   let solid: Solid = part.solid;
   const bends: BendFeature[] = [];
   const segments: ContourFlangeFeature['segments'] = [];
@@ -114,7 +115,7 @@ export function authorContourFlange(
       }
       const built = buildLineLeg(solid, frame, span, thickness, seg.length);
       if (!built.ok) return built;
-      solid = built.value.solid;
+      solid = scope.register(built.value.solid);
       frame = built.value.frame;
       segments.push({ kind: 'line', dev: seg.length });
       devTotal += seg.length;
@@ -122,7 +123,7 @@ export function authorContourFlange(
       const rule: BendRule = spec.rule ?? { innerRadius: seg.radius, kFactor: 0.44 };
       const built = buildArcBend(solid, frame, span, thickness, seg);
       if (!built.ok) return built;
-      solid = built.value.solid;
+      solid = scope.register(built.value.solid);
       frame = built.value.frame;
 
       const devResult = developedLength(seg.angleDeg, thickness, { ...rule, innerRadius: seg.radius });
@@ -153,9 +154,11 @@ export function authorContourFlange(
     segments,
   };
 
+  const single = normalizeSolid(solid, scope);
+  if (!single.ok) return single;
   return ok({
     ...part,
-    solid: normalizeSolid(solid),
+    solid: scope.release(single.value),
     bends: [...part.bends, ...bends],
     contourFlanges: [...(part.contourFlanges ?? []), feature],
   });
@@ -173,7 +176,8 @@ export interface BuiltArc extends BuiltSegment {
 /**
  * Add one straight leg of `legLength` extending from `frame.origin` along
  * `frame.run`, full thickness along `frame.n`, across `span` along `frame.axis`.
- * The next segment's frame starts at the leg's far end.
+ * The next segment's frame starts at the leg's far end. The result is a new solid;
+ * `base` stays with the caller.
  */
 export function buildLineLeg(
   base: Solid,
@@ -185,8 +189,8 @@ export function buildLineLeg(
   // Canonical box (legLength × span × thickness) at the origin, mapped onto the
   // current segment frame: +X→run, +Y→axis, +Z→n.
   const place = frameTransform(frame.run, frame.axis, frame.n, frame.origin);
-  const canon = box(legLength, span, thickness);
-  const placed = place.solid(canon);
+  using canon = box(legLength, span, thickness);
+  using placed = place.solid(canon);
   const fused = fuse(base, placed);
   if (!fused.ok) return fused;
 
@@ -199,7 +203,7 @@ export function buildLineLeg(
  * {@link authorPart}'s bend patch: a hollow tube (outer R+T, inner R) intersected
  * with the fold wedge, in a canonical frame mapped onto the current segment frame.
  * The returned frame's run/normal are rotated by the fold so the next leg continues
- * tangentially.
+ * tangentially. The result is a new solid; `base` stays with the caller.
  */
 export function buildArcBend(
   base: Solid,
@@ -226,7 +230,8 @@ export function buildArcBend(
 
   const patch = buildBendPatch(canonOrigin, seg.angleDeg, r, span, thickness, seg.direction);
   if (!patch.ok) return patch;
-  const placed = place.solid(patch.value);
+  using bendPatch = patch.value;
+  using placed = place.solid(bendPatch);
   const fused = fuse(base, placed);
   if (!fused.ok) return fused;
 
@@ -256,6 +261,7 @@ export function buildArcBend(
 }
 
 interface PlacedTransform {
+  /** A new solid at the target; `s` stays with the caller. */
   solid: (s: Solid) => Solid;
   point: (p: Vec3) => Vec3;
   vector: (v: Vec3) => Vec3;
@@ -277,7 +283,8 @@ function frameTransform(runT: Vec3, axisT: Vec3, nT: Vec3, origin: Vec3): Placed
     vecAdd(vecAdd(vecScale(runT, v[0]), vecScale(axisT, v[1])), vecScale(nT, v[2]));
   return {
     solid: (s: Solid) => {
-      const rotated = aa.angleDeg === 0 ? s : rotate(s, aa.angleDeg, { at: [0, 0, 0], axis: aa.axis });
+      if (aa.angleDeg === 0) return translate(s, origin);
+      using rotated = rotate(s, aa.angleDeg, { at: [0, 0, 0], axis: aa.axis });
       return translate(rotated, origin);
     },
     point: (p: Vec3) => vecAdd(applyR(p), origin),
@@ -416,17 +423,18 @@ function buildBendPatch(
   direction: 'up' | 'down'
 ): Result<ValidSolid> {
   const outerR = r + thickness;
-  const outer = cylinder(outerR, width, { at: axisOrigin, axis: [0, 1, 0] });
+  using scope = new BuildScope();
+  const outer = scope.register(cylinder(outerR, width, { at: axisOrigin, axis: [0, 1, 0] }));
   let tube: Solid = outer;
   if (r > 1e-9) {
-    const inner = cylinder(r, width, { at: axisOrigin, axis: [0, 1, 0] });
+    const inner = scope.register(cylinder(r, width, { at: axisOrigin, axis: [0, 1, 0] }));
     const carved = cut(outer, inner);
     if (!carved.ok) return carved;
-    tube = carved.value;
+    tube = scope.register(carved.value);
   }
   const wedge = buildWedge(axisOrigin, thetaDeg, outerR, width, direction);
   if (!wedge.ok) return wedge;
-  return intersect(tube, wedge.value) as Result<ValidSolid>;
+  return intersect(tube, scope.register(wedge.value)) as Result<ValidSolid>;
 }
 
 function buildWedge(
@@ -438,10 +446,10 @@ function buildWedge(
 ): Result<Solid> {
   const span = outerR * 2 + 2;
   const margin = 1;
-  const blockA = box(span, width + 2 * margin, 2 * span);
-  const halfA: Solid = translate(blockA, [axisOrigin[0], axisOrigin[1] - margin, axisOrigin[2] - span]);
+  using blockA = box(span, width + 2 * margin, 2 * span);
+  using halfA = translate(blockA, [axisOrigin[0], axisOrigin[1] - margin, axisOrigin[2] - span]);
   const sign = direction === 'up' ? 1 : -1;
-  const halfB = rotate(halfA, sign * (180 - thetaDeg), { at: axisOrigin, axis: [0, 1, 0] });
+  using halfB = rotate(halfA, sign * (180 - thetaDeg), { at: axisOrigin, axis: [0, 1, 0] });
   return intersect(halfA, halfB);
 }
 

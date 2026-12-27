@@ -15,8 +15,6 @@ import {
   fuse,
   rotate,
   translate,
-  getSolids,
-  isValid,
   isPlanarWire,
   vecAdd,
   vecScale,
@@ -24,7 +22,7 @@ import {
   vecNormalize,
 } from 'brepjs';
 import type { FormSpec, FormFeature, SheetMetalPart } from './types.js';
-import { normalizeSolid } from './internal.js';
+import { BuildScope, normalizeSolid, oneValidBody } from './internal.js';
 import type { FlatFrame } from './authorFns.js';
 import type { Frame2 } from './unfoldFns.js';
 import { regionFrames, regionDevExtent, mapToFrame2 } from './cutoutFns.js';
@@ -111,26 +109,28 @@ function louverForm(
     [x1, y1],
     [x0, y1],
   ];
+  using scope = new BuildScope();
   const opening = buildThroughTool(openingLocal, world, part.thickness);
   if (!opening.ok) return opening;
-  const cutResult = cut(partSolid, opening.value);
+  const cutResult = cut(partSolid, scope.register(opening.value));
   if (!cutResult.ok) return cutResult;
-  let solid = normalizeSolid(cutResult.value);
+  const vented = normalizeSolid(scope.register(cutResult.value), scope);
+  if (!vented.ok) return vented;
 
   // Fuse the tilted flap, hinged on the −v edge (y0), rising over the opening to
   // `height` on the formed face. Built in region-local space then placed via the
   // world frame; overlaps the hinge edge so it fuses into one body.
   const flap = buildLouverFlap(world, x0, x1, y0, spec.width, spec.height, part.thickness, sign);
   if (!flap.ok) return flap;
-  const fused = fuse(solid, flap.value);
+  const fused = fuse(vented.value, scope.register(flap.value));
   if (!fused.ok) return fused;
-  solid = normalizeSolid(fused.value);
-
-  if (!isValid(solid) || getSolids(solid).length > 1) {
-    return err(
-      validationError('FORM_INVALID_SOLID', `addForm: louver on region '${spec.region}' did not form a single valid body`)
-    );
-  }
+  const solid = oneValidBody(
+    scope.register(fused.value),
+    scope,
+    'FORM_INVALID_SOLID',
+    `addForm: louver on region '${spec.region}' did not form a single valid body`
+  );
+  if (!solid.ok) return solid;
 
   // 2D: the louver footprint as the OPEN three-side U-cut the fabricator actually
   // cuts (all but the hinge at y0), plus the hinge segment as a separate fold line.
@@ -153,7 +153,11 @@ function louverForm(
     markers: [],
     hinge: [hingeA, hingeB],
   };
-  return ok({ ...part, solid, forms: [...(part.forms ?? []), feature] });
+  return ok({
+    ...part,
+    solid: scope.release(solid.value),
+    forms: [...(part.forms ?? []), feature],
+  });
 }
 
 /** Emboss/dimple: fuse a raised cylinder or cut a shallow recess; emit a 2D footprint. */
@@ -190,30 +194,31 @@ function embossForm(
     vecScale(world.n, part.thickness)
   );
 
-  let solid: Solid;
+  using scope = new BuildScope();
+  let formed: Result<Solid>;
   if (spec.form === 'emboss') {
     // Raised cylinder: base sunk a hair into the sheet for a robust fuse, extending
     // +n by `height`.
     const base = vecAdd(faceCentre, vecScale(world.n, -HAIR));
-    const bump = cylinder(r, spec.height + HAIR, { at: base, axis: world.n });
-    const fused = fuse(partSolid, bump);
-    if (!fused.ok) return fused;
-    solid = normalizeSolid(fused.value);
+    const bump = scope.register(cylinder(r, spec.height + HAIR, { at: base, axis: world.n }));
+    formed = fuse(partSolid, bump);
   } else {
     // Recess: cut a shallow cylinder down from the formed face by `height` (+HAIR so
     // the tool pokes cleanly through the top surface).
     const top = vecAdd(faceCentre, vecScale(world.n, HAIR));
-    const tool = cylinder(r, spec.height + HAIR, { at: top, axis: vecScale(world.n, -1) });
-    const cutResult = cut(partSolid, tool);
-    if (!cutResult.ok) return cutResult;
-    solid = normalizeSolid(cutResult.value);
-  }
-
-  if (!isValid(solid) || getSolids(solid).length > 1) {
-    return err(
-      validationError('FORM_INVALID_SOLID', `addForm: ${spec.form} on region '${spec.region}' did not form a single valid body`)
+    const tool = scope.register(
+      cylinder(r, spec.height + HAIR, { at: top, axis: vecScale(world.n, -1) })
     );
+    formed = cut(partSolid, tool);
   }
+  if (!formed.ok) return formed;
+  const solid = oneValidBody(
+    scope.register(formed.value),
+    scope,
+    'FORM_INVALID_SOLID',
+    `addForm: ${spec.form} on region '${spec.region}' did not form a single valid body`
+  );
+  if (!solid.ok) return solid;
 
   const marker = circleLocal([spec.x, spec.y], r).map((p) => mapToFrame2(p, dev));
   const feature: FormFeature = {
@@ -222,7 +227,11 @@ function embossForm(
     cuts: [],
     markers: [marker],
   };
-  return ok({ ...part, solid, forms: [...(part.forms ?? []), feature] });
+  return ok({
+    ...part,
+    solid: scope.release(solid.value),
+    forms: [...(part.forms ?? []), feature],
+  });
 }
 
 /** A louver vent on a region; see {@link addForm}. */
@@ -263,6 +272,7 @@ function buildThroughTool(local: Pt2[], f: FlatFrame, thickness: number): Result
   const worldPts: Vec3[] = local.map(([x, y]) =>
     vecAdd(vecAdd(base, vecScale(f.u, x)), vecScale(f.v, y))
   );
+  using scope = new BuildScope();
   const edges = [];
   for (let i = 0; i < worldPts.length; i += 1) {
     const a = worldPts[i];
@@ -270,17 +280,18 @@ function buildThroughTool(local: Pt2[], f: FlatFrame, thickness: number): Result
     if (a === undefined || b === undefined) {
       return err(validationError('FORM_TOOL_FAILED', 'failed to index form loop points'));
     }
-    edges.push(line(a, b));
+    edges.push(scope.register(line(a, b)));
   }
   const wire = wireLoop(edges);
   if (!wire.ok) return wire;
+  scope.register(wire.value);
   if (!isPlanarWire(wire.value)) {
     return err(validationError('FORM_TOOL_FAILED', 'form profile wire is not planar'));
   }
   const profile = face(wire.value);
   if (!profile.ok) return profile;
   const depth = thickness + 2 * HAIR;
-  return extrude(profile.value, [f.n[0] * depth, f.n[1] * depth, f.n[2] * depth]);
+  return extrude(scope.register(profile.value), [f.n[0] * depth, f.n[1] * depth, f.n[2] * depth]);
 }
 
 /**
@@ -307,9 +318,9 @@ function buildLouverFlap(
 
   // Canonical flap: hinge along +X over [0,len], depth +Y over [0,width], thickness
   // sunk a hair below 0 so it overlaps the sheet at the hinge for a robust fuse.
-  let flap: Solid = box(len, width, plateThk);
-  flap = translate(flap, [0, 0, -plateThk + HAIR]);
-  flap = rotate(flap, -sign * tiltDeg, { at: [0, 0, 0], axis: [1, 0, 0] });
+  using plate = box(len, width, plateThk);
+  using sunk = translate(plate, [0, 0, -plateThk + HAIR]);
+  using tilted = rotate(sunk, -sign * tiltDeg, { at: [0, 0, 0], axis: [1, 0, 0] });
 
   // Place: canonical +X→world u, +Y→world v, +Z→world n, origin at the hinge corner
   // on the formed face.
@@ -320,15 +331,18 @@ function buildLouverFlap(
     vecAdd(vecAdd(f.origin, vecScale(f.u, x0)), vecScale(f.v, y0)),
     vecScale(f.n, thickness)
   );
-  const placed = mapLocalToWorld(flap, u, v, n, hingeCorner);
-  return ok(placed);
+  return ok(mapLocalToWorld(tilted, u, v, n, hingeCorner));
 }
 
-/** Map a solid built in a canonical XYZ frame onto world axes (uT, vT, nT) at origin. */
+/**
+ * A copy of a solid built in a canonical XYZ frame, placed on world axes (uT, vT, nT) at
+ * `origin`. `s` stays with the caller.
+ */
 function mapLocalToWorld(s: Solid, uT: Vec3, vT: Vec3, nT: Vec3, origin: Vec3): Solid {
   const m: number[] = [uT[0], vT[0], nT[0], uT[1], vT[1], nT[1], uT[2], vT[2], nT[2]];
   const aa = matrixToAxisAngle(m);
-  const rotated = aa.angleDeg === 0 ? s : rotate(s, aa.angleDeg, { at: [0, 0, 0], axis: aa.axis });
+  if (aa.angleDeg === 0) return translate(s, origin);
+  using rotated = rotate(s, aa.angleDeg, { at: [0, 0, 0], axis: aa.axis });
   return translate(rotated, origin);
 }
 

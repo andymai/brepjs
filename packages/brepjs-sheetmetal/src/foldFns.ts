@@ -30,6 +30,7 @@ import { featureTree, ROOT_FLAT_ID } from './featureTreeFns.js';
 import { developedLength } from './allowanceFns.js';
 import { unfold, edgeBasis2, type Frame2 } from './unfoldFns.js';
 import { validatePart } from './validateFns.js';
+import { disposePattern } from './internal.js';
 
 /** A folded part plus the warnings raised while folding (e.g. SEAM_CUT, MIN_RADIUS). */
 export interface FoldResult {
@@ -67,54 +68,11 @@ export function foldWithWarnings(input: FlatInput): Result<FoldResult> {
   if (!authored.ok) return authored;
   let part = authored.value;
 
-  // Re-apply any bend reliefs recorded on the regions, so fold reproduces a
-  // relief'd part's solid + recorded feature (reliefs are cut after the solid is
-  // built, exactly as the explicit `addBendRelief` API does).
-  for (const region of input.regions) {
-    if (region.bendRelief === undefined) continue;
-    const relieved = addBendRelief(part, region.id, region.bendRelief);
-    if (!relieved.ok) return relieved;
-    part = relieved.value;
-  }
-
-  // Re-apply recorded cutouts (in region-local coords) so a cutout'd part folds
-  // back into the same solid + recorded feature, exactly as `addCutout` produces.
-  const cutoutSpecs: CutoutSpec[] = (input.baseCutouts ?? []).map((spec) => ({
-    ...spec,
-    region: ROOT_FLAT_ID,
-  }));
-  for (const region of input.regions) {
-    for (const spec of region.cutouts ?? []) cutoutSpecs.push({ ...spec, region: region.id });
-  }
-  const cutResult = addCutouts(part, cutoutSpecs);
-  if (!cutResult.ok) return cutResult;
-  part = cutResult.value;
-
-  // Re-apply recorded tabs (additive protrusions) and form features so a tab'd /
-  // formed part folds back into the same solid + recorded features.
-  for (const spec of input.baseTabs ?? []) {
-    const tabbed = addTab(part, { ...spec, region: ROOT_FLAT_ID });
-    if (!tabbed.ok) return tabbed;
-    part = tabbed.value;
-  }
-  for (const region of input.regions) {
-    for (const spec of region.tabs ?? []) {
-      const tabbed = addTab(part, { ...spec, region: region.id });
-      if (!tabbed.ok) return tabbed;
-      part = tabbed.value;
-    }
-  }
-  for (const spec of input.baseForms ?? []) {
-    const formed = addForm(part, { ...spec, region: ROOT_FLAT_ID });
-    if (!formed.ok) return formed;
-    part = formed.value;
-  }
-  for (const region of input.regions) {
-    for (const spec of region.forms ?? []) {
-      const formed = addForm(part, { ...spec, region: region.id });
-      if (!formed.ok) return formed;
-      part = formed.value;
-    }
+  for (const step of featureSteps(input)) {
+    const next = step(part);
+    part.solid?.[Symbol.dispose]();
+    if (!next.ok) return next;
+    part = next.value;
   }
 
   // SEAM_CUT comes from the feature-tree walk; INVALID_SOLID / COLLISION / MIN_RADIUS
@@ -126,6 +84,39 @@ export function foldWithWarnings(input: FlatInput): Result<FoldResult> {
   warnings.push(...validatePart(part));
 
   return ok({ part, warnings });
+}
+
+type FeatureStep = (part: SheetMetalPart) => Result<SheetMetalPart>;
+
+/**
+ * The steps that re-apply the recorded features of `input` to its authored part, in
+ * order: bend reliefs, then all cutouts in one cut, then tabs, then forms. Each step
+ * calls the same function as the explicit API, so the part folds back into the same
+ * solid and the same recorded features. Each step gives a part with a new solid.
+ */
+function featureSteps(input: FlatInput): FeatureStep[] {
+  const steps: FeatureStep[] = [];
+  for (const region of input.regions) {
+    const relief = region.bendRelief;
+    if (relief !== undefined) steps.push((part) => addBendRelief(part, region.id, relief));
+  }
+
+  const cutouts: CutoutSpec[] = [];
+  const tabs: TabSpec[] = [];
+  const forms: FormSpec[] = [];
+  const flats = [
+    { id: ROOT_FLAT_ID, cutouts: input.baseCutouts, tabs: input.baseTabs, forms: input.baseForms },
+    ...input.regions,
+  ];
+  for (const { id: region, ...features } of flats) {
+    for (const spec of features.cutouts ?? []) cutouts.push({ ...spec, region });
+    for (const spec of features.tabs ?? []) tabs.push({ ...spec, region });
+    for (const spec of features.forms ?? []) forms.push({ ...spec, region });
+  }
+  if (cutouts.length > 0) steps.push((part) => addCutouts(part, cutouts));
+  for (const spec of tabs) steps.push((part) => addTab(part, spec));
+  for (const spec of forms) steps.push((part) => addForm(part, spec));
+  return steps;
 }
 
 function regionToFlange(region: FoldRegion): FlangeSpec {
@@ -239,6 +230,7 @@ export function partToFlatInput(part: SheetMetalPart): Result<FlatInput> {
     ruleFor: (i) => ruleByIndex[i] ?? fallback,
     ...(part.material !== undefined ? { material: part.material } : {}),
   });
+  disposePattern(pattern);
   if (!recovered.ok) return recovered;
 
   const withCutouts = attachCutouts(part, recovered.value);

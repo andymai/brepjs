@@ -6,7 +6,7 @@ import type {
   HemSpec,
   SheetMetalPart,
 } from './types.js';
-import { normalizeSolid } from './internal.js';
+import { BuildScope, normalizeSolid } from './internal.js';
 import { developedLength } from './allowanceFns.js';
 import { worldFrames } from './authorFns.js';
 import { ROOT_FLAT_ID } from './featureTreeFns.js';
@@ -104,6 +104,7 @@ export function hem(part: SheetMetalPart, spec: HemSpec): Result<SheetMetalPart>
   const devPerDeg = plan.curlDeg > 0 ? fullDevResult.value / plan.curlDeg : 0;
 
   let frame: SegmentFrame = initialSegmentFrame(edge, regionFrame.n, offset);
+  using scope = new BuildScope();
   let solid: Solid = part.solid;
   const bends: BendFeature[] = [];
   const segments: HemFeature['segments'] = [];
@@ -120,7 +121,7 @@ export function hem(part: SheetMetalPart, spec: HemSpec): Result<SheetMetalPart>
       direction: 'up',
     });
     if (!built.ok) return built;
-    solid = built.value.solid;
+    solid = scope.register(built.value.solid);
     frame = built.value.frame;
 
     const dev = devPerDeg * subDeg;
@@ -142,7 +143,7 @@ export function hem(part: SheetMetalPart, spec: HemSpec): Result<SheetMetalPart>
   if (plan.returnLength > 0) {
     const built = buildLineLeg(solid, frame, span, thickness, plan.returnLength);
     if (!built.ok) return built;
-    solid = built.value.solid;
+    solid = scope.register(built.value.solid);
     segments.push({ kind: 'line', dev: plan.returnLength });
     devTotal += plan.returnLength;
   }
@@ -160,9 +161,11 @@ export function hem(part: SheetMetalPart, spec: HemSpec): Result<SheetMetalPart>
     segments,
   };
 
+  const single = normalizeSolid(solid, scope);
+  if (!single.ok) return single;
   return ok({
     ...part,
-    solid: normalizeSolid(solid),
+    solid: scope.release(single.value),
     bends: [...part.bends, ...bends],
     hems: [...(part.hems ?? []), feature],
   });
