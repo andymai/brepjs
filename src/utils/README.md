@@ -1,6 +1,6 @@
 # Utils
 
-Low-level helper functions with no internal imports (Layer 0 foundation).
+Low-level helper functions that import nothing from other folders in `src/` (Layer 0 foundation).
 
 ## Key Files
 
@@ -16,5 +16,5 @@ Low-level helper functions with no internal imports (Layer 0 foundation).
 ## Gotchas
 
 1. **Never catch bug()**: `bug()` should never be caught, it signals programmer errors (invariant violations), not recoverable failures
-2. **Single dependency**: `zip` imports from `range.js` (only inter-file dependency in utils)
-3. **Export patterns**: All files use default exports except `bug.ts` and `uuid.ts` which use named exports. `precisionRound.ts` has both a default export and named `round2`/`round5` exports
+2. **Inter-file dependencies**: `zip.ts` imports from `range.js`, and `objText.ts` imports from `vec3.js`
+3. **Export patterns**: `range.ts` and `zip.ts` use default exports. `precisionRound.ts` has both a default export and named `round2`/`round5` exports. The other files use named exports
