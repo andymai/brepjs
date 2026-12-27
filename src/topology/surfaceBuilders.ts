@@ -7,27 +7,48 @@ import type { NurbsSurfaceInput } from '@/kernel/interfaces/builderOps.js';
 
 import type { Vec3 } from '@/core/types.js';
 import { type Result, ok, err, andThen } from '@/core/result.js';
-import { validationError, kernelError } from '@/core/errors.js';
+import { type BrepError, validationError, kernelError } from '@/core/errors.js';
 import { DisposalScope } from '@/core/disposal.js';
-import type { Dimension, ClosedWire, Edge, Face, OrientedFace } from '@/core/shapeTypes.js';
+import type { Dimension, ClosedWire, Edge, Face, OrientedFace, Wire } from '@/core/shapeTypes.js';
 import { createEdge, createFace, disposeResultShape, isFace } from '@/core/shapeTypes.js';
 import type { PlanarFace, PlanarWire } from '@/core/validityTypes.js';
-import { isPlanarFace } from '@/core/validityTypes.js';
+import { isClosedWire, isPlanarFace } from '@/core/validityTypes.js';
 import { cast } from './cast.js';
 import { outerWire } from './faceFns.js';
 import zip from '@/utils/zip.js';
 import { makeLine, assembleWire } from './curveBuilders.js';
 
 /**
+ * The error for an outline that has an open wire, or `undefined` when all wires
+ * are closed. The kernel gives an invalid face for an open wire, not an error.
+ *
+ * @internal
+ */
+export function openWireError<D extends Dimension>(
+  wires: ReadonlyArray<Wire<D>>
+): BrepError | undefined {
+  if (wires.every((w) => isClosedWire(w))) return undefined;
+  return validationError(
+    'WIRE_NOT_CLOSED',
+    'Cannot build a face from an open wire',
+    undefined,
+    undefined,
+    'Join the end of the outline to its start. A sketch does this with close().'
+  );
+}
+
+/**
  * Create a planar face from a closed wire, optionally with hole wires.
  *
- * @returns An error if the wire is non-planar or the face cannot be built.
+ * @returns An error if a wire is open or non-planar, or if the face cannot be built.
  */
 export function makeFace<D extends Dimension = '3D'>(
   wire: ClosedWire<D> & PlanarWire<D>,
   holes?: Array<ClosedWire<D> & PlanarWire<D>>
 ): Result<OrientedFace<D> & PlanarFace<D>> {
   try {
+    const openWire = openWireError([wire, ...(holes ?? [])]);
+    if (openWire) return err(openWire);
     const faceShape = getKernel().makeFace(wire.wrapped, true);
     if (holes && holes.length > 0) {
       // Add holes using the existing addHolesInFace helper which handles orientation fixing

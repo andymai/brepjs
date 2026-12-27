@@ -9,7 +9,9 @@ import {
   makeBaseBox,
   measureVolume,
   measureArea,
+  face,
   unwrap,
+  unwrapErr,
 } from '@/index.js';
 
 beforeAll(async () => {
@@ -202,6 +204,25 @@ describe('Sketcher 3D', () => {
   it('done returns an open sketch', () => {
     const sketch = new Sketcher().hLine(10).vLine(10).done();
     expect(sketch).toBeDefined();
+  });
+
+  it.each(['face', 'extrude', 'revolve'] as const)('%s refuses an open sketch', (name) => {
+    const sketch = new Sketcher('XZ').movePointerTo([5, 0]).hLine(10).vLine(10).done();
+    const run = {
+      face: () => sketch.face(),
+      extrude: () => sketch.extrude(5),
+      revolve: () => sketch.revolve(),
+    };
+    expect(run[name]).toThrow('WIRE_NOT_CLOSED');
+    sketch.delete();
+  });
+
+  it('refuses an open wire as a hole of a face', () => {
+    const outer = new Sketcher().hLine(10).vLine(10).hLine(-10).close();
+    const open = new Sketcher().movePointerTo([2, 2]).hLine(4).vLine(4).done();
+    expect(unwrapErr(face(outer.wire, [open.wire])).code).toBe('WIRE_NOT_CLOSED');
+    outer.delete();
+    open.delete();
   });
 });
 

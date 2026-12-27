@@ -584,6 +584,7 @@ describe('FaceSketcher', () => {
     expect(sketch).toBeDefined();
     expect(sketch.defaultOrigin).toBeDefined();
     expect(sketch.defaultDirection).toBeDefined();
+    expect(() => sketch.face()).toThrow('WIRE_NOT_CLOSED');
   });
 
   it('closeWithMirror mirrors curves and closes', () => {

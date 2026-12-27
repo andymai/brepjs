@@ -14,9 +14,10 @@ import {
   makeNewFaceWithinFace,
   makeSolid,
 } from '@/topology/shapeHelpers.js';
-import { type Result, unwrap } from '@/core/result.js';
+import { type Result, err, unwrap } from '@/core/result.js';
 import { copyShape } from '@/topology/cast.js';
 import { cutAll } from '@/topology/booleanFns.js';
+import { openWireError } from '@/topology/surfaceBuilders.js';
 import { toVec3, type Vec3, type PointInput } from '@/core/types.js';
 import { vecScale, vecNormalize, vecCross } from '@/core/vecOps.js';
 import { extrude, revolve } from '@/operations/extrudeFns.js';
@@ -92,6 +93,8 @@ export function sketchFace(sketch: Sketch): OrientedFace & PlanarFace {
   if (!sketch.baseFace) {
     face = unwrap(makeFace(sketch.wire));
   } else {
+    const openWire = openWireError([sketch.wire]);
+    if (openWire) unwrap(err(openWire));
     face = makeNewFaceWithinFace(sketch.baseFace, sketch.wire);
   }
   return face as OrientedFace & PlanarFace;
