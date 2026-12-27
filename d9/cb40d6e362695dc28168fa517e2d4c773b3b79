@@ -1,0 +1,23 @@
+eslint.config.js
+  s_16e4c3aefa66e5::t_aed42d9c423321 74-90
+src/operations/roofFns.ts
+  s_16e4c3aefa66e5::t_199dc4f2f70c28 12-13
+src/topology/surfaceBuilders.ts
+  s_16e4c3aefa66e5::t_6e2cecd2fcaac4 12-27
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d9cb40d6e362695dc28168fa517e2d4c773b3b79",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
