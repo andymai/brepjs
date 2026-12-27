@@ -67,7 +67,7 @@ Inside adapters, detect optional native features rather than version-checking:
 ## Multi-kernel testing and conformance
 
 - `tests/helpers/kernelRegistry.ts` is the single source of truth: it drives the four vitest projects (each sets `TEST_KERNEL`), per-kernel coverage excludes (every project excludes the _other_ kernels' `adapterDir`s), per-kernel `excludeTests`, and the conformance doc. **Adding a kernel = a `kernelConfigs` entry plus an init branch in `tests/helpers/kernelInit.ts` `initKernel()`.**
-- CI runs only the occt-wasm project (`test:ci`, sharded 4-way). The others are on-demand: `npm run test:occt`, `npm run test:brepkit`, `npx vitest run --project manifold` (no npm script). `docs/kernel-swap.md`'s claim that CI runs all kernels is stale.
+- CI runs two projects: occt-wasm (`test` job, `test:ci`, sharded 4-way) and brepkit (`test-brepkit` job, gated by `tests/knownFailures/brepkit.json`; locally `npm run test:brepkit`). The others are on-demand: `npm run test:occt`, `npx vitest run --project manifold` (no npm script).
 - Per-kernel skips and tolerances live in `tests/helpers/kernelDivergences.ts` (`skipIfDiverges`, `expectKernelsAgree`); test-authoring detail is in the writing-tests skill. Cross-kernel numeric parity: `tests/kernel-agreement.test.ts` (soft-skips when a kernel is unavailable).
 - After changing a divergence or a registry capability flag: `npm run conformance:generate` rewrites `docs/kernel-conformance.md`. Never hand-edit that file.
 
@@ -84,7 +84,7 @@ Inside adapters, detect optional native features rather than version-checking:
 | Build fails resolving `occt-wasm`/`brepkit-wasm` in a consumer bundle                 | `importOptionalBackend` was replaced with a literal `import()`                                                                                                        | Restore the variable-specifier indirection in `src/kernel/optionalBackend.ts`                              |
 | 2D ops work on occt-wasm despite the raw kernel having no 2D API                      | 2D is fulfilled by the shared pure-TS engine `src/kernel/geometry2d.ts` (also used by brepkit)                                                                        | Nothing to fix — implement 2D features there, not per-kernel                                               |
 
-Known-stale docs (trust code over these spots): `docs/kernel-swap.md` "tests run against all three kernels in CI" + its hardcoded 3-project vitest snippet; `.claude/commands/new-kernel-method.md` (`types.ts`, two adapters, `OcShape`); `src/kernel/README.md` "three adapters" (manifold missing).
+Known-stale docs (trust code over these spots): `docs/kernel-swap.md` hardcoded 3-project vitest snippet; `.claude/commands/new-kernel-method.md` (`types.ts`, two adapters, `OcShape`); `src/kernel/README.md` "three adapters" (manifold missing).
 
 ## Additional resources
 

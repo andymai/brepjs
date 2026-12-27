@@ -89,7 +89,7 @@ This is a real footgun. The pattern checker (`npm run check:patterns`) flags `as
 Three reasons:
 
 1. **Future-proofing.** brepkit may eventually replace the OpenCascade-based default. The abstraction means user code doesn't change when that happens.
-2. **Testing.** The same test suite runs against every kernel. The default gate (CI and `npm test`) runs `occt-wasm`; the other kernels run via `npm run test:occt` and `npm run test:brepkit`. Bugs that show in one kernel and not the other surface when you compare the runs.
+2. **Testing.** The same test suite runs against every kernel. CI runs it on `occt-wasm` and on brepkit. `npm test` runs `occt-wasm`; the other kernels run via `npm run test:occt` and `npm run test:brepkit`. Bugs that show in one kernel and not the other surface when you compare the runs.
 3. **Custom kernels.** If you have your own geometry library, you can implement `KernelAdapter` and plug it in. See [Writing a Custom Kernel](../extending/custom-kernel).
 
 The kernel interface is intentionally minimal: only the methods brepjs actually calls. New methods are added when new operations are added; the interface is segregated by concern (booleans, mesh, IO, etc.) so partial-conformance kernels are possible.

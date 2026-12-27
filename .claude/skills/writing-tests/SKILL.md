@@ -75,7 +75,7 @@ Runner facts (`vitest.config.ts`): `pool: 'forks'` with `--max-old-space-size=61
 
 ## Multi-kernel testing
 
-Four vitest projects are generated from `tests/helpers/kernelRegistry.ts`: `occt`, `brepkit`, `occt-wasm` (**the default and the merge gate**), and `manifold`. Each project sets `TEST_KERNEL=<id>`; `initKernel()` and `currentKernel` (from `./setup.js`) read it.
+Four vitest projects are generated from `tests/helpers/kernelRegistry.ts`: `occt`, `brepkit` (a merge gate, against `tests/knownFailures/brepkit.json`), `occt-wasm` (**the default and a merge gate**), and `manifold`. Each project sets `TEST_KERNEL=<id>`; `initKernel()` and `currentKernel` (from `./setup.js`) read it.
 
 Decision table for a test that misbehaves on some kernel:
 
@@ -88,7 +88,7 @@ Decision table for a test that misbehaves on some kernel:
 
 Never inline `if (isBrepkit) ctx.skip()` — the registry is the single source of truth, and `docs/kernel-conformance.md` is generated from it (`npm run conformance:generate`). Registry entry format, divergence kinds, capability flags, and the excluded-suite inventory are in `references/multi-kernel.md`.
 
-Kernel-agnostic behavioral specs (closed-form reference values, fast-check invariants) live in `tests/parity/` — read `tests/parity/README.md` before adding one. Note its gate table predates the occt-wasm default; the required gate is now the occt-wasm project.
+Kernel-agnostic behavioral specs (closed-form reference values, fast-check invariants) live in `tests/parity/` — read `tests/parity/README.md` before adding one. The occt-wasm and brepkit projects are both required gates for them.
 
 ## Coverage
 
