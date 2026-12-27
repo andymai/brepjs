@@ -4,8 +4,14 @@
  * @module
  */
 
-import type { KernelShape, SurfaceType } from '@/kernel/types.js';
-import type { OcctKernelWasm, OcctWasmModule } from './occtWasmTypes.js';
+import type { KernelShape, NurbsSurfaceData, SurfaceType } from '@/kernel/types.js';
+import type {
+  EmVectorDouble,
+  EmVectorInt,
+  OcctKernelWasm,
+  OcctWasmModule,
+} from './occtWasmTypes.js';
+import { vec3At } from '@/utils/vec3.js';
 import { handle, unwrap } from './helpers.js';
 import { shapeOrientation } from './topologyOps.js';
 
@@ -31,6 +37,53 @@ export function uvBounds(
     return { uMin: vec.get(0), uMax: vec.get(1), vMin: vec.get(2), vMax: vec.get(3) };
   } finally {
     vec.delete();
+  }
+}
+
+/** Read a vector that a struct field copied out, and free the copy. */
+function drain(vec: EmVectorDouble | EmVectorInt): number[] {
+  try {
+    return Array.from({ length: vec.size() }, (_, i) => vec.get(i));
+  } finally {
+    vec.delete();
+  }
+}
+
+/** The B-spline of a face, or null when its surface is of another kind. */
+export function getNurbsSurfaceData(k: OcctKernelWasm, face: KernelShape): NurbsSurfaceData | null {
+  if (typeof k.surfaceData !== 'function') return null;
+  const surface = k.surfaceData(unwrap(face));
+  try {
+    if (surface.kind !== 'bspline') return null;
+    const raw = surface.bspline;
+    try {
+      const { nbPolesU, nbPolesV } = raw;
+      const poles = drain(raw.poles);
+      const weights = drain(raw.weights);
+      const grid = <T>(at: (index: number) => T): T[][] =>
+        Array.from({ length: nbPolesU }, (_, i) =>
+          Array.from({ length: nbPolesV }, (_, j) => at(i * nbPolesV + j))
+        );
+      return {
+        degreeU: raw.degreeU,
+        degreeV: raw.degreeV,
+        nbPolesU,
+        nbPolesV,
+        poles: grid((i) => vec3At(poles, 3 * i)),
+        weights: grid((i) => weights[i] ?? 1),
+        knotsU: drain(raw.knotsU),
+        knotsV: drain(raw.knotsV),
+        multiplicitiesU: drain(raw.multiplicitiesU),
+        multiplicitiesV: drain(raw.multiplicitiesV),
+        isPeriodicU: raw.periodicU,
+        isPeriodicV: raw.periodicV,
+        isRational: weights.length > 0,
+      };
+    } finally {
+      raw.delete();
+    }
+  } finally {
+    surface.delete();
   }
 }
 

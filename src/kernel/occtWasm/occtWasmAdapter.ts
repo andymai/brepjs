@@ -58,6 +58,7 @@ import type {
   KernelType,
   MeshOptions,
   NurbsCurveData,
+  NurbsSurfaceData,
   OperationResult,
   ShapeOrientation,
   ShapeType,
@@ -2163,7 +2164,9 @@ export class OcctWasmAdapter implements KernelAdapter {
   getNurbsCurveData(edge: KernelShape): NurbsCurveData | null {
     return curveOps.getNurbsCurveData(this.k, edge);
   }
-  // KernelSurfaceOps.getNurbsSurfaceData is optional
+  getNurbsSurfaceData(face: KernelShape): NurbsSurfaceData | null {
+    return surfaceOps.getNurbsSurfaceData(this.k, face);
+  }
 }
 
 // Module-scope helpers extracted:
