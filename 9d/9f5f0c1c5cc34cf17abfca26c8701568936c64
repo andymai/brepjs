@@ -1,0 +1,31 @@
+.claude/commands/eval-skill.md
+  s_16e4c3aefa66e5::t_75f131a7556cb9 64,83
+.claude/commands/heal-skill.md
+  s_16e4c3aefa66e5::t_406b9ff7fbbc38 84
+.claude/skills/ci-triage/SKILL.md
+  s_16e4c3aefa66e5::t_83ebd2908375fd 14,16,24,83,85,133
+.claude/skills/companion-packages/SKILL.md
+  s_16e4c3aefa66e5::t_1d831602acb391 73-82
+.claude/skills/git-pr-workflow/SKILL.md
+  s_16e4c3aefa66e5::t_8dbb781fc2b8c0 72
+.claude/skills/writing-tests/references/multi-kernel.md
+  s_16e4c3aefa66e5::t_aa29ab31c983de 98
+src/sketching/README.md
+  s_16e4c3aefa66e5::t_81ddffc0d94a8d 18-33
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9d9f5f0c1c5cc34cf17abfca26c8701568936c64",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
