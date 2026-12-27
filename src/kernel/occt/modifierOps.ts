@@ -398,10 +398,11 @@ export function filletBatch(
 
   // JS fallback — per-edge radius via callback, fillet() has its own perfTimer
   return entries.map((e) => {
+    const entryOfEdge = new Map(e.edges.map((ei) => [ei.edge, ei]));
     const edges = e.edges.map((ei) => ei.edge);
     // Build a per-edge radius callback to preserve individual radii
     const radiusFn = (edge: KernelShape): number | [number, number] => {
-      const match = e.edges.find((ei) => ei.edge === edge);
+      const match = entryOfEdge.get(edge);
       if (!match) return 0;
       return match.r2 !== undefined ? [match.radius, match.r2] : match.radius;
     };
