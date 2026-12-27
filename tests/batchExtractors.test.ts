@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, afterEach } from 'vitest';
 import {
   loftAll,
   extrudeAll,
@@ -11,12 +11,15 @@ import {
   extrude,
   fuse,
   getBounds,
+  isShell,
   isSolid,
   measureVolume,
 } from '@/index.js';
 import type { Wire } from '@/index.js';
 import { initOCCT } from './setup.js';
 import { unwrap } from '@/core/result.js';
+import { getKernel } from '@/kernel/index.js';
+import { loftBatch, resetLoftBatchDetectionCache } from '@/kernel/occt/sweepOps.js';
 
 /** Helper: create a wire rectangle at a given offset. */
 function wireRectAt(w: number, h: number, r: number, dx: number, dy: number, dz: number): Wire {
@@ -33,6 +36,41 @@ describe('Batch extractors', () => {
 
   beforeEach(() => {
     resetPerformanceStats();
+  });
+
+  describe('loftBatch on a build without LoftBatch', () => {
+    beforeEach(resetLoftBatchDetectionCache);
+    afterEach(resetLoftBatchDetectionCache);
+
+    it('uses the solid, ruled and tolerance values of each entry', () => {
+      const oc = getKernel('occt').oc;
+      const calls: unknown[][] = [];
+      const oldBuild = new Proxy(oc, {
+        get(target, name) {
+          if (name === 'LoftBatch') return undefined;
+          if (name !== 'BRepOffsetAPI_ThruSections') return target[name];
+          return function ThruSections(...args: unknown[]) {
+            calls.push(args);
+            return new target[name](...args);
+          };
+        },
+      });
+      const wires = [wireRectAt(10, 10, 1, 0, 0, 0), wireRectAt(8, 8, 1, 0, 0, 5)].map(
+        (w) => w.wrapped
+      );
+
+      const [open, solid] = loftBatch(oldBuild, [
+        { wires, solid: false, ruled: true, tolerance: 1e-3 },
+        { wires },
+      ]).map((shape) => castShape(shape));
+
+      expect(calls).toEqual([
+        [false, true, 1e-3],
+        [true, false, 1e-6],
+      ]);
+      expect(open && isShell(open)).toBe(true);
+      expect(solid && isSolid(solid)).toBe(true);
+    });
   });
 
   describe('loftAll', () => {

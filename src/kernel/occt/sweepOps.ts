@@ -10,6 +10,7 @@
 import type { KernelInstance, KernelShape, KernelType } from '@/kernel/types.js';
 import type { KernelAdapter } from '@/kernel/interfaces/index.js';
 import { perfTimer } from '../perfStats.js';
+import { loftAdvanced } from './advancedOps.js';
 
 /**
  * Extrudes a face along a direction.
@@ -241,8 +242,13 @@ export function loftBatch(oc: KernelInstance, entries: readonly LoftBatchEntry[]
   }
   /* v8 ignore stop */
 
-  // JS fallback — individual lofts (loft() has its own perfTimer)
-  return entries.map((e) => loft(oc, e.wires, e.ruled ?? false, e.startVertex, e.endVertex));
+  // JS fallback — individual lofts
+  const end = perfTimer('loft');
+  try {
+    return entries.map((e) => loftAdvanced(oc, e.wires, e));
+  } finally {
+    end();
+  }
 }
 
 export interface ExtrudeBatchEntry {
