@@ -816,6 +816,9 @@ function validateDraftInputs(
  * @param pullDirection - Mold opening direction vector.
  * @param neutralPlane - A point on the plane where faces are not displaced.
  * @param angle - Constant angle in degrees, or per-face callback returning degrees (null or 0 to skip).
+ * @returns Err `DRAFT_FAILED` when the kernel fails or the result is not a
+ *   valid solid, for example when the tilt is wider than the radius of a
+ *   rounded corner.
  */
 export function draft(
   shape: ValidSolid,
@@ -853,13 +856,26 @@ export function draft(
       inputFaceHashes,
       HASH_CODE_MAX
     );
-    return finalizeShape3D(
+    const result = finalizeShape3D(
       evolution,
       resultShape,
       [shape],
       BrepErrorCode.DRAFT_NOT_3D,
       'Draft result is not a 3D shape'
-    ) as Result<ValidSolid>;
+    );
+    if (isErr(result)) return result;
+    if (!getKernel().isValid(result.value.wrapped)) {
+      disposeResultShape(result.value);
+      return err(
+        kernelError(
+          BrepErrorCode.DRAFT_FAILED,
+          'draft: the result is not a valid solid. Use a smaller angle or a larger corner radius',
+          undefined,
+          { operation: 'draft', faceCount: faces.length, angle }
+        )
+      );
+    }
+    return ok(result.value as ValidSolid);
   } catch (e) {
     const raw = e instanceof Error ? e.message : String(e);
     return err(

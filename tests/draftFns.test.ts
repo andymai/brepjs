@@ -1,10 +1,12 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion -- test array indexing */
 import { describe, expect, it, beforeAll } from 'vitest';
-import { initKernel } from './setup.js';
+import { currentKernel, initKernel } from './setup.js';
 import { shouldSkipSuite, skipIfDiverges } from './helpers/kernelDivergences.js';
 import {
   box,
+  drawRoundedRectangle,
   isSolid,
+  isValid,
   getFaces,
   getBounds,
   measureVolume,
@@ -14,7 +16,9 @@ import {
   unwrapErr,
   draft,
 } from '@/index.js';
+import { getDisposalStats } from '@/core/disposal.js';
 import type { Face, Solid } from '@/core/shapeTypes.js';
+import type { ValidSolid } from '@/core/validityTypes.js';
 import { faceFinder } from '@/query/finderFns.js';
 
 beforeAll(async () => {
@@ -263,6 +267,50 @@ describe('draft', () => {
       );
     });
   });
+
+  // ------------------------------------------------------------------
+  // Tangent sides tilt together. At a height of 15, a tilt of 4 degrees moves
+  // a side by 1.05, which is wider than a corner radius of 1. brepkit rejects
+  // one side with a round neighbour, and manifold ignores the draft.
+  // ------------------------------------------------------------------
+
+  describe.skipIf(currentKernel === 'brepkit' || currentKernel === 'manifold')(
+    'rounded corners',
+    () => {
+      const roundedPlate = (cornerRadius: number) =>
+        drawRoundedRectangle(22, 16, cornerRadius).sketchOnPlane('XY', 0).extrude(15) as ValidSolid;
+      const draftOneSide = (plate: ValidSolid) =>
+        draft(plate, [getFaces(plate)[0]!], {
+          pullDirection: [0, 0, 1],
+          neutralPlane: [0, 0, 0],
+          angle: 4,
+        });
+
+      it('returns an error when the tilt is wider than the corner radius', () => {
+        using plate = roundedPlate(1);
+        const error = unwrapErr(draftOneSide(plate));
+        expect(error.code).toBe('DRAFT_FAILED');
+        expect(error.message).toMatch(/smaller angle or a larger corner radius/);
+      });
+
+      it('disposes the result that is not valid', () => {
+        using plate = roundedPlate(1);
+        // The first draft fills the topology cache of the plate.
+        draftOneSide(plate);
+        const liveHandles = getDisposalStats().liveHandles;
+        expect(isErr(draftOneSide(plate))).toBe(true);
+        expect(getDisposalStats().liveHandles).toBe(liveHandles);
+      });
+
+      it('drafts a corner that is wider than the tilt', () => {
+        using plate = roundedPlate(2);
+        using drafted = unwrap(draftOneSide(plate));
+        expect(isSolid(drafted)).toBe(true);
+        expect(isValid(drafted)).toBe(true);
+        expect(unwrap(measureVolume(drafted))).toBeCloseTo(4674.9, 1);
+      });
+    }
+  );
 
   // ------------------------------------------------------------------
   // OCCT tests — skip until WASM is rebuilt with BRepOffsetAPI_DraftAngle
