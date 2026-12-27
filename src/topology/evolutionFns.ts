@@ -33,6 +33,7 @@ import {
   runMoveFaces,
   runStretch,
 } from './modifierFns.js';
+import { isPositiveSize, refuseNonPositive } from '@/core/sizeChecks.js';
 import type { PlaneInput } from '@/core/planeTypes.js';
 import type { FaceDistance, MoveFacesOptions } from './apiTypes.js';
 
@@ -288,6 +289,9 @@ export function intersectWithEvolution(
  * @param shape - The shape to modify.
  * @param edges - Edges to fillet. Pass `undefined` to fillet all edges.
  * @param radius - Constant radius, variable radius `[r1, r2]`, or per-edge callback.
+ * @returns Err `INVALID_FILLET_RADIUS` when a number or a pair is not positive and finite. A pair
+ *   can have one 0. A callback that returns 0 or less leaves that edge out (`FILLET_NO_EDGES` if no
+ *   edge is left), and one that returns NaN or Infinity gives `FILLET_FAILED`.
  */
 // brepjs-patterns-disable: max-function-lines
 export function filletWithEvolution(
@@ -297,18 +301,18 @@ export function filletWithEvolution(
 ): Result<EvolutionResult<ValidSolid>> {
   const check = validateNotNull(shape, 'filletWithEvolution: shape');
   if (isErr(check)) return check;
-  if (typeof radius === 'number' && radius <= 0) {
+  if (typeof radius === 'number' && !isPositiveSize(radius)) {
     return err(
       validationError(
         'INVALID_FILLET_RADIUS',
-        'Fillet radius must be positive',
+        'Fillet radius must be positive and finite',
         undefined,
         undefined,
         'Provide a positive radius value greater than 0'
       )
     );
   }
-  if (Array.isArray(radius) && !isFilletRadiusPair(radius)) {
+  if (Array.isArray(radius) && !(radius.every(Number.isFinite) && isFilletRadiusPair(radius))) {
     return err(
       validationError(
         'INVALID_FILLET_RADIUS',
@@ -393,7 +397,9 @@ export function filletWithEvolution(
  * @param edges - Edges to chamfer. Pass `undefined` to chamfer all edges.
  * @param distance - Symmetric distance, asymmetric `[d1, d2]`, or per-edge callback.
  * @returns Err `UNSUPPORTED_CAPABILITY` when the kernel cannot build the
- *   distances asked for.
+ *   distances asked for, `INVALID_CHAMFER_DISTANCE` when a number or a pair is not positive and
+ *   finite. A callback that returns 0 or less leaves that edge out (`CHAMFER_NO_EDGES` if no edge is
+ *   left), and one that returns NaN or Infinity gives `CHAMFER_FAILED`.
  */
 // brepjs-patterns-disable: max-function-lines
 export function chamferWithEvolution(
@@ -403,22 +409,22 @@ export function chamferWithEvolution(
 ): Result<EvolutionResult<ValidSolid>> {
   const check = validateNotNull(shape, 'chamferWithEvolution: shape');
   if (isErr(check)) return check;
-  if (typeof distance === 'number' && distance <= 0) {
+  if (typeof distance === 'number' && !isPositiveSize(distance)) {
     return err(
       validationError(
         'INVALID_CHAMFER_DISTANCE',
-        'Chamfer distance must be positive',
+        'Chamfer distance must be positive and finite',
         undefined,
         undefined,
         'Provide a positive distance value greater than 0'
       )
     );
   }
-  if (Array.isArray(distance) && (distance[0] <= 0 || distance[1] <= 0)) {
+  if (Array.isArray(distance) && !distance.every(isPositiveSize)) {
     return err(
       validationError(
         'INVALID_CHAMFER_DISTANCE',
-        'Chamfer distances must both be positive',
+        'Chamfer distances must both be positive and finite',
         undefined,
         undefined,
         'Both distance values must be greater than 0'
@@ -488,6 +494,7 @@ export function chamferWithEvolution(
  * @param faces - Faces to remove.
  * @param thickness - Wall thickness.
  * @param tolerance - Shell operation tolerance (default 1e-3).
+ * @returns Err `INVALID_THICKNESS` when the thickness is not positive and finite.
  */
 export function shellWithEvolution(
   shape: ValidSolid,
@@ -497,9 +504,8 @@ export function shellWithEvolution(
 ): Result<EvolutionResult<Shape3D>> {
   const check = validateNotNull(shape, 'shellWithEvolution: shape');
   if (isErr(check)) return check;
-  if (thickness <= 0) {
-    return err(validationError('INVALID_THICKNESS', 'Shell thickness must be positive'));
-  }
+  const sizeErr = refuseNonPositive(thickness, 'INVALID_THICKNESS', 'Shell thickness');
+  if (sizeErr) return sizeErr;
   if (faces.length === 0) {
     return err(validationError('NO_FACES', 'At least one face must be specified for shell'));
   }

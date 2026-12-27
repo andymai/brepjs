@@ -10,6 +10,7 @@ import { ok, err, isErr } from '@/core/result.js';
 import type { ClosedWire, Face, PlanarWire, Shape3D, Wire } from '@/core/shapeTypes.js';
 import type { OrientedFace, PlanarFace } from '@/core/validityTypes.js';
 import { validationError, queryError, BrepErrorCode } from '@/core/errors.js';
+import { refuseNonPositive } from '@/core/sizeChecks.js';
 import { vecScale, vecNormalize, vecIsZero, vecCross } from '@/core/vecOps.js';
 import type {
   Shapeable,
@@ -153,14 +154,21 @@ function profileTool(
  *
  * Creates a cylinder at the specified position and cuts it from the shape.
  * If no depth is given, cuts all the way through (computed from bounding box).
+ *
+ * @returns Err `DRILL_INVALID_RADIUS` when the radius is not positive and
+ *   finite, `DRILL_INVALID_DEPTH` when the depth is NaN or -Infinity.
  */
 export function drill<T extends Shape3D>(shape: Shapeable<T>, options: DrillOptions): Result<T> {
   const s = resolve(shape);
   const { at, radius, axis: rawAxis } = options;
   const axis = rawAxis ?? [0, 0, 1];
 
-  if (radius <= 0) {
-    return err(validationError('DRILL_INVALID_RADIUS', 'Drill radius must be positive'));
+  const sizeErr = refuseNonPositive(radius, 'DRILL_INVALID_RADIUS', 'Drill radius');
+  if (sizeErr) return sizeErr;
+  // The occt-wasm kernel can cut an infinite depth, so Infinity is left to the kernel.
+  if (Number.isNaN(options.depth) || options.depth === -Infinity) {
+    const message = `Drill depth cannot be NaN or -Infinity, got ${options.depth}`;
+    return err(validationError(BrepErrorCode.DRILL_INVALID_DEPTH, message));
   }
   if (vecIsZero(axis)) {
     return err(validationError('DRILL_ZERO_AXIS', 'Drill axis cannot be zero'));
@@ -224,14 +232,15 @@ export function drill<T extends Shape3D>(shape: Shapeable<T>, options: DrillOpti
  *
  * The profile (Drawing or Wire) is positioned on the target face and extruded
  * inward by the specified depth, then subtracted from the shape.
+ *
+ * @returns Err `POCKET_INVALID_DEPTH` when the depth is not positive and finite.
  */
 export function pocket<T extends Shape3D>(shape: Shapeable<T>, options: PocketOptions): Result<T> {
   const s = resolve(shape);
   const { profile, depth } = options;
 
-  if (depth <= 0) {
-    return err(validationError('POCKET_INVALID_DEPTH', 'Pocket depth must be positive'));
-  }
+  const sizeErr = refuseNonPositive(depth, 'POCKET_INVALID_DEPTH', 'Pocket depth');
+  if (sizeErr) return sizeErr;
 
   const toolResult = profileTool(s, options.face, profile, -depth);
   if (isErr(toolResult)) return toolResult;
@@ -249,14 +258,15 @@ export function pocket<T extends Shape3D>(shape: Shapeable<T>, options: PocketOp
  *
  * The profile (Drawing or Wire) is positioned on the target face and extruded
  * outward by the specified height, then fused with the shape.
+ *
+ * @returns Err `BOSS_INVALID_HEIGHT` when the height is not positive and finite.
  */
 export function boss<T extends Shape3D>(shape: Shapeable<T>, options: BossOptions): Result<T> {
   const s = resolve(shape);
   const { profile, height } = options;
 
-  if (height <= 0) {
-    return err(validationError('BOSS_INVALID_HEIGHT', 'Boss height must be positive'));
-  }
+  const sizeErr = refuseNonPositive(height, 'BOSS_INVALID_HEIGHT', 'Boss height');
+  if (sizeErr) return sizeErr;
 
   const toolResult = profileTool(s, options.face, profile, height);
   if (isErr(toolResult)) return toolResult;

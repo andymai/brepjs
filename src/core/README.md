@@ -69,6 +69,7 @@ graph TB
 | `result.ts`          | Rust-style `Result<T,E>` for error handling                    | None                                                          |
 | `errors.ts`          | `BrepError` types and constructor functions                    | `utils/bug.js`                                                |
 | `paramFns.ts`        | `defineParams`, `resolveParams`: declared part parameters      | `result.ts`, `errors.ts`                                      |
+| `sizeChecks.ts`      | Guards that refuse a size that is not finite                   | `types.ts`, `result.ts`, `errors.ts`, `vecOps.ts`             |
 | `constants.ts`       | `HASH_CODE_MAX`, `DEG2RAD`, `RAD2DEG`                          | None                                                          |
 | `definitionMaps.ts`  | `CurveType` union, lazy kernel enum mappings                   | None                                                          |
 | `kernelCall.ts`      | `kernelCall`, `kernelCallRaw`, `kernelCallScoped` wrappers     | `kernel/`, `disposal.ts`, `result.ts`                         |

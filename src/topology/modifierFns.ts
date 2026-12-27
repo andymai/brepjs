@@ -47,6 +47,7 @@ import {
   propagateUnchangedFaceMetadata,
 } from './metadata/metadataPropagation.js';
 import { checkThickResult, kernelRefusal, type ThickResultSpec } from './thickResultCheck.js';
+import { isPositiveSize, refuseNonFinite, refuseNonPositive } from '@/core/sizeChecks.js';
 import type { Vec3 } from '@/core/types.js';
 import type { Plane, PlaneInput } from '@/core/planeTypes.js';
 import { resolvePlane } from '@/core/planeOps.js';
@@ -81,13 +82,14 @@ export function isFilletRadiusPair([start, end]: ValuePair): boolean {
   return start >= 0 && end >= 0 && (start > 0 || end > 0);
 }
 
-export const FILLET_PAIR_MESSAGE = 'Fillet radii must not be negative, and one must be positive';
+export const FILLET_PAIR_MESSAGE =
+  'Fillet radii must be finite and not negative, and one must be positive';
 export const FILLET_PAIR_HINT =
   'A radius may run to 0 at one end of the edge, but the other must be greater than 0';
 
 /**
  * Validate that a scalar is positive and that an `[a, b]` pair passes
- * `isValidPair` (both positive by default).
+ * `isValidPair` (both positive by default). Each value must be finite.
  * Returns an Err Result on failure, `undefined` on success.
  *
  * Function-type values (per-edge callbacks) are intentionally skipped here --
@@ -104,10 +106,10 @@ function validatePositiveParam(
   },
   isValidPair: (pair: ValuePair) => boolean = isPositivePair
 ): Err<BrepError> | undefined {
-  if (typeof value === 'number' && value <= 0) {
+  if (typeof value === 'number' && !isPositiveSize(value)) {
     return err(validationError(msgs.code, msgs.scalar, undefined, undefined, msgs.scalarHint));
   }
-  if (Array.isArray(value) && !isValidPair(value)) {
+  if (Array.isArray(value) && !(value.every(Number.isFinite) && isValidPair(value))) {
     return err(validationError(msgs.code, msgs.pair, undefined, undefined, msgs.pairHint));
   }
   return undefined;
@@ -243,10 +245,14 @@ function resolveDraftCallback(
  * Takes a planar or non-planar surface shape and creates a solid
  * by offsetting it by the given thickness. Positive thickness offsets
  * along the surface normal; negative thickness offsets against it.
+ *
+ * @returns Err `THICKEN_INVALID_THICKNESS` when the thickness is not finite.
  */
 export function thicken(shape: Face | Shell, thickness: number): Result<Solid> {
   const check = validateNotNull(shape, 'thicken: shape');
   if (isErr(check)) return check;
+  const sizeErr = refuseNonFinite(thickness, BrepErrorCode.THICKEN_INVALID_THICKNESS, 'Thickness');
+  if (sizeErr) return sizeErr;
 
   try {
     const inputFaceHashes = collectInputFaceHashes([shape]);
@@ -289,7 +295,7 @@ function normalizeFilletInputs(
     radius,
     {
       code: 'INVALID_FILLET_RADIUS',
-      scalar: 'Fillet radius must be positive',
+      scalar: 'Fillet radius must be positive and finite',
       pair: FILLET_PAIR_MESSAGE,
       scalarHint: 'Provide a positive radius value greater than 0',
       pairHint: FILLET_PAIR_HINT,
@@ -422,6 +428,9 @@ function filletWithCorners(
  * @param edges - Edges to fillet. Pass `undefined` to fillet all edges.
  * @param radius - Constant radius, variable radius `[r1, r2]`, or per-edge callback.
  * @param options - Evolution tracking, and how chosen corners are closed.
+ * @returns Err `INVALID_FILLET_RADIUS` when a number or a pair is not positive and finite. A pair
+ *   can have one 0. A callback that returns 0 or less leaves that edge out (`FILLET_NO_EDGES` if no
+ *   edge is left), and one that returns NaN or Infinity gives `FILLET_FAILED`.
  */
 export function fillet(
   shape: ValidSolid,
@@ -556,7 +565,9 @@ export function chamferUnsupportedError(e: unknown): BrepError {
  * @param edges - Edges to chamfer. Pass `undefined` to chamfer all edges.
  * @param distance - Symmetric distance, asymmetric `[d1, d2]`, or per-edge callback.
  * @returns Err `UNSUPPORTED_CAPABILITY` when the kernel cannot build the
- *   distances asked for.
+ *   distances asked for, `INVALID_CHAMFER_DISTANCE` when a number or a pair is not positive and
+ *   finite. A callback that returns 0 or less leaves that edge out (`CHAMFER_NO_EDGES` if no edge is
+ *   left), and one that returns NaN or Infinity gives `CHAMFER_FAILED`.
  */
 export function chamfer(
   shape: ValidSolid,
@@ -567,8 +578,8 @@ export function chamfer(
   if (isErr(check)) return check;
   const paramErr = validatePositiveParam(distance, {
     code: 'INVALID_CHAMFER_DISTANCE',
-    scalar: 'Chamfer distance must be positive',
-    pair: 'Chamfer distances must both be positive',
+    scalar: 'Chamfer distance must be positive and finite',
+    pair: 'Chamfer distances must both be positive and finite',
     scalarHint: 'Provide a positive distance value greater than 0',
     pairHint: 'Both distance values must be greater than 0',
   });
@@ -669,7 +680,8 @@ function acceptThickResult(
  * @param tolerance - Shell operation tolerance (default 1e-3).
  * @returns Err `SHELL_NO_EFFECT` when the wall is too thick and the kernel
  *   hands back the input, `SHELL_INVALID_RESULT` when the result is not a
- *   usable hollow body.
+ *   usable hollow body, `INVALID_THICKNESS` when the thickness is not positive
+ *   and finite.
  */
 export function shell(
   shape: ValidSolid,
@@ -680,9 +692,8 @@ export function shell(
 ): Result<ValidSolid> {
   const check = validateNotNull(shape, 'shell: shape');
   if (isErr(check)) return check;
-  if (thickness <= 0) {
-    return err(validationError('INVALID_THICKNESS', 'Shell thickness must be positive'));
-  }
+  const sizeErr = refuseNonPositive(thickness, 'INVALID_THICKNESS', 'Shell thickness');
+  if (sizeErr) return sizeErr;
   if (faces.length === 0) {
     return err(validationError('NO_FACES', 'At least one face must be specified for shell'));
   }
@@ -741,7 +752,8 @@ export function shell(
  * @param distance - Offset distance (positive = outward, negative = inward).
  * @param tolerance - Offset tolerance (default 1e-6).
  * @returns Err `OFFSET_INVALID_RESULT` when the offset consumes the body or
- *   gives no usable solid.
+ *   gives no usable solid, `OFFSET_INVALID_DISTANCE` when the distance is not
+ *   finite.
  */
 export function offset(shape: ValidSolid, distance: number, tolerance = 1e-6): Result<ValidSolid> {
   const check = validateNotNull(shape, 'offset: shape');
@@ -749,6 +761,8 @@ export function offset(shape: ValidSolid, distance: number, tolerance = 1e-6): R
   if (Math.abs(distance) < 1e-10) {
     return err(validationError('ZERO_OFFSET', 'Offset distance cannot be zero'));
   }
+  const sizeErr = refuseNonFinite(distance, 'OFFSET_INVALID_DISTANCE', 'Offset distance');
+  if (sizeErr) return sizeErr;
 
   const spec: ThickResultSpec = { operation: 'offset', distance, tolerance };
   try {

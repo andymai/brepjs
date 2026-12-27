@@ -1,0 +1,32 @@
+import { BrepErrorCode, validationError, type BrepError } from './errors.js';
+import { err, type Err } from './result.js';
+import type { Vec3 } from './types.js';
+import { vecLength } from './vecOps.js';
+
+type Refusal = Err<BrepError> | undefined;
+
+/** Whether `size` is a finite number above 0. */
+export function isPositiveSize(size: number): boolean {
+  return Number.isFinite(size) && size > 0;
+}
+
+/**
+ * Err with `code` when `size` is NaN or infinite. Call it before the kernel: some kernel operations
+ * never return from such a size, and the caller cannot stop them.
+ */
+export function refuseNonFinite(size: number, code: string, label: string): Refusal {
+  if (Number.isFinite(size)) return undefined;
+  return err(validationError(code, `${label} must be a finite number, got ${size}`));
+}
+
+/** Err with `code` when `size` is not positive, or not finite as in {@link refuseNonFinite}. */
+export function refuseNonPositive(size: number, code: string, label: string): Refusal {
+  if (isPositiveSize(size)) return undefined;
+  return err(validationError(code, `${label} must be positive and finite, got ${size}`));
+}
+
+/** Err `EXTRUDE_INVALID_VECTOR` when the length of an extrusion vector is not finite. */
+export function refuseNonFiniteVector(vec: Vec3, caller: string): Refusal {
+  const label = `${caller}: the length of the extrusion vector`;
+  return refuseNonFinite(vecLength(vec), BrepErrorCode.EXTRUDE_INVALID_VECTOR, label);
+}

@@ -1,5 +1,6 @@
 import { describe, expect, it, beforeAll } from 'vitest';
 import { initKernel } from './setup.js';
+import { itRefusesNonFinite } from './helpers/refusedSize.js';
 import {
   box,
   translate,
@@ -226,6 +227,25 @@ describe('shellWithEvolution', () => {
 // ---------------------------------------------------------------------------
 // Validation error branches
 // ---------------------------------------------------------------------------
+
+describe('a size that is not finite', () => {
+  itRefusesNonFinite('shell', ['shellWithHistory'], 'INVALID_THICKNESS', (thickness) => {
+    const b = box(10, 10, 10);
+    return shellWithEvolution(b, getFaces(b).slice(0, 1), thickness);
+  });
+  itRefusesNonFinite('fillet', ['filletWithHistory'], 'INVALID_FILLET_RADIUS', (radius) =>
+    filletWithEvolution(box(10, 10, 10), undefined, radius)
+  );
+  itRefusesNonFinite('fillet pair', ['filletWithHistory'], 'INVALID_FILLET_RADIUS', (radius) =>
+    filletWithEvolution(box(10, 10, 10), undefined, [1, radius])
+  );
+  itRefusesNonFinite('chamfer', ['chamferWithHistory'], 'INVALID_CHAMFER_DISTANCE', (distance) =>
+    chamferWithEvolution(box(10, 10, 10), undefined, distance)
+  );
+  itRefusesNonFinite('chamfer pair', ['chamferWithHistory'], 'INVALID_CHAMFER_DISTANCE', (d) =>
+    chamferWithEvolution(box(10, 10, 10), undefined, [1, d])
+  );
+});
 
 describe('chamferWithEvolution validation errors', () => {
   it('rejects negative distance', () => {

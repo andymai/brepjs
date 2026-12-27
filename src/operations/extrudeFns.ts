@@ -31,6 +31,7 @@ import { type Result, ok, err } from '@/core/result.js';
 import { typeCastError, validationError, kernelError, BrepErrorCode } from '@/core/errors.js';
 import { recordExtrudeRoles } from '@/topology/shapeRef/extrudeRoleFns.js';
 import { getCachedSurfaceType } from '@/topology/topologyQueryFns.js';
+import { refuseNonFinite, refuseNonFiniteVector } from '@/core/sizeChecks.js';
 
 export type { ExtrusionProfile, SweepOptions } from './extrudeUtils.js';
 
@@ -68,7 +69,8 @@ function inPlaneMessage(label: string, vec: Vec3, normal: Vec3): string {
  * @param face - The planar face to extrude, or an open wire.
  * @param extrusionVec - Direction and magnitude of the extrusion as `[x, y, z]`.
  * @returns `Result` containing the extruded solid (a shell for a wire), or an error if
- *   validation or operation fails.
+ *   validation or operation fails: `EXTRUDE_INVALID_VECTOR` when the length of the
+ *   vector is not finite.
  */
 export function extrude(wire: Wire<Dimension>, extrusionVec: Vec3): Result<Shell>;
 export function extrude(
@@ -85,6 +87,8 @@ export function extrude(
   if (vecLength(extrusionVec) < 1e-10) {
     return err(validationError('EXTRUDE_ZERO_VECTOR', 'extrude: extrusion vector has zero length'));
   }
+  const sizeErr = refuseNonFiniteVector(extrusionVec, 'extrude');
+  if (sizeErr) return sizeErr;
 
   try {
     const kernel = getKernel();
@@ -127,7 +131,8 @@ export function extrude(
  * @param center - A point on the rotation axis. Defaults to the origin.
  * @param direction - Direction vector of the rotation axis. Defaults to Z-up.
  * @param angle - Rotation angle in **radians**. Defaults to 2π (a full revolution).
- * @returns `Result` containing the revolved 3D shape, or an error if the result is not 3D.
+ * @returns `Result` containing the revolved 3D shape, or an error if the result is not 3D:
+ *   `REVOLVE_INVALID_ANGLE` when the angle is not finite.
  */
 export function revolve(
   face: (OrientedFace<Dimension> & PlanarFace<Dimension>) | Wire<Dimension>,
@@ -138,6 +143,8 @@ export function revolve(
   if (getKernel().isNull(face.wrapped)) {
     return err(validationError(BrepErrorCode.NULL_SHAPE_INPUT, 'revolve: face is a null shape'));
   }
+  const sizeErr = refuseNonFinite(angle, BrepErrorCode.REVOLVE_INVALID_ANGLE, 'Revolve angle');
+  if (sizeErr) return sizeErr;
 
   try {
     const kernel = getKernel();
@@ -177,7 +184,8 @@ export interface ExtrudeAllEntry {
  * Uses the C++ ExtrudeBatch extractor when available (single WASM call),
  * falling back to N individual extrude operations otherwise.
  *
- * @returns Array of valid solids, one per entry.
+ * @returns Array of valid solids, one per entry, or an error: `EXTRUDE_INVALID_VECTOR` when the
+ *   length of a vector is not finite.
  */
 export function extrudeAll(entries: readonly ExtrudeAllEntry[]): Result<ValidSolid[]> {
   if (entries.length === 0) return ok([]);
@@ -209,6 +217,8 @@ export function extrudeAll(entries: readonly ExtrudeAllEntry[]): Result<ValidSol
         )
       );
     }
+    const sizeErr = refuseNonFiniteVector(vec, `extrudeAll: entry ${i}`);
+    if (sizeErr) return sizeErr;
     const normal = normalIfVectorInPlane(e.face, vec);
     if (normal !== null) {
       return err(
