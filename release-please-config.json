@@ -47,6 +47,11 @@
           "jsonpath": "$.package.version"
         },
         {
+          "type": "toml",
+          "path": "Cargo.lock",
+          "jsonpath": "$.package[?(@.name.value == \"brepjs-voxel-wasm\")].version"
+        },
+        {
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['packages/brepjs-voxel-wasm'].version"
