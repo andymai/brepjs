@@ -1,0 +1,22 @@
+tests/2d.test.ts
+  s_16e4c3aefa66e5::t_d3c50aa2d6b41b 47-55
+  s_16e4c3aefa66e5::t_145327ed79f131 56
+src/2d/blueprints/blueprint.ts
+  s_16e4c3aefa66e5::t_33c9da237c73d6 51-55,73,78-101,199
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a5d0f9b30223c43263f1533ea43e0bfc1e4127d3",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
