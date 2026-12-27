@@ -1,5 +1,5 @@
 import { describe, expect, it, beforeAll } from 'vitest';
-import { initKernel } from './setup.js';
+import { currentKernel, initKernel } from './setup.js';
 import {
   box,
   clone,
@@ -165,5 +165,13 @@ describe('applyComposedTransformWithHistory evolution', () => {
       expect(outHashes).toHaveLength(1);
       expect(outHashSet.has(outHashes[0] ?? -1)).toBe(true);
     }
+  });
+});
+
+describe.skipIf(currentKernel !== 'occt-wasm')('a transform handle of another kernel', () => {
+  it.each([[null], [{}], [[1, 2, 3]], [{ matrix: [1, 2, 3] }]])('is refused: %j', (foreign) => {
+    using b = box(10, 10, 10);
+    expect(() => getKernel().transform(b.wrapped, foreign)).toThrow(/3x4 or 4x4 matrix/);
+    expect(() => getKernel().locate(b.wrapped, foreign)).toThrow(/3x4 or 4x4 matrix/);
   });
 });

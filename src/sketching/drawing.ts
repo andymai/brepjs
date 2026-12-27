@@ -230,10 +230,12 @@ export class Drawing {
     return new Drawing(chamfer2D(this.innerShape, radius, finder));
   }
 
-  /** Project this drawing onto a 3D plane, producing a Sketch or Sketches. */
-  sketchOnPlane(inputPlane: Plane): SketchInterface | Sketches;
-  /** Project this drawing onto a named plane at an optional origin. */
-  sketchOnPlane(inputPlane?: PlaneName, origin?: PointInput | number): SketchInterface | Sketches;
+  /**
+   * Project this drawing onto a 3D plane, producing a Sketch or Sketches.
+   *
+   * @param inputPlane - Named plane or Plane object (defaults to XY).
+   * @param origin - A number moves the plane along its normal; a point replaces its origin.
+   */
   sketchOnPlane(
     inputPlane?: PlaneName | Plane,
     origin?: PointInput | number

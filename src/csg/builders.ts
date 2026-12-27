@@ -522,7 +522,10 @@ export function shell(
  *  the evaluated result of `target`. Metadata rides beside the geometry: the
  *  evaluator re-tags the shared target materialization with an independent
  *  handle before coloring, so plain consumers of the same subtree stay
- *  metadata-free. */
+ *  metadata-free.
+ *
+ * @throws TypeError if `input` is not a hex string or a tuple of finite numbers.
+ */
 export function color(target: IRNode, input: ColorInput): ColorNode {
   const parsed = parseColor(input);
   // Canonical form is clamped RGBA: out-of-range tuple components would

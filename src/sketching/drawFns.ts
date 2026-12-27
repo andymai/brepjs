@@ -16,7 +16,7 @@ import type { Plane, PlaneName } from '@/core/planeTypes.js';
  *
  * @param drawing - The 2D drawing to project.
  * @param inputPlane - Named plane or Plane object.
- * @param origin - Origin offset on the plane.
+ * @param origin - A number moves the plane along its normal; a point replaces its origin.
  * @returns A Sketch (single profile) or Sketches (multiple profiles).
  *
  * @see {@link Drawing.sketchOnPlane} for the OOP equivalent.
@@ -26,13 +26,7 @@ export function drawingToSketchOnPlane(
   inputPlane?: PlaneName | Plane,
   origin?: PointInput | number
 ): SketchInterface | Sketches {
-  if (origin !== undefined) {
-    return drawing.sketchOnPlane(inputPlane as PlaneName, origin);
-  }
-  if (typeof inputPlane === 'object') {
-    return drawing.sketchOnPlane(inputPlane);
-  }
-  return drawing.sketchOnPlane(inputPlane);
+  return drawing.sketchOnPlane(inputPlane, origin);
 }
 
 /**

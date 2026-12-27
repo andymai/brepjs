@@ -237,14 +237,11 @@ export default class Blueprint implements DrawingInterface {
    * Project this 2D blueprint onto a 3D plane, producing a wire and metadata.
    *
    * @param inputPlane - Named plane (`"XY"`, `"XZ"`, etc.) or a custom Plane.
-   * @param origin - Origin offset; a number sets the offset along the plane normal.
+   * @param origin - A number moves the plane along its normal; a point replaces its origin.
    * @returns Sketch data containing the projected wire and default orientation.
    */
   sketchOnPlane(inputPlane?: PlaneName | Plane, origin?: PointInput | number): SketchData {
-    const plane =
-      inputPlane && typeof inputPlane !== 'string'
-        ? { ...inputPlane }
-        : makePlane(inputPlane, origin);
+    const plane = makePlane(inputPlane, origin);
 
     const edges = curvesAsEdgesOnPlane(this.curves, plane);
     const wire = assembleWire(edges);

@@ -1,11 +1,19 @@
 import { describe, it, expect } from 'vitest';
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
-import { cpSync, existsSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { decodePreviewPayload, type PreviewModelPayload } from 'brepjs-viewer';
-import { resolveFamiliesEntry } from '@/preview/evaluate.js';
+import { importFamilies, resolveFamiliesEntry } from '@/preview/evaluate.js';
 
 interface PreviewSummary {
   ok: boolean;
@@ -71,6 +79,33 @@ describe('brep preview module contract', () => {
     expect(abs).toBeDefined();
     expect(abs).toMatch(/brepjs-families[\\/]dist[\\/]/);
     expect(abs?.endsWith('.js')).toBe(true);
+  });
+
+  it('imports the brepjs-families of the project, not the copy next to the CLI', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'brepjs-cad-families-'));
+    try {
+      const pkg = join(dir, 'node_modules', 'brepjs-families');
+      mkdirSync(pkg, { recursive: true });
+      writeFileSync(
+        join(pkg, 'package.json'),
+        JSON.stringify({ name: 'brepjs-families', type: 'module', exports: './index.js' })
+      );
+      writeFileSync(join(pkg, 'index.js'), "export const resolve = () => 'project copy';\n");
+      const fam = await importFamilies(join(dir, 'main.tsx'));
+      expect(fam?.resolve({})).toBe('project copy');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('imports the copy next to the CLI when the project has none', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'brepjs-cad-families-'));
+    try {
+      const fam = await importFamilies(join(dir, 'main.tsx'));
+      expect(fam).toHaveProperty('evaluateModel');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 

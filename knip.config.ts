@@ -19,12 +19,12 @@ const config: KnipConfig = {
       // @types/react is pinned at the root to force ONE React-19 types copy across the monorepo
       // (so @react-three/fiber's JSX augmentation resolves it, not a stale @types/react@18 hoist);
       // it's consumed by the brepjs-viewer/brepjs-cad workspaces, not root src.
-      // (occt-wasm is now the default kernel — dynamically imported in src/kernel/index.ts + src/quick.ts.)
+      // (occt-wasm is now the default kernel — dynamically imported in src/kernel/index.ts.)
       // sharp is used only by the local OG generator (scripts/gen-og-docs.mjs via
       // `npm run gen:og`); it's hoisted (transitive) so declaring it would churn
       // the lockfile with sharp's platform binaries for no runtime/CI benefit.
-      // brepjs-voxel-wasm is a sibling workspace package imported only by the
-      // out-of-src test suite (tests/voxel*.test.ts), which root `project` excludes.
+      // brepjs-voxel and brepjs-voxel-wasm are sibling workspace packages imported only by
+      // the out-of-src test suite (tests/voxel*.test.ts), which root `project` excludes.
       // @emnapi/core + @emnapi/runtime are never imported: they are declared only to
       // stop npm < 11.11 pruning them from the lockfile (they are otherwise reachable
       // just as hoisted optional peer deps of the *-wasm32-wasi binaries), which made
@@ -32,6 +32,7 @@ const config: KnipConfig = {
       ignoreDependencies: [
         '@types/react',
         'sharp',
+        'brepjs-voxel',
         'brepjs-voxel-wasm',
         '@emnapi/core',
         '@emnapi/runtime',
