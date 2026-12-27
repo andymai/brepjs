@@ -10,7 +10,7 @@ import { BimDocument } from '../src/model/bimDocument.js';
 import { toIfc } from '../src/serialize/toIfc.js';
 import {
   IFC_BODY_META,
-  emittedOpening,
+  emittedRepresentations,
   recordIfcBodyFixture,
   retainedOpeningFixture,
 } from './helpers/ifcBodyFixture.js';
@@ -39,7 +39,7 @@ describe('IFC opening representation semantics', () => {
             const cut = vi.spyOn(brepjs, 'cut');
             const bytes = unwrap(await toIfc(model, IFC_BODY_META));
             using reader = unwrap(await SpfReader.create(bytes));
-            const representations = emittedOpening(reader, fixture.opening.guid);
+            const representations = emittedRepresentations(reader, fixture.opening.guid);
             expect(representations).toEqual([
               {
                 identifier: 'Reference',
@@ -166,7 +166,7 @@ describe('IFC opening representation semantics', () => {
       const cut = vi.spyOn(brepjs, 'cut');
       const bytes = unwrap(await toIfc(model, IFC_BODY_META));
       using reader = unwrap(await SpfReader.create(bytes));
-      expect(emittedOpening(reader, opening.guid)).toEqual([
+      expect(emittedRepresentations(reader, opening.guid)).toEqual([
         {
           identifier: 'Body',
           contextIdentifier: 'Body',

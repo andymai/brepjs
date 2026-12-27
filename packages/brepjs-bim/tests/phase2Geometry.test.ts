@@ -5,8 +5,9 @@ import * as WebIFC from 'web-ifc';
 import { box, scale, unwrap } from 'brepjs';
 import { initKernel } from '../../../tests/setup.js';
 import { SpfReader } from '../src/import/spfReader.js';
-import { emittedBody } from './helpers/ifcBodyFixture.js';
+import { emittedBody, emittedRepresentations } from './helpers/ifcBodyFixture.js';
 import { BimDocument } from '../src/model/bimDocument.js';
+import { identityPlacement } from '../src/types/placementDefinition.js';
 import { toIfc, toIfcValidated } from '../src/serialize/toIfc.js';
 
 beforeAll(async () => {
@@ -124,6 +125,143 @@ describe('Phase 2 door/window geometry', () => {
     expect(body.representationType).toBe('Tessellation');
     expect(body.items).toHaveLength(wall.geometry.solids.length);
     body.items.forEach((item) => expect(item.type).toBe(WebIFC.IFCTRIANGULATEDFACESET));
+  });
+});
+
+describe('Wall Axis representation', () => {
+  const SPEC = {
+    length: 4000,
+    height: 3000,
+    thickness: 200,
+    origin: [0, 0, 0] as [number, number, number],
+    axisX: [1, 0, 0] as [number, number, number],
+    axisZ: [0, 0, 1] as [number, number, number],
+    materialName: 'Concrete',
+  };
+
+  function polylineCoordinates(reader: SpfReader, polylineId: number): number[] {
+    expect(reader.getLineType(polylineId)).toBe(WebIFC.IFCPOLYLINE);
+    const line = reader.getLine<{ Points: { value: number }[] }>(polylineId);
+    return (line?.Points ?? []).flatMap(({ value }) => {
+      const point = reader.getLine<{ Coordinates: { value: number }[] }>(value);
+      return (point?.Coordinates ?? []).map((coordinate) => coordinate.value);
+    });
+  }
+
+  it('emits an Axis of the wall length before the Body, for the wall only', async () => {
+    using model = buildModelWithOpenings().model;
+    const [wall] = model.getWalls();
+    if (!wall) throw new Error('Missing wall');
+    const bytes = unwrap(await toIfc(model, META));
+    using reader = unwrap(await SpfReader.create(bytes));
+
+    const representations = emittedRepresentations(reader, wall.guid);
+    expect(representations).toMatchObject([
+      { identifier: 'Axis', type: 'Curve2D', contextIdentifier: 'Axis' },
+      { identifier: 'Body', type: 'Tessellation', contextIdentifier: 'Body' },
+    ]);
+    const axisItems = representations[0]?.itemIds ?? [];
+    expect(axisItems).toHaveLength(1);
+    const coordinates = axisItems.flatMap((id) => polylineCoordinates(reader, id));
+    expect(coordinates).toHaveLength(4);
+    [0, 0, 5, 0].forEach((expected, i) => expect(coordinates[i]).toBeCloseTo(expected, 9));
+
+    expect(reader.getLinesOfType(WebIFC.IFCPOLYLINE)).toEqual(axisItems);
+  });
+
+  it.each<[string, (model: BimDocument) => RecordRef]>([
+    [
+      'has no spec',
+      (model) =>
+        unwrap(
+          model.addAuthoredBody({
+            category: 'WALL',
+            placement: identityPlacement,
+            solids: [box(1000, 200, 3000)],
+          })
+        ),
+    ],
+    [
+      'keeps its spec beside an authored body',
+      (model) =>
+        unwrap(
+          authoring(model).addWall(SPEC, {
+            body: { kind: 'AUTHORITATIVE', solids: [box(1000, 200, 3000)] },
+          })
+        ),
+    ],
+    [
+      'keeps its spec after a body replacement',
+      (model) => {
+        const localId = unwrap(authoring(model).addWall(SPEC));
+        unwrap(
+          model.replaceBody({
+            localId,
+            body: { kind: 'PARAMETRIC', solids: [box(1000, 200, 3000)] },
+          })
+        );
+        return localId;
+      },
+    ],
+    [
+      'keeps its spec after the deletion of its opening',
+      (model) => {
+        const wallLocalId = unwrap(authoring(model).addWall(SPEC));
+        const door = unwrap(
+          authoring(model).addDoorAndCutWall(
+            {
+              width: 900,
+              height: 2100,
+              offsetAlongWall: 500,
+              offsetFromFloor: 0,
+              wallLocalId,
+              materialName: 'Wood',
+            },
+            { openingStableKey: 'opening' }
+          )
+        );
+        unwrap(model.delete(door));
+        unwrap(model.delete(unwrap(model.lookupKey('opening'))));
+        return wallLocalId;
+      },
+    ],
+  ])('emits only the Body of a wall that %s', async (_name, addWall) => {
+    const built = buildModelWithOpenings();
+    using model = built.model;
+    const wallId = addWall(model);
+    unwrap(model.placeIn(wallId, built.storeyId));
+    const bytes = unwrap(await toIfc(model, META));
+    using reader = unwrap(await SpfReader.create(bytes));
+
+    const representations = emittedRepresentations(reader, model.getElement(wallId).guid);
+    expect(representations.map(({ identifier }) => identifier)).toEqual(['Body']);
+  });
+
+  it('shares one GRAPH_VIEW Axis context between walls, and writes none without an axis', async () => {
+    const built = buildModelWithOpenings();
+    using model = built.model;
+    unwrap(model.placeIn(unwrap(authoring(model).addWall(SPEC)), built.storeyId));
+
+    const axisTargetViews = async () => {
+      using reader = unwrap(await SpfReader.create(unwrap(await toIfc(model, META))));
+      return reader
+        .getLinesOfType(WebIFC.IFCGEOMETRICREPRESENTATIONSUBCONTEXT)
+        .map((id) =>
+          reader.getLine<Record<'ContextIdentifier' | 'TargetView', { value: string }>>(id)
+        )
+        .filter((context) => context?.ContextIdentifier.value === 'Axis')
+        .map((context) => context?.TargetView.value);
+    };
+    expect(await axisTargetViews()).toEqual(['GRAPH_VIEW']);
+
+    for (const { localId } of model.getWalls())
+      unwrap(
+        model.replaceBody({
+          localId,
+          body: { kind: 'PARAMETRIC', solids: [box(1000, 200, 3000)] },
+        })
+      );
+    expect(await axisTargetViews()).toEqual([]);
   });
 });
 
