@@ -13,7 +13,7 @@ import {
   voxelFieldFromShape,
 } from '@/voxel/index.js';
 import type { VoxelMeshInput } from '@/voxel/index.js';
-import { makeBaseBox } from '@/index.js';
+import { BrepWrapperError, makeBaseBox } from '@/index.js';
 import { unwrap, isErr, isOk, andThen } from '@/core/result.js';
 import { getDisposalStats, resetDisposalStats } from '@/core/disposal.js';
 import { initKernel } from './setup.js';
@@ -295,6 +295,16 @@ describe('voxel field op-chains (persistent grid + Fast Sweeping reinit)', () =>
     const r = andThen(fieldOffset(field, -5), fieldContour);
     expect(isErr(r)).toBe(true);
     if (isErr(r)) expect(r.error.code).toBe('VOXEL_DEGENERATE_RESULT');
+  });
+
+  it('throws an error with a code from a chained contour that fails', () => {
+    using field = unwrap(voxelField(SPHERE_A, { resolution: 24, padding: 2 }));
+    field.offset(-5);
+
+    expect(() => field.contour()).toThrow(
+      expect.objectContaining({ code: 'VOXEL_DEGENERATE_RESULT', kind: 'COMPUTATION' })
+    );
+    expect(() => field.contour()).toThrow(BrepWrapperError);
   });
 
   it('explicit reinit is a no-op on a clean field (idempotent surface)', () => {
