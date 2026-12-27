@@ -91,15 +91,17 @@ Face surface kinds:
 - `OTHER_SURFACE`: anything else
 
 ```typescript
-import { box, faceFinder, measureArea, getSurfaceType, unwrap } from 'brepjs/quick';
+import { box, faceFinder, measureArea, getSurfaceType, normalAt, unwrap } from 'brepjs/quick';
 
 const b = box(30, 20, 10);
 const faces = faceFinder().findAll(b); // 6
-const top = faceFinder().inDirection('Z').findAll(b)[0];
-if (top) {
-  console.log('Top area:', unwrap(measureArea(top))); // 600
-  console.log('Surface:', unwrap(getSurfaceType(top))); // 'PLANE'
-}
+const top = unwrap(
+  faceFinder()
+    .when((f) => normalAt(f)[2] > 0.9)
+    .findUnique(b)
+);
+console.log('Top area:', unwrap(measureArea(top))); // 600
+console.log('Surface:', unwrap(getSurfaceType(top))); // 'PLANE'
 console.log('All faces:', faces.length);
 ```
 

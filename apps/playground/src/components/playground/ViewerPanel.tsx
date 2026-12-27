@@ -358,12 +358,11 @@ export default function ViewerPanel() {
   // stays intact when the user is just dismissing the menu.
   const handlePointerMissed = useCallback(
     (event: MouseEvent) => {
+      closeContextMenu();
       if (event.button === 2) {
         event.preventDefault();
-        closeContextMenu();
         return;
       }
-      closeContextMenu();
       clearSelections();
     },
     [clearSelections, closeContextMenu]

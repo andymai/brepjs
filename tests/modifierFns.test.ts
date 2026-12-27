@@ -35,14 +35,25 @@ import {
   removeFaces,
   shape,
   curveStartPoint,
+  curveEndPoint,
   chamferWithEvolution,
+  colorFaces,
+  findFacesByTag,
+  getFaceColor,
+  getFaceOrigins,
+  getFaceTags,
+  getHashCode,
+  intersect,
+  measureVolumeProps,
+  setShapeOrigin,
+  tagFaces,
   registerKernel,
   withKernel,
 } from '@/index.js';
 import { fillet as filletFn, shell as shellFn } from '@/topology/modifierFns.js';
 import { UnsupportedKernelOperationError } from '@/kernel/unsupported.js';
 import { castResultShape } from '@/core/shapeTypes.js';
-import type { Result } from '@/index.js';
+import type { Result, Vec3 } from '@/index.js';
 import type { Edge, Face, Shape3D, ValidSolid } from '@/core/shapeTypes.js';
 
 beforeAll(async () => {
@@ -757,6 +768,18 @@ describe('draft validation errors', () => {
 // ---------------------------------------------------------------------------
 
 describe('variableFillet validation', () => {
+  it.each([1, 0])('refuses an edge of another solid for an end radius of %s', (radius) => {
+    using part = box(10, 10, 10);
+    using other = box(10, 10, 10, { at: [50, 0, 0] });
+    const error = unwrapErr(
+      variableFillet(part, getEdges(other)[0]!, [
+        { param: 0, radius: 2 },
+        { param: 1, radius },
+      ])
+    );
+    expect(error).toMatchObject({ kind: 'VALIDATION', code: 'VARIABLE_FILLET_FAILED' });
+  });
+
   it('rejects empty radii array', () => {
     const b = box(10, 10, 10);
     const edges = getEdges(b);
@@ -779,6 +802,21 @@ describe('variableFillet validation', () => {
     const result = variableFillet(b, edges[0]!, [{ param: 0, radius: 0 }]);
     expect(isErr(result)).toBe(true);
     expect(unwrapErr(result).code).toBe('VARIABLE_FILLET_FAILED');
+  });
+
+  it.each([-5, 9, NaN, Infinity])('rejects the param %s', (param) => {
+    using b = box(10, 10, 10);
+    const result = variableFillet(b, getEdges(b)[0]!, [
+      { param: 0, radius: 1 },
+      { param, radius: 2 },
+    ]);
+    expect(unwrapErr(result)).toMatchObject({ kind: 'VALIDATION', code: 'VARIABLE_FILLET_FAILED' });
+  });
+
+  it('rejects a radius that is not finite', () => {
+    using b = box(10, 10, 10);
+    const result = variableFillet(b, getEdges(b)[0]!, [{ param: 0, radius: NaN }]);
+    expect(unwrapErr(result)).toMatchObject({ kind: 'VALIDATION', code: 'VARIABLE_FILLET_FAILED' });
   });
 });
 
@@ -868,6 +906,112 @@ describe.skipIf(currentKernel !== 'occt-wasm' && currentKernel !== 'brepkit')(
         using rounded = unwrap(variableFillet(b, edge, radii));
         expect(unwrap(measureVolume(rounded))).toBeCloseTo(exact, 6);
       }
+    });
+
+    it('gives the same solid for the radius points in any order', () => {
+      using b = box(10, 10, 10);
+      const edge = getEdges(b)[0]!;
+      const start = { param: 0, radius: 1 };
+      const end = { param: 1, radius: 3 };
+      using ascending = unwrap(variableFillet(b, edge, [start, end]));
+      using descending = unwrap(variableFillet(b, edge, [end, start]));
+      const expected = unwrap(measureVolumeProps(ascending)).centerOfMass;
+      const actual = unwrap(measureVolumeProps(descending)).centerOfMass;
+      actual.forEach((v, i) => {
+        expect(v).toBeCloseTo(expected[i]!, 6);
+      });
+    });
+
+    it('puts the radius of param 0 at the start of the edge', () => {
+      using b = box(10, 10, 10);
+      const edge = getEdges(b)[0]!;
+      using rounded = unwrap(
+        variableFillet(b, edge, [
+          { param: 0, radius: 1 },
+          { param: 1, radius: 4 },
+        ])
+      );
+      const removedAt = (end: Vec3) => {
+        using corner = box(4, 4, 4, { at: end, centered: true });
+        using kept = unwrap(intersect(corner, rounded));
+        return 8 - unwrap(measureVolume(kept));
+      };
+      expect(removedAt(curveEndPoint(edge))).toBeGreaterThan(2 * removedAt(curveStartPoint(edge)));
+    });
+
+    it('rejects two radius points that are not at the ends of the edge', () => {
+      using b = box(10, 10, 10);
+      const result = variableFillet(b, getEdges(b)[0]!, [
+        { param: 0.4, radius: 1 },
+        { param: 0.5, radius: 3 },
+      ]);
+      expect(unwrapErr(result).code).toBe('UNSUPPORTED_CAPABILITY');
+    });
+
+    it('takes a constant radius from points anywhere on the edge', () => {
+      using b = box(10, 10, 10);
+      const edge = getEdges(b)[0]!;
+      using uniform = unwrap(fillet(b, [edge], 2));
+      const expected = unwrap(measureVolume(uniform));
+      for (const params of [[0.5], [0.2, 0.7]]) {
+        using rounded = unwrap(
+          variableFillet(
+            b,
+            edge,
+            params.map((param) => ({ param, radius: 2 }))
+          )
+        );
+        expect(unwrap(measureVolume(rounded))).toBeCloseTo(expected, 6);
+      }
+    });
+
+    it.each([
+      ['a constant radius', [{ param: 0, radius: 2 }]],
+      [
+        'a linear radius',
+        [
+          { param: 0, radius: 1 },
+          { param: 1, radius: 3 },
+        ],
+      ],
+    ])('keeps the metadata of every face through %s', (_name, radii) => {
+      using b = box(10, 10, 10);
+      getFaces(b).forEach((face, i) => {
+        tagFaces(b, [face], `side-${i}`);
+      });
+      colorFaces(b, getFaces(b), '#ff0000');
+      setShapeOrigin(b, 7);
+      const edge = getEdges(b)[0]!;
+      using rounded = unwrap(variableFillet(b, edge, radii));
+      const tags = getFaceTags(rounded);
+      expect([...tags.keys()].sort()).toEqual([0, 1, 2, 3, 4, 5].map((i) => `side-${i}`));
+      for (const faces of tags.values()) {
+        expect(faces).toHaveLength(1);
+        expect(getFaceColor(rounded, faces[0]!)).toEqual([1, 0, 0, 1]);
+        expect(getFaceOrigins(rounded)?.get(getHashCode(faces[0]!))).toBe(7);
+      }
+    });
+
+    it('keeps the tags of the faces that a radius of zero leaves unchanged', () => {
+      using b = box(40, 30, 20);
+      tagFaces(b, [faceAtHeight(b, 0)], 'bottom');
+      colorFaces(b, [faceAtHeight(b, 0)], '#ff0000');
+      tagFaces(b, [faceAtHeight(b, 20)], 'top');
+      const edge = getEdges(b).find((e) => {
+        const { yMax, zMin } = getBounds(e);
+        return yMax < 1e-9 && zMin > 20 - 1e-9;
+      });
+      if (!edge) throw new Error('box has no top edge at y = 0');
+      using rounded = unwrap(
+        variableFillet(b, edge, [
+          { param: 0, radius: 4 },
+          { param: 1, radius: 0 },
+        ])
+      );
+      const [bottom] = findFacesByTag(rounded, 'bottom');
+      if (!bottom) throw new Error('the bottom face has no tag');
+      expect(getBounds(bottom).zMax).toBeCloseTo(0, 5);
+      expect(getFaceColor(rounded, bottom)).toEqual([1, 0, 0, 1]);
     });
 
     it('rejects a multi-point (>2) profile as unsupported', () => {
