@@ -1,0 +1,23 @@
+apps/docs/.vitepress/theme/components/codeCadRenderer.ts
+  s_16e4c3aefa66e5::t_d2d98a50f4de26 18
+apps/docs/package.json
+  s_16e4c3aefa66e5::t_56c74d2785be77 15
+tests/docsHeroRenderer.test.ts
+  s_16e4c3aefa66e5::t_9a2528ab040831 15
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0295ad49e2fa9ca0b90d5dcd04585a0b019df54c",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
