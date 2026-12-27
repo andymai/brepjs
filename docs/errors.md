@@ -68,6 +68,7 @@ Errors from kernel geometry operations.
 | `LOFT_FAILED`             | Loft operation failed              | See `error.suggestion`; ensure compatible profiles       |
 | `FUSE_FAILED`             | Boolean fuse operation failed      | See `error.suggestion`; try `autoHeal()` on inputs       |
 | `CUT_FAILED`              | Boolean cut operation failed       | See `error.suggestion`; ensure tool intersects base      |
+| `INTERSECT_FAILED`        | Boolean intersect operation failed | See `error.suggestion`; try `autoHeal()` on inputs       |
 | `FILLET_FAILED`           | Fillet operation failed            | Reduce radius or check edges                             |
 | `FILLET_NOT_3D`           | Fillet result is not a 3D shape    | Check input shape type                                   |
 | `CHAMFER_FAILED`          | Chamfer operation failed           | Reduce distance or check edges                           |

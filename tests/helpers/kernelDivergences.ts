@@ -124,6 +124,14 @@ export const divergences: DivergenceMap = {
       reason:
         'fuse ignores the simplify option on manifold; only the occt (opencascade.js) kernel applies SimplifyResult to merge coplanar faces, so the fused solid face count is unchanged by simplify:true.',
     },
+    'booleanFns.kernelFailure': {
+      kind: 'skip',
+      reason: 'manifold does not fail on the solids that make occt-wasm throw.',
+    },
+    'booleanFns.kernelFailurePattern': {
+      kind: 'skip',
+      reason: 'manifold fuses the five lofts of the pattern.',
+    },
     'booleans.cutFuseRecombine': {
       kind: 'skip',
       reason:
@@ -332,6 +340,10 @@ export const divergences: DivergenceMap = {
     'booleanFns.sectionToFaceSphere': {
       kind: 'skip',
       reason: 'brepkit sectionToFace produces degenerate face for sphere cross-sections',
+    },
+    'booleanFns.kernelFailure': {
+      kind: 'skip',
+      reason: 'brepkit does not fail on the solids that make occt-wasm throw.',
     },
     'booleanFns.nullShapeValidation': {
       kind: 'not-implemented',
@@ -694,6 +706,11 @@ export const divergences: DivergenceMap = {
   },
 
   occt: {
+    // booleanFns.test.ts
+    'booleanFns.kernelFailure': {
+      kind: 'skip',
+      reason: 'opencascade.js does not fail on the solids that make occt-wasm throw.',
+    },
     // positionFns.test.ts
     'positionFns.tangent': {
       kind: 'skip',
