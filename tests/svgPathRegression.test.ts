@@ -11,6 +11,7 @@ import { roundedRectangleBlueprint } from '@/2d/blueprints/cannedBlueprints.js';
 import { adaptedCurveToPathElem } from '@/2d/lib/svgPath.js';
 import { approximateAsSvgCompatibleCurve } from '@/2d/lib/approximations.js';
 import { make2dCircle, make2dEllipseArc } from '@/2d/lib/makeCurves.js';
+import { drawEllipse } from '@/index.js';
 
 beforeAll(async () => {
   await initKernel();
@@ -34,6 +35,22 @@ describe('toSVGPathD', () => {
     const last = curves[curves.length - 1];
     if (!first || !last) throw new Error('missing curve');
     expect(dist(first.firstPoint, last.lastPoint)).toBeLessThan(1e-6);
+  });
+
+  it.each([0, 30, 45, 120, 200])('turns the axes of an ellipse at %d degrees', (degrees) => {
+    const ellipse = drawEllipse(10, 5).rotate(degrees);
+    const arcs = ellipse.blueprint.toSVGPathD().matchAll(/A (\S+) (\S+) (\S+)/g);
+    const angles = Array.from(arcs, ([, rx, ry, angle]) => {
+      expect(Number(rx)).toBeCloseTo(10, 4);
+      expect(Number(ry)).toBeCloseTo(5, 4);
+      return Number(angle);
+    });
+    expect(angles.length).toBeGreaterThan(1);
+    // SVG measures from +X to +Y, and its Y axis points down.
+    for (const angle of angles) {
+      const apart = ((angle + degrees) * Math.PI) / 180;
+      expect(Math.sin(apart)).toBeCloseTo(0, 6);
+    }
   });
 
   it('emits a path that returns to its start point', () => {

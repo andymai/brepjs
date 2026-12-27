@@ -107,7 +107,7 @@ export const adaptedCurveToPathElem = (curve: Curve2D, lastPoint: Point2D): stri
     const ellipseData = k2d.getCurve2dEllipseData(curve.wrapped);
     if (!ellipseData) bug('adaptedCurveToPathElem', 'Expected ellipse data');
     const { majorRadius: rx, minorRadius: ry, xAxisAngle, isDirect } = ellipseData;
-    const angle = 180 - xAxisAngle * RAD2DEG;
+    const angle = xAxisAngle * RAD2DEG;
 
     const [startX, startY] = curve.firstPoint;
     // A closed loop cannot be a single A command; nudge the endpoint.
