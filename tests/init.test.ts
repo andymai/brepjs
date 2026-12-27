@@ -165,6 +165,49 @@ describe('init() before a kernel is registered', () => {
     expect(fresh.getKernel('occt').kernelId).toBe('occt');
   });
 
+  it.each([
+    { name: 'by name', shape: (exports: object) => exports },
+    { name: 'on the default export', shape: (exports: object) => ({ default: exports }) },
+  ])('loads a brepkit-wasm that gives BrepKernel $name', async ({ shape }) => {
+    const fresh = await import('@/kernel/index.js');
+    const { importOptionalBackend } = await import('@/kernel/optionalBackend.js');
+    const started = vi.fn();
+    const BrepKernel = vi.fn();
+    vi.mocked(importOptionalBackend)
+      .mockRejectedValueOnce(new Error('occt-wasm is not installed'))
+      .mockRejectedValueOnce(new Error('brepjs-opencascade is not installed'))
+      .mockResolvedValueOnce(shape({ BrepKernel, default: started }));
+
+    await expect(fresh.init()).resolves.toBe('brepkit');
+    expect(fresh.getKernel().kernelId).toBe('brepkit');
+    expect(BrepKernel).toHaveBeenCalledTimes(1);
+    expect(started).toHaveBeenCalledBefore(BrepKernel);
+  });
+
+  it('gives the reason for each package that did not load', async () => {
+    const fresh = await import('@/kernel/index.js');
+    const offline = new Error('offline');
+    load.mockRejectedValueOnce(offline);
+
+    const error = await fresh.init().catch((e: unknown) => e as Error);
+    expect(error).toMatchObject({
+      message: expect.stringContaining('no kernel package found') as string,
+      cause: {
+        errors: [
+          { message: 'occt-wasm did not load', cause: offline },
+          {
+            message: 'brepjs-opencascade did not load',
+            cause: { message: 'brepjs-opencascade is not installed' },
+          },
+          {
+            message: 'brepkit-wasm did not load',
+            cause: { message: 'brepkit-wasm is not installed' },
+          },
+        ],
+      },
+    });
+  });
+
   it('gives a kernel that the caller registers when the load fails', async () => {
     const fresh = await import('@/kernel/index.js');
     const own = fresh.OcctWasmAdapter.fromKernel(await OcctKernel.init());
