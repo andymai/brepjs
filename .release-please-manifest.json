@@ -2,7 +2,7 @@
   ".": "20.33.5",
   "packages/brepjs-opencascade": "0.16.0",
   "packages/brepjs-voxel-wasm": "0.7.1",
-  "packages/brepjs-cad": "0.199.4",
+  "packages/brepjs-cad": "0.199.5",
   "packages/brepjs-bim": "0.33.2",
   "packages/brepjs-sheetmetal": "0.5.1",
   "packages/brepjs-families": "0.17.1",
