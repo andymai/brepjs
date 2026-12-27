@@ -1,0 +1,23 @@
+src/kernel/occt/advancedOps.ts
+  s_16e4c3aefa66e5::t_47d30fe6994c6b 220-222
+src/kernel/occt/sweepOps.ts
+  s_16e4c3aefa66e5::t_723d904a51879c 13,245-251
+tests/batchExtractors.test.ts
+  s_16e4c3aefa66e5::t_989b748ed4be89 1,14,21-22,41-75
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "71eb3de2f0ffcae1564d8e58149eade46c4bc072",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
