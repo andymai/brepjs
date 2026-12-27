@@ -4,6 +4,7 @@ import {
   extrudeAll,
   polygon,
   sketchRoundedRectangle,
+  castResultShape,
   castShape,
   translate,
   getPerformanceStats,
@@ -59,17 +60,19 @@ describe('Batch extractors', () => {
         (w) => w.wrapped
       );
 
-      const [open, solid] = loftBatch(oldBuild, [
+      const results = loftBatch(oldBuild, [
         { wires, solid: false, ruled: true, tolerance: 1e-3 },
         { wires },
-      ]).map((shape) => castShape(shape));
+      ]).map((shape) => castResultShape(shape));
 
       expect(calls).toEqual([
         [false, true, 1e-3],
         [true, false, 1e-6],
       ]);
+      const [open, solid] = results;
       expect(open && isShell(open)).toBe(true);
       expect(solid && isSolid(solid)).toBe(true);
+      for (const shape of results) shape[Symbol.dispose]();
     });
   });
 
