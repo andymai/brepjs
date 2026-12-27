@@ -970,6 +970,28 @@ describe.skipIf(!isOcctWasm)('occt-wasm arena disposal', () => {
       }
     });
 
+    it('draft leaks nothing when the validity check throws', () => {
+      const isValidSpy = vi.spyOn(getKernel(), 'isValid').mockImplementation(() => {
+        throw new Error('check stopped');
+      });
+      try {
+        expect(
+          perIterationLeak(() => {
+            using b = box(10, 10, 10);
+            const sides = getFaces(b).filter((f) => getBounds(f).zMax - getBounds(f).zMin > 5);
+            const options = {
+              pullDirection: [0, 0, 1],
+              neutralPlane: [0, 0, 0],
+              angle: 5,
+            } as const;
+            expect(isErr(draft(b, sides, options))).toBe(true);
+          })
+        ).toBe(0);
+      } finally {
+        isValidSpy.mockRestore();
+      }
+    });
+
     it.each([3, 0])('variableFillet to a radius of %s leaks nothing', (radius) => {
       // A radius of 0 resolves the edge hash via getSubShapes (per-edge arena copies)
       // and unwraps the primitive's single-solid compound — both release their queried slots.

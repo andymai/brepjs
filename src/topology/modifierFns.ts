@@ -831,7 +831,14 @@ function acceptDraftResult(
       )
     );
   }
-  if (!getKernel().isValid(solid.wrapped)) {
+  let valid: boolean;
+  try {
+    valid = getKernel().isValid(solid.wrapped);
+  } catch (e) {
+    disposeResultShape(solid);
+    throw e;
+  }
+  if (!valid) {
     disposeResultShape(solid);
     return err(
       kernelError(
