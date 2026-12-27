@@ -81,7 +81,7 @@ The radius is zero, negative, or not finite. A `[r1, r2]` pair gives this error 
 
 `INVALID_CHAMFER_DISTANCE` is the chamfer equivalent, but both values of a `[d1, d2]` pair must be greater than zero. This code also comes back when a chamfer callback returns plain distances for some edges and `{ distance, angle }` for others, since one chamfer can't mix the two.
 
-**Fix**: Pass a positive radius or distance. For a mixed callback, chamfer the two groups of edges in separate calls.
+**Fix**: Pass a positive, finite radius or distance. For a mixed callback, chamfer the two groups of edges in separate calls.
 
 ### `FILLET_NO_EDGES`
 
@@ -111,7 +111,7 @@ The fillet produced something other than a 3D shape. `CHAMFER_NOT_3D` is the cha
 
 The shell thickness is zero, negative, or not finite. `NO_FACES` means no faces to remove were passed.
 
-**Fix**: Pass a positive thickness and at least one face.
+**Fix**: Pass a positive, finite thickness and at least one face.
 
 ### `FACE_NOT_IN_SHAPE`
 

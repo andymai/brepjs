@@ -106,9 +106,9 @@ Input validation errors.
 | `POLYGON_MIN_POINTS`          | Polygon requires 3+ points             | Provide at least 3 points               |
 | `UNKNOWN_PLANE`               | Unknown named plane                    | Use valid plane name (XY, YZ, ZX, etc.) |
 | `UNSUPPORTED_PROFILE`         | Extrusion profile not supported        | Use supported profile type              |
-| `INVALID_FILLET_RADIUS`       | Number or pair <= 0 or not finite      | Use radius > 0 (a pair can have one 0)  |
-| `INVALID_CHAMFER_DISTANCE`    | Number or pair <= 0 or not finite      | Use a distance > 0 (in a pair, both)    |
-| `INVALID_THICKNESS`           | Shell wall is not positive and finite  | Use a positive thickness value          |
+| `INVALID_FILLET_RADIUS`       | Number or pair <= 0 or not finite      | Finite radius > 0 (or one 0 in a pair)  |
+| `INVALID_CHAMFER_DISTANCE`    | Number or pair <= 0 or not finite      | Finite distance > 0 (in a pair, both)   |
+| `INVALID_THICKNESS`           | Shell wall is not positive and finite  | Use a positive, finite thickness        |
 | `THICKEN_INVALID_THICKNESS`   | The thicken thickness is not finite    | Give a finite thickness                 |
 | `INVALID_EDGE_SELECTION`      | Fillet/chamfer 2nd arg is not edges    | Call `fillet(shape, edges, radius)`     |
 | `NO_FACES`                    | No faces specified for shell           | Provide at least one face               |

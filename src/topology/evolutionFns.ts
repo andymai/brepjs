@@ -308,7 +308,7 @@ export function filletWithEvolution(
         'Fillet radius must be positive and finite',
         undefined,
         undefined,
-        'Provide a positive radius value greater than 0'
+        'Provide a positive, finite radius greater than 0'
       )
     );
   }
@@ -399,7 +399,8 @@ export function filletWithEvolution(
  * @returns Err `UNSUPPORTED_CAPABILITY` when the kernel cannot build the
  *   distances asked for, `INVALID_CHAMFER_DISTANCE` when a number or a pair is not positive and
  *   finite. A callback that returns 0 or less leaves that edge out (`CHAMFER_NO_EDGES` if no edge is
- *   left), and one that returns NaN or Infinity gives `CHAMFER_FAILED`.
+ *   left), and one that returns NaN or Infinity gives `CHAMFER_FAILED`, or `UNSUPPORTED_CAPABILITY`
+ *   on brepkit when it keeps another edge at a different distance.
  */
 // brepjs-patterns-disable: max-function-lines
 export function chamferWithEvolution(
@@ -416,7 +417,7 @@ export function chamferWithEvolution(
         'Chamfer distance must be positive and finite',
         undefined,
         undefined,
-        'Provide a positive distance value greater than 0'
+        'Provide a positive, finite distance greater than 0'
       )
     );
   }
@@ -427,7 +428,7 @@ export function chamferWithEvolution(
         'Chamfer distances must both be positive and finite',
         undefined,
         undefined,
-        'Both distance values must be greater than 0'
+        'Both distance values must be finite and greater than 0'
       )
     );
   }

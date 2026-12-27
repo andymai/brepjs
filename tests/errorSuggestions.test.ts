@@ -8,12 +8,15 @@
 import { globSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it, beforeAll } from 'vitest';
+import { withoutKernel } from './helpers/refusedSize.js';
 import { currentKernel, initKernel } from './setup.js';
 import {
   box,
   shape,
   fillet,
   chamfer,
+  chamferWithEvolution,
+  filletWithEvolution,
   getEdges,
   isErr,
   loft,
@@ -21,7 +24,9 @@ import {
   wire,
   unwrap,
   unwrapErr,
+  variableFillet,
 } from '@/index.js';
+import type { Result } from '@/index.js';
 import { getSuggestionForCode, kernelError, typeCastError } from '@/core/errors.js';
 
 beforeAll(async () => {
@@ -81,6 +86,58 @@ describe('Error suggestions', () => {
         expect(result.error.suggestion).toContain('Both distance values');
       }
     });
+
+    it.each<[string, () => Result<unknown>]>([
+      ['fillet', () => fillet(box(10, 10, 10), Infinity)],
+      ['fillet pair', () => fillet(box(10, 10, 10), [1, Infinity])],
+      ['filletWithEvolution', () => filletWithEvolution(box(10, 10, 10), undefined, Infinity)],
+      [
+        'filletWithEvolution pair',
+        () => filletWithEvolution(box(10, 10, 10), undefined, [1, Infinity]),
+      ],
+      ['chamfer', () => chamfer(box(10, 10, 10), Infinity)],
+      ['chamfer pair', () => chamfer(box(10, 10, 10), [1, Infinity])],
+      ['chamferWithEvolution', () => chamferWithEvolution(box(10, 10, 10), undefined, Infinity)],
+      [
+        'chamferWithEvolution pair',
+        () => chamferWithEvolution(box(10, 10, 10), undefined, [1, Infinity]),
+      ],
+    ])('asks for a finite size for an infinite %s', (_name, call) => {
+      withoutKernel(['filletWithHistory', 'chamferWithHistory'], () => {
+        expect(unwrapErr(call()).suggestion).toMatch(/\bfinite\b/);
+      });
+    });
+
+    it.for([
+      [
+        'three points',
+        [
+          { param: 0, radius: 1 },
+          { param: 0.5, radius: 3 },
+          { param: 1, radius: 1 },
+        ],
+      ],
+      [
+        'two points that are not at the ends',
+        [
+          { param: 0.4, radius: 1 },
+          { param: 0.5, radius: 3 },
+        ],
+      ],
+    ] as const)(
+      'tells the caller of variableFillet what to change for %s',
+      ([, radii], { skip }) => {
+        skip(currentKernel === 'manifold' && radii.length > 2, 'manifold accepts three points');
+        using b = box(10, 10, 10);
+        const [edge] = getEdges(b);
+        if (!edge) throw new Error('the box has no edge');
+        const error = unwrapErr(variableFillet(b, edge, radii));
+        expect(error.code).toBe('UNSUPPORTED_CAPABILITY');
+        expect(error.suggestion).toContain('one at param 0 and one at param 1');
+        expect(error.suggestion).toContain('give it one point');
+        expect(error.suggestion).not.toContain('use variableFillet()');
+      }
+    );
   });
 
   describe('wrapper error includes suggestions', () => {
