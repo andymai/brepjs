@@ -167,12 +167,13 @@ describe('sketchText', () => {
   it('offsets a Plane object along its normal', ({ skip }) => {
     if (!fontPath) skip();
     const plane = createPlane([0, 0, 3]);
-    using text = sketchText(
-      'H',
-      { fontFamily: 'test', fontSize: 10 },
-      { plane, origin: 5 }
-    ).wires();
-    expect(getBounds(text).zMin).toBeCloseTo(8, 6);
+    const letter = sketchText('H', { fontFamily: 'test', fontSize: 10 }, { plane, origin: 5 });
+    try {
+      using text = letter.wires();
+      expect(getBounds(text).zMin).toBeCloseTo(8, 6);
+    } finally {
+      letter.delete();
+    }
   });
 });
 

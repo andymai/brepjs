@@ -1,6 +1,7 @@
 import { describe, expect, it, beforeAll } from 'vitest';
 import { initKernel } from './setup.js';
 import {
+  CompoundSketch,
   createPlane,
   drawCircle,
   drawRectangle,
@@ -65,6 +66,14 @@ const SKETCHES: [string, PlaceSketch][] = [
   ],
 ];
 
+const extrudeOne = (sketch: ReturnType<PlaceSketch>): Shape3D => {
+  try {
+    return sketch.extrude(1);
+  } finally {
+    if (sketch instanceof CompoundSketch) sketch.delete();
+  }
+};
+
 const expectSameBounds = (actual: Shape3D, expected: Shape3D): void => {
   const a = getBounds(actual);
   const e = getBounds(expected);
@@ -91,19 +100,24 @@ describe('a sketch on a Plane object with an origin', () => {
   const plane = createPlane([1, 2, 3], [0, 1, 0], [1, 0, 0]);
 
   it.each(SKETCHES)('%s moves along the plane normal for a number', (_name, place) => {
-    const expected = place(translatePlane(plane, [5, 0, 0])).extrude(1);
+    using expected = extrudeOne(place(translatePlane(plane, [5, 0, 0])));
+    using actual = extrudeOne(place(plane, 5));
 
-    expectSameBounds(place(plane, 5).extrude(1), expected);
+    expectSameBounds(actual, expected);
   });
 
   it.each(SKETCHES)('%s starts at a point', (_name, place) => {
-    const expected = place({ ...plane, origin: [7, 8, 9] }).extrude(1);
+    using expected = extrudeOne(place({ ...plane, origin: [7, 8, 9] }));
+    using actual = extrudeOne(place(plane, [7, 8, 9]));
 
-    expectSameBounds(place(plane, [7, 8, 9]).extrude(1), expected);
+    expectSameBounds(actual, expected);
   });
 
   it.each(SKETCHES)('%s agrees with the plane name', (_name, place) => {
-    expectSameBounds(place(makePlane('XZ'), 5).extrude(1), place('XZ', 5).extrude(1));
+    using expected = extrudeOne(place('XZ', 5));
+    using actual = extrudeOne(place(makePlane('XZ'), 5));
+
+    expectSameBounds(actual, expected);
   });
 
   it('gives the same sweep when the profile takes the plane and the origin', () => {
