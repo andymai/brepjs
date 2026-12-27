@@ -23,14 +23,15 @@ export function withoutKernel(methods: (keyof KernelAdapter)[], call: () => void
   }
 }
 
-/** Test that `call` refuses each size that is not finite with `code`, before the kernel runs. */
+/** Test that `call` refuses each of `sizes` with `code`, before the kernel runs. */
 export function itRefusesNonFinite(
   name: string,
   methods: (keyof KernelAdapter)[],
   code: string,
-  call: (size: number) => Result<unknown>
+  call: (size: number) => Result<unknown>,
+  sizes = NON_FINITE
 ): void {
-  it.each(NON_FINITE)(`${name} refuses %s before the kernel runs`, (size) => {
+  it.each(sizes)(`${name} refuses %s before the kernel runs`, (size) => {
     withoutKernel(methods, () => {
       expect(unwrapErr(call(size))).toMatchObject({ kind: 'VALIDATION', code });
     });

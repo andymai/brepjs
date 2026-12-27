@@ -120,9 +120,9 @@ describe('hints', () => {
     expect(hint?.nextStep).toMatch(/On occt-wasm and brepkit, both must be > 0/);
   });
 
-  it('names a value that is not finite only for sheet metal', () => {
+  it('names a value that is not finite for a shell wall and for sheet metal', () => {
     const hint = hintFor({ message: 'x', code: 'INVALID_THICKNESS' });
-    expect(hint?.fix).toMatch(/`shell` wall is zero or negative, or .*sheet-metal.*not a finite/);
+    expect(hint?.fix).toMatch(/`shell` wall or of the sheet-metal part is .*not a finite/);
   });
 
   it('covers a callback that mixes the two chamfer distance forms', () => {

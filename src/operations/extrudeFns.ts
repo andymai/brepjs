@@ -31,8 +31,7 @@ import { type Result, ok, err } from '@/core/result.js';
 import { typeCastError, validationError, kernelError, BrepErrorCode } from '@/core/errors.js';
 import { recordExtrudeRoles } from '@/topology/shapeRef/extrudeRoleFns.js';
 import { getCachedSurfaceType } from '@/topology/topologyQueryFns.js';
-import { refuseNonFinite } from '@/core/sizeChecks.js';
-import { refuseNonFiniteVector } from './extrudeUtils.js';
+import { refuseNonFinite, refuseNonFiniteVector } from '@/core/sizeChecks.js';
 
 export type { ExtrusionProfile, SweepOptions } from './extrudeUtils.js';
 

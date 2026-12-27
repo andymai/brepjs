@@ -91,7 +91,7 @@ describe('a size that is not finite', () => {
     offsetFace(face, d)
   );
   itRefusesNonFinite('thicken', ['thickenWithHistory'], 'THICKEN_INVALID_THICKNESS', (t) =>
-    thicken(face, t)
+    thicken(sketchRectangle(10, 10).face(), t)
   );
   itRefusesNonFinite('fillet', ['filletWithHistory'], 'INVALID_FILLET_RADIUS', (r) =>
     fillet(b, [edge], r)

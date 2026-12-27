@@ -289,7 +289,9 @@ export function intersectWithEvolution(
  * @param shape - The shape to modify.
  * @param edges - Edges to fillet. Pass `undefined` to fillet all edges.
  * @param radius - Constant radius, variable radius `[r1, r2]`, or per-edge callback.
- * @returns Err `INVALID_FILLET_RADIUS` when a radius is not positive and finite. A pair can have one 0.
+ * @returns Err `INVALID_FILLET_RADIUS` when a number or a pair is not positive and finite. A pair
+ *   can have one 0. A callback that returns 0 or less leaves that edge out (`FILLET_NO_EDGES` if no
+ *   edge is left), and one that returns NaN or Infinity gives `FILLET_FAILED`.
  */
 // brepjs-patterns-disable: max-function-lines
 export function filletWithEvolution(
@@ -394,9 +396,10 @@ export function filletWithEvolution(
  * @param shape - The shape to modify.
  * @param edges - Edges to chamfer. Pass `undefined` to chamfer all edges.
  * @param distance - Symmetric distance, asymmetric `[d1, d2]`, or per-edge callback.
- * @returns Err `INVALID_CHAMFER_DISTANCE` when a distance is not positive and
- *   finite, `UNSUPPORTED_CAPABILITY` when the kernel cannot build the distances
- *   asked for.
+ * @returns Err `UNSUPPORTED_CAPABILITY` when the kernel cannot build the
+ *   distances asked for, `INVALID_CHAMFER_DISTANCE` when a number or a pair is not positive and
+ *   finite. A callback that returns 0 or less leaves that edge out (`CHAMFER_NO_EDGES` if no edge is
+ *   left), and one that returns NaN or Infinity gives `CHAMFER_FAILED`.
  */
 // brepjs-patterns-disable: max-function-lines
 export function chamferWithEvolution(

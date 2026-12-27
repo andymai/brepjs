@@ -106,8 +106,8 @@ Input validation errors.
 | `POLYGON_MIN_POINTS`          | Polygon requires 3+ points             | Provide at least 3 points               |
 | `UNKNOWN_PLANE`               | Unknown named plane                    | Use valid plane name (XY, YZ, ZX, etc.) |
 | `UNSUPPORTED_PROFILE`         | Extrusion profile not supported        | Use supported profile type              |
-| `INVALID_FILLET_RADIUS`       | Radius <= 0 (a pair can have one 0)    | Use a positive radius value             |
-| `INVALID_CHAMFER_DISTANCE`    | Distance <= 0 (or either in a pair)    | Use a positive distance value           |
+| `INVALID_FILLET_RADIUS`       | Number or pair <= 0 or not finite      | Use radius > 0 (a pair can have one 0)  |
+| `INVALID_CHAMFER_DISTANCE`    | Number or pair <= 0 or not finite      | Use a distance > 0 (in a pair, both)    |
 | `INVALID_THICKNESS`           | Shell wall is not positive and finite  | Use a positive thickness value          |
 | `THICKEN_INVALID_THICKNESS`   | The thicken thickness is not finite    | Give a finite thickness                 |
 | `INVALID_EDGE_SELECTION`      | Fillet/chamfer 2nd arg is not edges    | Call `fillet(shape, edges, radius)`     |
@@ -119,7 +119,7 @@ Input validation errors.
 | `STRETCH_INVALID_DISTANCE`    | The stretch distance is not finite     | Give a finite distance                  |
 | `EXTRUDE_INVALID_VECTOR`      | Extrusion vector length is not finite  | Give a finite height or vector          |
 | `REVOLVE_INVALID_ANGLE`       | The revolve angle is not finite        | Give a finite angle                     |
-| `DRILL_INVALID_DEPTH`         | The drill depth is not finite          | Give a finite depth, or leave it out    |
+| `DRILL_INVALID_DEPTH`         | The drill depth is NaN or -Infinity    | Give a finite depth, or leave it out    |
 | `ZERO_LENGTH_EXTRUSION`       | Extrusion vector has zero length       | Use a non-zero extrusion vector         |
 | `ZERO_TWIST_ANGLE`            | Twist angle cannot be zero             | Use a non-zero angle                    |
 | `TWIST_INVALID_ANGLE`         | The twist angle is not finite          | Give a finite angle                     |

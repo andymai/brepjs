@@ -210,7 +210,7 @@ const HINT_TABLE: Record<string, { fix: string; nextStep: string }> = {
       'Set each distance to a value > 0. For a mixed callback, chamfer the two groups of edges in separate calls. Then re-verify.',
   },
   INVALID_THICKNESS: {
-    fix: 'The thickness of the `shell` wall is zero or negative, or the thickness of the sheet-metal part is zero, negative, or not a finite number.',
+    fix: 'The thickness of the `shell` wall or of the sheet-metal part is zero, negative, or not a finite number.',
     nextStep: 'Set the thickness to a finite value > 0 and re-verify.',
   },
   ZERO_LENGTH_EXTRUSION: {

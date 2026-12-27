@@ -27,13 +27,8 @@ import {
   unsupportedError,
   BrepErrorCode,
 } from '@/core/errors.js';
-import { refuseNonFinite } from '@/core/sizeChecks.js';
-import {
-  buildLawFromProfile,
-  refuseNonFiniteVector,
-  type ExtrusionProfile,
-  type SweepOptions,
-} from './extrudeUtils.js';
+import { refuseNonFinite, refuseNonFiniteVector } from '@/core/sizeChecks.js';
+import { buildLawFromProfile, type ExtrusionProfile, type SweepOptions } from './extrudeUtils.js';
 
 // Re-export types from consolidated modules
 export type { ExtrusionProfile, SweepOptions } from './extrudeUtils.js';

@@ -5,11 +5,8 @@
 
 import { getKernel } from '@/kernel/index.js';
 import type { KernelType } from '@/kernel/types.js';
-import type { Vec3 } from '@/core/types.js';
-import { type Err, type Result, ok, err } from '@/core/result.js';
-import { BrepErrorCode, validationError, type BrepError } from '@/core/errors.js';
-import { refuseNonFinite } from '@/core/sizeChecks.js';
-import { vecLength } from '@/core/vecOps.js';
+import { type Result, ok, err } from '@/core/result.js';
+import { validationError } from '@/core/errors.js';
 
 // ---------------------------------------------------------------------------
 // Sweep configuration
@@ -63,15 +60,6 @@ export interface ExtrusionProfile {
   profile?: 's-curve' | 'linear';
   /** End scale factor (1 = same size, 0.5 = half size at end) */
   endFactor?: number;
-}
-
-/** Err `EXTRUDE_INVALID_VECTOR` when the length of an extrusion vector is not finite. */
-export function refuseNonFiniteVector(vec: Vec3, caller: string): Err<BrepError> | undefined {
-  return refuseNonFinite(
-    vecLength(vec),
-    BrepErrorCode.EXTRUDE_INVALID_VECTOR,
-    `${caller}: the length of the extrusion vector`
-  );
 }
 
 // ---------------------------------------------------------------------------

@@ -10,7 +10,7 @@ import { ok, err, isErr } from '@/core/result.js';
 import type { ClosedWire, Face, PlanarWire, Shape3D, Wire } from '@/core/shapeTypes.js';
 import type { OrientedFace, PlanarFace } from '@/core/validityTypes.js';
 import { validationError, queryError, BrepErrorCode } from '@/core/errors.js';
-import { refuseNonFinite, refuseNonPositive } from '@/core/sizeChecks.js';
+import { refuseNonPositive } from '@/core/sizeChecks.js';
 import { vecScale, vecNormalize, vecIsZero, vecCross } from '@/core/vecOps.js';
 import type {
   Shapeable,
@@ -156,17 +156,20 @@ function profileTool(
  * If no depth is given, cuts all the way through (computed from bounding box).
  *
  * @returns Err `DRILL_INVALID_RADIUS` when the radius is not positive and
- *   finite, `DRILL_INVALID_DEPTH` when the depth is not finite.
+ *   finite, `DRILL_INVALID_DEPTH` when the depth is NaN or -Infinity.
  */
 export function drill<T extends Shape3D>(shape: Shapeable<T>, options: DrillOptions): Result<T> {
   const s = resolve(shape);
   const { at, radius, axis: rawAxis } = options;
   const axis = rawAxis ?? [0, 0, 1];
 
-  const sizeErr =
-    refuseNonPositive(radius, 'DRILL_INVALID_RADIUS', 'Drill radius') ??
-    refuseNonFinite(options.depth ?? 0, BrepErrorCode.DRILL_INVALID_DEPTH, 'Drill depth');
+  const sizeErr = refuseNonPositive(radius, 'DRILL_INVALID_RADIUS', 'Drill radius');
   if (sizeErr) return sizeErr;
+  // The occt-wasm kernel can cut an infinite depth, so Infinity is left to the kernel.
+  if (Number.isNaN(options.depth) || options.depth === -Infinity) {
+    const message = `Drill depth cannot be NaN or -Infinity, got ${options.depth}`;
+    return err(validationError(BrepErrorCode.DRILL_INVALID_DEPTH, message));
+  }
   if (vecIsZero(axis)) {
     return err(validationError('DRILL_ZERO_AXIS', 'Drill axis cannot be zero'));
   }

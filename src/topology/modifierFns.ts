@@ -428,7 +428,9 @@ function filletWithCorners(
  * @param edges - Edges to fillet. Pass `undefined` to fillet all edges.
  * @param radius - Constant radius, variable radius `[r1, r2]`, or per-edge callback.
  * @param options - Evolution tracking, and how chosen corners are closed.
- * @returns Err `INVALID_FILLET_RADIUS` when a radius is not positive and finite. A pair can have one 0.
+ * @returns Err `INVALID_FILLET_RADIUS` when a number or a pair is not positive and finite. A pair
+ *   can have one 0. A callback that returns 0 or less leaves that edge out (`FILLET_NO_EDGES` if no
+ *   edge is left), and one that returns NaN or Infinity gives `FILLET_FAILED`.
  */
 export function fillet(
   shape: ValidSolid,
@@ -562,9 +564,10 @@ export function chamferUnsupportedError(e: unknown): BrepError {
  * @param shape - The shape to modify.
  * @param edges - Edges to chamfer. Pass `undefined` to chamfer all edges.
  * @param distance - Symmetric distance, asymmetric `[d1, d2]`, or per-edge callback.
- * @returns Err `INVALID_CHAMFER_DISTANCE` when a distance is not positive and
- *   finite, `UNSUPPORTED_CAPABILITY` when the kernel cannot build the distances
- *   asked for.
+ * @returns Err `UNSUPPORTED_CAPABILITY` when the kernel cannot build the
+ *   distances asked for, `INVALID_CHAMFER_DISTANCE` when a number or a pair is not positive and
+ *   finite. A callback that returns 0 or less leaves that edge out (`CHAMFER_NO_EDGES` if no edge is
+ *   left), and one that returns NaN or Infinity gives `CHAMFER_FAILED`.
  */
 export function chamfer(
   shape: ValidSolid,
@@ -675,10 +678,10 @@ function acceptThickResult(
  * @param faces - Faces to remove.
  * @param thickness - Wall thickness.
  * @param tolerance - Shell operation tolerance (default 1e-3).
- * @returns Err `INVALID_THICKNESS` when the thickness is not positive and
- *   finite, `SHELL_NO_EFFECT` when the wall is too thick and the kernel hands
- *   back the input, `SHELL_INVALID_RESULT` when the result is not a usable
- *   hollow body.
+ * @returns Err `SHELL_NO_EFFECT` when the wall is too thick and the kernel
+ *   hands back the input, `SHELL_INVALID_RESULT` when the result is not a
+ *   usable hollow body, `INVALID_THICKNESS` when the thickness is not positive
+ *   and finite.
  */
 export function shell(
   shape: ValidSolid,
@@ -748,9 +751,9 @@ export function shell(
  * @param shape - The shape to offset (must be a 3D shape with faces).
  * @param distance - Offset distance (positive = outward, negative = inward).
  * @param tolerance - Offset tolerance (default 1e-6).
- * @returns Err `OFFSET_INVALID_DISTANCE` when the distance is not finite,
- *   `OFFSET_INVALID_RESULT` when the offset consumes the body or gives no
- *   usable solid.
+ * @returns Err `OFFSET_INVALID_RESULT` when the offset consumes the body or
+ *   gives no usable solid, `OFFSET_INVALID_DISTANCE` when the distance is not
+ *   finite.
  */
 export function offset(shape: ValidSolid, distance: number, tolerance = 1e-6): Result<ValidSolid> {
   const check = validateNotNull(shape, 'offset: shape');
@@ -758,11 +761,7 @@ export function offset(shape: ValidSolid, distance: number, tolerance = 1e-6): R
   if (Math.abs(distance) < 1e-10) {
     return err(validationError('ZERO_OFFSET', 'Offset distance cannot be zero'));
   }
-  const sizeErr = refuseNonFinite(
-    distance,
-    BrepErrorCode.OFFSET_INVALID_DISTANCE,
-    'Offset distance'
-  );
+  const sizeErr = refuseNonFinite(distance, 'OFFSET_INVALID_DISTANCE', 'Offset distance');
   if (sizeErr) return sizeErr;
 
   const spec: ThickResultSpec = { operation: 'offset', distance, tolerance };
