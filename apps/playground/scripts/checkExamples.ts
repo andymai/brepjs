@@ -89,6 +89,15 @@ familiesToBim(tree, options);
 // @ts-expect-error -- Families projection requires a resolved element.
 familiesToBim(42, options);`,
 });
+snippets.push({
+  id: 'typecheck:validity-brands',
+  code: `import { extrude, polygon, unwrap, type Solid, type Wire } from 'brepjs';
+const profile = unwrap(polygon([[0,0,0],[10,0,0],[0,10,0]]));
+const solid: Solid = unwrap(extrude(profile, 5));
+// @ts-expect-error -- A face is not a wire.
+const wire: Wire = profile;
+export default [solid, wire];`,
+});
 const virtual = new Map<string, string>();
 virtual.set(
   MODULE_FILE,

@@ -90,14 +90,7 @@ const PACKAGES: PackageConfig[] = [
 
 // ── Kernel types that should be replaced with `any` ──
 
-const KERNEL_TYPES = [
-  'TopoDS_Shape',
-  'OcShape',
-  'OcType',
-  'OpenCascadeInstance',
-  'OpenCascadeType',
-  'ShapesModule', // typeof ShapesModule leaks from initCast's import
-];
+const KERNEL_TYPES = ['OpenCascadeInstance'];
 const KERNEL_TYPE_RE = new RegExp(`\\b(${KERNEL_TYPES.join('|')})\\b`, 'g');
 
 // Modules whose exports are kept out of the playground ambient types. The
@@ -642,6 +635,16 @@ function generatePackage(pkg: PackageConfig): void {
         output = stub + '\n' + output;
       }
     }
+
+    // The validity brands (`ValidSolid`, `PlanarFace`, ...) have these symbols as
+    // keys. A key that does not resolve reads as a number index signature. Then a
+    // face is assignable to `Wire`, and `extrude(face)` gives a `Shell`.
+    // TODO: emit `__brand` and `__dim` too when no example casts a compound to a solid.
+    const brandKeys = (parseFile(resolve(DIST, 'core/validityTypes.d.ts'))?.statements ?? [])
+      .filter((stmt) => ts.isVariableStatement(stmt) && /: unique symbol;$/.test(stmt.getText()))
+      .map((stmt) => extractWithJsDoc(stmt, stmt.getSourceFile().text));
+    if (brandKeys.length === 0) throw new Error('No brand symbols in core/validityTypes.d.ts.');
+    output = brandKeys.join('\n') + '\n\n' + output;
   }
 
   output = output.replace(/\n{3,}/g, '\n\n');

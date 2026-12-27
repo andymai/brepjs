@@ -214,9 +214,9 @@ declare function fitCylinder(face: Face): FittedCylinder | null;
  *
  * 1. Classify faces by surface type — planar faces are panel faces, cylindrical
  *    faces are bend faces. Any other surface type is reported `UNSUPPORTED_FACE`.
- * 2. Pair the two large parallel planar faces of each flat panel (a thickness
- *    apart); pair the inner/outer cylindrical faces of each bend and fit its
- *    axis + inner radius + swept angle via {@link fitCylinder}.
+ * 2. Join the coplanar faces of each panel side, and pair the two sides of each
+ *    flat panel (a thickness apart); pair the inner/outer cylindrical faces of each
+ *    bend and fit its axis + inner radius + swept angle via {@link fitCylinder}.
  * 3. Build a bend graph (flats = nodes; a bend connects the two flats it shares
  *    edges with), take a spanning tree from a root flat, and turn any non-tree
  *    bend into a seam cut (warned).
@@ -395,10 +395,10 @@ interface MiterPlane {
 declare function miterCut(part: SheetMetalPart, plane: MiterPlane): Result<SheetMetalPart>;
 
 /**
- * Auto corner-miter between two adjacent flanges. The miter plane bisects the two
- * flanges' fold-up directions at their shared corner and is offset by half the gap,
- * so the cut falls on the flat/flange regions and never crosses a bend patch. The
- * single bisector cut trims both flanges to a clean mitered corner.
+ * Auto corner-miter between two adjacent flanges. The miter plane is vertical at
+ * their shared corner, bisects the two directions that point out of the part, and
+ * is offset outward by half the gap. The single cut trims the ends of both flanges
+ * to a clean mitered corner and leaves the base flat and the bend lines whole.
  */
 declare function autoMiterCorner(part: SheetMetalPart, flangeIdA: string, flangeIdB: string, gap?: number): Result<SheetMetalPart>;
 
@@ -418,7 +418,9 @@ declare function addBendRelief(part: SheetMetalPart, flangeId: string, spec?: Re
 /**
  * Add a bend relief to every partial-span bend (a flange that does not span its
  * full parent edge). Full-span flanges are skipped — they have no mid-edge bend
- * terminus to relieve. Convenience over calling {@link addBendRelief} per flange.
+ * terminus to relieve. Convenience over calling {@link addBendRelief} per flange. When
+ * no flange needs a relief, the result is `part` itself, so its solid is the solid of
+ * the input.
  */
 declare function autoBendReliefs(part: SheetMetalPart, spec?: ReliefSpec): Result<SheetMetalPart>;
 
@@ -440,8 +442,20 @@ declare function cornerRelief(part: SheetMetalPart, flangeIdA: string, flangeIdB
  * mapped through the region's developed {@link Frame2} and recorded as a
  * {@link CutoutFeature}, so {@link unfold} emits the matching loop in the flat
  * pattern and {@link fold} can replay it. Guards a valid, single-bodied solid.
+ *
+ * Each call is one boolean cut on a solid that the cut before it made larger. For
+ * a pattern of cutouts, {@link addCutouts} makes one cut for all of them.
  */
 declare function addCutout(part: SheetMetalPart, spec: CutoutSpec): Result<SheetMetalPart>;
+
+/**
+ * Punch many cutouts in one boolean cut. The result is the same part that a chain
+ * of {@link addCutout} calls gives, with the features recorded in `specs` order,
+ * but the cost does not grow with the square of the count. A spec that fails
+ * validation fails the whole call, and no cutout is made. With no specs, the result is
+ * `part` itself, so its solid is the solid of the input.
+ */
+declare function addCutouts(part: SheetMetalPart, specs: readonly CutoutSpec[]): Result<SheetMetalPart>;
 
 /** Punch a circular hole of `diameter` centred at region-local `(x, y)`. */
 declare function addHole(part: SheetMetalPart, region: string, x: number, y: number, diameter: number): Result<SheetMetalPart>;
@@ -835,7 +849,8 @@ declare function author(spec: AuthorSpec): Result<SheetMetalPart>;
  * Unfold an imported sheet-metal solid that has no feature tree, by detecting its
  * geometry (planar panels + cylindrical bends) numerically. `kFactor` defaults to
  * the mid-surface neutral axis (0.5); supply a known material's K-factor to match
- * its development.
+ * its development. The outline is the rectangle around the pattern, with a
+ * `DEVELOPMENT_APPROXIMATE` warning when the part does not fill it.
  */
 declare function unfoldSolid(solid: Solid, opts?: {
     kFactor?: number;
@@ -850,7 +865,10 @@ declare function miterCorner(part: SheetMetalPart, flangeIdA: string, flangeIdB:
 /** Add a bend relief slot at each mid-edge end of a partial flange's bend line. */
 declare function bendRelief(part: SheetMetalPart, flangeId: string, spec?: ReliefSpec): Result<SheetMetalPart>;
 
-/** Add a bend relief to every partial-span bend in the part. */
+/**
+ * Add a bend relief to every partial-span bend in the part. When no bend needs one, the
+ * result is `part` itself, so its solid is the solid of the input.
+ */
 declare function autoReliefs(part: SheetMetalPart, spec?: ReliefSpec): Result<SheetMetalPart>;
 
 /** Cut a corner relief notch at the shared corner of two adjacent flanges. */
@@ -939,6 +957,8 @@ declare class SheetMetalPartHandle {
     cornerRelief(flangeIdA: string, flangeIdB: string, spec?: ReliefSpec): SheetMetalPartHandle;
     /** Punch a cutout (hole / slot / polygon) through a named flat region. */
     cutout(spec: CutoutSpec): SheetMetalPartHandle;
+    /** Punch many cutouts in one boolean cut. Use this for a pattern of cutouts. */
+    cutouts(specs: readonly CutoutSpec[]): SheetMetalPartHandle;
     /** Punch a circular hole of `diameter` centred at region-local `(x, y)`. */
     hole(region: string, x: number, y: number, diameter: number): SheetMetalPartHandle;
     /** Punch a slot (rectangular or obround) centred at region-local `(x, y)`. */
@@ -1011,9 +1031,15 @@ declare class ForeignSolidHandle {
     kFactor(kFactor: number): ForeignSolidHandle;
     /** Detect geometry and flatten into a developed flat pattern + report + warnings. */
     unfold(): UnfoldResult;
-    /** Just the flat pattern from the detected unfold. */
+    /**
+     * Just the flat pattern from the detected unfold. Its outline is the rectangle around
+     * the pattern. Openings and cut-off corners are only in the warnings of {@link unfold}.
+     */
     flatPattern(): FlatPattern;
-    /** Annotated multi-layer DXF of the developed flat pattern. */
+    /**
+     * Annotated multi-layer DXF of the {@link flatPattern}. Read the warnings of
+     * {@link unfold} before you cut from it: the file does not have them.
+     */
     dxf(options?: DxfOptions): string;
 }
 
@@ -1040,6 +1066,7 @@ declare class SheetMetalBuilder {
     autoReliefs(spec?: ReliefSpec): SheetMetalPartHandle;
     cornerRelief(flangeIdA: string, flangeIdB: string, spec?: ReliefSpec): SheetMetalPartHandle;
     cutout(spec: CutoutSpec): SheetMetalPartHandle;
+    cutouts(specs: readonly CutoutSpec[]): SheetMetalPartHandle;
     hole(region: string, x: number, y: number, diameter: number): SheetMetalPartHandle;
     slot(region: string, opts: {
         x: number;
@@ -1650,7 +1677,10 @@ interface BendReport {
 }
 
 type SheetMetalWarning = {
-    code: 'COLLISION' | 'SEAM_CUT' | 'MIN_RADIUS' | 'INVALID_SOLID' | 'MITER_NOT_DEVELOPED' | 'DEVELOPMENT_APPROXIMATE'
+    code: 'COLLISION' | 'SEAM_CUT' | 'MIN_RADIUS' | 'INVALID_SOLID' | 'MITER_NOT_DEVELOPED'
+    /** The flat pattern is not exact: a lofted flange has no exact development, or a
+     * foreign unfold gives the rectangle around a pattern that does not fill it. */
+     | 'DEVELOPMENT_APPROXIMATE'
     /** Foreign unfold: a face is outside the supported planar/cylindrical class
      * (unknown surface type, or a cylinder that didn't fit) and was ignored. */
      | 'UNSUPPORTED_FACE'

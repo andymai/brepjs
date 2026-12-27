@@ -5,6 +5,17 @@
  * Ambient type declarations for brepjs available in the playground editor.
  */
 
+/** Phantom brand: wire forms a closed loop. */
+declare const __closed: unique symbol;
+/** Phantom brand: face has consistent normal orientation. */
+declare const __oriented: unique symbol;
+/** Phantom brand: shell is manifold (watertight, no dangling faces). */
+declare const __manifold: unique symbol;
+/** Phantom brand: solid passes the validity check of the kernel. */
+declare const __valid: unique symbol;
+/** Phantom brand: underlying surface / edges lie in a geometric plane. */
+declare const __planar: unique symbol;
+
 /** @internal */ declare abstract class Finder<Type, FilterType> {}
 /** @internal */ declare abstract class Finder3d<Type> extends Finder<Type, AnyShape> {}
 /** @internal */ interface BlueprintLike {}
@@ -123,6 +134,16 @@ interface KernelBuilderOps {
     }>, faces: Array<readonly [number, number, number]>, tolerance: number): KernelShape;
     /** Build a non-planar face by filling a wire's boundary. */
     makeNonPlanarFace(wire: KernelShape): KernelShape;
+    /**
+     * Fill a closed boundary with a smooth face (N-sided filling), meeting
+     * support faces tangentially where given and passing through `options.points`.
+     */
+    fillNSided(boundary: readonly FillBoundaryEdge[], options?: FillSurfaceOptions): KernelShape;
+    /**
+     * An edge lying on `face`'s surface through `points`, approximated within
+     * `tolerance`; points off the surface are projected onto it.
+     */
+    edgeOnSurface(face: KernelShape, points: readonly (readonly [number, number, number])[], tolerance: number, closed: boolean): KernelShape;
     /** Add hole wires to an existing face. */
     addHolesInFace(face: KernelShape, holeWires: KernelShape[]): KernelShape;
     /** Remove all inner wires (holes) from a face. Returns a new face with only the outer boundary. */
@@ -131,6 +152,8 @@ interface KernelBuilderOps {
     makeFaceOnSurface(surface: KernelType, wire: KernelShape): KernelShape;
     /** Fit a B-spline surface through a grid of Z-heights. */
     bsplineSurface(points: [number, number, number][], rows: number, cols: number): KernelShape;
+    /** A face over a whole B-spline surface given exactly by its poles and knots. */
+    nurbsSurface(data: NurbsSurfaceInput): KernelShape;
     /** Build a triangulated surface from a height grid. */
     triangulatedSurface(points: [number, number, number][], rows: number, cols: number): KernelShape;
     /**
@@ -262,6 +285,29 @@ interface KernelEvolutionOps {
     thickenWithHistory(shape: KernelShape, thickness: number, inputFaceHashes: number[], hashUpperBound: number): OperationResult;
     offsetWithHistory(shape: KernelShape, distance: number, inputFaceHashes: number[], hashUpperBound: number, tolerance?: number): OperationResult;
     draftWithHistory(shape: KernelShape, faces: KernelShape[], pullDirection: [number, number, number], neutralPlane: [number, number, number], angleDeg: number | ((face: KernelShape) => number), inputFaceHashes: number[], hashUpperBound: number): OperationResult;
+    /**
+     * Move faces of a solid along their normals, face i by `distances[i]` and
+     * every other face by `others`, with face history. The faces around them
+     * extend or trim to meet them, and a face's distance also moves the faces
+     * tangent to it. Positive moves a face out of the material.
+     * Optional: only occt-wasm >= 5.26.0 has it.
+     */
+    moveFacesWithHistory?(shape: KernelShape, faces: KernelShape[], distances: number[], others: number, inputFaceHashes: number[], hashUpperBound: number, tolerance?: number): OperationResult;
+    /**
+     * Move the part of a shape on the `normal` side of the plane through
+     * `origin` by `distance` along `normal`, with face history. The faces that
+     * cross the plane get longer or shorter. A negative distance takes out a
+     * slab of that thickness behind the plane. The shape between the plane and
+     * its moved copy must be a prism along the normal.
+     * Optional: only occt-wasm >= 5.27.0 has it.
+     */
+    stretchWithHistory?(shape: KernelShape, origin: [number, number, number], normal: [number, number, number], distance: number, inputFaceHashes: number[], hashUpperBound: number): OperationResult;
+    /**
+     * Move a planar face of a shape along its outward normal, with everything
+     * between it and the nearest prism section behind it, with face history.
+     * Optional: only occt-wasm >= 5.27.0 has it.
+     */
+    stretchFaceWithHistory?(shape: KernelShape, face: KernelShape, distance: number, inputFaceHashes: number[], hashUpperBound: number): OperationResult;
     /** Apply a composed transform to a shape with history tracking. */
     applyComposedTransformWithHistory(shape: KernelShape, transformHandle: KernelType, inputFaceHashes: number[], hashUpperBound: number): OperationResult;
 }
@@ -284,11 +330,14 @@ interface KernelIOOps {
     exportOBJ(shape: KernelShape, tolerance: number): ArrayBuffer;
     /** Export shape to PLY format (binary). Returns binary data. */
     exportPLY(shape: KernelShape, tolerance: number): ArrayBuffer;
-    /** Import from 3MF format. Returns solid shapes. */
+    /** Import from 3MF format. Returns a shape per object, as `importOBJ` returns the bodies of a mesh. */
     import3MF(data: ArrayBuffer): KernelShape[];
-    /** Import from OBJ format. Returns a solid shape. */
+    /**
+     * Import from OBJ format. Returns one body on its own and several as a compound:
+     * a solid per closed body, a shell per open one, a face per loose triangle.
+     */
     importOBJ(data: ArrayBuffer): KernelShape;
-    /** Import from GLB format. Returns a solid shape. */
+    /** Import from GLB format. Returns the bodies of the mesh, as `importOBJ` does. */
     importGLB(data: ArrayBuffer): KernelShape;
     /**
      * Serialize a shape to a string format for persistence.
@@ -413,6 +462,8 @@ interface KernelModifierOps {
     shell(shape: KernelShape, faces: KernelShape[], thickness: number, tolerance?: number): KernelShape;
     thicken(shape: KernelShape, thickness: number): KernelShape;
     offset(shape: KernelShape, distance: number, tolerance?: number): KernelShape;
+    /** Constant-radius fillet with chosen corners set back or closed by a G2 patch. */
+    filletCorners?(shape: KernelShape, edges: KernelShape[], radius: number, corners: readonly KernelFilletCorner[]): KernelShape;
     /** Variable-radius fillet. Each entry specifies edges and radii per edge. */
     filletVariable(shape: KernelShape, spec: string): KernelShape;
     /**
@@ -520,6 +571,25 @@ interface KernelSurfaceOps {
     approximateSurfaceLspia(coords: number[], rows: number, cols: number, degreeU: number, degreeV: number, numCpsU: number, numCpsV: number, tolerance: number, maxIterations: number): KernelShape;
     /** Untrim a NURBS face to its full surface domain. */
     untrimFace(face: KernelShape, samplesPerCurve: number, interiorSamples: number): KernelShape;
+    /**
+     * A face bridging two edge chains, G1 or G2 to the face beside each. Each
+     * chain lists the edges of its face in running order.
+     */
+    blendSurface?(chainA: KernelShape[], faceA: KernelShape, chainB: KernelShape[], faceB: KernelShape, options: {
+        continuity: 'g1' | 'g2';
+        weights?: [number, number] | undefined;
+    }): KernelShape;
+    /**
+     * A copy of a face with one boundary edge moved on to another surface's
+     * edge at G0, G1 or G2. `targetFace` names the face a solid's edge is
+     * matched to, since it bounds two.
+     */
+    matchSurface?(face: KernelShape, edge: KernelShape, targetEdge: KernelShape, options: {
+        continuity: 'g0' | 'g1' | 'g2';
+        targetFace?: KernelShape | undefined;
+    }): KernelShape;
+    /** A smoothed copy of a face, within `tolerance` of it, with its boundary held. */
+    fairSurface?(face: KernelShape, tolerance: number): KernelShape;
     /** Extract cylinder data from a surface handle. Returns null if not a cylinder. */
     getSurfaceCylinderData(surface: KernelType): {
         radius: number;
@@ -553,7 +623,10 @@ interface KernelSurfaceOps {
             sharp: KernelShape;
         };
     };
-    /** Extract NURBS data from a BSpline face. Returns null for non-BSpline surfaces. */
+    /**
+     * Extract NURBS data from a BSpline face. Returns null for non-BSpline
+     * surfaces, and for a kernel build that cannot read one.
+     */
     getNurbsSurfaceData?(face: KernelShape): NurbsSurfaceData | null;
 }
 
@@ -597,6 +670,17 @@ interface KernelSweepOps {
         startVertex?: KernelShape;
         endVertex?: KernelShape;
     }): KernelShape;
+    /**
+     * Loft through closed wires along guide rails (edges or wires, each through
+     * one vertex of every profile) and under end conditions.
+     */
+    loftGuided?(wires: KernelShape[], options: {
+        solid?: boolean | undefined;
+        tolerance?: number | undefined;
+        rails?: KernelShape[] | undefined;
+        start?: KernelLoftEnd | undefined;
+        end?: KernelLoftEnd | undefined;
+    }): KernelShape;
     /** Build an extrusion scaling law (s-curve or linear). */
     buildExtrusionLaw(profile: 'linear' | 's-curve', length: number, endFactor: number): KernelType;
     /** Revolve a shape around an axis defined by center+direction (Vec3s, not KernelType axis). */
@@ -631,7 +715,7 @@ interface KernelTopologyOps {
     isSame(a: KernelShape, b: KernelShape): boolean;
     /** Test if two shapes are geometrically equal (same location + orientation). */
     isEqual(a: KernelShape, b: KernelShape): boolean;
-    /** Downcast a shape to a more specific type (e.g., any → TopoDS_Edge). */
+    /** Downcast a shape to a more specific type (e.g., TopoDS_Shape → TopoDS_Edge). */
     downcast(shape: KernelShape, type?: ShapeType): KernelShape;
     /**
      * Return an independently-disposable duplicate of a shape.
@@ -640,9 +724,11 @@ interface KernelTopologyOps {
      * same-type downcast returns the very same handle id, so disposing the
      * "copy" would free the source. `copyShape` guarantees a handle that can be
      * disposed without affecting the source — a real geometric copy where a
-     * primitive exists (occt-wasm `k.copy`), or the safe existing duplicate on
-     * kernels that never free handles individually (brepkit/manifold) or share
-     * refcounted geometry (occt Embind).
+     * primitive exists (occt-wasm `k.copy`, brepkit `copySolid` for solids), a
+     * new wrapper over the same id where nothing changes that shape in place
+     * (other brepkit shapes), or the safe existing duplicate on kernels that
+     * never free handles individually (manifold) or share refcounted geometry
+     * (occt Embind).
      */
     copyShape(shape: KernelShape): KernelShape;
     /** Compute a hash code for a shape (used for face tracking). */
@@ -861,6 +947,12 @@ interface OcctKernelWasm {
     makeWire(edgeIds: EmVectorUint32): number;
     makeFace(wireId: number): number;
     makeNonPlanarFace(wireId: number): number;
+    /** occt-wasm 5.12.0 and later. */
+    fillSurface?(freeEdgeIds: EmVectorUint32, supportedEdgeIds: EmVectorUint32, supportFaceIds: EmVectorUint32, supportOrders: EmVectorInt, guideEdgeIds: EmVectorUint32, flatPoints: EmVectorDouble, initFaceId: number, params: EmVectorDouble): number;
+    /** occt-wasm 5.15.0 and later. */
+    nurbsSurface?(flatPoles: EmVectorDouble, weights: EmVectorDouble, knotsU: EmVectorDouble, knotsV: EmVectorDouble, multsU: EmVectorInt, multsV: EmVectorInt, layout: EmVectorInt): number;
+    /** occt-wasm 5.12.0 and later. */
+    edgeOnSurface?(faceId: number, flatPoints: EmVectorDouble, tolerance: number, closed: boolean): number;
     addHolesInFace(faceId: number, holeWireIds: EmVectorUint32): number;
     removeHolesFromFace(faceId: number, holeIndices: EmVectorInt): number;
     solidFromShell(shellId: number): number;
@@ -954,6 +1046,8 @@ interface OcctKernelWasm {
     approximatePoints(flatPoints: EmVectorDouble, tolerance: number): number;
     projectEdges(shapeId: number, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, xx: number, xy: number, xz: number, hasXAxis: boolean): EmProjectionData;
     getNurbsCurveData(edgeId: number): EmNurbsCurveData;
+    /** occt-wasm >= 5.16.0: the kind of a face's surface with its exact parameters. */
+    surfaceData?(faceId: number): EmSurfaceData;
     curveDegreeElevate(edgeId: number, elevateBy: number): number;
     curveKnotInsert(edgeId: number, knot: number, times: number): number;
     curveKnotRemove(edgeId: number, knot: number, tolerance: number): number;
@@ -997,6 +1091,23 @@ interface OcctKernelWasm {
     /** occt-wasm >= 5.9.0 (npm build): {@link draftFaces} with face evolution. */
     draftFacesWithHistory?(shapeId: number, faceIds: EmVectorUint32, anglesRad: EmVectorDouble, dx: number, dy: number, dz: number, px: number, py: number, pz: number, nx: number, ny: number, nz: number, inputFaceHashes: EmVectorInt, hashUpperBound: number): EmEvolutionData;
     shellWithHistory(solidId: number, faceIds: EmVectorUint32, thickness: number, tolerance: number, inputFaceHashes: EmVectorInt, hashUpperBound: number): EmEvolutionData;
+    /**
+     * occt-wasm >= 5.26.0: move face i along its normal by `distances[i]` and
+     * every other face by `others`, with face evolution. The faces around them
+     * extend or trim to meet them (Intersection join).
+     */
+    offsetFacesWithHistory?(solidId: number, faceIds: EmVectorUint32, distances: EmVectorDouble, others: number, tolerance: number, inputFaceHashes: EmVectorInt, hashUpperBound: number): EmEvolutionData;
+    /**
+     * occt-wasm >= 5.27.0: move the part of a shape on the normal side of the
+     * plane through (ox, oy, oz) by `distance` along the normal, with face
+     * evolution. The faces that cross the plane get longer or shorter.
+     */
+    stretchWithHistory?(shapeId: number, ox: number, oy: number, oz: number, nx: number, ny: number, nz: number, distance: number, inputFaceHashes: EmVectorInt, hashUpperBound: number): EmEvolutionData;
+    /**
+     * occt-wasm >= 5.27.0: move a planar face along its outward normal, with
+     * everything between it and the nearest prism section behind it.
+     */
+    stretchFaceWithHistory?(shapeId: number, faceId: number, distance: number, inputFaceHashes: EmVectorInt, hashUpperBound: number): EmEvolutionData;
     offsetWithHistory(solidId: number, distance: number, tolerance: number, inputFaceHashes: EmVectorInt, hashUpperBound: number): EmEvolutionData;
     thickenWithHistory(shapeId: number, thickness: number, tolerance: number, inputFaceHashes: EmVectorInt, hashUpperBound: number): EmEvolutionData;
     buildCurves3d(wireId: number): void;
@@ -1055,6 +1166,14 @@ declare function registerKernel(id: string, adapter: KernelAdapter): void;
  */
 declare function getKernel(id?: string): KernelAdapter;
 
+/**
+ * Run a **synchronous** function with a specific kernel as the default,
+ * then restore the previous default.
+ *
+ * **Warning**: Do NOT pass an async function — the kernel override is
+ * restored synchronously in `finally`, so any `getKernel()` call after
+ * the first `await` inside `fn` would observe the wrong kernel.
+ */
 declare function withKernel<T extends Exclude<unknown, Promise<unknown>>>(id: string, fn: () => T): T;
 
 /** Capabilities of a kernel (defaults to the active kernel). */
@@ -1113,11 +1232,15 @@ declare function prewarm(): void;
  * browser-safe `OcctKernel.init()` (auto-locates the `.wasm` via
  * `import.meta.url`), so no manual registration is required.
  *
- * Idempotent — calling it again after a kernel is registered is a no-op that
- * returns the current kernel ID immediately.
+ * Idempotent: if a kernel is registered and no load is in progress, a call loads
+ * nothing and returns the ID of the default kernel. Calls that overlap share one
+ * load. If the app registers a kernel during that load, a new call returns
+ * immediately when the default kernel is exact or an OCCT kernel is registered.
+ * Otherwise it waits for the load. A call after a failed load tries again.
  *
- * @returns The kernel ID that was initialised (`'occt-wasm'`, `'occt'`, or `'brepkit'`).
- * @throws If no kernel package can be imported.
+ * @returns The ID of the default kernel: `'occt-wasm'`, `'occt'`, `'brepkit'`, or
+ *   the ID of a kernel that the app registered (for example `'manifold'`).
+ * @throws If no kernel package loads and no kernel is registered.
  *
  * @example
  * ```ts
@@ -1191,6 +1314,21 @@ interface KernelCapabilities {
      * that reorient while sewing leave it unset.
      */
     readonly sewKeepsOrientation?: boolean | undefined;
+    /**
+     * A rigid move (`locate`) gives a shape that shares the geometry of its
+     * source and has a new location, and the kernel's operations take such a
+     * shape as they take a copy. `translate` and `rotate` then move by location:
+     * constant time, and one mesh for all moved copies of a shape. Kernels that
+     * copy the geometry on each move leave it unset.
+     */
+    readonly placementSharesGeometry?: boolean | undefined;
+    /**
+     * `importSTL` returns the bodies of the mesh: a solid per closed body, a
+     * shell per open one, and a face per triangle that joins no other. The STL
+     * importer uses that result as it is. Kernels that return the facets as a
+     * compound of loose faces, for the importer to sew, leave it unset.
+     */
+    readonly stlImportReturnsBodies?: boolean | undefined;
 }
 
 /** Default for an exact B-rep kernel (OCCT family, brepkit). */
@@ -1392,10 +1530,12 @@ type BrepErrorKind = 'KERNEL_OPERATION' | 'VALIDATION' | 'TYPE_CAST' | 'SKETCHER
 declare const BrepErrorCode: {
     readonly BSPLINE_FAILED: "BSPLINE_FAILED";
     readonly FACE_BUILD_FAILED: "FACE_BUILD_FAILED";
+    readonly EDGE_ON_FACE_FAILED: "EDGE_ON_FACE_FAILED";
     readonly SWEEP_FAILED: "SWEEP_FAILED";
     readonly LOFT_FAILED: "LOFT_FAILED";
     readonly FUSE_FAILED: "FUSE_FAILED";
     readonly CUT_FAILED: "CUT_FAILED";
+    readonly INTERSECT_FAILED: "INTERSECT_FAILED";
     readonly HEAL_NO_EFFECT: "HEAL_NO_EFFECT";
     readonly BOOLEAN_HAS_ERRORS: "BOOLEAN_HAS_ERRORS";
     readonly VARIABLE_FILLET_FAILED: "VARIABLE_FILLET_FAILED";
@@ -1413,17 +1553,31 @@ declare const BrepErrorCode: {
     readonly CHAMFER_ANGLE_BAD_DISTANCE: "CHAMFER_ANGLE_BAD_DISTANCE";
     readonly CHAMFER_ANGLE_BAD_ANGLE: "CHAMFER_ANGLE_BAD_ANGLE";
     readonly BEZIER_MIN_POINTS: "BEZIER_MIN_POINTS";
+    readonly FILL_EMPTY_BOUNDARY: "FILL_EMPTY_BOUNDARY";
+    readonly EDGE_ON_FACE_MIN_POINTS: "EDGE_ON_FACE_MIN_POINTS";
+    readonly EDGE_ON_FACE_BAD_TOLERANCE: "EDGE_ON_FACE_BAD_TOLERANCE";
+    readonly NURBS_BAD_DEGREE: "NURBS_BAD_DEGREE";
+    readonly NURBS_BAD_POLES: "NURBS_BAD_POLES";
+    readonly NURBS_BAD_WEIGHTS: "NURBS_BAD_WEIGHTS";
+    readonly NURBS_BAD_KNOTS: "NURBS_BAD_KNOTS";
     readonly POLYGON_MIN_POINTS: "POLYGON_MIN_POINTS";
     readonly ZERO_LENGTH_EXTRUSION: "ZERO_LENGTH_EXTRUSION";
+    readonly EXTRUDE_INVALID_VECTOR: "EXTRUDE_INVALID_VECTOR";
     readonly ZERO_TWIST_ANGLE: "ZERO_TWIST_ANGLE";
+    readonly TWIST_INVALID_ANGLE: "TWIST_INVALID_ANGLE";
+    readonly REVOLVE_INVALID_ANGLE: "REVOLVE_INVALID_ANGLE";
+    readonly DRILL_INVALID_DEPTH: "DRILL_INVALID_DEPTH";
     readonly LOFT_EMPTY: "LOFT_EMPTY";
+    readonly LOFT_INSUFFICIENT_SECTIONS: "LOFT_INSUFFICIENT_SECTIONS";
     readonly UNSUPPORTED_PROFILE: "UNSUPPORTED_PROFILE";
     readonly UNKNOWN_PLANE: "UNKNOWN_PLANE";
     readonly NULL_SHAPE_INPUT: "NULL_SHAPE_INPUT";
     readonly INVALID_FILLET_RADIUS: "INVALID_FILLET_RADIUS";
     readonly INVALID_CHAMFER_DISTANCE: "INVALID_CHAMFER_DISTANCE";
     readonly INVALID_THICKNESS: "INVALID_THICKNESS";
+    readonly THICKEN_INVALID_THICKNESS: "THICKEN_INVALID_THICKNESS";
     readonly ZERO_OFFSET: "ZERO_OFFSET";
+    readonly OFFSET_INVALID_DISTANCE: "OFFSET_INVALID_DISTANCE";
     readonly NO_EDGES: "NO_EDGES";
     readonly INVALID_EDGE_SELECTION: "INVALID_EDGE_SELECTION";
     readonly NO_FACES: "NO_FACES";
@@ -1432,6 +1586,12 @@ declare const BrepErrorCode: {
     readonly DRAFT_INVALID_ANGLE: "DRAFT_INVALID_ANGLE";
     readonly DRAFT_NOT_3D: "DRAFT_NOT_3D";
     readonly DRAFT_FAILED: "DRAFT_FAILED";
+    readonly MOVE_FACES_INVALID_DISTANCE: "MOVE_FACES_INVALID_DISTANCE";
+    readonly MOVE_FACES_NOT_3D: "MOVE_FACES_NOT_3D";
+    readonly MOVE_FACES_FAILED: "MOVE_FACES_FAILED";
+    readonly STRETCH_INVALID_DISTANCE: "STRETCH_INVALID_DISTANCE";
+    readonly STRETCH_NOT_3D: "STRETCH_NOT_3D";
+    readonly STRETCH_FAILED: "STRETCH_FAILED";
     readonly CSG_EXTENSION_UNKNOWN: "CSG_EXTENSION_UNKNOWN";
     readonly NOT_A_SOLID: "NOT_A_SOLID";
     readonly ZERO_VOLUME: "ZERO_VOLUME";
@@ -1526,6 +1686,9 @@ declare const BrepErrorCode: {
     readonly SIMPLIFY_FAILED: "SIMPLIFY_FAILED";
     readonly TO_BREP_FAILED: "TO_BREP_FAILED";
     readonly UNSUPPORTED_CAPABILITY: "UNSUPPORTED_CAPABILITY";
+    readonly PARAM_UNKNOWN: "PARAM_UNKNOWN";
+    readonly PARAM_INVALID_VALUE: "PARAM_INVALID_VALUE";
+    readonly PARAM_OUT_OF_RANGE: "PARAM_OUT_OF_RANGE";
 };
 /** Union of all known error code string literals. */
 type BrepErrorCode = (typeof BrepErrorCode)[keyof typeof BrepErrorCode];
@@ -1584,6 +1747,52 @@ declare const DEG2RAD: number;
 /** Multiply radians by this constant to convert to degrees. */
 declare const RAD2DEG: number;
 
+/** A numeric parameter. `min` and `max` are inclusive limits that `resolveParams` enforces. */
+interface NumberParamDef extends ParamDefBase {
+    readonly type: 'number';
+    readonly default: number;
+    readonly min?: number;
+    readonly max?: number;
+    /** Increment for a slider or a stepper. It is a display hint, not a constraint. */
+    readonly step?: number;
+    /** When true, `resolveParams` rejects a value with a fraction (a count of holes or teeth). */
+    readonly integer?: boolean;
+    /** Display unit, for example `'mm'` or `'deg'`. */
+    readonly unit?: string;
+}
+
+/** An on/off parameter. */
+interface BooleanParamDef extends ParamDefBase {
+    readonly type: 'boolean';
+    readonly default: boolean;
+}
+
+/** A free-text parameter. */
+interface StringParamDef extends ParamDefBase {
+    readonly type: 'string';
+    readonly default: string;
+    readonly maxLength?: number;
+}
+
+/** A parameter that takes one of a fixed list of strings. */
+interface ChoiceParamDef extends ParamDefBase {
+    readonly type: 'choice';
+    readonly default: string;
+    readonly options: readonly string[];
+}
+
+/** One declared parameter. */
+type ParamDef = NumberParamDef | BooleanParamDef | StringParamDef | ChoiceParamDef;
+
+/** A set of declared parameters, keyed by parameter name. */
+type ParamDefs = Readonly<Record<string, ParamDef>>;
+
+/** A value that a parameter can hold. */
+type ParamValue = number | boolean | string;
+
+/** True when `value` is a declaration made by `defineParams`, in this realm or another one. */
+declare function isParams(value: unknown): value is Params;
+
 /** Any object that can be cleaned up by calling `delete()` (kernel WASM objects). */
 interface Deletable {
     delete: () => void;
@@ -1597,9 +1806,9 @@ interface DisposalStats {
     peakHandles: number;
     /** Number of handles reclaimed by FinalizationRegistry (GC safety net). */
     gcCollected: number;
-    /** Number of DisposalScope.enter() calls. */
+    /** Number of DisposalScope objects created. */
     scopeEnters: number;
-    /** Number of DisposalScope.dispose() calls. */
+    /** Number of DisposalScope `[Symbol.dispose]()` calls. */
     scopeExits: number;
 }
 
@@ -1690,6 +1899,8 @@ declare function createNamedPlane(name: PlaneName, sourceOrigin?: PointInput | n
 /**
  * Resolve a {@link PlaneInput} to a concrete {@link Plane}.
  *
+ * @param input - A plane name or a `Plane` object.
+ * @param origin - A number moves the plane along its normal; a point replaces its origin.
  * @returns `Ok<Plane>` on success, or `Err` if the named plane cannot be resolved.
  */
 declare function resolvePlane(input: PlaneInput, origin?: PointInput | number): Result<Plane>;
@@ -1697,16 +1908,11 @@ declare function resolvePlane(input: PlaneInput, origin?: PointInput | number): 
 /**
  * Create or copy a {@link Plane}.
  *
- * When called with a `Plane` object, returns a shallow copy.
- * When called with a `PlaneName` string (or no arguments), resolves the named
- * plane with an optional origin offset.
- *
  * @param plane - A `Plane` object to copy, or a `PlaneName` string to resolve.
- * @param origin - Origin point or scalar offset along the plane normal.
+ * @param origin - A number moves the plane along its normal; a point replaces its origin.
  * @default plane `'XY'`
  */
-declare function makePlane(plane: Plane): Plane;
-declare function makePlane(plane?: PlaneName, origin?: PointInput | number): Plane;
+declare function makePlane(plane?: PlaneInput, origin?: PointInput | number): Plane;
 
 /** Translate a plane by a vector. */
 declare function translatePlane(plane: Plane, offset: Vec3): Plane;
@@ -2773,7 +2979,11 @@ interface VoxelFieldHandle {
     shell(thickness: number): VoxelFieldHandle;
     /** Reinitialize φ to a true SDF while preserving the zero set. */
     reinit(): VoxelFieldHandle;
-    /** Surface-Nets contour the current field to a mesh (the field stays alive). */
+    /**
+     * Surface-Nets contour the current field to a mesh (the field stays alive).
+     *
+     * @throws BrepWrapperError when the field has no surface left.
+     */
     contour(): KernelMeshResult;
 }
 
@@ -3659,10 +3869,13 @@ declare class Drawing {
      * @category Drawing Modifications
      */
     chamfer(radius: number, filter?: (c: CornerFinderFn) => CornerFinderFn): Drawing;
-    /** Project this drawing onto a 3D plane, producing a Sketch or Sketches. */
-    sketchOnPlane(inputPlane: Plane): SketchInterface | Sketches;
-    /** Project this drawing onto a named plane at an optional origin. */
-    sketchOnPlane(inputPlane?: PlaneName, origin?: PointInput | number): SketchInterface | Sketches;
+    /**
+     * Project this drawing onto a 3D plane, producing a Sketch or Sketches.
+     *
+     * @param inputPlane - Named plane or Plane object (defaults to XY).
+     * @param origin - A number moves the plane along its normal; a point replaces its origin.
+     */
+    sketchOnPlane(inputPlane?: PlaneName | Plane, origin?: PointInput | number): SketchInterface | Sketches;
     /** Project this drawing onto a 3D face surface with the given scale mode. */
     sketchOnFace(face: Face, scaleMode: ScaleMode): SketchInterface | Sketches;
     /** Punch the drawing's profile as a hole through a 3D shape on the given face. */
@@ -3909,7 +4122,7 @@ declare function compoundSketchLoft(sketch: CompoundSketch, other: CompoundSketc
  *
  * @param drawing - The 2D drawing to project.
  * @param inputPlane - Named plane or Plane object.
- * @param origin - Origin offset on the plane.
+ * @param origin - A number moves the plane along its normal; a point replaces its origin.
  * @returns A Sketch (single profile) or Sketches (multiple profiles).
  *
  * @see {@link Drawing.sketchOnPlane} for the OOP equivalent.
@@ -4158,9 +4371,8 @@ declare function isProjectionPlane(plane: unknown): plane is ProjectionPlane;
 /**
  * Project a 3D shape onto a 2D plane using hidden-line removal (HLR).
  *
- * @param camera - Camera defining the projection plane.
- * @param withHiddenLines - If `true`, also returns hidden (occluded) edges.
- * @returns Separate arrays of visible and hidden projected edges.
+ * @deprecated Use {@link projectEdges}, which takes the same arguments and
+ * gives the same result.
  */
 declare function makeProjectedEdges(shape: AnyShape, camera: Camera, withHiddenLines?: boolean): {
     visible: Edge[];
@@ -4286,7 +4498,7 @@ declare function vecRotate(v: Vec3, axis: Vec3, angleRad: number): Vec3;
 /** Format a Vec3 as a human-readable string rounded to 3 decimal places. */
 declare function vecRepr(v: Vec3): string;
 
-/** Convert Vec3 to a kernel 3D vector. Caller must call .delete() when done. */
+/** Convert Vec3 to a kernel 3D vector. On occt, the caller must delete it. */
 declare function toKernelVec(v: Vec3): KernelType;
 
 /** Extract Vec3 from a kernel 3D vector */
@@ -4298,13 +4510,13 @@ declare function fromKernelPnt(ocPnt: KernelType): Vec3;
 /** Extract Vec3 from a kernel 3D direction */
 declare function fromKernelDir(ocDir: KernelType): Vec3;
 
-/** Execute fn with a temporary kernel 3D vector, auto-deleted after. */
+/** Execute fn with a kernel 3D vector, then delete it. Throws on brepkit and manifold. */
 declare function withKernelVec<T>(v: Vec3, fn: (ocVec: KernelType) => T): T;
 
-/** Execute fn with a temporary kernel 3D point, auto-deleted after. */
+/** Execute fn with a kernel 3D point, then delete it. Throws on brepkit and manifold. */
 declare function withKernelPnt<T>(v: Vec3, fn: (ocPnt: KernelType) => T): T;
 
-/** Execute fn with a temporary kernel 3D direction, auto-deleted after. */
+/** Execute fn with a kernel 3D direction, then delete it. Throws on brepkit and manifold. */
 declare function withKernelDir<T>(v: Vec3, fn: (ocDir: KernelType) => T): T;
 
 /** Query the kernel for the topological type of a shape. */
@@ -4354,8 +4566,10 @@ type ManifoldShell = Shell & {
 };
 
 /**
- * A solid proven to pass BRepCheck validation.
- * Obtained via `validSolid()` or `isValidSolid()`.
+ * A solid that passes the validity check of the kernel.
+ * `validSolid()` and `isValidSolid()` run the check, and so do some operations,
+ * such as `healSolid()`. Others, such as the primitives and the booleans, only
+ * set the type. If you are not sure about a solid, run the check.
  * Assignable to `Solid`.
  */
 type ValidSolid = Solid & {
@@ -4373,7 +4587,9 @@ type ValidSolid = Solid & {
 declare function isManifoldShell(shell: Shell): shell is ManifoldShell;
 
 /**
- * Type guard — check if a solid passes BRepCheck validation.
+ * Type guard: check if a solid passes the validity check of the kernel. The OCCT
+ * kernels run `BRepCheck_Analyzer`, brepkit runs `validateSolidRelaxed`, and
+ * manifold makes sure that the mesh is not empty and has no error status.
  */
 declare function isValidSolid(solid: Solid): solid is ValidSolid;
 
@@ -4747,7 +4963,8 @@ declare function offsetWire2D(wire: Wire<Dimension>, offset: number, kind?: 'arc
 
 /**
  * Extract NURBS data from a BSpline or Bezier edge.
- * Returns null if the edge is not a NURBS curve (e.g., line, circle).
+ * Returns null if the edge is not a NURBS curve (e.g., line, circle). The
+ * brepkit kernel gives the exact NURBS form of a line or a circle instead.
  */
 declare function getNurbsCurveData(edge: Edge): NurbsCurveData | null;
 
@@ -4829,7 +5046,8 @@ interface NurbsSurfaceData {
 /**
  * Get the geometric surface type of a face.
  *
- * @returns Ok with the surface type, or Err for unrecognized kernel surface types.
+ * @returns Always Ok. A surface that the kernel reports as `other` gives
+ *   `'OTHER_SURFACE'`. The function throws if the kernel query throws.
  */
 declare function getSurfaceType(face: Face): Result<SurfaceType>;
 
@@ -4981,11 +5199,16 @@ interface MultiLODMesh {
  *
  * Coarse mesh uses high tolerance for fast preview rendering.
  * Fine mesh uses low tolerance for export quality.
+ *
+ * @param options.angularTolerance - Angle between facets of the coarse mesh, in radians. Default 0.5.
+ * @param options.fineAngularTolerance - Angle between facets of the fine mesh, in radians.
+ *   Default: one fifth of `angularTolerance`.
  */
 declare function meshMultiLOD(shape: AnyShape<Dimension>, options?: {
     readonly coarseTolerance?: number | undefined;
     readonly fineTolerance?: number | undefined;
     readonly angularTolerance?: number | undefined;
+    readonly fineAngularTolerance?: number | undefined;
 }): MultiLODMesh;
 
 /** One level of a multi-resolution mesh: the geometry plus the tolerances it was meshed at. */
@@ -5359,6 +5582,9 @@ declare function intersectWithEvolution(a: Shape3D, b: Shape3D, options?: Boolea
  * @param shape - The shape to modify.
  * @param edges - Edges to fillet. Pass `undefined` to fillet all edges.
  * @param radius - Constant radius, variable radius `[r1, r2]`, or per-edge callback.
+ * @returns Err `INVALID_FILLET_RADIUS` when a number or a pair is not positive and finite. A pair
+ *   can have one 0. A callback that returns 0 or less leaves that edge out (`FILLET_NO_EDGES` if no
+ *   edge is left), and one that returns NaN or Infinity gives `FILLET_FAILED`.
  */
 declare function filletWithEvolution(shape: ValidSolid, edges: ReadonlyArray<Edge> | undefined, radius: number | [number, number] | ((edge: Edge) => number | [number, number] | null)): Result<EvolutionResult<ValidSolid>>;
 
@@ -5370,7 +5596,9 @@ declare function filletWithEvolution(shape: ValidSolid, edges: ReadonlyArray<Edg
  * @param edges - Edges to chamfer. Pass `undefined` to chamfer all edges.
  * @param distance - Symmetric distance, asymmetric `[d1, d2]`, or per-edge callback.
  * @returns Err `UNSUPPORTED_CAPABILITY` when the kernel cannot build the
- *   distances asked for.
+ *   distances asked for, `INVALID_CHAMFER_DISTANCE` when a number or a pair is not positive and
+ *   finite. A callback that returns 0 or less leaves that edge out (`CHAMFER_NO_EDGES` if no edge is
+ *   left), and one that returns NaN or Infinity gives `CHAMFER_FAILED`.
  */
 declare function chamferWithEvolution(shape: ValidSolid, edges: ReadonlyArray<Edge> | undefined, distance: number | [number, number] | ((edge: Edge) => number | [number, number] | null)): Result<EvolutionResult<ValidSolid>>;
 
@@ -5382,8 +5610,35 @@ declare function chamferWithEvolution(shape: ValidSolid, edges: ReadonlyArray<Ed
  * @param faces - Faces to remove.
  * @param thickness - Wall thickness.
  * @param tolerance - Shell operation tolerance (default 1e-3).
+ * @returns Err `INVALID_THICKNESS` when the thickness is not positive and finite.
  */
 declare function shellWithEvolution(shape: ValidSolid, faces: ReadonlyArray<Face>, thickness: number, tolerance?: number): Result<EvolutionResult<Shape3D>>;
+
+/**
+ * Move faces of a solid along their normals, returning both the result shape
+ * and the face evolution data. See {@link moveFaces} in `brepjs` for the
+ * behaviour. The history reports each input face as modified into its face of
+ * the result, so face tags and colors follow it.
+ *
+ * @param shape - The solid whose faces move.
+ * @param faces - Faces of `shape` to move.
+ * @param distance - One distance, or a per-face callback. Positive moves a
+ *   face out of the material.
+ */
+declare function moveFacesWithEvolution(shape: ValidSolid, faces: ReadonlyArray<Face>, distance: FaceDistance, options?: MoveFacesOptions): Result<EvolutionResult<Shape3D>>;
+
+/**
+ * Stretch a solid at a plane or behind a planar face, returning both the
+ * result shape and the face evolution data. See {@link stretch} in `brepjs`
+ * for the behaviour. The history reports each input face as modified into
+ * its face of the result, so face tags and colors follow it.
+ *
+ * @param shape - The solid to stretch.
+ * @param at - A plane, or a planar face of `shape`.
+ * @param distance - How far the part past the plane moves. Positive moves it
+ *   along the normal of the plane, or out of the material for a face.
+ */
+declare function stretchWithEvolution(shape: ValidSolid, at: Face | PlaneInput, distance: number): Result<EvolutionResult<Shape3D>>;
 
 /** Geometric snapshot of a face, used for fallback matching when hashes change. */
 interface GeometricHint {
@@ -5557,7 +5812,8 @@ type FaceScorer = (hint: GeometricHint, face: Face) => number;
  * Scoring breakdown:
  * - Surface type match: +1.0 (mismatch when both defined: -Infinity)
  * - Normal dot product: weighted contribution (rejected if < 0.707)
- * - Centroid distance: quadratic penalty (rejected if distSq > 100)
+ * - Centroid distance: penalty of (distance / 10)² up to 10 model units, then
+ *   1.11 to 1.49 up to the square root of the hint's area (rejected beyond both)
  * - Area ratio: penalized if |log(hintArea / faceArea)| > 1.0
  */
 declare function defaultScorer(hint: GeometricHint, face: Face): number;
@@ -5831,13 +6087,48 @@ declare function polyhedron(points: ReadonlyArray<Vec3>, faces: ReadonlyArray<Re
  *
  * @param shape - The shape to position.
  * @param spine - The spine curve (Edge or Wire) to position along.
- * @param param - Normalized parameter (0 = start, 1 = end).
- * @returns The repositioned shape.
+ * @param param - Normalized parameter (0 = start, 1 = end), as in `curvePointAt`.
+ * @returns The repositioned shape, or an error if `param` is not finite.
  */
 declare function positionOnCurve(shape: Shape3D, spine: Edge | Wire, param: number): Result<Shape3D>;
 
+/**
+ * How a fillet closes the corner where three of its rounds meet at a vertex.
+ * The three rounds must be straight, of one radius, and between flat faces.
+ */
+interface FilletCorner {
+    /** The vertex of the shape where the three rounds meet. */
+    readonly vertex: Vertex;
+    /**
+     * How far back from the vertex the round along each edge stops. Each
+     * distance reaches past where a rolling ball would stop the round, and
+     * stops short of the edge's far end.
+     */
+    readonly setbacks?: ReadonlyArray<{
+        readonly edge: Edge;
+        readonly distance: number;
+    }> | undefined;
+    /**
+     * `'rolling'` (the default) closes the corner with a ball, or with a
+     * patch when set-backs are given. `'g2'` closes it with a patch that
+     * holds each round's curvature.
+     */
+    readonly corner?: 'rolling' | 'g2' | undefined;
+}
+
+/** Options for {@link fillet}. */
+interface FilletOptions {
+    readonly trackEvolution?: boolean | undefined;
+    /**
+     * Corners to set back or to close with a G2 patch. Takes a constant
+     * radius and the brepkit kernel, and records no face evolution.
+     */
+    readonly corners?: readonly FilletCorner[] | undefined;
+}
+
 /** Specification for a radius point along a variable-radius fillet. */
 interface VariableFilletRadius {
+    /** Normalized position on the edge (0 = start, 1 = end). */
     readonly param: number;
     readonly radius: number;
 }
@@ -5845,13 +6136,18 @@ interface VariableFilletRadius {
 /**
  * Apply a variable-radius fillet to an edge.
  *
- * The radius varies along the edge according to the provided spec points.
- * Each point specifies a normalized parameter (0 = start, 1 = end) and radius.
+ * The radius varies along the edge according to the provided spec points, in
+ * any order. Each point specifies a normalized parameter (0 = start, 1 = end)
+ * and radius. A radius may be 0, so the fillet runs out to nothing there, as
+ * long as one is positive.
  *
- * **Cross-kernel note:** occt-wasm supports a linear (start/end, <=2-point)
- * profile; brepkit supports only a constant radius. Either returns
- * `UNSUPPORTED_CAPABILITY` for a profile it cannot build. The opencascade.js
- * kernel does not implement it.
+ * Face tags, colors, and origins carry over as in {@link fillet}. On occt-wasm,
+ * a radius that runs to 0 keeps the tags and colors only of the faces that the
+ * fillet does not change. Before occt-wasm 5.9, that is so for each linear radius.
+ *
+ * **Cross-kernel note:** occt-wasm, brepkit and opencascade.js build a constant
+ * radius, or a linear one between a point at 0 and a point at 1, and return
+ * `UNSUPPORTED_CAPABILITY` for another profile.
  */
 declare function variableFillet(shape: ValidSolid, edge: Edge, radii: ReadonlyArray<VariableFilletRadius>): Result<ValidSolid>;
 
@@ -5880,7 +6176,7 @@ interface AutoHealOptions {
     fixSolids?: boolean;
     /** Tolerance for sewing. If provided, applies sewing as a healing step. */
     sewTolerance?: number;
-    /** Fix self-intersections in wires. Default: false. */
+    /** Fix the self-intersections of a wire. Has no effect on other shapes. Default: false. */
     fixSelfIntersection?: boolean;
 }
 
@@ -5973,19 +6269,19 @@ interface ExtrusionProfile {
  * Supports Frenet framing, auxiliary spine twist, scaling laws, contact
  * detection, and configurable corner transition modes.
  *
- * @param wire - The profile wire to sweep (must be closed for solid output).
+ * @param wire - The profile wire to sweep: a closed wire for a solid, an open wire for a shell.
  * @param spine - The path wire to sweep along.
  * @param config - Sweep configuration (frenet, transition mode, scaling law, etc.).
  * @param shellMode - When `true`, return `[shell, startWire, endWire]` instead of a solid.
  * @returns `Result` containing the swept shape, or a `[Shape3D, Wire, Wire]` tuple in shell mode;
- *   Err `UNSUPPORTED_CAPABILITY` when the kernel cannot build the auxiliary spine or law
- *   (brepkit builds neither).
+ *   Err `UNSUPPORTED_CAPABILITY` when the kernel cannot build the law (brepkit), or an
+ *   auxiliary spine along a spine of more than one edge (brepkit).
  */
-declare function sweep(wire: ClosedWire<Dimension>, spine: Wire<Dimension>, config?: SweepOptions, shellMode?: false): Result<Shape3D>;
+declare function sweep(wire: Wire<Dimension>, spine: Wire<Dimension>, config?: SweepOptions, shellMode?: false): Result<Shape3D>;
 /** Sweep in shell mode, returning `[shell, startWire, endWire]`. */
-declare function sweep(wire: ClosedWire<Dimension>, spine: Wire<Dimension>, config: SweepOptions | undefined, shellMode: true): Result<[Shape3D, Wire, Wire]>;
+declare function sweep(wire: Wire<Dimension>, spine: Wire<Dimension>, config: SweepOptions | undefined, shellMode: true): Result<[Shape3D, Wire, Wire]>;
 /** Sweep with a shell mode known only at runtime. */
-declare function sweep(wire: ClosedWire<Dimension>, spine: Wire<Dimension>, config?: SweepOptions, shellMode?: boolean): Result<Shape3D | [Shape3D, Wire, Wire]>;
+declare function sweep(wire: Wire<Dimension>, spine: Wire<Dimension>, config?: SweepOptions, shellMode?: boolean): Result<Shape3D | [Shape3D, Wire, Wire]>;
 
 /**
  * Extrude a wire along a normal constrained to a support surface.
@@ -5997,7 +6293,8 @@ declare function sweep(wire: ClosedWire<Dimension>, spine: Wire<Dimension>, conf
  * @param center - Start point of the extrusion spine.
  * @param normal - Direction and length of the extrusion.
  * @param support - kernel support surface that constrains the sweep.
- * @returns `Result` containing the swept 3D shape.
+ * @returns `Result` containing the swept 3D shape; Err `EXTRUDE_INVALID_VECTOR` when the length of
+ *   `normal` is not finite.
  */
 declare function supportExtrude(wire: ClosedWire<Dimension>, center: Vec3, normal: Vec3, support: KernelType): Result<Shape3D>;
 
@@ -6014,6 +6311,7 @@ declare function supportExtrude(wire: ClosedWire<Dimension>, center: Vec3, norma
  * @param profileShape - Optional scaling profile applied along the extrusion.
  * @param shellMode - When `true`, return `[shell, startWire, endWire]` instead of a solid.
  * @returns `Result` containing the extruded shape, or a shell tuple in shell mode; Err
+ *   `EXTRUDE_INVALID_VECTOR` when the length of `normal` is not finite, and
  *   `UNSUPPORTED_CAPABILITY` for a profile on a kernel without a scaling-law sweep (brepkit).
  */
 declare function complexExtrude(wire: ClosedWire<Dimension>, center: Vec3, normal: Vec3, profileShape?: ExtrusionProfile, shellMode?: false): Result<Shape3D>;
@@ -6036,7 +6334,9 @@ declare function complexExtrude(wire: ClosedWire<Dimension>, center: Vec3, norma
  * @param profileShape - Optional scaling profile applied along the extrusion.
  * @param shellMode - When `true`, return `[shell, startWire, endWire]` instead of a solid.
  * @returns `Result` containing the twisted extruded shape, or a shell tuple in shell mode;
- *   Err `UNSUPPORTED_CAPABILITY` on a kernel without a twisted sweep (brepkit).
+ *   Err `TWIST_INVALID_ANGLE` or `EXTRUDE_INVALID_VECTOR` when the angle or the length of `normal`
+ *   is not finite, and `UNSUPPORTED_CAPABILITY` for a profile on a kernel without a scaling-law
+ *   sweep (brepkit).
  */
 declare function twistExtrude(wire: ClosedWire<Dimension>, angleDegrees: number, center: Vec3, normal: Vec3, profileShape?: ExtrusionProfile, shellMode?: false): Result<Shape3D>;
 /** Twisted extrusion in shell mode, returning `[shell, startWire, endWire]`. */
@@ -6058,7 +6358,8 @@ interface ExtrudeAllEntry {
  * Uses the C++ ExtrudeBatch extractor when available (single WASM call),
  * falling back to N individual extrude operations otherwise.
  *
- * @returns Array of valid solids, one per entry.
+ * @returns Array of valid solids, one per entry, or an error: `EXTRUDE_INVALID_VECTOR` when the
+ *   length of a vector is not finite.
  */
 declare function extrudeAll(entries: readonly ExtrudeAllEntry[]): Result<ValidSolid[]>;
 
@@ -6587,6 +6888,11 @@ interface IKResult {
     readonly iterations: number;
     /** Final residual norm (position, plus orientation when targeted). */
     readonly error: number;
+    /**
+     * Why the solver did not run. Absent when it ran, also when the target is out
+     * of reach.
+     */
+    readonly reason?: 'unknown-end-effector' | 'no-driving-joints';
 }
 
 /**
@@ -6596,8 +6902,9 @@ interface IKResult {
  *
  * Returns the solved per-DOF values keyed by child node (ready to pass to
  * `forwardKinematics`), whether it converged, the iteration count, and the final
- * residual norm. An end-effector with no driving joints, or an unreachable
- * target, returns `converged: false` with the best configuration found.
+ * residual norm. An unreachable target returns `converged: false` with the best
+ * configuration found. An end-effector that is not in the assembly, or that has
+ * no driving joints, returns `converged: false` with a `reason`.
  */
 declare function inverseKinematics(assembly: AssemblyNode, endEffector: string, target: IKTarget, options?: IKOptions): IKResult;
 
@@ -7454,11 +7761,9 @@ interface DrawingLike {
  * Fillet radius specification.
  *
  * - `number` — constant radius on all selected edges
- * - `[number, number]` — variable radius (start, end)
+ * - `[number, number]` — variable radius (start, end); one end may be 0, so the
+ *   fillet runs out there (occt-wasm builds that only through `variableFillet`)
  * - callback — per-edge radius; return `null` to skip an edge
- *
- * brepkit builds one constant radius per call: a radius that varies, or different
- * radii on different edges, is an `UNSUPPORTED_CAPABILITY` error there.
  */
 type FilletRadius = number | [number, number] | ((edge: Edge) => number | [number, number] | null);
 
@@ -7498,7 +7803,7 @@ type ChamferDistance = number | [number, number] | {
  * Draft angle specification.
  *
  * - `number` — constant angle in degrees for all selected faces
- * - callback — per-face angle; return `null` to skip a face
+ * - callback — per-face angle; return `null` or 0 to skip a face
  */
 type DraftAngle = number | ((face: Face) => number | null);
 
@@ -7510,6 +7815,27 @@ interface DraftOptions {
     neutralPlane: Vec3;
     /** Draft angle in degrees. Constant or per-face callback. */
     angle: DraftAngle;
+}
+
+/**
+ * How far moveFaces() moves each face along its normal.
+ *
+ * - `number` — one distance for all selected faces
+ * - callback — per-face distance
+ *
+ * A positive distance moves a face out of the material, a negative one into it.
+ */
+type FaceDistance = number | ((face: Face) => number);
+
+/** Options for the moveFaces() modifier. */
+interface MoveFacesOptions {
+    /** Kernel tolerance for the offset reconstruction (default 1e-6). */
+    tolerance?: number | undefined;
+    /**
+     * The distance of every face that is not selected and is not tangent to a
+     * selected face (default 0: those faces stay where they are).
+     */
+    others?: number | undefined;
 }
 
 /** Options for the drill() compound operation. */
@@ -7713,6 +8039,7 @@ interface HelixOptions {
  * @param pitch  - Vertical distance per full turn.
  * @param height - Total height.
  * @param radius - Helix radius.
+ * @throws If `pitch` is 0.
  */
 declare function helix(pitch: number, height: number, radius: number, options?: HelixOptions): Wire;
 
@@ -7772,7 +8099,9 @@ declare function wire(listOfEdges: (Edge | Wire)[]): Result<Wire>;
  * @example
  * ```ts
  * const cw = unwrap(wireLoop([e1, e2, e3, e4]));
- * const f = unwrap(face(cw)); // ClosedWire accepted directly
+ * if (isPlanarWire(cw)) {
+ *   const f = unwrap(face(cw)); // face() takes a ClosedWire & PlanarWire
+ * }
  * ```
  */
 declare function wireLoop(listOfEdges: (Edge | Wire)[]): Result<ClosedWire>;
@@ -7788,6 +8117,26 @@ declare function face(w: ClosedWire & PlanarWire, holes?: Array<ClosedWire & Pla
  * The resulting face is always oriented.
  */
 declare function filledFace(w: ClosedWire): Result<OrientedFace>;
+
+/**
+ * Fill a closed boundary with a smooth face that blends into the faces given
+ * as each edge's `support` (OCCT's N-sided filling), optionally through
+ * points and guide curves. Needs the occt-wasm kernel.
+ */
+declare function nSidedFace(boundary: readonly (Edge | NSidedBoundaryEdge)[], options?: NSidedFaceOptions): Result<Face>;
+
+/**
+ * A face over a whole B-spline surface given exactly by its poles and knots,
+ * rational when `weights` is given: what `getNurbsSurfaceData` reads back.
+ * Needs the occt-wasm kernel.
+ */
+declare function nurbsSurface(data: NurbsSurfaceInput): Result<Face>;
+
+/**
+ * An edge lying exactly on a face's surface through the given points.
+ * Needs the occt-wasm kernel.
+ */
+declare function edgeOnFace(face: Face, points: readonly Vec3[], options?: EdgeOnFaceOptions): Result<Edge>;
 
 /**
  * Create a face bounded by a wire on an existing face's surface.
@@ -7831,6 +8180,127 @@ declare function sewShells(facesOrShells: Array<Face | Shell>, ignoreType?: bool
  */
 declare function addHoles(f: PlanarFace, holes: Array<ClosedWire & PlanarWire>): OrientedFace & PlanarFace;
 declare function addHoles(f: Face, holes: ClosedWire[]): OrientedFace;
+
+/**
+ * A B-spline surface given exactly, for {@link KernelBuilderOps.nurbsSurface}:
+ * the same fields `getNurbsSurfaceData` reads back. Knots strictly
+ * increase; multiplicities follow OCCT's rules (ends at most `degree + 1` on a
+ * non-periodic surface, interior knots at most `degree`) and account for
+ * exactly the poles in their direction.
+ */
+interface NurbsSurfaceInput {
+    readonly degreeU: number;
+    readonly degreeV: number;
+    /** `poles[i][j]`: the `i`-th pole along u, the `j`-th along v. */
+    readonly poles: ReadonlyArray<ReadonlyArray<readonly [number, number, number]>>;
+    /** One positive weight per pole, in the same layout; omit for a non-rational surface. */
+    readonly weights?: ReadonlyArray<ReadonlyArray<number>> | undefined;
+    readonly knotsU: ReadonlyArray<number>;
+    readonly knotsV: ReadonlyArray<number>;
+    readonly multiplicitiesU: ReadonlyArray<number>;
+    readonly multiplicitiesV: ReadonlyArray<number>;
+    readonly isPeriodicU?: boolean | undefined;
+    readonly isPeriodicV?: boolean | undefined;
+}
+
+/**
+ * One boundary edge of {@link makeNSidedFace}: met in position only, or, with
+ * a `support` face, met tangentially (`'G1'`, the default) or with matching
+ * curvature (`'G2'`).
+ */
+interface NSidedBoundaryEdge {
+    readonly edge: Edge;
+    readonly support?: Face | undefined;
+    readonly continuity?: 'G1' | 'G2' | undefined;
+}
+
+/** Interior constraints and solver controls for {@link makeNSidedFace}; omitted controls take OCCT's defaults. */
+interface NSidedFaceOptions {
+    /** Points the face must pass through. */
+    readonly points?: readonly Vec3[] | undefined;
+    /** Edges the face must pass through that are not part of its boundary. */
+    readonly guides?: readonly Edge[] | undefined;
+    /** A face whose surface seeds the solver, for patches far from planar. */
+    readonly initSurface?: Face | undefined;
+    /** Degree of the energy-minimizing surface (default 3). */
+    readonly degree?: number | undefined;
+    /** Points sampled on each constraint curve (default 15). */
+    readonly pointsOnCurve?: number | undefined;
+    /** Solver iterations (default 2). */
+    readonly iterations?: number | undefined;
+    /** 3D tolerance (default 1e-4). */
+    readonly tolerance?: number | undefined;
+    /** Angular tolerance in radians for tangent constraints (default 1e-2). */
+    readonly angularTolerance?: number | undefined;
+    /** Highest degree of the approximating B-spline (default 8). */
+    readonly maxDegree?: number | undefined;
+    /** Most segments of the approximating B-spline (default 9). */
+    readonly maxSegments?: number | undefined;
+}
+
+/** Options for {@link makeEdgeOnFace}. */
+interface EdgeOnFaceOptions {
+    /** How closely the curve follows the points, in model units (default 1e-3). */
+    readonly tolerance?: number | undefined;
+    /** Join the last point back to the first. */
+    readonly closed?: boolean | undefined;
+}
+
+/** Options for {@link blendSurface}. */
+interface BlendSurfaceOptions {
+    /** Continuity to the face beside each chain. Defaults to `'g1'`. */
+    readonly continuity?: 'g1' | 'g2' | undefined;
+    /**
+     * How far the surface runs along each face's tangent before it turns, for
+     * chain A then chain B, as a multiple of the natural size. Both positive.
+     */
+    readonly weights?: readonly [number, number] | undefined;
+}
+
+/** Options for {@link matchSurface}. */
+interface MatchSurfaceOptions {
+    /** Continuity to the target at the matched edge. Defaults to `'g1'`. */
+    readonly continuity?: 'g0' | 'g1' | 'g2' | undefined;
+    /** The face to match, for a target edge that bounds two faces of a solid. */
+    readonly targetFace?: Face | undefined;
+}
+
+/** Options for {@link fairSurface}. */
+interface FairSurfaceOptions {
+    /** The farthest the faired surface may lie from the original. Positive. */
+    readonly tolerance: number;
+}
+
+/**
+ * Bridge two edge chains with a face that is G1 or G2 continuous to the face
+ * beside each. A chain is one edge of its face, or several in running order.
+ * The new face has its own edges, which lie on the chains: sew it to its
+ * neighbours to join them. Needs the brepkit kernel.
+ *
+ * @param chainA - Edges of `faceA` the blend starts on.
+ * @param faceA - The face the blend leaves.
+ * @param chainB - Edges of `faceB` the blend ends on.
+ * @param faceB - The face the blend arrives at.
+ */
+declare function blendSurface(chainA: Edge | readonly Edge[], faceA: Face, chainB: Edge | readonly Edge[], faceB: Face, options?: BlendSurfaceOptions): Result<Face>;
+
+/**
+ * Move one boundary edge of a face on to an edge of another surface, at G0, G1
+ * or G2, and leave the face alone past a band beside the edge. Returns a new
+ * face. Needs the brepkit kernel.
+ *
+ * @param face - The face to change.
+ * @param edge - The edge of `face`'s outer boundary to move.
+ * @param targetEdge - The edge to move it on to.
+ */
+declare function matchSurface(face: Face, edge: Edge, targetEdge: Edge, options?: MatchSurfaceOptions): Result<Face>;
+
+/**
+ * Smooth a face's surface, within `tolerance` of it, with its boundary held.
+ * Returns a new face; an analytic face (plane, cylinder, ...) comes back as a
+ * copy. Needs the brepkit kernel.
+ */
+declare function fairSurface(face: Face, options: FairSurfaceOptions): Result<Face>;
 
 /** A single transform operation: translate or rotate. */
 type TransformOp = {
@@ -7929,10 +8399,34 @@ declare function isValid(shape: Shapeable<AnyShape<Dimension>>): boolean;
 /** Check if a shape is empty (null). */
 declare function isEmpty(shape: Shapeable<AnyShape<Dimension>>): boolean;
 
+/**
+ * How a loft's surface leaves its first or last profile: `'free'` (the
+ * default), `'normal'` to the profile's plane, or `'tangent'` to a face the
+ * profile lies on. A weight scales the derivative from its natural size; a
+ * negative weight on `'tangent'` leaves on the profile's other side.
+ */
+type LoftEndCondition = 'free' | 'normal' | {
+    kind: 'normal';
+    weight?: number;
+} | {
+    kind: 'tangent';
+    face: Face<Dimension>;
+    weight?: number;
+};
+
 /** Configuration for the functional loft operation. */
 interface LoftOptions {
-    /** Use ruled (straight) interpolation between profiles. Defaults to `true`. */
+    /**
+     * Use ruled (straight) interpolation between profiles. Defaults to `true`,
+     * and to `false` with rails or an end condition, which a ruled loft cannot follow.
+     */
     ruled?: boolean;
+    /** Guide rails: edges or wires, each through one vertex of every profile. */
+    rails?: ReadonlyArray<Edge<Dimension> | Wire<Dimension>>;
+    /** How the surface leaves the first profile. Defaults to `'free'`. */
+    start?: LoftEndCondition;
+    /** How the surface leaves the last profile. Defaults to `'free'`. */
+    end?: LoftEndCondition;
     /** Optional start vertex before the first wire profile. */
     startPoint?: PointInput;
     /** Optional end vertex after the last wire profile. */
@@ -7942,12 +8436,15 @@ interface LoftOptions {
 }
 
 /**
- * Extrude a face to produce a solid.
+ * Extrude a face to produce a solid, or an open wire to produce a shell.
  *
- * @param face   - The face to extrude.
- * @param height - A number for Z-direction extrusion, or a Vec3 direction vector.
- * @returns `Result` containing the extruded solid, or an error if validation or operation fails.
+ * @param face   - The face to extrude, or an open wire.
+ * @param height - A number for Z-direction extrusion, or a Vec3 direction vector. A number
+ *   is not a distance along the face normal: a face whose plane contains Z needs a vector.
+ * @returns `Result` containing the extruded solid (a shell for a wire), or an error if
+ *   validation or operation fails.
  */
+declare function extrude(wire: Shapeable<Wire<Dimension>>, height: number | Vec3): Result<Shell>;
 declare function extrude(face: Shapeable<OrientedFace<Dimension> & PlanarFace<Dimension>>, height: number | Vec3): Result<Solid>;
 
 /** Options for {@link revolve}. */
@@ -7961,9 +8458,10 @@ interface RevolveOptions {
 }
 
 /**
- * Revolve a face around an axis to create a solid of revolution.
+ * Revolve a face around an axis to create a solid of revolution, or an open
+ * wire to create a shell.
  */
-declare function revolve(face: Shapeable<OrientedFace<Dimension> & PlanarFace<Dimension>>, options?: RevolveOptions): Result<Shape3D>;
+declare function revolve(face: Shapeable<(OrientedFace<Dimension> & PlanarFace<Dimension>) | Wire<Dimension>>, options?: RevolveOptions): Result<Shape3D>;
 
 /**
  * Loft through a set of wire profiles to create a 3D shape.
@@ -8361,6 +8859,9 @@ declare class OcctWasmAdapter implements KernelAdapter {
         z: number;
     }>, faces: Array<readonly [number, number, number]>, tolerance: number): KernelShape;
     makeNonPlanarFace(wire: KernelShape): KernelShape;
+    fillNSided(boundary: readonly FillBoundaryEdge[], options?: FillSurfaceOptions): KernelShape;
+    edgeOnSurface(face: KernelShape, points: readonly (readonly [number, number, number])[], tolerance: number, closed: boolean): KernelShape;
+    nurbsSurface(data: NurbsSurfaceInput): KernelShape;
     addHolesInFace(face: KernelShape, holeWires: KernelShape[]): KernelShape;
     removeHolesFromFace(face: KernelShape): KernelShape;
     makeFaceOnSurface(surface: KernelType, wire: KernelShape): KernelShape;
@@ -8466,6 +8967,9 @@ declare class OcctWasmAdapter implements KernelAdapter {
     thickenWithHistory(shape: KernelShape, thickness: number, inputFaceHashes: number[], hashUpperBound: number): OperationResult;
     offsetWithHistory(shape: KernelShape, distance: number, inputFaceHashes: number[], hashUpperBound: number, tolerance?: number): OperationResult;
     draftWithHistory(shape: KernelShape, faces: KernelShape[], pullDirection: [number, number, number], neutralPlane: [number, number, number], angleDeg: number | ((face: KernelShape) => number), inputFaceHashes: number[], hashUpperBound: number): OperationResult;
+    moveFacesWithHistory(shape: KernelShape, faces: KernelShape[], distances: number[], others: number, inputFaceHashes: number[], hashUpperBound: number, tolerance?: number): OperationResult;
+    stretchWithHistory(shape: KernelShape, origin: [number, number, number], normal: [number, number, number], distance: number, inputFaceHashes: number[], hashUpperBound: number): OperationResult;
+    stretchFaceWithHistory(shape: KernelShape, face: KernelShape, distance: number, inputFaceHashes: number[], hashUpperBound: number): OperationResult;
     applyComposedTransformWithHistory(shape: KernelShape, transformHandle: KernelType, inputFaceHashes: number[], hashUpperBound: number): OperationResult;
     mesh(shape: KernelShape, options: MeshOptions): KernelMeshResult;
     meshEdges(shape: KernelShape, tolerance: number, angularTolerance: number): KernelEdgeMeshResult;
@@ -8739,7 +9243,57 @@ declare class OcctWasmAdapter implements KernelAdapter {
         maxSeg?: number;
     }): KernelShape;
     getNurbsCurveData(edge: KernelShape): NurbsCurveData | null;
+    getNurbsSurfaceData(face: KernelShape): NurbsSurfaceData | null;
 }
+
+/** The value object that a part function receives for the declarations `D`. */
+type ParamValues<D extends ParamDefs> = {
+    readonly [K in keyof D]: ValueOf<D[K]>;
+};
+
+/**
+ * A parameter declaration made by `defineParams`. It is plain data, so a tool can serialize it
+ * and can recognize it across module realms with `isParams`.
+ */
+interface Params<D extends ParamDefs = ParamDefs> {
+    readonly kind: 'brepjs.params';
+    readonly defs: D;
+    /** The default value of each parameter. Use it as the default argument of the part function. */
+    readonly values: ParamValues<D>;
+}
+
+/**
+ * Declare the parameters of a part.
+ *
+ * @example
+ * ```ts
+ * export const params = defineParams({
+ *   width: { type: 'number', default: 50, min: 10, max: 200, unit: 'mm' },
+ *   holes: { type: 'number', default: 4, min: 0, max: 12, integer: true },
+ *   style: { type: 'choice', default: 'round', options: ['round', 'square'] },
+ * });
+ *
+ * export default (p = params.values) => box(p.width, 30, 20);
+ * ```
+ *
+ * The default argument lets the part run with no caller input, so a tool that calls the part
+ * function with no argument builds the part at its defaults.
+ */
+declare function defineParams<const D extends ParamDefs>(defs: D & ChoiceDefaults<D>): Params<D>;
+
+/**
+ * Turn caller input into the values for a part function.
+ *
+ * A missing parameter takes its default. A string is accepted for a number or a boolean
+ * parameter (`'80'`, `'true'`), so command-line and URL input needs no conversion first.
+ * The defaults go through the same checks, so a declaration whose default breaks its own
+ * limits fails here too.
+ *
+ * @returns The values, or the first problem found: an input key that is not declared
+ * (`PARAM_UNKNOWN`), a value of the wrong type (`PARAM_INVALID_VALUE`), or a value outside
+ * its limits (`PARAM_OUT_OF_RANGE`).
+ */
+declare function resolveParams<D extends ParamDefs>(params: Params<D>, input?: Readonly<Record<string, unknown>>): Result<ParamValues<D>>;
 
 /** A disposable wrapper for any kernel object. */
 interface KernelHandle<T extends Deletable> {
@@ -8813,8 +9367,10 @@ declare class Blueprint implements DrawingInterface {
     get boundingBox(): BoundingBox2d;
     /** Determine the winding direction of the blueprint via the shoelace formula.
      *
-     * @remarks Uses an approximation based on curve midpoints for non-linear
-     * segments. The result is cached after the first call.
+     * @remarks Uses four points of each arc of a circle or an ellipse, and
+     * sixteen of each other curve that is not a line. A curve that is stored
+     * against the outline counts in the direction of the outline. The result is
+     * cached after the first call.
      */
     get orientation(): 'clockwise' | 'counterClockwise';
     /**
@@ -8862,7 +9418,7 @@ declare class Blueprint implements DrawingInterface {
      * Project this 2D blueprint onto a 3D plane, producing a wire and metadata.
      *
      * @param inputPlane - Named plane (`"XY"`, `"XZ"`, etc.) or a custom Plane.
-     * @param origin - Origin offset; a number sets the offset along the plane normal.
+     * @param origin - A number moves the plane along its normal; a point replaces its origin.
      * @returns Sketch data containing the projected wire and default orientation.
      */
     sketchOnPlane(inputPlane?: PlaneName | Plane, origin?: PointInput | number): SketchData;
@@ -9097,12 +9653,10 @@ declare class Blueprints implements DrawingInterface {
 declare class Sketcher extends BaseSketcher2d implements GenericSketcher<Sketch> {
     protected plane: Plane;
     /**
-     * The sketcher can be defined by a plane, or a simple plane definition,
-     * with either a point of origin, or the position on the normal axis from
-     * the coordinates origin
+     * @param plane - Named plane or Plane object (defaults to XY).
+     * @param origin - A number moves the plane along its normal; a point replaces its origin.
      */
-    constructor(plane: Plane);
-    constructor(plane?: PlaneName, origin?: PointInput | number);
+    constructor(plane?: PlaneInput, origin?: PointInput | number);
     /** Release resources held by this sketcher (lightweight — no kernel handles during drawing). */
     delete(): void;
     /**
@@ -9477,9 +10031,9 @@ interface StepExportPart<D extends Dimension = '3D'> {
 }
 
 /**
- * A wire proven to form a closed loop.
- * The only way to obtain a `ClosedWire` is through smart constructors
- * (`closedWire()`, `rectangleWire()`, etc.) or type guards (`isClosedWire()`).
+ * A wire that forms a closed loop.
+ * `closedWire()`, `wireLoop()` and `isClosedWire()` check this. Other functions,
+ * such as `outerWire()`, only set the type.
  * Assignable to `Wire<D>` — a subtype, not a separate type.
  */
 type ClosedWire<D extends Dimension = '3D'> = Wire<D> & {
@@ -9487,8 +10041,9 @@ type ClosedWire<D extends Dimension = '3D'> = Wire<D> & {
 };
 
 /**
- * A face with proven consistent normal orientation.
- * Obtained via `orientedFace()` or `isOrientedFace()`.
+ * A face with consistent normal orientation.
+ * `orientedFace()` and `isOrientedFace()` check only that the kernel accepts the
+ * face as valid. Other functions, such as `face()`, only set the type.
  * Assignable to `Face<D>`.
  */
 type OrientedFace<D extends Dimension = '3D'> = Face<D> & {
@@ -9504,8 +10059,11 @@ declare function isClosedWire<D extends Dimension>(wire: Wire<D>): wire is Close
 /**
  * Type guard — check if a face is valid and thus safe to use in operations.
  *
- * Uses kernel validity (BRepCheck_Analyzer) which verifies geometric and
- * topological correctness. Faces produced by kernel operations (makeFace,
+ * Uses the validity check of the kernel. The OCCT kernels run
+ * `BRepCheck_Analyzer`, which verifies geometric and topological correctness.
+ * brepkit checks solids only, so each brepkit face passes. manifold accepts a
+ * face from `face()` or `polygon()`, and rejects each face from `getFaces()`.
+ * Faces produced by kernel operations (makeFace,
  * extrude, revolve, boolean ops) are oriented by construction. For faces
  * from STEP/IGES imports or external sources, validity does not guarantee
  * consistent normal orientation — use with caution or re-orient first.
@@ -9520,21 +10078,22 @@ declare function isOrientedFace<D extends Dimension>(face: Face<D>): face is Ori
  * ```ts
  * const w = wire([e1, e2, e3]);
  * const closed = closedWire(unwrap(w));
- * if (isOk(closed)) {
- *   const f = face(closed.value); // ClosedWire accepted
+ * if (isOk(closed) && isPlanarWire(closed.value)) {
+ *   const f = face(closed.value); // face() takes a ClosedWire & PlanarWire
  * }
  * ```
  */
 declare function closedWire<D extends Dimension>(wire: Wire<D>): Result<ClosedWire<D>, string>;
 
 /**
- * Prove that a face is oriented, returning a branded `OrientedFace` on success.
+ * Run the `isOrientedFace()` check, returning a branded `OrientedFace` on success.
  */
 declare function orientedFace<D extends Dimension>(face: Face<D>): Result<OrientedFace<D>, string>;
 
 /**
  * A face whose underlying surface is a geometric plane.
- * Obtained via `planarFace()` or `isPlanarFace()`.
+ * `planarFace()`, `isPlanarFace()` and `face()` check this. Other functions, such
+ * as `sketchFace()`, can set the type without a check.
  * Assignable to `Face<D>`.
  */
 type PlanarFace<D extends Dimension = '3D'> = Face<D> & {
@@ -9543,7 +10102,8 @@ type PlanarFace<D extends Dimension = '3D'> = Face<D> & {
 
 /**
  * A wire whose edges all lie in a common plane.
- * Obtained via `planarWire()` or `isPlanarWire()`.
+ * `planarWire()` and `isPlanarWire()` check this. The wire of a `Sketch` has this
+ * type without a check.
  * Assignable to `Wire<D>`.
  */
 type PlanarWire<D extends Dimension = '3D'> = Wire<D> & {
@@ -9647,6 +10207,14 @@ declare function isShape1D<D extends Dimension>(s: AnyShape<D>): s is Shape1D<D>
  * dimension (it defaults to `'3D'`) or {@link castShape3D}, which does the same.
  */
 declare function castShape<D extends Dimension = '3D'>(ocShape: KernelShape, dim?: D): AnyShape<D>;
+
+/**
+ * Cast a freshly-produced kernel result to its branded type and release the
+ * orphaned pre-downcast handle. The result-owning counterpart to {@link castShape};
+ * see {@link disposeDowncastSource} for the arena semantics.
+ * Consumes the raw result on success or failure; callers must not retry its release.
+ */
+declare function castResultShape<D extends Dimension = '3D'>(ocShape: KernelShape, dim?: D): AnyShape<D>;
 
 /**
  * Conditional type that resolves to T if D matches Expected,
@@ -9780,7 +10348,8 @@ declare function flipOrientation<D extends Dimension>(shape: Edge<D> | Wire<D>):
 
 /**
  * Extract NURBS data from a BSpline face.
- * Returns null if the face is not a BSpline surface (e.g., plane, cylinder).
+ * Returns null if the face is not a BSpline surface (e.g., plane, cylinder),
+ * and also if the kernel cannot read one (occt-wasm before 5.16).
  */
 declare function getNurbsSurfaceData<D extends Dimension>(face: Face<D>): NurbsSurfaceData | null;
 
@@ -9859,8 +10428,11 @@ declare function fill<D extends Dimension = '3D'>(face: PlanarFace<D>): Result<O
 
 /** Apply a fillet to all edges of a valid solid. */
 declare function fillet<T extends ValidSolid>(shape: Shapeable<T>, radius: FilletRadius): Result<T>;
-/** Apply a fillet to selected edges of a valid solid. */
-declare function fillet<T extends ValidSolid>(shape: Shapeable<T>, edges: Edge[] | FinderFn<Edge> | ShapeFinder<Edge>, radius: FilletRadius): Result<T>;
+/**
+ * Apply a fillet to selected edges of a valid solid. `options.corners` sets
+ * chosen corners back along their rounds, or closes them with a G2 patch.
+ */
+declare function fillet<T extends ValidSolid>(shape: Shapeable<T>, edges: Edge[] | FinderFn<Edge> | ShapeFinder<Edge>, radius: FilletRadius, options?: modifiers.FilletOptions): Result<T>;
 
 /** Apply a chamfer to all edges of a valid solid. */
 declare function chamfer<T extends ValidSolid>(shape: Shapeable<T>, distance: ChamferDistance): Result<T>;
@@ -9879,6 +10451,44 @@ declare function removeFaces<T extends ValidSolid>(shape: Shapeable<T>, faces: F
 declare function offset<T extends ValidSolid>(shape: Shapeable<T>, distance: number, options?: {
     tolerance?: number;
 }): Result<T>;
+
+/**
+ * Move faces of a solid along their normals. The faces around a moved face
+ * extend or trim to meet it, and the edges stay sharp: use it to add clearance
+ * to a bore or a pocket, or to grow a boss.
+ *
+ * A face's distance also moves every face tangent to it, so a fillet stays
+ * tangent to the face it blends. Two selected faces of one tangent chain need
+ * the same distance.
+ *
+ * @param distance - One distance, or a per-face callback. Positive moves a
+ *   face out of the material: `-0.2` on a bore wall opens the bore by 0.2.
+ * @param options - `others` moves every other face by that distance.
+ */
+declare function moveFaces<T extends ValidSolid>(shape: Shapeable<T>, faces: Face[] | FinderFn<Face> | ShapeFinder<Face>, distance: FaceDistance, options?: MoveFacesOptions): Result<T>;
+
+/**
+ * Stretch a solid: move the part on one side of a plane, and make the faces
+ * that cross the plane longer or shorter, so they stay joined to it. Use it
+ * to lengthen or shorten a part without changing the features at its ends.
+ *
+ * `at` is a plane or one planar face of the shape:
+ *
+ * - With a plane (`makePlane('YZ', 37)`, or a name for a plane through the
+ *   origin), the part on the side of its normal moves by `distance` along it.
+ * - With a face, or a finder that matches exactly one face, the face moves
+ *   along its outward normal, with everything between it and the nearest
+ *   prism section behind it. Rounds at the ends of a moved wall move with it
+ *   and keep their radius.
+ *
+ * The shape between the plane and its moved copy must be a prism along the
+ * normal: every face it crosses must be a plane parallel to the normal, or a
+ * cylinder or extrusion along it. A negative distance takes out a slab of
+ * that thickness.
+ *
+ * Unlike `stretch2D`, which scales a blueprint, `stretch` changes no feature size.
+ */
+declare function stretch<T extends ValidSolid>(shape: Shapeable<T>, at: SingleFace | PlaneInput, distance: number): Result<T>;
 
 /**
  * Draft (taper) selected faces of a 3D shape.
@@ -9914,6 +10524,9 @@ declare function intersect<T extends Shape3D>(a: Shapeable<T>, b: Shapeable<Shap
  *
  * Creates a cylinder at the specified position and cuts it from the shape.
  * If no depth is given, cuts all the way through (computed from bounding box).
+ *
+ * @returns Err `DRILL_INVALID_RADIUS` when the radius is not positive and
+ *   finite, `DRILL_INVALID_DEPTH` when the depth is NaN or -Infinity.
  */
 declare function drill<T extends Shape3D>(shape: Shapeable<T>, options: DrillOptions): Result<T>;
 
@@ -9922,6 +10535,8 @@ declare function drill<T extends Shape3D>(shape: Shapeable<T>, options: DrillOpt
  *
  * The profile (Drawing or Wire) is positioned on the target face and extruded
  * inward by the specified depth, then subtracted from the shape.
+ *
+ * @returns Err `POCKET_INVALID_DEPTH` when the depth is not positive and finite.
  */
 declare function pocket<T extends Shape3D>(shape: Shapeable<T>, options: PocketOptions): Result<T>;
 
@@ -9930,6 +10545,8 @@ declare function pocket<T extends Shape3D>(shape: Shapeable<T>, options: PocketO
  *
  * The profile (Drawing or Wire) is positioned on the target face and extruded
  * outward by the specified height, then fused with the shape.
+ *
+ * @returns Err `BOSS_INVALID_HEIGHT` when the height is not positive and finite.
  */
 declare function boss<T extends Shape3D>(shape: Shapeable<T>, options: BossOptions): Result<T>;
 
@@ -10071,12 +10688,16 @@ declare function resize<T extends AnyShape<Dimension>>(shape: T, dimensions: [nu
 /**
  * Set a whole-shape color (stored externally via WeakMap).
  * Returns the same shape reference.
+ *
+ * @throws TypeError if `color` is not a hex string or a tuple of finite numbers.
  */
 declare function colorShape<T extends AnyShape<Dimension>>(shape: T, color: ColorInput): T;
 
 /**
  * Set per-face colors on a shape.
  * Returns the same shape reference.
+ *
+ * @throws TypeError if `color` is not a hex string or a tuple of finite numbers.
  */
 declare function colorFaces<T extends AnyShape<Dimension>>(shape: T, faces: Face<Dimension>[], color: ColorInput): T;
 
@@ -10163,10 +10784,10 @@ declare function applyMatrix<T extends AnyShape<Dimension>>(shape: Shapeable<T>,
 declare function transformCopy<T extends AnyShape<Dimension>>(shape: Shapeable<T>, composed: transforms.ComposedTransform): T;
 
 /**
- * Placement-only rigid move (translate / rotate) via the kernel's cheap location
- * re-tag — O(1) on occt-wasm ≥3.6.0, falling back to a copy elsewhere. Same
- * face-metadata guarantee as `translate`, at location-swap cost. Ideal for
- * placing one cached cell at N positions without paying for N deep copies.
+ * A rigid move (translate, rotate, or a list of both) as a new location on the
+ * same geometry: O(1) on occt-wasm >= 3.6.0, a copy elsewhere. On occt-wasm, `translate`
+ * and `rotate` are this function with one op. Use it to apply several ops in one
+ * move, or a transform that you composed once for many placements.
  * A supplied pre-composed transform remains caller-owned and must be cleaned up.
  */
 declare function locate<T extends AnyShape<Dimension>>(shape: Shapeable<T>, placement: transforms.TransformOp | readonly transforms.TransformOp[] | transforms.ComposedTransform): T;
@@ -10439,7 +11060,10 @@ declare namespace csg {
    *  the evaluated result of `target`. Metadata rides beside the geometry: the
    *  evaluator re-tags the shared target materialization with an independent
    *  handle before coloring, so plain consumers of the same subtree stay
-   *  metadata-free. */
+   *  metadata-free.
+   *
+   * @throws TypeError if `input` is not a hex string or a tuple of finite numbers.
+   */
   export function color(target: IRNode, input: ColorInput): ColorNode;
 
   /** Planar face from a closed outline contour with optional first-class holes.
