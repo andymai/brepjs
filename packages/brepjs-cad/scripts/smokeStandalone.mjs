@@ -11,17 +11,17 @@
 //
 // Runs the install+verify under BOTH default npm and `--legacy-peer-deps`. The two diverge
 // only for `peerDependencies`: default npm auto-installs peers, `--legacy-peer-deps` does
-// NOT. Declaring brepjs as a regular `dependency` (currently `"brepjs": "*"`) keeps it in
-// the install tree either way; a regression to `peerDependencies` would leave brepjs
-// dangling under `--legacy-peer-deps` and break the CLI — which the default-only path is
-// blind to (that gap is exactly what shipped #1852's rejected peer-dep variant undetected
-// in local default-install testing).
+// NOT. Declaring brepjs as a regular `dependency` keeps it in the install tree either way; a
+// regression to `peerDependencies` would leave brepjs dangling under `--legacy-peer-deps` and
+// break the CLI — which the default-only path is blind to (that gap is exactly what shipped
+// #1852's rejected peer-dep variant undetected in local default-install testing).
 
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync, rmSync, readFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { packedFilename } from './packedFilename.ts';
 
 const pkgRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const workRoot = mkdtempSync(join(tmpdir(), 'brepjs-cad-standalone-'));
@@ -29,19 +29,6 @@ const cleanup = () => rmSync(workRoot, { recursive: true, force: true });
 
 function run(cmd, args, cwd) {
   return execFileSync(cmd, args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
-}
-
-// `npm pack --json` reports the packed tarball in two shapes: npm 11 and earlier emit an array
-// of entries, npm 12 emits an object keyed by package name. The repo's packageManager pin is
-// not enforced (corepack is off in CI's setup action), so contributors run both.
-function packedFilename(packJson) {
-  const parsed = JSON.parse(packJson);
-  const entries = Array.isArray(parsed) ? parsed : Object.values(parsed);
-  const filename = entries[0]?.filename;
-  if (typeof filename !== 'string') {
-    throw new Error(`npm pack --json reported no tarball filename: ${packJson.slice(0, 200)}`);
-  }
-  return filename;
 }
 
 // Install the tarball into a fresh consumer project that adds NO brepjs of its own, author a
