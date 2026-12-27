@@ -40,6 +40,7 @@ import {
   translate,
   unwrap,
 } from '@/index.js';
+import { castResultShape } from '@/core/shapeTypes.js';
 import { getKernel } from '@/kernel/index.js';
 import { shouldSkipSuite, skipIfDiverges } from './helpers/kernelDivergences.js';
 
@@ -53,7 +54,7 @@ function draftSideFace(): { volumeChange: number; wedge: number } {
     return bounds.zMax - bounds.zMin > 1;
   });
   if (!side) throw new Error('box has no side face');
-  using result = castShape(kernel.draft(b.wrapped, [side.wrapped], [0, 0, 1], [0, 0, 0], 5));
+  using result = castResultShape(kernel.draft(b.wrapped, [side.wrapped], [0, 0, 1], [0, 0, 0], 5));
   if (!isSolid(result)) throw new Error('draft did not return a solid');
   return {
     volumeChange: Math.abs(unwrap(measureVolume(result)) - 1000),
