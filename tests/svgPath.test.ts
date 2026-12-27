@@ -101,11 +101,8 @@ describe('adaptedCurveToPathElem', () => {
       const curve = make2dEllipseArc(10, 5, 0, Math.PI / 2, [0, 0], [cos45, cos45]);
       const result = adaptedCurveToPathElem(curve, curve.lastPoint);
       expect(result).toMatch(/^A\s/);
-      // The rotation angle should be non-zero for a rotated ellipse
       const parts = result.split(/\s+/);
-      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- test array index
-      const rotationAngle = parseFloat(parts[3]!);
-      expect(rotationAngle).not.toBe(0);
+      expect(Number(parts[3])).toBeCloseTo(45, 4);
     });
   });
 });
