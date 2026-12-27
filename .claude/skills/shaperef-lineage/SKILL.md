@@ -54,7 +54,7 @@ A debugger hitting a wrong/absent match usually tripped one of these hard reject
 
 - Surface-type set but mismatched → `-Infinity` (hard reject).
 - Normal set and `dot < 0.707` → `-Infinity`.
-- Centroid set and `distSq > 100` (more than 10 units away) → `-Infinity`; otherwise penalty `-distSq/100`.
+- Centroid set and farther than the reach, `max(10, sqrt(hintArea))` → `-Infinity`; otherwise penalty `(d/10)²` up to 10 units, then 1.0 to 1.4 at the reach.
 - Area penalty only when `|log(hintArea / faceArea)| > 1.0`.
 - After scoring, `resolveRef` rejects anything below `MIN_SCORE = 0.5` → `not-found`.
 

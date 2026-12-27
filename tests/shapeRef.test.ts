@@ -16,6 +16,9 @@ import {
   unwrap,
   isFace,
   measureArea,
+  faceCenter,
+  compound,
+  type Shape3D,
 } from '@/index.js';
 import {
   captureHint,
@@ -26,6 +29,7 @@ import {
   defaultScorer,
   type FaceScorer,
   type RoleTable,
+  type ShapeRef,
 } from '@/topology/shapeRef/index.js';
 
 beforeAll(async () => {
@@ -309,5 +313,52 @@ describe('defaultScorer', () => {
 
     const score = defaultScorer(hint, face);
     expect(score).toBeGreaterThan(1.0);
+  });
+
+  const topRefOf = (shape: Shape3D): ShapeRef => {
+    const top = getFaces(shape).reduce((a, b) => (faceCenter(b)[2] > faceCenter(a)[2] ? b : a));
+    return createRef('step_0', 'box:top', top);
+  };
+
+  const resolvedHeight = (ref: ShapeRef, shape: Shape3D): number | string => {
+    const resolved = resolveRef(ref, new Map(), shape);
+    return 'face' in resolved ? faceCenter(resolved.face)[2] : resolved.reason;
+  };
+
+  it.each([
+    [10, 13],
+    [100, 120],
+    [1000, 1300],
+  ])('finds the top of a cube of %d after its height changes to %d', (size, height) => {
+    const ref = topRefOf(box(size, size, size));
+
+    expect(resolvedHeight(ref, box(size, size, height))).toBeCloseTo(height);
+  });
+
+  it('does not match a small face to a face more than 10 units away', () => {
+    const ref = topRefOf(box(5, 5, 5));
+
+    expect(resolvedHeight(ref, box(5, 5, 16))).toBe('not-found');
+  });
+
+  it('does not match a face that moved by more than its own size', () => {
+    const ref = topRefOf(box(100, 100, 100));
+
+    expect(resolvedHeight(ref, box(100, 100, 201))).toBe('not-found');
+  });
+
+  it('tells two large faces apart that are a few units from each other', () => {
+    const plate = box(100, 100, 5);
+    const ref = topRefOf(plate);
+    const stack = compound([plate, box(100, 100, 5, { at: [50, 50, 10.5] })]);
+
+    expect(resolvedHeight(ref, stack)).toBeCloseTo(5);
+  });
+
+  it('prefers the nearer of two faces that are both more than 10 units away', () => {
+    const ref = topRefOf(box(100, 100, 100));
+    const stack = compound([box(100, 100, 40), box(100, 100, 40, { at: [50, 50, 100] })]);
+
+    expect(resolvedHeight(ref, stack)).toBeCloseTo(120);
   });
 });
