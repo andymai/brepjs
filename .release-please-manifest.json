@@ -6,6 +6,6 @@
   "packages/brepjs-bim": "0.33.2",
   "packages/brepjs-sheetmetal": "0.5.1",
   "packages/brepjs-families": "0.17.1",
-  "packages/brepjs-mesh2solid": "0.3.2",
+  "packages/brepjs-mesh2solid": "0.3.3",
   "packages/create-brepjs": "0.6.1"
 }
