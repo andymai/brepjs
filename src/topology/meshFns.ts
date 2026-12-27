@@ -367,6 +367,10 @@ export interface MultiLODMesh {
  *
  * Coarse mesh uses high tolerance for fast preview rendering.
  * Fine mesh uses low tolerance for export quality.
+ *
+ * @param options.angularTolerance - Angle between facets of the coarse mesh, in radians. Default 0.5.
+ * @param options.fineAngularTolerance - Angle between facets of the fine mesh, in radians.
+ *   Default: one fifth of `angularTolerance`.
  */
 export function meshMultiLOD(
   shape: AnyShape<Dimension>,
@@ -374,14 +378,16 @@ export function meshMultiLOD(
     readonly coarseTolerance?: number | undefined;
     readonly fineTolerance?: number | undefined;
     readonly angularTolerance?: number | undefined;
+    readonly fineAngularTolerance?: number | undefined;
   }
 ): MultiLODMesh {
   const coarseTol = options?.coarseTolerance ?? 0.5;
   const fineTol = options?.fineTolerance ?? 0.05;
   const angTol = options?.angularTolerance ?? 0.5;
+  const fineAngTol = options?.fineAngularTolerance ?? angTol * 0.2;
 
   const coarse = mesh(shape, { tolerance: coarseTol, angularTolerance: angTol });
-  const fine = mesh(shape, { tolerance: fineTol, angularTolerance: angTol * 0.2 });
+  const fine = mesh(shape, { tolerance: fineTol, angularTolerance: fineAngTol });
 
   return { coarse, fine };
 }
