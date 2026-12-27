@@ -168,13 +168,8 @@ export function curvesAsEdgesOnFace(
     // The rightmost factor applies first: scale [0, 1] to the UV range, then move it to the minimum.
     transformation = translationTransform2d([bounds.uMin, bounds.vMin]);
     try {
-      const uStretch = stretchTransform2d(bounds.uMax - bounds.uMin, [1, 0]);
-      kernel.multiplyGTrsf2d(transformation, uStretch);
-      uStretch.delete();
-
-      const vStretch = stretchTransform2d(bounds.vMax - bounds.vMin, [0, 1]);
-      kernel.multiplyGTrsf2d(transformation, vStretch);
-      vStretch.delete();
+      multiplyByStretch(transformation, bounds.uMax - bounds.uMin, [1, 0]);
+      multiplyByStretch(transformation, bounds.vMax - bounds.vMin, [0, 1]);
     } catch (e) {
       transformation.delete();
       throw e;
@@ -187,6 +182,15 @@ export function curvesAsEdgesOnFace(
   if (transformation) transformation.delete();
 
   return ok(edges);
+}
+
+function multiplyByStretch(transformation: KernelType, ratio: number, direction: Point2D): void {
+  const stretch = stretchTransform2d(ratio, direction);
+  try {
+    getKernel().multiplyGTrsf2d(transformation, stretch);
+  } finally {
+    stretch.delete();
+  }
 }
 
 /** Extract the 2D parametric curve of an edge on a face's surface. */
