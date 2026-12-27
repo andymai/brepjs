@@ -5,7 +5,7 @@ brepjs is kernel-agnostic. All geometry operations go through a `KernelAdapter` 
 - **occt-wasm** (via `occt-wasm`), the default kernel: arena-based OCCT V8 compiled to WASM with a handle-based memory model
 - **brepkit WASM** (via `brepkit-wasm`), alternative kernel in beta: [`tests/knownFailures/brepkit.json`](../tests/knownFailures/brepkit.json) lists the brepjs tests that still fail on it
 - **opencascade.js** (via `brepjs-opencascade`), deprecated: the older OCCT build. `init()` and `initFromOC()` register it as `'occt'`
-- **Manifold** (via `manifold-3d`), mesh kernel for previews: call `setup()` on the loaded module, and then `initFromManifold(module)` registers it as `'manifold'`. `init()` does not load it
+- **Manifold** (via `manifold-3d`), mesh kernel for previews: register an OCCT kernel first, because exact operations such as STEP export run on it. Then call `setup()` on the loaded module, and `initFromManifold(module)` registers it as `'manifold'`. Use it with `withKernel('manifold', fn)`. `init()` does not load it
 
 You can also register your own kernel at runtime.
 
