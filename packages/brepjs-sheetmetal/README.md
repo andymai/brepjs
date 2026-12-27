@@ -312,8 +312,8 @@ authored path. It reads only the B-rep:
   parallel sides of a panel, a sheet thickness apart, are the mid-surface flat. Two sides pair only when the
   material is between them (their outward normals point away from each other, so the walls of a slot never
   pair) and when they face each other (an interior point of one projects inside the other). Thickness is
-  detected as the depth of the material behind the largest side whose own material is at least that wide,
-  so the end cap of a short closed profile does not give it. A panel with a pad, a pocket or a wall at
+  detected as the depth of the material behind most of the largest side, so a small pocket does not give it.
+  That side must be at least as wide as the depth, so the end cap of a short closed profile does not give it. A panel with a pad, a pocket or a wall at
   another thickness gives a `DETECTION_INCOMPLETE` warning, because the pattern shows it as flat sheet.
 - **Compare the volume**: when the layout has less or more material than the part (over 1%) and no other
   warning says why, the unfold gives a `DETECTION_INCOMPLETE` warning with the share.

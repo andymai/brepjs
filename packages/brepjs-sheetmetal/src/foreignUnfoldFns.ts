@@ -457,17 +457,31 @@ interface PlanarFace {
 
 function describePlanar(face: Face): PlanarFace {
   const center = faceCenter(face);
-  const n = 4;
-  const candidates: Vec3[] = [center];
-  for (let i = 0; i < n; i += 1) {
-    for (let j = 0; j < n; j += 1) {
-      candidates.push(pointOnSurface(face, (i + 0.5) / n, (j + 0.5) / n));
-    }
-  }
   const normal = faceNormal(face);
-  const onFace = candidates.filter((p) => liesOnFace(face, p));
+  const onFace = [center, ...outlineGrid(face, normal, center)].filter((p) => liesOnFace(face, p));
   const interior = onFace.length > 0 ? onFace : pointsInsideOuterEdges(face, normal);
   return { face, normal, center, interior };
+}
+
+/**
+ * Grid over the box around the outline of a planar face. The UV bounds do not give that
+ * box on each kernel: brepkit gives the bounds of the plane and not of the face.
+ */
+function outlineGrid(face: Face, normal: Vec3, origin: Vec3): Vec3[] {
+  using outline = outerWire(face);
+  const { e1, e2 } = perpBasis(normal);
+  const corners = getEdges(outline)
+    .flatMap((edge) => [0, 0.25, 0.5, 0.75].map((t) => vecSub(curvePointAt(edge, t), origin)));
+  const reach = (axis: Vec3): number[] => {
+    const along = corners.map((corner) => vecDot(corner, axis));
+    const min = Math.min(...along);
+    const size = Math.max(...along) - min;
+    return [0.125, 0.375, 0.625, 0.875].map((part) => min + part * size);
+  };
+  const across = reach(e2);
+  return reach(e1).flatMap((u) =>
+    across.map((v) => vecAdd(origin, vecAdd(vecScale(e1, u), vecScale(e2, v))))
+  );
 }
 
 /**
@@ -485,7 +499,7 @@ function pointsInsideOuterEdges(face: Face, normal: Vec3): Vec3[] {
     .filter((p) => liesOnFace(face, p));
 }
 
-/** True if `point` (already on the face's surface) lies within the face's trimmed boundary. */
+/** True if `point` (already on the plane of the face) lies within the face's trimmed boundary. */
 function liesOnFace(face: Face, point: Vec3): boolean {
   using probe = vertex(point);
   const d = measureDistance(probe, face);
@@ -565,24 +579,36 @@ function sidesOppose(a: PanelSide, b: PanelSide): boolean {
 }
 
 function projectsInto(from: PanelSide, onto: PanelSide): boolean {
-  return from.faces.some(({ interior }) =>
-    interior.some((point) => {
-      const foot = projectToPlane(point, onto.normal, onto.origin);
-      return onto.faces.some(({ face }) => liesOnFace(face, foot));
-    })
-  );
+  return from.faces.some(({ interior }) => interior.some((point) => isOver(point, onto)));
 }
 
-/** Depth of the material behind a side, to the nearest side that faces it. */
+function isOver(point: Vec3, side: PanelSide): boolean {
+  const foot = projectToPlane(point, side.normal, side.origin);
+  return side.faces.some(({ face }) => liesOnFace(face, foot));
+}
+
+/**
+ * Depth of the material behind most of a side. A pocket makes the material thinner under
+ * a part of the side only, so its floor does not give the depth.
+ */
 function depthBehind(sides: PanelSide[], side: PanelSide): number | null {
   const behind = sides
     .flatMap((other) => {
       const depth = slabDepth(side, other);
       return depth === null ? [] : [{ other, depth }];
     })
-    .sort((p, q) => p.depth - q.depth)
-    .find(({ other }) => sidesOppose(side, other));
-  return behind?.depth ?? null;
+    .sort((p, q) => p.depth - q.depth);
+
+  const areaAt = new Map<number, number>();
+  for (const piece of side.faces) {
+    const share = (weigh([piece]).area ?? 1) / Math.max(1, piece.interior.length);
+    for (const point of piece.interior) {
+      const hit = behind.find(({ other }) => isOver(point, other));
+      if (hit) areaAt.set(hit.depth, (areaAt.get(hit.depth) ?? 0) + share);
+    }
+  }
+  const [widest] = [...areaAt].sort((p, q) => q[1] - p[1] || p[0] - q[0]);
+  return widest?.[0] ?? behind.find(({ other }) => sidesOppose(side, other))?.depth ?? null;
 }
 
 /**
@@ -765,6 +791,8 @@ function outlineRange(flat: DetectedFlat, direction: Vec3): Range {
 
 const CURVE_STEPS = 64;
 const GOLDEN = (Math.sqrt(5) - 1) / 2;
+/** Samples that differ by less than this are a flat run, and it has no turn to look for. */
+const FLAT_RUN_TOL = 1e-9;
 
 /** Highest value on [0, 1] of a coordinate along an edge: at an end, or at a turn of the curve. */
 function highest(value: (t: number) => number, straight: boolean): number {
@@ -784,7 +812,14 @@ function highest(value: (t: number) => number, straight: boolean): number {
   // A turn can be higher than the highest sample when it is between two lower ones.
   const turns = values
     .map((_, step) => step)
-    .filter((step) => at(step) >= at(step - 1) && at(step) >= at(step + 1));
+    .filter((step) => {
+      const lowest = Math.min(...values.slice(Math.max(0, step - 1), step + 2));
+      return (
+        at(step) >= at(step - 1) &&
+        at(step) >= at(step + 1) &&
+        at(step) - lowest > FLAT_RUN_TOL
+      );
+    });
   return Math.max(...values, ...turns.map(refined));
 }
 
@@ -941,7 +976,8 @@ function isBendMate(a: FittedFace, b: FittedFace, thickness: number): boolean {
 
 /**
  * Pair cylindrical faces into bends: each bend has an inner + outer coaxial face
- * (same axis, radii a thickness apart) or, failing a pair, a single fitted face.
+ * (same axis, radii a thickness apart) or, failing a pair, a single fitted face. When a
+ * seam divides one side only, the pieces of that side all go with the whole face.
  */
 function pairBends(cyl: Face[], thickness: number, warnings: SheetMetalWarning[]): DetectedBend[] {
   const fitted: FittedFace[] = [];
@@ -957,41 +993,38 @@ function pairBends(cyl: Face[], thickness: number, warnings: SheetMetalWarning[]
     fitted.push({ face, fit });
   }
 
-  const used = new Set<number>();
-  const bends: DetectedBend[] = [];
-  for (let i = 0; i < fitted.length; i += 1) {
-    if (used.has(i)) continue;
-    const a = fitted[i];
-    if (a === undefined) continue;
-    let mate = -1;
-    for (let j = i + 1; j < fitted.length; j += 1) {
-      if (used.has(j)) continue;
-      const b = fitted[j];
-      if (b === undefined || !isBendMate(a, b, thickness)) continue;
-      mate = j;
-      break;
+  const groups: FittedFace[][] = [];
+  const left = new Set(fitted);
+  for (const a of fitted) {
+    if (!left.delete(a)) continue;
+    const mate = [...left].find((b) => isBendMate(a, b, thickness));
+    if (mate !== undefined) {
+      left.delete(mate);
+      groups.push([a, mate]);
+      continue;
     }
-    const faces: Face[] = [a.face];
-    let innerRadius = a.fit.radius;
-    let fit = a.fit;
-    if (mate >= 0) {
-      const b = fitted[mate] as FittedFace;
-      faces.push(b.face);
-      innerRadius = Math.min(a.fit.radius, b.fit.radius);
-      fit = a.fit.radius <= b.fit.radius ? a.fit : b.fit;
-      used.add(mate);
-    }
-    used.add(i);
-    bends.push({
-      id: `bend-${bends.length}`,
-      faces,
-      fit,
-      innerRadius,
-      angleDeg: (fit.angleSpan * 180) / Math.PI,
-      spans: [axialRange(a.face, fit.axisDir)],
-    });
+    const whole = groups.find((group) => group.some((b) => isBendMate(a, b, thickness)));
+    if (whole === undefined) groups.push([a]);
+    else whole.push(a);
   }
-  return bends;
+
+  return groups.map((group, i) => {
+    const [first, ...others] = [...group].sort((a, b) => a.fit.radius - b.fit.radius);
+    const inner = (first as FittedFace).fit;
+    const fit = others.reduce(
+      (widest, { fit: next }) =>
+        next.angleSpan > widest.angleSpan * (1 + FIT_RESIDUAL_TOL) ? next : widest,
+      inner
+    );
+    return {
+      id: `bend-${i}`,
+      faces: group.map(({ face }) => face),
+      fit,
+      innerRadius: inner.radius,
+      angleDeg: (fit.angleSpan * 180) / Math.PI,
+      spans: mergeRanges(group.map(({ face }) => axialRange(face, fit.axisDir))),
+    };
+  });
 }
 
 interface BendGraphEdge {

@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { initKernel } from '../../../tests/setup.js';
 import {
+  intersect,
   cylinder,
   sphere,
   box,
@@ -178,7 +179,10 @@ describe('unfoldForeignSolid — author→solid→foreign-unfold oracle (reads o
     expect(faults(foreign.value), `${name}: foreign warnings`).toEqual([]);
 
     // Developed area matches (both at K=0.5 mid-surface).
-    expect(foreign.value.pattern.developedArea).toBeCloseTo(authored.value.pattern.developedArea, 2);
+    expect(foreign.value.pattern.developedArea).toBeCloseTo(
+      authored.value.pattern.developedArea,
+      2
+    );
     // Bend count matches.
     expect(foreign.value.report.bends.length).toBe(expectedBends);
     expect(authored.value.report.bends.length).toBe(expectedBends);
@@ -202,7 +206,11 @@ describe('unfoldForeignSolid — author→solid→foreign-unfold oracle (reads o
   it('single 90° bend (one flat + one flange)', () => {
     oracle(
       'single',
-      { thickness: 1, base: { length: 30, width: 10 }, flanges: [{ id: 'f1', length: 20, angleDeg: 90, rule }] },
+      {
+        thickness: 1,
+        base: { length: 30, width: 10 },
+        flanges: [{ id: 'f1', length: 20, angleDeg: 90, rule }],
+      },
       1,
       2
     );
@@ -241,74 +249,77 @@ describe('unfoldForeignSolid — author→solid→foreign-unfold oracle (reads o
   });
 
   describe.each([1, 1.5, 2, 3])('at thickness %s (inner radius 2)', (thickness) => {
-    describe.each<Variant>(['as authored', 'with merged side faces', 'placed far from the origin'])('%s', (variant) => {
-      it('single bend', () => {
-        oracle(
-          `single@${thickness}`,
-          {
-            thickness,
-            base: { length: 40, width: 40 },
-            flanges: [{ id: 'f', length: 18, angleDeg: 90, rule, side: 'xmax' }],
-          },
-          1,
-          2,
-          variant
-        );
-      });
+    describe.each<Variant>(['as authored', 'with merged side faces', 'placed far from the origin'])(
+      '%s',
+      (variant) => {
+        it('single bend', () => {
+          oracle(
+            `single@${thickness}`,
+            {
+              thickness,
+              base: { length: 40, width: 40 },
+              flanges: [{ id: 'f', length: 18, angleDeg: 90, rule, side: 'xmax' }],
+            },
+            1,
+            2,
+            variant
+          );
+        });
 
-      it('L-bracket', () => {
-        oracle(
-          `L@${thickness}`,
-          {
-            thickness,
-            base: { length: 40, width: 40 },
-            flanges: [
-              { id: 'fx', length: 18, angleDeg: 90, rule, side: 'xmax' },
-              { id: 'fy', length: 18, angleDeg: 90, rule, side: 'ymax' },
-            ],
-          },
-          2,
-          3,
-          variant
-        );
-      });
+        it('L-bracket', () => {
+          oracle(
+            `L@${thickness}`,
+            {
+              thickness,
+              base: { length: 40, width: 40 },
+              flanges: [
+                { id: 'fx', length: 18, angleDeg: 90, rule, side: 'xmax' },
+                { id: 'fy', length: 18, angleDeg: 90, rule, side: 'ymax' },
+              ],
+            },
+            2,
+            3,
+            variant
+          );
+        });
 
-      it('U-channel', () => {
-        oracle(
-          `U@${thickness}`,
-          {
-            thickness,
-            base: { length: 60, width: 30 },
-            flanges: [
-              { id: 'left', length: 18, angleDeg: 90, rule, side: 'xmin' },
-              { id: 'right', length: 18, angleDeg: 90, rule, side: 'xmax' },
-            ],
-          },
-          2,
-          3,
-          variant
-        );
-      });
+        it('U-channel', () => {
+          oracle(
+            `U@${thickness}`,
+            {
+              thickness,
+              base: { length: 60, width: 30 },
+              flanges: [
+                { id: 'left', length: 18, angleDeg: 90, rule, side: 'xmin' },
+                { id: 'right', length: 18, angleDeg: 90, rule, side: 'xmax' },
+              ],
+            },
+            2,
+            3,
+            variant
+          );
+        });
 
-      it('4-sided tray', () => {
-        oracle(
-          `tray@${thickness}`,
-          {
-            thickness,
-            base: { length: 50, width: 40 },
-            flanges: [
-              { id: 'xn', length: 12, angleDeg: 90, rule, side: 'xmin' },
-              { id: 'xp', length: 12, angleDeg: 90, rule, side: 'xmax' },
-              { id: 'yn', length: 12, angleDeg: 90, rule, side: 'ymin' },
-              { id: 'yp', length: 12, angleDeg: 90, rule, side: 'ymax' },
-            ],
-          },
-          4,
-          5,
-          variant
-        );
-      });
-    });
+        it('4-sided tray', () => {
+          oracle(
+            `tray@${thickness}`,
+            {
+              thickness,
+              base: { length: 50, width: 40 },
+              flanges: [
+                { id: 'xn', length: 12, angleDeg: 90, rule, side: 'xmin' },
+                { id: 'xp', length: 12, angleDeg: 90, rule, side: 'xmax' },
+                { id: 'yn', length: 12, angleDeg: 90, rule, side: 'ymin' },
+                { id: 'yp', length: 12, angleDeg: 90, rule, side: 'ymax' },
+              ],
+            },
+            4,
+            5,
+            variant
+          );
+        });
+      }
+    );
   });
 });
 
@@ -379,7 +390,10 @@ describe('unfoldForeignSolid — thickness detection', () => {
     const foreign = unfoldForeignSolid(part.value.solid as Solid, { kFactor: 0.5 });
     expect(foreign.ok).toBe(true);
     if (!foreign.ok || !authored.ok) return;
-    expect(foreign.value.pattern.developedArea).toBeCloseTo(authored.value.pattern.developedArea, 2);
+    expect(foreign.value.pattern.developedArea).toBeCloseTo(
+      authored.value.pattern.developedArea,
+      2
+    );
   });
 });
 
@@ -704,6 +718,39 @@ describe('unfoldForeignSolid — a panel in coplanar pieces', () => {
     );
   });
 
+  it.each(['outer', 'inner'] as const)('joins a bend that has a seam on its %s side', (seamed) => {
+    using scope = new DisposalScope();
+    const { solid } = unwrap(
+      authorPart({
+        thickness: 1,
+        base: { length: 60, width: 40 },
+        flanges: [{ id: 'f', length: 20, angleDeg: 90, rule, side: 'ymax' }],
+      })
+    );
+    const whole = scope.register(solid as Solid);
+    const { axisOrigin } = fitCylinder(cylindricalFace(whole) as Face) ?? {};
+    const [, y, z] = axisOrigin ?? [0, 0, 0];
+    const middle = scope.register(cylinder(2.5, 80, { at: [-10, y, z], axis: [1, 0, 0] }));
+    const half = (x: number): Solid => {
+      const corner = scope.register(box(30, 3, 3, { at: [x, y + 1.5, z - 1.5] }));
+      const bend = scope.register(unwrap(intersect(whole, corner)));
+      const apply = seamed === 'outer' ? cut : intersect;
+      return scope.register(unwrap(apply<Solid>(bend, middle)));
+    };
+    const [left, right] = [half(15), half(45)];
+    const rest = scope.register(unwrap(cutAll(whole, [left, right])));
+    const withLeft = scope.register(unwrap(fuse(rest, left)));
+    const split = scope.register(unwrap(fuse<Solid>(withLeft, right)));
+    const cylinders = getFaces<'3D'>(split).filter((f) => unwrap(getSurfaceType(f)) === 'CYLINDRE');
+    expect(cylinders).toHaveLength(3);
+
+    const expected = unwrap(unfoldForeignSolid(whole, { kFactor: rule.kFactor }));
+    const result = unwrap(unfoldForeignSolid(split, { kFactor: rule.kFactor }));
+    expect(faults(result)).toEqual([]);
+    expect(result.report.bends).toHaveLength(1);
+    expect(result.pattern.developedArea).toBeCloseTo(expected.pattern.developedArea, 6);
+  });
+
   it('keeps a panel that a rib divides on one side', () => {
     using base = box(60, 40, 1, { at: [30, 20, 0.5] });
     using rib = box(4, 40, 4, { at: [30, 20, 3] });
@@ -728,7 +775,14 @@ describe('unfoldForeignSolid — developed area of a partial layout', () => {
     const slotted = unwrap(
       addCutouts(
         part,
-        [17, 20.5, 24].map((y) => ({ kind: 'slot', region: 'base', x: 30, y, length: 20, width: 2.5 }))
+        [17, 20.5, 24].map((y) => ({
+          kind: 'slot',
+          region: 'base',
+          x: 30,
+          y,
+          length: 20,
+          width: 2.5,
+        }))
       )
     );
     const authored = unwrap(unfold(slotted));
@@ -859,6 +913,16 @@ describe('unfoldForeignSolid — a panel with more than one thickness', () => {
     const solid = scope.register(unwrap(fuse(plate, block)));
     return unwrap(unfoldForeignSolid(solid, { kFactor: 0.5 }));
   }
+
+  it.each([0.4, 0.75])('does not take the thickness from a pocket %d deep', (deep) => {
+    using plate = box(40, 30, 1, { at: [20, 15, 0.5] });
+    using tool = box(10, 10, deep, { at: [20, 15, 1 - deep / 2] });
+    using pocketed = unwrap(cut(plate, tool)) as Solid;
+    const result = unwrap(unfoldForeignSolid(pocketed, { kFactor: 0.5 }));
+    expect(result.report.bends).toHaveLength(0);
+    expect(result.pattern.developedArea).toBeGreaterThan(1140);
+    expect(faults(result).map((warning) => warning.code)).toEqual(['DETECTION_INCOMPLETE']);
+  });
 
   it('says that the pattern does not show a thin pad', () => {
     const [fault, ...others] = faults(plateWith(0.4));
@@ -1091,7 +1155,9 @@ describe('fromSolid facade', () => {
     });
     expect(part.ok).toBe(true);
     if (!part.ok) return;
-    const result = fromSolid(part.value.solid as Solid).kFactor(0.5).unfold();
+    const result = fromSolid(part.value.solid as Solid)
+      .kFactor(0.5)
+      .unfold();
     expect(result.report.bends).toHaveLength(1);
     expect(result.pattern.developedArea).toBeGreaterThan(0);
   });
