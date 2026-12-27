@@ -1,0 +1,33 @@
+packages/brepjs-cad/tests/report.test.ts
+  s_21cf2449bfbec0::t_103207b6ad2dc8 66,108-150
+  s_21cf2449bfbec0::t_736d1fced29bcf 151
+tests/errorSuggestions.test.ts
+  s_21cf2449bfbec0::t_103207b6ad2dc8 8-9,24,147-184
+  s_21cf2449bfbec0::t_3e22e9e96cb734 185-186
+packages/brepjs-cad/tests/checks.test.ts
+  s_21cf2449bfbec0::t_103207b6ad2dc8 38-40
+packages/brepjs-cad/src/verify/checks.ts
+  s_21cf2449bfbec0::t_c3cc8a9468f1b4 113-115
+src/core/kernelErrorTranslation.ts
+  s_21cf2449bfbec0::t_c3cc8a9468f1b4 81,83,85,104-107,109
+scripts/pre-commit-help.sh
+  s_21cf2449bfbec0::t_c3cc8a9468f1b4 10
+packages/brepjs-cad/src/verify/report.ts
+  s_21cf2449bfbec0::t_928b6214bf8a27 190,195,203-204,207-209,212-213,260-261,264-265,268-272,300-302,305-312,350,352
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5b8cf9c450ec8a5f8f6570d8570d44aecc75beca",
+  "prompts": {},
+  "sessions": {
+    "s_21cf2449bfbec0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "03b1ea05-53a3-41db-a241-3304f886701f",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
