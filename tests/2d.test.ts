@@ -46,6 +46,16 @@ function circ(r = 5, cx = 0, cy = 0): Blueprint {
 }
 
 describe('Blueprint', () => {
+  it('knows the direction of a thin outline between an arc and a Bezier curve', () => {
+    const thin = draw([-1, 0])
+      .threePointsArcTo([1, 0], [0, 1])
+      .cubicBezierCurveTo([-1, 0], [0.8, 1.28], [-0.8, 1.28])
+      .close();
+    expect(thin.blueprint.orientation).toBe('clockwise');
+    const mirrored = thin.mirror([0, 1], [0, 0], 'plane');
+    expect(mirrored.blueprint.orientation).toBe('counterClockwise');
+  });
+
   it('basic properties and SVG', () => {
     const bp = rect();
     expect(bp).toBeDefined();

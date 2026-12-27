@@ -120,16 +120,19 @@ function bracketedMin(lo: number, hi: number, f: (t: number) => number, steps: n
   return goldenMin(a, b, f);
 }
 
-/** Wrap an angle into [a0, a1] where possible, else clamp to the nearer end. */
-function clampToArc(a: number, a0: number, a1: number): number {
-  const span = a1 - a0;
-  if (span >= 2 * Math.PI - 1e-12) return a;
-  let t = a;
-  while (t < a0) t += 2 * Math.PI;
-  while (t > a0 + 2 * Math.PI) t -= 2 * Math.PI;
-  if (t <= a1) return t;
+const FULL_TURN = 2 * Math.PI;
+
+/** The angle in [0, 2π) that differs from `a` by whole turns. */
+function withinTurn(a: number): number {
+  return ((a % FULL_TURN) + FULL_TURN) % FULL_TURN;
+}
+
+/** Wrap an angle into [lo, hi] where possible, else clamp to the nearer end. */
+function clampToArc(a: number, lo: number, hi: number): number {
+  const t = lo + withinTurn(a - lo);
+  if (t <= hi) return t;
   // Outside the arc: whichever endpoint the angle sits nearer to.
-  return t - a1 < a0 + 2 * Math.PI - t ? a1 : a0;
+  return t - hi < lo + FULL_TURN - t ? hi : lo;
 }
 
 function distSqAt(c: LineC | ConicC | BezierC, t: number, x: number, y: number): number {
@@ -373,7 +376,7 @@ function nativeBounds(c: LineC | ConicC | BezierC): { first: number; last: numbe
 
 /** Restrict a native curve to [from, to] in its own parametrization. */
 function trimNative(c: NativeCurve, from: number, to: number): NativeCurve {
-  if (c.k === 'conic') return { ...c, a0: from, a1: to };
+  if (c.k === 'conic') return conic(c.c, c.u, c.v, from, to);
   if (c.k === 'line') {
     const p1 = nativeAt(c, from);
     const p2 = nativeAt(c, to);
@@ -426,8 +429,13 @@ function isNative(x: unknown): x is NativeCurve {
 function line(p1: Vec2, p2: Vec2): NativeCurve {
   return { __nativeC2d: true, k: 'line', p1, p2 };
 }
+/**
+ * A conic whose parameter always grows along the curve, as on the other
+ * kernels: C(-t) with -V has the same points as C(t) with V.
+ */
 function conic(c: Vec2, u: Vec2, v: Vec2, a0: number, a1: number): NativeCurve {
-  return { __nativeC2d: true, k: 'conic', c, u, v, a0, a1 };
+  if (a1 >= a0) return { __nativeC2d: true, k: 'conic', c, u, v, a0, a1 };
+  return { __nativeC2d: true, k: 'conic', c, u, v: [-v[0], -v[1]], a0: -a0, a1: -a1 };
 }
 
 function applyPt(m: Affine, [x, y]: Vec2): Vec2 {
@@ -470,6 +478,49 @@ function conicPoint(c: ConicC, t: number): Vec2 {
   const ct = Math.cos(t);
   const st = Math.sin(t);
   return [c.c[0] + c.u[0] * ct + c.v[0] * st, c.c[1] + c.u[1] * ct + c.v[1] * st];
+}
+
+/** The ends of the conic, and each point where its tangent is parallel to an axis. */
+function conicExtremes(c: ConicC): Vec2[] {
+  const pts = [conicPoint(c, c.a0), conicPoint(c, c.a1)];
+  for (const i of [0, 1] as const) {
+    const first = c.a0 + withinTurn(Math.atan2(c.v[i], c.u[i]) - c.a0);
+    // One more extreme lies half a turn before or after this one.
+    for (const t of [first - Math.PI, first, first + Math.PI])
+      if (t >= c.a0 && t <= c.a1) pts.push(conicPoint(c, t));
+  }
+  return pts;
+}
+
+/** True when the conjugate radii are equal and at right angles, so the conic is a circle. */
+function isCircular(c: ConicC): boolean {
+  const ru = Math.hypot(c.u[0], c.u[1]);
+  const rv = Math.hypot(c.v[0], c.v[1]);
+  const uv = c.u[0] * c.v[0] + c.u[1] * c.v[1];
+  return Math.abs(ru - rv) <= 1e-9 * ru && Math.abs(uv) <= 1e-9 * ru * rv;
+}
+
+function runsCounterClockwise(c: ConicC): boolean {
+  return c.u[0] * c.v[1] - c.u[1] * c.v[0] >= 0;
+}
+
+/**
+ * Principal axes of a conic. An affine map can leave U and V as conjugate radii
+ * that are not at right angles; turning the parameter by φ, with
+ * tan 2φ = 2 U·V / (|U|² − |V|²), gives the perpendicular pair of the same
+ * ellipse, with the major axis first.
+ */
+function principalAxes(c: ConicC): { major: Vec2; minor: Vec2 } {
+  const uu = c.u[0] * c.u[0] + c.u[1] * c.u[1];
+  const vv = c.v[0] * c.v[0] + c.v[1] * c.v[1];
+  const uv = c.u[0] * c.v[0] + c.u[1] * c.v[1];
+  const phi = Math.atan2(2 * uv, uu - vv) / 2;
+  const cos = Math.cos(phi);
+  const sin = Math.sin(phi);
+  return {
+    major: [c.u[0] * cos + c.v[0] * sin, c.u[1] * cos + c.v[1] * sin],
+    minor: [c.v[0] * cos - c.u[0] * sin, c.v[1] * cos - c.u[1] * sin],
+  };
 }
 
 /** Bezier first derivative B'(t) = n·Σ(P_{i+1}−P_i)·b_{i,n−1}(t). */
@@ -602,12 +653,14 @@ function makeNativeKernel2DOps(
     if (c.k === 'bezier') return o.makeBezier2d(c.pts);
     const ru = Math.hypot(c.u[0], c.u[1]);
     const rv = Math.hypot(c.v[0], c.v[1]);
-    const full = Math.abs(Math.abs(c.a1 - c.a0) - 2 * Math.PI) < 1e-9;
-    const sense = c.u[0] * c.v[1] - c.u[1] * c.v[0] >= 0;
-    if (Math.abs(ru - rv) < 1e-9 * Math.max(1, ru)) {
-      if (full) return o.makeCircle2d(c.c[0], c.c[1], ru, sense);
+    const span = c.a1 - c.a0;
+    const full = Math.abs(span - FULL_TURN) < 1e-9;
+    const direct = runsCounterClockwise(c);
+    // Three points cannot tell an arc over one turn from the rest of it.
+    if (isCircular(c) && (full || span < FULL_TURN)) {
+      if (full) return o.makeCircle2d(c.c[0], c.c[1], ru, direct);
       const p0 = conicPoint(c, c.a0);
-      const pm = conicPoint(c, (c.a0 + c.a1) / 2);
+      const pm = conicPoint(c, c.a0 + span / 2);
       const p1 = conicPoint(c, c.a1);
       return o.makeArc2dThreePoints(p0[0], p0[1], pm[0], pm[1], p1[0], p1[1]);
     }
@@ -615,11 +668,31 @@ function makeNativeKernel2DOps(
     if (Math.abs(dotUV) < 1e-9 * Math.max(1, ru * rv)) {
       const xdx = c.u[0] / ru;
       const xdy = c.u[1] / ru;
-      return full
-        ? o.makeEllipse2d(c.c[0], c.c[1], ru, rv, xdx, xdy, sense)
-        : o.makeEllipseArc2d(c.c[0], c.c[1], ru, rv, c.a0, c.a1, xdx, xdy, sense);
+      // A whole ellipse of the other kernel always starts on U.
+      const startsOnU = 1 - Math.cos(c.a0) < 1e-12;
+      if (full && startsOnU) return o.makeEllipse2d(c.c[0], c.c[1], ru, rv, xdx, xdy, direct);
+      // OCCT measures the angles counter-clockwise from U, also for a mirrored basis.
+      const turn = direct ? 1 : -1;
+      const [from, to] = [turn * c.a0, turn * c.a1];
+      return o.makeEllipseArc2d(c.c[0], c.c[1], ru, rv, from, to, xdx, xdy, direct);
     }
     return o.makeBSpline2d(sample(c).map((p) => [p[0], p[1]]));
+  }
+
+  function trim(h: Curve2dHandle, start: number, end: number): NativeCurve {
+    const c = asC(h);
+    if (c.k === 'conic') return conic(c.c, c.u, c.v, start, end);
+    if (c.k === 'line') {
+      // start/end are distances along the line (distance parametrization).
+      const dx = c.p2[0] - c.p1[0];
+      const dy = c.p2[1] - c.p1[1];
+      const len = Math.hypot(dx, dy) || 1;
+      return line(
+        [c.p1[0] + (dx * start) / len, c.p1[1] + (dy * start) / len],
+        [c.p1[0] + (dx * end) / len, c.p1[1] + (dy * end) / len]
+      );
+    }
+    return structuredClone(c);
   }
 
   const impl: Partial<Kernel2DCapability> = {
@@ -669,11 +742,16 @@ function makeNativeKernel2DOps(
     },
     makeEllipseArc2d: (cx, cy, maj, min, a0, a1, xdx = 1, xdy = 0, sense = true) => {
       const xl = Math.hypot(xdx, xdy) || 1;
-      const ux = (xdx / xl) * maj;
-      const uy = (xdy / xl) * maj;
-      const vx = (-xdy / xl) * min * (sense ? 1 : -1);
-      const vy = (xdx / xl) * min * (sense ? 1 : -1);
-      return conic([cx, cy], [ux, uy], [vx, vy], a0, a1);
+      const u: Vec2 = [(xdx / xl) * maj, (xdy / xl) * maj];
+      const v: Vec2 = [(-xdy / xl) * min, (xdx / xl) * min];
+      const swept = sense ? a1 - a0 : a0 - a1;
+      // Same rule and limit as `trimEllipse` of the other kernels.
+      let span = Math.max(0, swept);
+      if (swept <= -1e-9) {
+        const wrapped = withinTurn(swept);
+        span = wrapped < 1e-9 ? FULL_TURN : wrapped;
+      }
+      return conic([cx, cy], u, v, a0, sense ? a0 + span : a0 - span);
     },
     makeBezier2d: (points) => ({
       __nativeC2d: true,
@@ -727,7 +805,9 @@ function makeNativeKernel2DOps(
     },
     getCurve2dType: (h) => {
       const c = asC(h);
-      return c.k === 'line' ? 'LINE' : c.k === 'bezier' ? 'BEZIER' : 'CIRCLE';
+      if (c.k === 'line') return 'LINE';
+      if (c.k === 'bezier') return 'BEZIER_CURVE';
+      return isCircular(c) ? 'CIRCLE' : 'ELLIPSE';
     },
     reverseCurve2d: (h) => {
       const c = asC(h);
@@ -738,27 +818,14 @@ function makeNativeKernel2DOps(
       } else if (c.k === 'bezier') {
         c.pts.reverse();
       } else {
-        const t = c.a0;
-        c.a0 = c.a1;
-        c.a1 = t;
+        const { a0, a1 } = c;
+        c.v = [-c.v[0], -c.v[1]];
+        c.a0 = -a1;
+        c.a1 = -a0;
       }
     },
     copyCurve2d: (h) => structuredClone(asC(h)),
-    trimCurve2d: (h, start, end) => {
-      const c = asC(h);
-      if (c.k === 'conic') return conic(c.c, c.u, c.v, start, end);
-      if (c.k === 'line') {
-        // start/end are distances along the line (distance parametrization).
-        const dx = c.p2[0] - c.p1[0];
-        const dy = c.p2[1] - c.p1[1];
-        const len = Math.hypot(dx, dy) || 1;
-        return line(
-          [c.p1[0] + (dx * start) / len, c.p1[1] + (dy * start) / len],
-          [c.p1[0] + (dx * end) / len, c.p1[1] + (dy * end) / len]
-        );
-      }
-      return structuredClone(c);
-    },
+    trimCurve2d: trim,
 
     // --- general transforms (affine on descriptors) ---
     createIdentityGTrsf2d: () => ({ a: 1, b: 0, c: 0, d: 1, tx: 0, ty: 0 }) as KernelType,
@@ -892,7 +959,8 @@ function makeNativeKernel2DOps(
       const box = bb as unknown as { min: Vec2; max: Vec2 };
       let pts: Vec2[];
       if (isNative(h)) {
-        pts = sample(asC(h));
+        const c = asC(h);
+        pts = c.k === 'conic' ? conicExtremes(c) : sample(c);
       } else {
         // OCCT curve (e.g. post-boolean blueprint): sample via the OCCT kernel.
         const o = occtOr('addCurveToBBox2d');
@@ -934,11 +1002,24 @@ function makeNativeKernel2DOps(
 
     getCurve2dCircleData: (h) => {
       const c = asC(h);
-      if (c.k !== 'conic') return null;
-      const ru = Math.hypot(c.u[0], c.u[1]);
-      const rv = Math.hypot(c.v[0], c.v[1]);
-      if (Math.abs(ru - rv) > 1e-6) return null;
-      return { cx: c.c[0], cy: c.c[1], radius: ru, isDirect: true };
+      if (c.k !== 'conic' || !isCircular(c)) return null;
+      return {
+        cx: c.c[0],
+        cy: c.c[1],
+        radius: Math.hypot(c.u[0], c.u[1]),
+        isDirect: runsCounterClockwise(c),
+      };
+    },
+    getCurve2dEllipseData: (h) => {
+      const c = asC(h);
+      if (c.k !== 'conic' || isCircular(c)) return null;
+      const { major, minor } = principalAxes(c);
+      return {
+        majorRadius: Math.hypot(major[0], major[1]),
+        minorRadius: Math.hypot(minor[0], minor[1]),
+        xAxisAngle: Math.atan2(major[1], major[0]),
+        isDirect: runsCounterClockwise(c),
+      };
     },
 
     // --- 2D→3D lift: sample onto the plane, emit a native manifold edge ---
@@ -984,14 +1065,17 @@ function makeNativeKernel2DOps(
     },
     distanceBetweenCurves2d: (c1, c2, s1, e1, s2, e2) => {
       if (!isNative(c1) || !isNative(c2)) {
-        return occtOr('distanceBetweenCurves2d').distanceBetweenCurves2d(
-          toOcct(c1),
-          toOcct(c2),
-          s1,
-          e1,
-          s2,
-          e2
-        );
+        const o = occtOr('distanceBetweenCurves2d');
+        // The other kernel gives a trimmed curve a range of its own.
+        const part = (c: Curve2dHandle, start: number, end: number) => {
+          if (!isNative(c) || asC(c).k === 'bezier') return { c: toOcct(c), start, end };
+          const trimmed = toOcct(trim(c, start, end));
+          const { first, last } = o.getCurve2dBounds(trimmed);
+          return { c: trimmed, start: first, end: last };
+        };
+        const a = part(c1, s1, e1);
+        const b = part(c2, s2, e2);
+        return o.distanceBetweenCurves2d(a.c, b.c, a.start, a.end, b.start, b.end);
       }
       // Sample one curve and project each sample onto the other: the minimum
       // over a dense sampling is within the sampling step of the true minimum,
@@ -1026,8 +1110,9 @@ function makeNativeKernel2DOps(
         : occtOr('serializeCurve2d').serializeCurve2d(toOcct(c)),
     deserializeCurve2d: (data) => {
       if (data.startsWith('{"__nativeC2d"')) {
-        const parsed = JSON.parse(data) as { c: LineC | ConicC | BezierC };
-        return { __nativeC2d: true, ...parsed.c };
+        const { c } = JSON.parse(data) as { c: LineC | ConicC | BezierC };
+        // Data of an older version can hold a parameter range that decreases.
+        return c.k === 'conic' ? conic(c.c, c.u, c.v, c.a0, c.a1) : { __nativeC2d: true, ...c };
       }
       return occtOr('deserializeCurve2d').deserializeCurve2d(data);
     },
@@ -1046,7 +1131,6 @@ function makeNativeKernel2DOps(
       }
       return out;
     },
-    getCurve2dEllipseData: (c) => occtOr('getCurve2dEllipseData').getCurve2dEllipseData(toOcct(c)),
     getCurve2dBezierPoles: (c) => occtOr('getCurve2dBezierPoles').getCurve2dBezierPoles(toOcct(c)),
     getCurve2dBezierDegree: (c) =>
       occtOr('getCurve2dBezierDegree').getCurve2dBezierDegree(toOcct(c)),
@@ -1083,6 +1167,7 @@ function makeNativeKernel2DOps(
     'mirrorCurve2dAcrossAxis',
     'affinityTransform2d',
     'getCurve2dCircleData',
+    'getCurve2dEllipseData',
     'liftCurve2dToPlane',
   ];
   for (const m of GUARDED) {

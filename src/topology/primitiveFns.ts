@@ -291,6 +291,7 @@ export interface HelixOptions {
  * @param pitch  - Vertical distance per full turn.
  * @param height - Total height.
  * @param radius - Helix radius.
+ * @throws If `pitch` is 0.
  */
 export function helix(pitch: number, height: number, radius: number, options?: HelixOptions): Wire {
   return _makeHelix(
