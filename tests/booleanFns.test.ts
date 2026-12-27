@@ -1,4 +1,4 @@
-import { describe, expect, it, beforeAll } from 'vitest';
+import { describe, expect, it, beforeAll, vi } from 'vitest';
 import { initKernel } from './setup.js';
 import { skipIfDiverges } from './helpers/kernelDivergences.js';
 import {
@@ -33,7 +33,7 @@ import {
   findFacesByTag,
   getBounds,
 } from '@/index.js';
-import type { BooleanOptions } from '@/index.js';
+import type { BooleanOptions, PlaneName } from '@/index.js';
 import type { Shape3D } from '@/core/shapeTypes.js';
 
 beforeAll(async () => {
@@ -315,6 +315,22 @@ describe('boolean edge cases', () => {
       expect(getFaces(simplifiedShape).length).toBeLessThan(getFaces(unwrap(plain)).length);
     });
 
+    it('pairwise strategy simplifies only the final fuse', () => {
+      const boxes = [0, 10, 20, 30, 40].map((x) => boxAt(x, 0, 0, x + 10, 10, 10));
+      const fuse = vi.spyOn(getKernel(), 'fuseWithHistory');
+      try {
+        unwrap(fuseAll(boxes, { strategy: 'pairwise', simplify: true }));
+        expect(fuse.mock.calls.map((args) => args[4]?.simplify)).toEqual([
+          false,
+          false,
+          false,
+          true,
+        ]);
+      } finally {
+        fuse.mockRestore();
+      }
+    });
+
     it('fuseAll with native strategy (default)', () => {
       const result = fuseAll([
         boxAt(0, 0, 0, 10, 10, 10),
@@ -527,6 +543,18 @@ describe('section', () => {
     const s = unwrap(result);
     const edges = getEdges(s);
     expect(edges.length).toBe(0);
+  });
+
+  it.each(['QQ', 'constructor'])('returns an Err for the plane name "%s"', (name) => {
+    const result = section(box(10, 10, 10), name as PlaneName);
+    expect(isErr(result)).toBe(true);
+    expect(unwrapErr(result).code).toBe('UNKNOWN_PLANE');
+  });
+
+  it('returns an Err when it cannot build the cutting face', () => {
+    const result = section(box(10, 10, 10), 'XY', { planeSize: 0 });
+    expect(isErr(result)).toBe(true);
+    expect(unwrapErr(result).code).toBe('SECTION_FAILED');
   });
 
   it('accepts custom planeSize option', () => {

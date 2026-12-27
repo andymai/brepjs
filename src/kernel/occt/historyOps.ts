@@ -9,7 +9,6 @@
 import type {
   KernelInstance,
   KernelShape,
-  KernelType,
   BooleanOptions,
   OperationResult,
   BooleanDiagnostics,
@@ -23,6 +22,7 @@ import {
   booleanWithEvolution,
 } from './evolutionOps.js';
 import { applyGlue, applyBooleanDefaults, newTwoOperandBoolean } from './booleanOps.js';
+import { withOwned } from './owned.js';
 
 // ---------------------------------------------------------------------------
 // Transform with history
@@ -37,13 +37,11 @@ export function translateWithHistory(
   inputFaceHashes: number[],
   hashUpperBound: number
 ): OperationResult {
-  const trsf = new oc.gp_Trsf_1();
-  const vec = new oc.gp_Vec_4(x, y, z);
-  trsf.SetTranslation_1(vec);
-  vec.delete();
-  const result = transformWithEvolution(oc, shape, trsf, inputFaceHashes, hashUpperBound);
-  trsf.delete();
-  return result;
+  return withOwned((own) => {
+    const trsf = own(new oc.gp_Trsf_1());
+    trsf.SetTranslation_1(own(new oc.gp_Vec_4(x, y, z)));
+    return transformWithEvolution(oc, shape, trsf, inputFaceHashes, hashUpperBound);
+  });
 }
 
 export function rotateWithHistory(
@@ -55,17 +53,13 @@ export function rotateWithHistory(
   axis: readonly [number, number, number] = [0, 0, 1],
   center: readonly [number, number, number] = [0, 0, 0]
 ): OperationResult {
-  const trsf = new oc.gp_Trsf_1();
-  const pnt = new oc.gp_Pnt_3(center[0], center[1], center[2]);
-  const dir = new oc.gp_Dir_5(axis[0], axis[1], axis[2]);
-  const ax1 = new oc.gp_Ax1_2(pnt, dir);
-  trsf.SetRotation_1(ax1, angle);
-  pnt.delete();
-  dir.delete();
-  ax1.delete();
-  const result = transformWithEvolution(oc, shape, trsf, inputFaceHashes, hashUpperBound);
-  trsf.delete();
-  return result;
+  return withOwned((own) => {
+    const trsf = own(new oc.gp_Trsf_1());
+    const pnt = own(new oc.gp_Pnt_3(center[0], center[1], center[2]));
+    const dir = own(new oc.gp_Dir_5(axis[0], axis[1], axis[2]));
+    trsf.SetRotation_1(own(new oc.gp_Ax1_2(pnt, dir)), angle);
+    return transformWithEvolution(oc, shape, trsf, inputFaceHashes, hashUpperBound);
+  });
 }
 
 export function mirrorWithHistory(
@@ -76,17 +70,13 @@ export function mirrorWithHistory(
   inputFaceHashes: number[],
   hashUpperBound: number
 ): OperationResult {
-  const trsf = new oc.gp_Trsf_1();
-  const pnt = new oc.gp_Pnt_3(origin[0], origin[1], origin[2]);
-  const dir = new oc.gp_Dir_5(normal[0], normal[1], normal[2]);
-  const ax2 = new oc.gp_Ax2_4(pnt, dir);
-  trsf.SetMirror_3(ax2);
-  pnt.delete();
-  dir.delete();
-  ax2.delete();
-  const result = transformWithEvolution(oc, shape, trsf, inputFaceHashes, hashUpperBound);
-  trsf.delete();
-  return result;
+  return withOwned((own) => {
+    const trsf = own(new oc.gp_Trsf_1());
+    const pnt = own(new oc.gp_Pnt_3(origin[0], origin[1], origin[2]));
+    const dir = own(new oc.gp_Dir_5(normal[0], normal[1], normal[2]));
+    trsf.SetMirror_3(own(new oc.gp_Ax2_4(pnt, dir)));
+    return transformWithEvolution(oc, shape, trsf, inputFaceHashes, hashUpperBound);
+  });
 }
 
 export function scaleWithHistory(
@@ -97,13 +87,11 @@ export function scaleWithHistory(
   inputFaceHashes: number[],
   hashUpperBound: number
 ): OperationResult {
-  const trsf = new oc.gp_Trsf_1();
-  const pnt = new oc.gp_Pnt_3(center[0], center[1], center[2]);
-  trsf.SetScale(pnt, factor);
-  pnt.delete();
-  const result = transformWithEvolution(oc, shape, trsf, inputFaceHashes, hashUpperBound);
-  trsf.delete();
-  return result;
+  return withOwned((own) => {
+    const trsf = own(new oc.gp_Trsf_1());
+    trsf.SetScale(own(new oc.gp_Pnt_3(center[0], center[1], center[2])), factor);
+    return transformWithEvolution(oc, shape, trsf, inputFaceHashes, hashUpperBound);
+  });
 }
 
 export function generalTransformWithHistory(
@@ -115,24 +103,24 @@ export function generalTransformWithHistory(
   inputFaceHashes: number[],
   hashUpperBound: number
 ): OperationResult {
-  const trsf = new oc.gp_Trsf_1();
-  trsf.SetValues(
-    linear[0],
-    linear[1],
-    linear[2],
-    translation[0],
-    linear[3],
-    linear[4],
-    linear[5],
-    translation[1],
-    linear[6],
-    linear[7],
-    linear[8],
-    translation[2]
-  );
-  const result = transformWithEvolution(oc, shape, trsf, inputFaceHashes, hashUpperBound);
-  trsf.delete();
-  return result;
+  return withOwned((own) => {
+    const trsf = own(new oc.gp_Trsf_1());
+    trsf.SetValues(
+      linear[0],
+      linear[1],
+      linear[2],
+      translation[0],
+      linear[3],
+      linear[4],
+      linear[5],
+      translation[1],
+      linear[6],
+      linear[7],
+      linear[8],
+      translation[2]
+    );
+    return transformWithEvolution(oc, shape, trsf, inputFaceHashes, hashUpperBound);
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -159,13 +147,11 @@ function twoOperandBooleanWithHistory(
   hashUpperBound: number,
   options: BooleanOptions
 ): DiagnosticOperationResult {
-  const progress = new oc.Message_ProgressRange_1();
-  let op: KernelType | undefined;
-  try {
-    op = newTwoOperandBoolean(oc, kind, shape, tool);
+  return withOwned((own) => {
+    const op = own(newTwoOperandBoolean(oc, kind, shape, tool));
     applyGlue(oc, op, options.optimisation);
     applyBooleanDefaults(op, options.fuzzyValue);
-    op.Build(progress);
+    op.Build(own(new oc.Message_ProgressRange_1()));
     const diagnostics = extractDiagnostics(op as OcctSimplifyBuilder);
     return booleanWithEvolution(
       oc,
@@ -176,10 +162,7 @@ function twoOperandBooleanWithHistory(
       options.simplify ?? false,
       diagnostics
     );
-  } finally {
-    op?.delete();
-    progress.delete();
-  }
+  });
 }
 
 export function fuseWithHistory(
@@ -251,21 +234,55 @@ export function filletWithHistory(
   inputFaceHashes: number[],
   hashUpperBound: number
 ): OperationResult {
-  const builder = new oc.BRepFilletAPI_MakeFillet(shape, oc.ChFi3d_FilletShape.ChFi3d_Rational);
-  for (const edge of edges) {
-    const r = typeof radius === 'function' ? radius(edge) : radius;
-    if (Array.isArray(r)) {
-      builder.Add_3(r[0], r[1], oc.TopoDS_Cast.Edge(edge));
-    } else {
-      builder.Add_2(r, oc.TopoDS_Cast.Edge(edge));
+  return withOwned((own) => {
+    const builder = own(
+      new oc.BRepFilletAPI_MakeFillet(shape, oc.ChFi3d_FilletShape.ChFi3d_Rational)
+    );
+    for (const edge of edges) {
+      const r = typeof radius === 'function' ? radius(edge) : radius;
+      if (Array.isArray(r)) {
+        builder.Add_3(r[0], r[1], oc.TopoDS_Cast.Edge(edge));
+      } else {
+        builder.Add_2(r, oc.TopoDS_Cast.Edge(edge));
+      }
     }
-  }
-  const progress = new oc.Message_ProgressRange_1();
-  builder.Build(progress);
-  progress.delete();
-  const result = modifierWithEvolution(oc, builder, shape, inputFaceHashes, hashUpperBound);
-  builder.delete();
-  return result;
+    builder.Build(own(new oc.Message_ProgressRange_1()));
+    return modifierWithEvolution(oc, builder, shape, inputFaceHashes, hashUpperBound);
+  });
+}
+
+/** The face that each edge of `shape` bounds, keyed by edge hash; the last of two wins. */
+function mapEdgesToFaces(
+  oc: KernelInstance,
+  shape: KernelShape,
+  hashUpperBound: number
+): Map<number, KernelShape> {
+  const edgeFaceMap = new Map<number, KernelShape>();
+  withOwned((own) => {
+    const faceExplorer = own(
+      new oc.TopExp_Explorer_2(
+        shape,
+        oc.TopAbs_ShapeEnum.TopAbs_FACE,
+        oc.TopAbs_ShapeEnum.TopAbs_SHAPE
+      )
+    );
+    for (; faceExplorer.More(); faceExplorer.Next()) {
+      const face = oc.TopoDS_Cast.Face(faceExplorer.Current());
+      withOwned((ownEdge) => {
+        const edgeExplorer = ownEdge(
+          new oc.TopExp_Explorer_2(
+            face,
+            oc.TopAbs_ShapeEnum.TopAbs_EDGE,
+            oc.TopAbs_ShapeEnum.TopAbs_SHAPE
+          )
+        );
+        for (; edgeExplorer.More(); edgeExplorer.Next()) {
+          edgeFaceMap.set(oc.shapeHashCode(edgeExplorer.Current(), hashUpperBound), face);
+        }
+      });
+    }
+  });
+  return edgeFaceMap;
 }
 
 export function chamferWithHistory(
@@ -276,48 +293,22 @@ export function chamferWithHistory(
   inputFaceHashes: number[],
   hashUpperBound: number
 ): OperationResult {
-  const builder = new oc.BRepFilletAPI_MakeChamfer(shape);
-
-  // Build edge→face map for chamfer Add_3
-  const faceExplorer = new oc.TopExp_Explorer_2(
-    shape,
-    oc.TopAbs_ShapeEnum.TopAbs_FACE,
-    oc.TopAbs_ShapeEnum.TopAbs_SHAPE
-  );
-  const edgeFaceMap = new Map<number, KernelShape>();
-  while (faceExplorer.More()) {
-    const face = oc.TopoDS_Cast.Face(faceExplorer.Current());
-    const edgeExplorer = new oc.TopExp_Explorer_2(
-      face,
-      oc.TopAbs_ShapeEnum.TopAbs_EDGE,
-      oc.TopAbs_ShapeEnum.TopAbs_SHAPE
-    );
-    while (edgeExplorer.More()) {
-      edgeFaceMap.set(oc.shapeHashCode(edgeExplorer.Current(), hashUpperBound), face);
-      edgeExplorer.Next();
+  const edgeFaceMap = mapEdgesToFaces(oc, shape, hashUpperBound);
+  return withOwned((own) => {
+    const builder = own(new oc.BRepFilletAPI_MakeChamfer(shape));
+    for (const edge of edges) {
+      const d = typeof distance === 'function' ? distance(edge) : distance;
+      const adjacentFace = edgeFaceMap.get(oc.shapeHashCode(edge, hashUpperBound));
+      if (Array.isArray(d) && adjacentFace) {
+        builder.Add_3(d[0], d[1], oc.TopoDS_Cast.Edge(edge), adjacentFace);
+      } else {
+        const dist = Array.isArray(d) ? d[0] : d;
+        builder.Add_2(dist, oc.TopoDS_Cast.Edge(edge));
+      }
     }
-    edgeExplorer.delete();
-    faceExplorer.Next();
-  }
-  faceExplorer.delete();
-
-  for (const edge of edges) {
-    const d = typeof distance === 'function' ? distance(edge) : distance;
-    const adjacentFace = edgeFaceMap.get(oc.shapeHashCode(edge, hashUpperBound));
-    if (Array.isArray(d) && adjacentFace) {
-      builder.Add_3(d[0], d[1], oc.TopoDS_Cast.Edge(edge), adjacentFace);
-    } else {
-      const dist = Array.isArray(d) ? d[0] : d;
-      builder.Add_2(dist, oc.TopoDS_Cast.Edge(edge));
-    }
-  }
-
-  const progress = new oc.Message_ProgressRange_1();
-  builder.Build(progress);
-  progress.delete();
-  const result = modifierWithEvolution(oc, builder, shape, inputFaceHashes, hashUpperBound);
-  builder.delete();
-  return result;
+    builder.Build(own(new oc.Message_ProgressRange_1()));
+    return modifierWithEvolution(oc, builder, shape, inputFaceHashes, hashUpperBound);
+  });
 }
 
 export function shellWithHistory(
@@ -329,27 +320,24 @@ export function shellWithHistory(
   hashUpperBound: number,
   tolerance = 1e-3
 ): OperationResult {
-  const builder = new oc.BRepOffsetAPI_MakeThickSolid();
-  const faceList = new oc.TopTools_ListOfShape_1();
-  for (const face of faces) faceList.Append_1(face);
-  const progress = new oc.Message_ProgressRange_1();
-  builder.MakeThickSolidByJoin(
-    shape,
-    faceList,
-    -thickness,
-    tolerance,
-    oc.BRepOffset_Mode.BRepOffset_Skin,
-    false,
-    false,
-    oc.GeomAbs_JoinType.GeomAbs_Arc,
-    false,
-    progress
-  );
-  progress.delete();
-  faceList.delete();
-  const result = modifierWithEvolution(oc, builder, shape, inputFaceHashes, hashUpperBound);
-  builder.delete();
-  return result;
+  return withOwned((own) => {
+    const builder = own(new oc.BRepOffsetAPI_MakeThickSolid());
+    const faceList = own(new oc.TopTools_ListOfShape_1());
+    for (const face of faces) faceList.Append_1(face);
+    builder.MakeThickSolidByJoin(
+      shape,
+      faceList,
+      -thickness,
+      tolerance,
+      oc.BRepOffset_Mode.BRepOffset_Skin,
+      false,
+      false,
+      oc.GeomAbs_JoinType.GeomAbs_Arc,
+      false,
+      own(new oc.Message_ProgressRange_1())
+    );
+    return modifierWithEvolution(oc, builder, shape, inputFaceHashes, hashUpperBound);
+  });
 }
 
 export function thickenWithHistory(
@@ -359,14 +347,12 @@ export function thickenWithHistory(
   inputFaceHashes: number[],
   hashUpperBound: number
 ): OperationResult {
-  const builder = new oc.BRepOffsetAPI_MakeThickSolid();
-  builder.MakeThickSolidBySimple(shape, thickness);
-  const progress = new oc.Message_ProgressRange_1();
-  builder.Build(progress);
-  progress.delete();
-  const result = modifierWithEvolution(oc, builder, shape, inputFaceHashes, hashUpperBound);
-  builder.delete();
-  return result;
+  return withOwned((own) => {
+    const builder = own(new oc.BRepOffsetAPI_MakeThickSolid());
+    builder.MakeThickSolidBySimple(shape, thickness);
+    builder.Build(own(new oc.Message_ProgressRange_1()));
+    return modifierWithEvolution(oc, builder, shape, inputFaceHashes, hashUpperBound);
+  });
 }
 
 export function offsetWithHistory(
@@ -377,23 +363,21 @@ export function offsetWithHistory(
   hashUpperBound: number,
   tolerance = 1e-6
 ): OperationResult {
-  const builder = new oc.BRepOffsetAPI_MakeOffsetShape();
-  const progress = new oc.Message_ProgressRange_1();
-  builder.PerformByJoin(
-    shape,
-    distance,
-    tolerance,
-    oc.BRepOffset_Mode.BRepOffset_Skin,
-    false,
-    false,
-    oc.GeomAbs_JoinType.GeomAbs_Arc,
-    false,
-    progress
-  );
-  progress.delete();
-  const result = modifierWithEvolution(oc, builder, shape, inputFaceHashes, hashUpperBound);
-  builder.delete();
-  return result;
+  return withOwned((own) => {
+    const builder = own(new oc.BRepOffsetAPI_MakeOffsetShape());
+    builder.PerformByJoin(
+      shape,
+      distance,
+      tolerance,
+      oc.BRepOffset_Mode.BRepOffset_Skin,
+      false,
+      false,
+      oc.GeomAbs_JoinType.GeomAbs_Arc,
+      false,
+      own(new oc.Message_ProgressRange_1())
+    );
+    return modifierWithEvolution(oc, builder, shape, inputFaceHashes, hashUpperBound);
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -420,26 +404,18 @@ export function draftWithHistory(
   const [px, py, pz] = pullDirection;
   const [ox, oy, oz] = neutralPlane;
 
-  const dir = new oc.gp_Dir_5(px, py, pz);
-  const origin = new oc.gp_Pnt_3(ox, oy, oz);
-  const pln = new oc.gp_Pln_3(origin, dir);
-  const builder = new oc.BRepOffsetAPI_DraftAngle_2(shape);
-  try {
+  return withOwned((own) => {
+    const dir = own(new oc.gp_Dir_5(px, py, pz));
+    const pln = own(new oc.gp_Pln_3(own(new oc.gp_Pnt_3(ox, oy, oz)), dir));
+    const builder = own(new oc.BRepOffsetAPI_DraftAngle_2(shape));
     for (const face of faces) {
       const angle = typeof angleDeg === 'function' ? angleDeg(face) : angleDeg;
       const angleRad = (angle * Math.PI) / 180;
       builder.Add(oc.TopoDS_Cast.Face(face), dir, angleRad, pln, true);
     }
-    const progress = new oc.Message_ProgressRange_1();
-    builder.Build(progress);
-    progress.delete();
+    builder.Build(own(new oc.Message_ProgressRange_1()));
     return modifierWithEvolution(oc, builder, shape, inputFaceHashes, hashUpperBound);
-  } finally {
-    builder.delete();
-    pln.delete();
-    origin.delete();
-    dir.delete();
-  }
+  });
 }
 
 /** Co-located factory: returns the history-tracking slice of {@link KernelAdapter} bound to `oc`. */

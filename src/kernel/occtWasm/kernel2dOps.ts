@@ -16,7 +16,7 @@ import {
   asBSpline2d,
   bezierSegments2d,
   fitBSpline2d,
-  interpolateBSpline2d,
+  splineThroughPoints2d,
   subBSpline2d,
 } from '@/kernel/bspline2dFit.js';
 import type { OcctKernelWasm, OcctWasmModule } from './occtWasmTypes.js';
@@ -203,17 +203,7 @@ export function makeEllipseArc2d(
     xDirY ?? 0,
     sense ?? true
   );
-  // Evaluation negates the parameter for sense=false, so the trim range
-  // flips sign with it (same mapping as the circle-arc makers above).
-  if (!(sense ?? true)) {
-    const tStart = -startAngle;
-    let tEnd = -endAngle;
-    if (tEnd < tStart - 1e-9) tEnd += 2 * Math.PI;
-    return c2dWrap({ __bk2d: 'trimmed', basis: full, tStart, tEnd });
-  }
-  let tEnd = endAngle;
-  if (tEnd < startAngle - 1e-9) tEnd += 2 * Math.PI;
-  return c2dWrap({ __bk2d: 'trimmed', basis: full, tStart: startAngle, tEnd });
+  return c2dWrap(ow2d.trimEllipse(full, startAngle, endAngle));
 }
 
 export function makeBezier2d(points: [number, number][]): Curve2dHandle {
@@ -230,16 +220,7 @@ export function makeBSpline2d(
     smoothing?: [number, number, number] | null;
   }
 ): Curve2dHandle {
-  // Interpolates every point (chord-length parameters), which meets any
-  // Geom2dAPI_PointsToBSpline tolerance. Repeated points would make the
-  // collocation system singular, so consecutive duplicates are dropped.
-  const pts: [number, number][] = [];
-  for (const p of points) {
-    const prev = pts[pts.length - 1];
-    if (!prev || Math.hypot(p[0] - prev[0], p[1] - prev[1]) > 1e-12) pts.push([p[0], p[1]]);
-  }
-  if (pts.length < 2) throw new Error('occt-wasm: makeBSpline2d needs at least 2 distinct points');
-  return c2dWrap(interpolateBSpline2d(pts, options?.degMax ?? 3));
+  return c2dWrap(splineThroughPoints2d(points, options));
 }
 
 // ─── Curve evaluation / metadata ────────────────────────────────────────────
@@ -336,33 +317,6 @@ export function mirrorCurve2dAcrossAxis(
   return c2dWrap(ow2d.mirrorAcrossAxis(c2d(curve), originX, originY, dirX, dirY));
 }
 
-/**
- * Directional affinity matching OCCT `gp_GTrsf2d::SetAffinity`: scales the
- * component perpendicular to the axis `(dx, dy)` through `(ox, oy)` by `ratio`,
- * leaving the parallel component fixed.
- */
-export function affinityCurve2d(
-  curve: Curve2dHandle,
-  ox: number,
-  oy: number,
-  dx: number,
-  dy: number,
-  ratio: number
-): Curve2dHandle {
-  const len = Math.sqrt(dx * dx + dy * dy);
-  if (len < 1e-15) return curve;
-  const px = -dy / len,
-    py = dx / len; // perpendicular to axis
-  const k = ratio - 1;
-  const a = 1 + k * px * px,
-    b = k * px * py,
-    d = k * py * px,
-    e = 1 + k * py * py;
-  const tx = ox - a * ox - b * oy;
-  const ty = oy - d * ox - e * oy;
-  return c2dWrap(ow2d.affineCurve2d(c2d(curve), { a, b, c: d, d: e, tx, ty }));
-}
-
 export function affinityTransform2d(
   curve: Curve2dHandle,
   ox: number,
@@ -371,16 +325,24 @@ export function affinityTransform2d(
   dy: number,
   ratio: number
 ): Curve2dHandle {
-  return affinityCurve2d(curve, ox, oy, dx, dy, ratio);
+  return transformCurve2dGeneral(curve, createAffinityGTrsf2d(ox, oy, dx, dy, ratio));
 }
 
 // ─── 2D general transforms (GTrsf) ──────────────────────────────────────────
 
-export function createIdentityGTrsf2d(): KernelType {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- opaque type
-  return { type: 'identity2d', delete() {} } as any;
+function gtrsf2d(m: ow2d.Affine2d): KernelType {
+  return { ...m, delete() {} };
 }
 
+export function createIdentityGTrsf2d(): KernelType {
+  return gtrsf2d({ a: 1, b: 0, c: 0, d: 1, tx: 0, ty: 0 });
+}
+
+/**
+ * Directional affinity matching OCCT `gp_GTrsf2d::SetAffinity`: scales the
+ * component perpendicular to the axis `(dirX, dirY)` through `(originX, originY)`
+ * by `ratio`, leaving the parallel component fixed.
+ */
 export function createAffinityGTrsf2d(
   originX: number,
   originY: number,
@@ -388,116 +350,99 @@ export function createAffinityGTrsf2d(
   dirY: number,
   ratio: number
 ): KernelType {
-  return {
-    type: 'affinity2d',
-    axOriginX: originX,
-    axOriginY: originY,
-    axDirX: dirX,
-    axDirY: dirY,
-    ratio,
-    delete() {},
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- opaque type
-  } as any;
+  const len = Math.hypot(dirX, dirY);
+  if (len < 1e-15) return createIdentityGTrsf2d();
+  const px = -dirY / len;
+  const py = dirX / len;
+  const k = ratio - 1;
+  const a = 1 + k * px * px;
+  const b = k * px * py;
+  const d = 1 + k * py * py;
+  return gtrsf2d({
+    a,
+    b,
+    c: b,
+    d,
+    tx: originX - a * originX - b * originY,
+    ty: originY - b * originX - d * originY,
+  });
 }
 
 export function createTranslationGTrsf2d(dx: number, dy: number): KernelType {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- opaque type
-  return { type: 'translate2d', dx, dy, delete() {} } as any;
+  return gtrsf2d({ a: 1, b: 0, c: 0, d: 1, tx: dx, ty: dy });
 }
 
 export function createMirrorGTrsf2d(
   cx: number,
   cy: number,
   mode: 'point' | 'axis',
-  originX?: number,
-  originY?: number,
-  dirX?: number,
-  dirY?: number
+  originX = 0,
+  originY = 0,
+  dirX = 0,
+  dirY = 0
 ): KernelType {
-  return {
-    type: 'mirror2d',
-    cx,
-    cy,
-    mode,
-    originX,
-    originY,
-    dirX,
-    dirY,
-    delete() {},
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- opaque type
-  } as any;
+  if (mode === 'point') return gtrsf2d({ a: -1, b: 0, c: 0, d: -1, tx: 2 * cx, ty: 2 * cy });
+  const len = Math.hypot(dirX, dirY);
+  if (len < 1e-15) return createIdentityGTrsf2d();
+  const nx = dirX / len;
+  const ny = dirY / len;
+  const a = nx * nx - ny * ny;
+  const b = 2 * nx * ny;
+  return gtrsf2d({
+    a,
+    b,
+    c: b,
+    d: -a,
+    tx: originX - a * originX - b * originY,
+    ty: originY - b * originX + a * originY,
+  });
 }
 
 export function createRotationGTrsf2d(angle: number, cx: number, cy: number): KernelType {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- opaque type
-  return { type: 'rotate2d', angle, cx, cy, delete() {} } as any;
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  return gtrsf2d({
+    a: cos,
+    b: -sin,
+    c: sin,
+    d: cos,
+    tx: cx - cos * cx + sin * cy,
+    ty: cy - sin * cx - cos * cy,
+  });
 }
 
 export function createScaleGTrsf2d(factor: number, cx: number, cy: number): KernelType {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- opaque type
-  return { type: 'scale2d', sx: factor, sy: factor, cx, cy, delete() {} } as any;
+  return gtrsf2d({
+    a: factor,
+    b: 0,
+    c: 0,
+    d: factor,
+    tx: cx * (1 - factor),
+    ty: cy * (1 - factor),
+  });
 }
 
 export function setGTrsf2dTranslationPart(gtrsf: KernelType, dx: number, dy: number): void {
-  const t = gtrsf;
-  t['dx'] = (Number(t['dx']) || 0) + dx;
-  t['dy'] = (Number(t['dy']) || 0) + dy;
+  gtrsf.tx = dx;
+  gtrsf.ty = dy;
 }
 
 export function multiplyGTrsf2d(base: KernelType, other: KernelType): void {
-  const b = base;
-  const o = other;
-  b['dx'] = (Number(b['dx']) || 0) + (Number(o['dx']) || 0);
-  b['dy'] = (Number(b['dy']) || 0) + (Number(o['dy']) || 0);
-  if (o['type'] === 'scale2d') {
-    b['type'] = 'scale2d';
-    b['sx'] = o['sx'];
-    b['sy'] = o['sy'];
-  }
+  const m: ow2d.Affine2d = base;
+  const o: ow2d.Affine2d = other;
+  const product: ow2d.Affine2d = {
+    a: m.a * o.a + m.b * o.c,
+    b: m.a * o.b + m.b * o.d,
+    c: m.c * o.a + m.d * o.c,
+    d: m.c * o.b + m.d * o.d,
+    tx: m.a * o.tx + m.b * o.ty + m.tx,
+    ty: m.c * o.tx + m.d * o.ty + m.ty,
+  };
+  Object.assign(base, product);
 }
 
 export function transformCurve2dGeneral(curve: Curve2dHandle, gtrsf: KernelType): Curve2dHandle {
-  const t = gtrsf;
-  if (t['type'] === 'translate2d') {
-    return translateCurve2d(curve, Number(t['dx']) || 0, Number(t['dy']) || 0);
-  }
-  if (t['type'] === 'rotate2d') {
-    return rotateCurve2d(
-      curve,
-      Number(t['angle']) || 0,
-      Number(t['cx']) || 0,
-      Number(t['cy']) || 0
-    );
-  }
-  if (t['type'] === 'scale2d') {
-    return scaleCurve2d(curve, Number(t['sx']) || 1, Number(t['cx']) || 0, Number(t['cy']) || 0);
-  }
-  if (t['type'] === 'mirror2d') {
-    if (t['mode'] === 'axis') {
-      return mirrorCurve2dAcrossAxis(
-        curve,
-        Number(t['originX']) || 0,
-        Number(t['originY']) || 0,
-        Number(t['dirX']) || 0,
-        Number(t['dirY']) || 0
-      );
-    }
-    return mirrorCurve2dAtPoint(curve, Number(t['cx']) || 0, Number(t['cy']) || 0);
-  }
-  if (t['type'] === 'affinity2d') {
-    return affinityCurve2d(
-      curve,
-      Number(t['axOriginX']) || 0,
-      Number(t['axOriginY']) || 0,
-      Number(t['axDirX']) || 0,
-      Number(t['axDirY']) || 0,
-      Number(t['ratio']) || 1
-    );
-  }
-  if (Number(t['dx']) || Number(t['dy'])) {
-    return translateCurve2d(curve, Number(t['dx']) || 0, Number(t['dy']) || 0);
-  }
-  return curve;
+  return c2dWrap(ow2d.affineCurve2d(c2d(curve), gtrsf));
 }
 
 // ─── Intersection / projection / split ──────────────────────────────────────

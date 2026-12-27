@@ -1,5 +1,7 @@
-import { describe, expect, it, beforeAll } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { initKernel } from './setup.js';
+import { getKernel } from '@/kernel/index.js';
+import type { KernelShape } from '@/kernel/types.js';
 import {
   box,
   fuse,
@@ -9,7 +11,6 @@ import {
   checkBoolean,
   isOk,
   unwrap,
-  unwrapErr,
   measureVolume,
 } from '@/index.js';
 
@@ -42,27 +43,51 @@ describe('boolean diagnostics', () => {
   });
 });
 
-describe('enhanced boolean errors', () => {
-  it('boolean error metadata contains diagnostics when OCCT reports errors', () => {
-    const a = box(10, 10, 10);
-    const b = translate(box(10, 10, 10), [5, 0, 0]);
-    // Normal fuse should NOT trigger BOOLEAN_HAS_ERRORS
-    const result = fuse(a, b);
-    if (isOk(result)) {
-      // Verify the shape is valid
-      expect(unwrap(measureVolume(unwrap(result)))).toBeCloseTo(1500, 0);
-    } else {
-      // If it fails, error should have diagnostics
-      const error = unwrapErr(result);
-      expect(error.metadata?.['diagnostics']).toBeDefined();
-    }
+describe('a boolean whose kernel reports errors', () => {
+  const operations = [
+    ['fuse', fuse, 1500],
+    ['cut', cut, 500],
+    ['intersect', intersect, 500],
+  ] as const;
+  const diagnostics = { hasErrors: true, hasWarnings: false, messages: [] };
+
+  /** Report errors from the history path of `name`, with a result that is null when `isNull`. */
+  function reportErrors(name: 'fuse' | 'cut' | 'intersect', isNull: boolean) {
+    const kernel = getKernel();
+    const withHistory = kernel[`${name}WithHistory`].bind(kernel);
+    const kernelIsNull = kernel.isNull.bind(kernel);
+    const nullShapes = new Set<KernelShape>();
+    vi.spyOn(kernel, `${name}WithHistory`).mockImplementation((...args) => {
+      const result = withHistory(...args);
+      if (isNull) nullShapes.add(result.shape);
+      return { ...result, diagnostics };
+    });
+    vi.spyOn(kernel, 'isNull').mockImplementation((s) => nullShapes.has(s) || kernelIsNull(s));
+    return {
+      retry: vi.spyOn(kernel, name),
+      warn: vi.spyOn(console, 'warn').mockImplementation(() => {}),
+    };
+  }
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it.each(operations)('%s warns and keeps the shape', (name, operation, volume) => {
+    const { retry, warn } = reportErrors(name, false);
+    const result = operation(box(10, 10, 10), translate(box(10, 10, 10), [5, 0, 0]));
+    expect(unwrap(measureVolume(unwrap(result)))).toBeCloseTo(volume, 6);
+    expect(retry).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining(`${name} reported`), diagnostics);
   });
 
-  it('successful boolean does not trigger BOOLEAN_HAS_ERRORS', () => {
-    const a = box(10, 10, 10);
-    const b = translate(box(5, 5, 5), [2, 2, 2]);
-    const result = cut(a, b);
-    expect(isOk(result)).toBe(true);
+  it.each(operations)('%s without a shape tries again', (name, operation, volume) => {
+    const { retry, warn } = reportErrors(name, true);
+    const result = operation(box(10, 10, 10), translate(box(10, 10, 10), [5, 0, 0]));
+    expect(unwrap(measureVolume(unwrap(result)))).toBeCloseTo(volume, 6);
+    expect(retry).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining(`${name} history path produced null result`),
+      diagnostics
+    );
   });
 });
 

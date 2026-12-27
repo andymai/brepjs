@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, vi } from 'vitest';
 import { initKernel } from './setup.js';
 import {
   box,
@@ -12,6 +12,7 @@ import {
   adjacentFaces,
   sharedEdges,
   isSameShape,
+  getKernel,
 } from '@/index.js';
 import { adjacentFaceHashes } from '@/topology/adjacencyFns.js';
 import { getHashCode } from '@/topology/shapeFns.js';
@@ -95,6 +96,17 @@ describe('adjacentFaces', () => {
     const neighbors = adjacentFaces(b, f);
     for (const n of neighbors) {
       expect(isSameShape(n, f)).toBe(false);
+    }
+  });
+
+  it('leaves out a face whose edges only have the same hash', () => {
+    const b = box(10, 10, 10);
+    const hashCode = vi.spyOn(getKernel(), 'hashCode').mockReturnValue(1);
+    try {
+      const neighbors = adjacentFaces(b, getFaces(b)[0]!); // eslint-disable-line @typescript-eslint/no-non-null-assertion
+      expect(neighbors).toHaveLength(4);
+    } finally {
+      hashCode.mockRestore();
     }
   });
 

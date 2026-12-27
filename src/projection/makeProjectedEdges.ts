@@ -23,7 +23,7 @@ const getEdgesFromOc = (shape: KernelType): Edge[] => {
  * @param withHiddenLines - If `true`, also returns hidden (occluded) edges.
  * @returns Separate arrays of visible and hidden projected edges.
  */
-export function makeProjectedEdges(
+export function projectShapeEdges(
   shape: AnyShape,
   camera: Camera,
   withHiddenLines = true
@@ -59,4 +59,18 @@ export function makeProjectedEdges(
   }
 
   return { visible, hidden };
+}
+
+/**
+ * Project a 3D shape onto a 2D plane using hidden-line removal (HLR).
+ *
+ * @deprecated Use {@link projectEdges}, which takes the same arguments and
+ * gives the same result.
+ */
+export function makeProjectedEdges(
+  shape: AnyShape,
+  camera: Camera,
+  withHiddenLines = true
+): { visible: Edge[]; hidden: Edge[] } {
+  return projectShapeEdges(shape, camera, withHiddenLines);
 }

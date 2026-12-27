@@ -1,5 +1,5 @@
-import type { Plane, PlaneName, PlaneInput } from '@/core/planeTypes.js';
-import { resolvePlane } from '@/core/planeOps.js';
+import type { Plane, PlaneInput } from '@/core/planeTypes.js';
+import { makePlane, planeToWorld } from '@/core/planeOps.js';
 import { unwrap } from '@/core/result.js';
 import { bug } from '@/core/errors.js';
 import { DisposalScope } from '@/core/disposal.js';
@@ -15,7 +15,6 @@ import type { Curve2D } from '@/2d/lib/index.js';
 import { downcast } from '@/topology/cast.js';
 import { getKernel } from '@/kernel/index.js';
 import { toVec3 } from '@/core/types.js';
-import { planeToWorld } from '@/core/planeOps.js';
 import Sketch from './sketch.js';
 import { BaseSketcher2d } from '@/2d/blueprints/baseSketcher2d.js';
 
@@ -43,18 +42,12 @@ export default class Sketcher extends BaseSketcher2d implements GenericSketcher<
   protected plane: Plane;
 
   /**
-   * The sketcher can be defined by a plane, or a simple plane definition,
-   * with either a point of origin, or the position on the normal axis from
-   * the coordinates origin
+   * @param plane - Named plane or Plane object (defaults to XY).
+   * @param origin - A number moves the plane along its normal; a point replaces its origin.
    */
-  constructor(plane: Plane);
-  constructor(plane?: PlaneName, origin?: PointInput | number);
   constructor(plane?: PlaneInput, origin?: PointInput | number) {
     super();
-    this.plane =
-      plane && typeof plane !== 'string'
-        ? { ...plane }
-        : unwrap(resolvePlane(plane ?? 'XY', origin));
+    this.plane = makePlane(plane, origin);
   }
 
   /** Release resources held by this sketcher (lightweight — no kernel handles during drawing). */
