@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.199.5](https://github.com/andymai/brepjs/compare/brepjs-cad-v0.199.4...brepjs-cad-v0.199.5) (2026-12-27)
+
+
+### Bug Fixes
+
+* correct the error hints that the code contradicts ([#2932](https://github.com/andymai/brepjs/issues/2932)) ([18d7f91](https://github.com/andymai/brepjs/commit/18d7f91ff58a770a9e172be4b628d39b6cdc81ac))
+
 ## [0.199.4](https://github.com/andymai/brepjs/compare/brepjs-cad-v0.199.3...brepjs-cad-v0.199.4) (2026-12-27)
 
 
