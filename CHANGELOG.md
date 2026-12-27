@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.33.7](https://github.com/andymai/brepjs/compare/brepjs-v20.33.6...brepjs-v20.33.7) (2026-12-27)
+
+
+### Bug Fixes
+
+* return an error when a size is not a finite number ([#2935](https://github.com/andymai/brepjs/issues/2935)) ([977da14](https://github.com/andymai/brepjs/commit/977da14daa707e47be71f033c403a7b4b793095f))
+
 ## [20.33.6](https://github.com/andymai/brepjs/compare/brepjs-v20.33.5...brepjs-v20.33.6) (2026-12-27)
 
 
