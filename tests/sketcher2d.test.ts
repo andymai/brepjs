@@ -4,6 +4,7 @@ import { expectClose, getToleranceFor } from './helpers/kernelDivergences.js';
 import FaceSketcher from '@/sketching/faceSketcher.js';
 import { BlueprintSketcher } from '@/2d/blueprints/blueprintSketcher.js';
 import { Drawing } from '@/sketching/drawing.js';
+import { DisposalScope } from '@/core/disposal.js';
 import { getKernel } from '@/kernel/index.js';
 import { makeNewFaceWithinFace } from '@/topology/surfaceBuilders.js';
 import {
@@ -660,12 +661,13 @@ describe('FaceSketcher', () => {
     const kernel = getKernel();
     using rod = cylinder(5, 20);
     const side = getFaces(rod).find((f) => faceGeomType(f) === 'CYLINDRE')!; // eslint-disable-line @typescript-eslint/no-non-null-assertion
+    using scope = new DisposalScope();
     using outline = unwrap(
       wire([
-        threePointArc([5, 0, 5], [3, 4, 5], [0, 5, 5]),
-        line([0, 5, 5], [0, 5, 10]),
-        threePointArc([0, 5, 10], [3, 4, 10], [5, 0, 10]),
-        line([5, 0, 10], [5, 0, 5]),
+        scope.register(threePointArc([5, 0, 5], [3, 4, 5], [0, 5, 5])),
+        scope.register(line([0, 5, 5], [0, 5, 10])),
+        scope.register(threePointArc([0, 5, 10], [3, 4, 10], [5, 0, 10])),
+        scope.register(line([5, 0, 10], [5, 0, 5])),
       ])
     );
     const boundsAFace = () => {
