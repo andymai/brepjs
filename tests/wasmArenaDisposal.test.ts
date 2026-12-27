@@ -934,6 +934,42 @@ describe.skipIf(!isOcctWasm)('occt-wasm arena disposal', () => {
       ).toBe(0);
     });
 
+    it.each([
+      ['a shell', 'shell'],
+      ['two solids', 'solids'],
+      ['one solid in a compound', 'solid'],
+    ])('draft leaks nothing when the kernel gives %s', (_name, kind) => {
+      const kernel = getKernel();
+      using a = box(10, 10, 10);
+      using b = box(10, 10, 10, { at: [50, 0, 0] });
+      const side = getFaces(a)[0];
+      const [aShell] = getShells(a);
+      if (!side || !aShell) throw new Error('box must have faces and a shell');
+      const spy = vi.spyOn(kernel, 'draftWithHistory').mockImplementation(() => ({
+        shape:
+          kind === 'shell'
+            ? kernel.copyShape(aShell.wrapped)
+            : kernel.makeCompound(kind === 'solid' ? [a.wrapped] : [a.wrapped, b.wrapped]),
+        evolution: { modified: new Map(), generated: new Map(), deleted: new Set() },
+      }));
+      try {
+        expect(
+          perIterationLeak(() => {
+            const options = {
+              pullDirection: [0, 0, 1],
+              neutralPlane: [0, 0, 0],
+              angle: 5,
+            } as const;
+            const r = draft(a, [side], options);
+            expect(isOk(r)).toBe(kind === 'solid');
+            if (isOk(r)) unwrap(r)[Symbol.dispose]();
+          })
+        ).toBe(0);
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
     it.each([3, 0])('variableFillet to a radius of %s leaks nothing', (radius) => {
       // A radius of 0 resolves the edge hash via getSubShapes (per-edge arena copies)
       // and unwraps the primitive's single-solid compound — both release their queried slots.
