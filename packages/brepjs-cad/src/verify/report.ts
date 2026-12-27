@@ -201,7 +201,8 @@ const HINT_TABLE: Record<string, { fix: string; nextStep: string }> = {
   },
   INVALID_FILLET_RADIUS: {
     fix: 'The fillet radius is zero or negative, or a `[r1, r2]` pair has a negative value or two zeros.',
-    nextStep: 'Set the radius to a value > 0 (for a pair, set both values > 0) and re-verify.',
+    nextStep:
+      'Set a single radius to a value > 0. In a pair, no value can be negative and one must be > 0. On occt-wasm and brepkit, both must be > 0, but variableFillet on occt-wasm also builds a radius that runs to 0. Then re-verify.',
   },
   INVALID_CHAMFER_DISTANCE: {
     fix: 'The chamfer distance is zero or negative (one such value in a `[d1, d2]` pair is enough). The other reason is a callback that returns plain distances for some edges and `{ distance, angle }` for others.',
@@ -209,7 +210,7 @@ const HINT_TABLE: Record<string, { fix: string; nextStep: string }> = {
       'Set each distance to a value > 0. For a mixed callback, chamfer the two groups of edges in separate calls. Then re-verify.',
   },
   INVALID_THICKNESS: {
-    fix: 'The thickness of the `shell` wall or of the sheet-metal part is zero, negative, or not a finite number.',
+    fix: 'The thickness of the `shell` wall is zero or negative, or the thickness of the sheet-metal part is zero, negative, or not a finite number.',
     nextStep: 'Set the thickness to a finite value > 0 and re-verify.',
   },
   ZERO_LENGTH_EXTRUSION: {
@@ -258,17 +259,19 @@ const HINT_TABLE: Record<string, { fix: string; nextStep: string }> = {
     nextStep: 'Ensure both inputs are solids, then intersect(a, b) and unwrap the Result.',
   },
   SHELL_RESULT_NOT_3D: {
-    fix: 'shell ran, but its result is not a 3D shape. The input must be one solid, and the faces to remove must be faces of that solid.',
-    nextStep: 'Build the solid first, then shell it with a thickness and the faces to remove.',
+    fix: 'The kernel gave a shell result that is not a 3D shape.',
+    nextStep:
+      'Run isValid on the solid, and heal it only if that returns false. Make sure that the faces to remove are faces of that solid. Then change the thickness and re-verify.',
   },
   OFFSET_RESULT_NOT_3D: {
-    fix: 'offset ran, but its result is not a 3D shape. The input must be one solid.',
-    nextStep: 'Reorder so offset runs on the solid, then re-verify.',
+    fix: 'The kernel gave an offset result that is not a 3D shape.',
+    nextStep:
+      'Run isValid on the solid, and heal it only if that returns false. Then change the distance and re-verify.',
   },
   OFFSET_NOT_3D: {
-    fix: 'offsetFace ran, but its result is not a 3D shape. The input must be one face, not a solid.',
+    fix: 'The kernel gave an offsetFace result that is not a 3D shape.',
     nextStep:
-      'Pass one face to offsetFace(face, distance), or call offset(solid, distance) for a solid, then re-verify.',
+      'Run isValid on the face, and heal it only if that returns false. Then change the distance and re-verify.',
   },
   SWEEP_NOT_3D: {
     fix: 'sweep needs a 3D result context — check the profile and path produce a solid sweep.',
@@ -349,7 +352,7 @@ const HINT_TABLE: Record<string, { fix: string; nextStep: string }> = {
   VALIDATION_FAILED: {
     fix: 'If the message starts with isValidSolid or allBodiesValid, the shape failed validity (BRepCheck): it is non-manifold, self-intersecting, or has bad geometry. If not, an operation refused its input, and the message gives the reason.',
     nextStep:
-      'For a failed validity check, heal/sew the shape, or revisit the operation that produced it, until validSolid passes. For a refused input, correct the value that the message names, then re-verify.',
+      'For a failed validity check, heal/sew the shape, or revisit the operation that produced it, until validSolid passes. For a refused input, correct the input that the message describes. For resize, set one dimension and use auto: true, or scale all three axes by the same factor. Then re-verify.',
   },
   TYPECHECK: {
     fix: 'Fix the TypeScript type error before running the part — the API call or value does not match brepjs’s types.',

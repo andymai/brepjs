@@ -102,11 +102,11 @@ const ERROR_CODE_SUGGESTIONS: Readonly<Record<string, string>> = {
   CHAMFER_NOT_3D:
     'The chamfer distance may be too large. Try a smaller distance or check edge geometry.',
   SHELL_RESULT_NOT_3D:
-    'The shell result was not a 3D shape. Make sure that the input is one solid, and that the faces to remove are faces of that solid.',
+    'The kernel gave a shell() result that is not a 3D shape. Run isValid() on the solid, and run autoHeal() only if that returns false. Make sure that the faces to remove are faces of that solid. Then change the thickness.',
   OFFSET_RESULT_NOT_3D:
-    'The offset result was not a 3D shape. Make sure that the input is one solid.',
+    'The kernel gave an offset() result that is not a 3D shape. Run isValid() on the solid, and run autoHeal() only if that returns false. Then change the distance.',
   OFFSET_NOT_3D:
-    'The offsetFace() result was not a 3D shape. Make sure that the input is one face. For a solid, use offset().',
+    'The kernel gave an offsetFace() result that is not a 3D shape. Run isValid() on the face, and run autoHeal() only if that returns false. Then change the distance.',
   SHELL_NO_EFFECT:
     'The wall is too thick for this body. Use a wall thinner than half the narrowest part of the shape.',
   SHELL_INVALID_RESULT:

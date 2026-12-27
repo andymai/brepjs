@@ -114,6 +114,17 @@ describe('hints', () => {
     }
   );
 
+  it('gives the pair rule of the validator and the stricter one of the kernels', () => {
+    const hint = hintFor({ message: 'x', code: 'INVALID_FILLET_RADIUS' });
+    expect(hint?.nextStep).toMatch(/In a pair, no value can be negative and one must be > 0\./);
+    expect(hint?.nextStep).toMatch(/On occt-wasm and brepkit, both must be > 0/);
+  });
+
+  it('names a value that is not finite only for sheet metal', () => {
+    const hint = hintFor({ message: 'x', code: 'INVALID_THICKNESS' });
+    expect(hint?.fix).toMatch(/`shell` wall is zero or negative, or .*sheet-metal.*not a finite/);
+  });
+
   it('covers a callback that mixes the two chamfer distance forms', () => {
     const hint = hintFor({ message: 'x', code: 'INVALID_CHAMFER_DISTANCE' });
     expect(hint?.nextStep).toMatch(/mixed callback.*separate calls/);
@@ -136,17 +147,23 @@ describe('hints', () => {
   );
 
   it.each([
-    ['SHELL_RESULT_NOT_3D', /^shell ran/],
-    ['OFFSET_RESULT_NOT_3D', /^offset ran/],
-    ['OFFSET_NOT_3D', /^offsetFace ran/],
-  ])('gives %s the hint of the function that returns it', (code, fix) => {
-    expect(hintFor({ message: 'x', code })?.fix).toMatch(fix);
+    ['SHELL_RESULT_NOT_3D', /kernel gave a shell result/, /isValid on the solid.*thickness/],
+    ['OFFSET_RESULT_NOT_3D', /kernel gave an offset result/, /isValid on the solid.*distance/],
+    ['OFFSET_NOT_3D', /kernel gave an offsetFace result/, /isValid on the face.*distance/],
+  ])('gives %s the hint of the function that returns it', (code, fix, nextStep) => {
+    const hint = hintFor({ message: 'x', code });
+    expect(hint?.fix).toMatch(fix);
+    expect(hint?.nextStep).toMatch(nextStep);
+    expect(`${hint?.fix} ${hint?.nextStep}`).not.toMatch(/input must be|build the solid|reorder/i);
   });
 
   it('covers an operation that refuses its input with VALIDATION_FAILED', () => {
     const hint = hintFor({ message: 'part returned Err: resize: x', code: 'VALIDATION_FAILED' });
     expect(hint?.fix).toMatch(/an operation refused its input/);
-    expect(hint?.nextStep).toMatch(/refused input, correct the value/);
+    expect(hint?.nextStep).toMatch(/refused input, correct the input that the message describes/);
+    expect(hint?.nextStep).toMatch(
+      /resize, set one dimension and use auto: true, or .*same factor/
+    );
   });
 
   it('falls back to the public BrepError.suggestion for unknown codes', () => {
