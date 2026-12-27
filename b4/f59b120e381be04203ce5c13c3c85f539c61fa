@@ -1,0 +1,29 @@
+apps/docs/tasks/booleans.md
+  s_6dff2ed7f29d11::t_97ec47900279e1 99
+apps/docs/concepts/topology.md
+  s_6dff2ed7f29d11::t_97ec47900279e1 144
+packages/brepjs-cad/skills/brepjs-implement/SKILL.md
+  s_6dff2ed7f29d11::t_b419c65d760cb5 103-105
+  s_6dff2ed7f29d11::t_97ec47900279e1 101-102,116-119,124-128
+  s_6dff2ed7f29d11::t_7ef9cd4c9f08da 106-110
+packages/brepjs-cad/skills/brepjs-implement/references/modifiers.md
+  s_6dff2ed7f29d11::t_97ec47900279e1 49
+packages/brepjs-cad/skills/brepjs-implement/references/booleans.md
+  s_6dff2ed7f29d11::t_97ec47900279e1 55-56
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b4f59b120e381be04203ce5c13c3c85f539c61fa",
+  "prompts": {},
+  "sessions": {
+    "s_6dff2ed7f29d11": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "330e60a8-747e-43a3-9c85-925f9b340083",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
