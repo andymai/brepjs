@@ -1,0 +1,23 @@
+packages/brepjs-cad/skills/brepjs-implement/examples/spur-gear.brep.ts
+  s_16e4c3aefa66e5::t_208f448ae7c3a6 35-36
+packages/brepjs-cad/skills/brepjs-implement/references/gears.md
+  s_16e4c3aefa66e5::t_1d9bd8da0c3056 150-157
+packages/brepjs-cad/skills/brepjs-polish/references/design-polish.md
+  s_16e4c3aefa66e5::t_6204c2860d66bd 61-62
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d1e3ab73376bb536996d2d0cc525debb0b861adb",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
