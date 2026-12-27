@@ -195,7 +195,7 @@ if (isWire(healed) && isClosedWire(healed)) {
 }
 ```
 
-`autoHeal` runs OpenCascade's `ShapeFix` to close gaps and stitch faces. See [Healing & Sewing](../advanced/healing).
+`autoHeal` runs OpenCascade's `ShapeFix` to close gaps. It stitches faces only if you set `sewTolerance`. See [Healing & Sewing](../advanced/healing).
 
 ## Cost: zero
 

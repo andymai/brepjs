@@ -32,7 +32,7 @@ void ready;
 void box(1, 1, 1); // keep import live
 ```
 
-`autoHeal` runs all repair passes with sane defaults, returns `Result<{ shape, report }, BrepError>`. Call it on every imported shape before any boolean / fillet / measurement.
+With no options, `autoHeal` repairs an invalid solid, face, or wire with the `ShapeFix` fixer for its type. Sewing runs only if you set `sewTolerance`. The separate self-intersection step for a wire runs only if you set `fixSelfIntersection: true`. `autoHeal` returns `Result<{ shape, report }, BrepError>`. Call it on every imported shape before any boolean / fillet / measurement.
 
 ### Tuning tolerance
 

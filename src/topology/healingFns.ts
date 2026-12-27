@@ -158,7 +158,7 @@ export interface HealingStepDiagnostic {
   readonly detail?: string;
 }
 
-/** Options for autoHeal. All default to true. */
+/** Options for autoHeal. */
 export interface AutoHealOptions {
   /** Fix wire issues (gaps, connectivity). Default: true. */
   fixWires?: boolean;
