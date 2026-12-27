@@ -308,11 +308,15 @@ authored path. It reads only the B-rep:
 - **Classify faces** by surface type: planar faces are panel faces, cylindrical faces are bend faces. Any
   other surface type (cone, sphere, spline, …) is reported `UNSUPPORTED_FACE` and skipped (the unfold never
   silently invents a flat for an unrecognised face).
-- **Pair flats**: the two large parallel planar faces of a panel, a sheet thickness apart, are the
-  mid-surface flat. Two antiparallel faces count as opposed only when they face each other (an interior
-  point of one projects inside the other), so a flange's end cap and the adjacent flange's inner face, a
-  bend radius apart across a corner, never pair. Thickness is detected as the smallest opposed-planar-pair
-  gap.
+- **Pair flats**: coplanar faces that meet edge to edge are joined into one side of a panel. The two large
+  parallel sides of a panel, a sheet thickness apart, are the mid-surface flat. Two sides pair only when the
+  material is between them (their outward normals point away from each other, so the walls of a slot never
+  pair) and when they face each other (an interior point of one projects inside the other). Thickness is
+  detected as the depth of the material behind most of the largest side, so a small pocket does not give it.
+  That side must be at least as wide as the depth, so the end cap of a short closed profile does not give it. A panel with a pad, a pocket or a wall at
+  another thickness gives a `DETECTION_INCOMPLETE` warning, because the pattern shows it as flat sheet.
+- **Compare the volume**: when the layout has less or more material than the part (over 1%) and no other
+  warning says why, the unfold gives a `DETECTION_INCOMPLETE` warning with the share.
 - **Fit bends**: `fitCylinder(face)` recovers a bend's axis + radius + swept angle from sampled points and
   normals. The axis direction is the common perpendicular of the sampled normals (every cylinder normal is
   ⟂ the axis), recovered as the sign-aligned average of cross products of non-parallel normal pairs; the
@@ -324,11 +328,18 @@ authored path. It reads only the B-rep:
   thickness, and overlap along the axis, so matching corner rounds or holes on two parallel walls stay
   apart.
 - **Build the bend graph** (flats = nodes; a bend connects the two flats it shares edges with), take a
-  spanning tree from a root flat, and turn non-tree bends into seam cuts (`SEAM_CUT`, warned).
+  spanning tree from a root flat, and turn non-tree bends into seam cuts (`SEAM_CUT`, warned). The root is
+  in the group of bend-joined flats with the largest area. Bend faces on one axis between the same two flats
+  are one bend, as two flanges end to end leave them. A panel that no bend joins to the root is left out
+  of the layout and of `developedArea`, and gives a `DETECTION_INCOMPLETE` warning.
 - **Unfold** by walking the tree, replacing each cylindrical region with a developed strip of length
   `developedLength(angle, thickness, { innerRadius, kFactor })`. Because a foreign solid carries no material
   K-factor, the default is the **mid-surface neutral axis (K = 0.5)**; pass `{ kFactor }` to match a known
   material. Bend direction (up/down) is read from the cylinder centre relative to the parent flat.
+- **Outline**: the pattern's outline is the rectangle around the developed flats, and `holes` is empty.
+  When the part does not fill that rectangle (an L-bracket, a panel with openings), the unfold gives a
+  `DEVELOPMENT_APPROXIMATE` warning with the share that the part covers. `developedArea` counts only
+  material. Do not cut from this outline: use it for the stock size and the bend lines.
 
 **Supported class**: roughly-uniform-thickness solids whose panels are **planar** and whose bends are
 **cylindrical** (straight bends). Outside this class the unfold **warns rather than mis-unfolding**:
@@ -336,8 +347,8 @@ non-uniform thickness, conical/spline bend faces, non-manifold / non-sheet topol
 fit a cylinder within tolerance all surface as warnings inside the `Ok` payload (or a clear `Err` when no
 sheet-metal structure is detected at all, e.g. a bare sphere). The detection is validated by an oracle:
 author a part, take only its `.solid`, run `unfoldSolid`, and confirm the detected unfold reproduces the
-authored unfold's developed area, bend count, flat count, and total flat bbox with no warnings (single bend,
-L-bracket, U-channel, and four-sided tray at thicknesses 1, 1.5, 2, and 3 against a 2 mm inner radius: as
+authored unfold's developed area, bend count, flat count, and total flat bbox, with no warning except the one
+about the outline (single bend, L-bracket, U-channel, and four-sided tray at thicknesses 1, 1.5, 2, and 3 against a 2 mm inner radius: as
 authored, with each side of the bent profile merged into one face as most CAD exports carry it, and placed a
 metre from the origin as parts in an assembly export are), reading only the solid, never the feature tree.
 

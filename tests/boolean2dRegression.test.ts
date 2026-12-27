@@ -51,10 +51,10 @@ function totalArea(d: Drawing): number {
 }
 
 /** Assert that a Drawing's bounding box matches expected width/height. */
-function expectBounds(d: Drawing, width: number, height: number, precision = 0.1) {
+function expectBounds(d: Drawing, width: number, height: number) {
   const [[xMin, yMin], [xMax, yMax]] = d.boundingBox.bounds;
-  expect(xMax - xMin).toBeCloseTo(width, precision);
-  expect(yMax - yMin).toBeCloseTo(height, precision);
+  expect(xMax - xMin).toBeCloseTo(width, 5);
+  expect(yMax - yMin).toBeCloseTo(height, 5);
 }
 
 describe('issue #712: rotateToStartAtSegment crash', () => {
@@ -130,7 +130,7 @@ describe('issue #712: rotateToStartAtSegment crash', () => {
     const fused = a.fuse(b);
     const clip = drawRectangle(20, 6);
     const result = fused.intersect(clip);
-    expect(result).toBeDefined();
+    expectBounds(result, 11, 6);
   });
 
   it('intersects rounded rects with various radii and offsets', () => {
@@ -334,8 +334,8 @@ describe('geometric correctness', () => {
     expect(result).toBeInstanceOf(Blueprint);
     if (result instanceof Blueprint) {
       const bb = result.boundingBox;
-      expect(bb.width).toBeCloseTo(15, 1);
-      expect(bb.height).toBeCloseTo(10, 1);
+      expect(bb.width).toBeCloseTo(15, 5);
+      expect(bb.height).toBeCloseTo(10, 5);
     }
   });
 
@@ -346,8 +346,8 @@ describe('geometric correctness', () => {
     expect(result).toBeInstanceOf(Blueprint);
     if (result instanceof Blueprint) {
       const bb = result.boundingBox;
-      expect(bb.width).toBeCloseTo(5, 0);
-      expect(bb.height).toBeCloseTo(10, 1);
+      expect(bb.width).toBeCloseTo(5, 5);
+      expect(bb.height).toBeCloseTo(10, 5);
     }
   });
 
@@ -358,8 +358,8 @@ describe('geometric correctness', () => {
     expect(result).toBeInstanceOf(Blueprint);
     if (result instanceof Blueprint) {
       const bb = result.boundingBox;
-      expect(bb.width).toBeCloseTo(5, 0);
-      expect(bb.height).toBeCloseTo(10, 1);
+      expect(bb.width).toBeCloseTo(5, 5);
+      expect(bb.height).toBeCloseTo(10, 5);
     }
   });
 

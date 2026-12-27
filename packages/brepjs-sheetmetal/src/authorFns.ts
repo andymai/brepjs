@@ -31,7 +31,7 @@ import type {
   MiterSpec,
   SheetMetalPart,
 } from './types.js';
-import { normalizeSolid } from './internal.js';
+import { BuildScope, normalizeSolid } from './internal.js';
 import { ROOT_FLAT_ID, featureTree, type FeatureTree } from './featureTreeFns.js';
 
 /** Authoring options for the base flat the flanges attach to. */
@@ -179,7 +179,8 @@ export function authorPart(spec: AuthorSpec): Result<SheetMetalPart> {
     vLen: width,
   });
 
-  let solid: Solid = box(baseLen, width, thickness);
+  using scope = new BuildScope();
+  let solid: Solid = scope.register(box(baseLen, width, thickness));
   const flanges: FlangeFeature[] = [];
   const bends: BendFeature[] = [];
 
@@ -195,7 +196,7 @@ export function authorPart(spec: AuthorSpec): Result<SheetMetalPart> {
     }
     const built = buildFlange(solid, parentFrame, thickness, flange);
     if (!built.ok) return built;
-    solid = built.value.solid;
+    solid = scope.register(built.value.solid);
     flanges.push(built.value.flange);
     bends.push(built.value.bend);
     frames.set(flange.id, built.value.childFrame);
@@ -230,6 +231,8 @@ export function authorPart(spec: AuthorSpec): Result<SheetMetalPart> {
     });
   }
 
+  const single = normalizeSolid(solid, scope);
+  if (!single.ok) return single;
   return ok({
     thickness,
     baseLength: baseLen,
@@ -237,7 +240,7 @@ export function authorPart(spec: AuthorSpec): Result<SheetMetalPart> {
     ...(spec.material !== undefined ? { material: spec.material } : {}),
     flanges,
     bends,
-    solid: normalizeSolid(solid),
+    solid: scope.release(single.value),
   });
 }
 
@@ -357,7 +360,8 @@ interface BuiltFlange {
  * Build one flange off `parent`'s chosen edge and fuse it to `base`. The flange
  * assembly (cylindrical bend patch + flat) is constructed in a canonical frame
  * (bend axis +Y at the origin, outward run +X, top surface +Z) honouring the
- * up/down fold, then rigidly mapped onto the parent edge's world frame.
+ * up/down fold, then rigidly mapped onto the parent edge's world frame. The result
+ * is a new solid; `base` stays with the caller.
  */
 function buildFlange(
   base: Solid,
@@ -401,19 +405,21 @@ function buildFlange(
   const canonOrigin: Vec3 = [0, 0, canonAxisZ];
   const patch = buildBendPatch(canonOrigin, flange.angleDeg, r, span, thickness, direction);
   if (!patch.ok) return patch;
-  const flat = buildFlangeFlat(canonOrigin, flange.angleDeg, span, thickness, flange.length, direction);
+  using bendPatch = patch.value;
+  using flat = buildFlangeFlat(canonOrigin, flange.angleDeg, span, thickness, flange.length, direction);
 
   // World frame the canonical assembly maps onto: bend axis = edge.dir, outward
   // run = edge.out, top normal = parent.n. The bend axis sits at offset along the
   // edge; the canonical contact (axis straight above the base seam) maps onto the
   // parent edge line.
   const place = frameTransform(edge.dir, edge.out, parent.n, edge.start, offset);
-  const patchPlaced = place.solid(patch.value);
-  const flatPlaced = place.solid(flat);
+  using patchPlaced = place.solid(bendPatch);
+  using flatPlaced = place.solid(flat);
 
   const fusedPatch = fuse(base, patchPlaced);
   if (!fusedPatch.ok) return fusedPatch;
-  const fused = fuse(fusedPatch.value, flatPlaced);
+  using withPatch = fusedPatch.value;
+  const fused = fuse(withPatch, flatPlaced);
   if (!fused.ok) return fused;
 
   const sign = direction === 'up' ? 1 : -1;
@@ -624,6 +630,7 @@ function aabbOf(corners: Vec3[]): Bounds3D {
 }
 
 interface PlacedTransform {
+  /** A new solid at the target; `s` stays with the caller. */
   solid: (s: Solid) => Solid;
   point: (p: Vec3) => Vec3;
   vector: (v: Vec3) => Vec3;
@@ -654,7 +661,8 @@ function frameTransform(
     vecAdd(vecAdd(vecScale(runT, v[0]), vecScale(axisT, v[1])), vecScale(nT, v[2]));
   return {
     solid: (s: Solid) => {
-      const rotated = aa.angleDeg === 0 ? s : rotate(s, aa.angleDeg, { at: [0, 0, 0], axis: aa.axis });
+      if (aa.angleDeg === 0) return translate(s, target);
+      using rotated = rotate(s, aa.angleDeg, { at: [0, 0, 0], axis: aa.axis });
       return translate(rotated, target);
     },
     point: (p: Vec3) => vecAdd(applyR(p), target),
@@ -720,18 +728,19 @@ function buildBendPatch(
 ): Result<ValidSolid> {
   const outerR = r + thickness;
 
-  const outer = cylinder(outerR, width, { at: axisOrigin, axis: [0, 1, 0] });
+  using scope = new BuildScope();
+  const outer = scope.register(cylinder(outerR, width, { at: axisOrigin, axis: [0, 1, 0] }));
   let tube: Solid = outer;
   if (r > 1e-9) {
-    const inner = cylinder(r, width, { at: axisOrigin, axis: [0, 1, 0] });
+    const inner = scope.register(cylinder(r, width, { at: axisOrigin, axis: [0, 1, 0] }));
     const carved = cut(outer, inner);
     if (!carved.ok) return carved;
-    tube = carved.value;
+    tube = scope.register(carved.value);
   }
 
   const wedge = buildWedge(axisOrigin, thetaDeg, outerR, width, direction);
   if (!wedge.ok) return wedge;
-  return intersect(tube, wedge.value) as Result<ValidSolid>;
+  return intersect(tube, scope.register(wedge.value)) as Result<ValidSolid>;
 }
 
 /**
@@ -751,8 +760,8 @@ function buildWedge(
   const span = outerR * 2 + 2;
   const margin = 1;
 
-  const blockA = box(span, width + 2 * margin, 2 * span);
-  const halfA: Solid = translate(blockA, [
+  using blockA = box(span, width + 2 * margin, 2 * span);
+  using halfA = translate(blockA, [
     axisOrigin[0],
     axisOrigin[1] - margin,
     axisOrigin[2] - span,
@@ -761,7 +770,7 @@ function buildWedge(
   // Up bends sweep from −Z (rotate +X start plane by +(180−θ)); down bends mirror
   // about the axis, sweeping from +Z (rotate by −(180−θ)).
   const sign = direction === 'up' ? 1 : -1;
-  const halfB = rotate(halfA, sign * (180 - thetaDeg), { at: axisOrigin, axis: [0, 1, 0] });
+  using halfB = rotate(halfA, sign * (180 - thetaDeg), { at: axisOrigin, axis: [0, 1, 0] });
 
   return intersect(halfA, halfB);
 }
@@ -778,8 +787,8 @@ function buildFlangeFlat(
   // Unfolded the flat is coplanar with the base sheet (Z∈[0,T]) for both directions:
   // the bend axis sits at T+r (up) or −r (down), so the sheet is the radial band
   // [r, r+T] of either axis. Rotate −θ about +Y sends +X toward +Z (up), +θ toward −Z.
-  const flat = box(length, width, thickness);
-  const positioned: Solid = translate(flat, [axisOrigin[0], axisOrigin[1], 0]);
+  using flat = box(length, width, thickness);
+  using positioned = translate(flat, [axisOrigin[0], axisOrigin[1], 0]);
   const sign = direction === 'up' ? -1 : 1;
   return rotate(positioned, sign * thetaDeg, { at: axisOrigin, axis: [0, 1, 0] });
 }
