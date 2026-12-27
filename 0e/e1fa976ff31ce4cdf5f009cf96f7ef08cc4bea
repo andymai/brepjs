@@ -1,0 +1,67 @@
+src/2d/blueprints/blueprint.ts
+  s_16e4c3aefa66e5::t_8bafb8c489d440 26,291-294,296,324,334
+src/2d/curves.ts
+  s_16e4c3aefa66e5::t_a578c2ebe3dfd9 135-142,144-150,152,166,176,194-200
+src/csg/evaluators/chamfer.ts
+  s_16e4c3aefa66e5::t_59c90f52a5751e 2,30-41
+src/csg/evaluators/fillet.ts
+  s_16e4c3aefa66e5::t_54e176d5f1143b 2,27-38
+src/csg/evaluators/transforms.ts
+  s_16e4c3aefa66e5::t_7b499de8c8a8c8 11,58
+src/kernel/occtWasm/constructionOps.ts
+  s_16e4c3aefa66e5::t_a53175d6503f7b 523
+src/kernel/occtWasm/evolutionOps.ts
+  s_16e4c3aefa66e5::t_188e3e8c092d8e 741,750-751,753-756
+src/kernel/occtWasm/occtWasmAdapter.ts
+  s_16e4c3aefa66e5::t_cf7be03a982074 1298
+src/kernel/occtWasm/sweepOps.ts
+  s_16e4c3aefa66e5::t_41122ad8585f4b 79,81-84,87
+src/operations/sweepFns.ts
+  s_16e4c3aefa66e5::t_adc1ba9ba052b5 646-654
+src/sketching/cannedSketches.ts
+  s_16e4c3aefa66e5::t_221f9c8250fad8 234-235
+src/sketching/sketcher.ts
+  s_16e4c3aefa66e5::t_3623da7a37338b 12,108,116-118
+src/sketching/sketches.ts
+  s_16e4c3aefa66e5::t_dbf2129d1a912d 8,97-98
+src/topology/cast.ts
+  s_16e4c3aefa66e5::t_66d5a734273cfa 3,124-132,145
+src/topology/faceFns.ts
+  s_16e4c3aefa66e5::t_98360948e7dec9 11,76,226,234,239-246
+src/topology/shapeRef/derivedFaceRefFns.ts
+  s_16e4c3aefa66e5::t_822f60c430546e 18,20,116
+src/topology/shapeRef/edgeRefFns.ts
+  s_16e4c3aefa66e5::t_3700272e6e82ce 13,15,29,33,39-41,70,138-141
+src/topology/shapeRef/refResolveFns.ts
+  s_16e4c3aefa66e5::t_63b056d7339af1 14,102-107
+src/topology/shapeRef/roleLookup.ts
+  s_16e4c3aefa66e5::t_fd9fbe92864790 8,12,23-25,35
+src/topology/shapeRef/vertexRefFns.ts
+  s_16e4c3aefa66e5::t_021417aa9b8c73 36-37,58-60,135-138
+src/topology/solidBuilders.ts
+  s_16e4c3aefa66e5::t_397f72c66c2477 29,125-131
+src/topology/topologyQueryFns.ts
+  s_16e4c3aefa66e5::t_1ccedc2f8665a7 257-274,279,286,293,300,305,310,315
+tests/curves.test.ts
+  s_16e4c3aefa66e5::t_f4ba98d8740714 9,157-176
+tests/occtWasmLegacyBuilds.test.ts
+  s_16e4c3aefa66e5::t_eec09d3f822e67 8-11,17,23-24,30,32-33,35-38,40,43,45,320-383
+tests/wasmArenaDisposal.test.ts
+  s_16e4c3aefa66e5::t_7138e9df3565db 96,136-154,156,717-860,1701-1756,2274-2291
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0ee1fa976ff31ce4cdf5f009cf96f7ef08cc4bea",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
