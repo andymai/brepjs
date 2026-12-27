@@ -37,7 +37,7 @@ import {
   validationError,
   BrepErrorCode,
 } from '@/core/errors.js';
-import { getEdges } from './shapeFns.js';
+import { getEdges, isSameShape } from './shapeFns.js';
 import { getFaces, subShapeHashes } from './topologyQueryFns.js';
 import {
   allInputFaceHashes,
@@ -1222,7 +1222,7 @@ function buildVariableFillet(
  *
  * Face tags, colors, and origins carry over as in {@link fillet}. On occt-wasm,
  * a radius that runs to 0 keeps the tags and colors only of the faces that the
- * fillet does not change.
+ * fillet does not change. Before occt-wasm 5.9, that is so for each linear radius.
  *
  * **Cross-kernel note:** occt-wasm and brepkit build a constant radius, or a
  * linear one between a point at 0 and a point at 1, and return
@@ -1245,6 +1245,12 @@ export function variableFillet(
   ) {
     return err(
       filletUnsupportedError(new Error('its two radius points are not at the ends of the edge'))
+    );
+  }
+
+  if (!getEdges(shape).some((own) => isSameShape(own, edge))) {
+    return err(
+      validationError(BrepErrorCode.VARIABLE_FILLET_FAILED, 'The edge is not an edge of the solid')
     );
   }
 

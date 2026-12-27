@@ -768,6 +768,18 @@ describe('draft validation errors', () => {
 // ---------------------------------------------------------------------------
 
 describe('variableFillet validation', () => {
+  it.each([1, 0])('refuses an edge of another solid for an end radius of %s', (radius) => {
+    using part = box(10, 10, 10);
+    using other = box(10, 10, 10, { at: [50, 0, 0] });
+    const error = unwrapErr(
+      variableFillet(part, getEdges(other)[0]!, [
+        { param: 0, radius: 2 },
+        { param: 1, radius },
+      ])
+    );
+    expect(error).toMatchObject({ kind: 'VALIDATION', code: 'VARIABLE_FILLET_FAILED' });
+  });
+
   it('rejects empty radii array', () => {
     const b = box(10, 10, 10);
     const edges = getEdges(b);
