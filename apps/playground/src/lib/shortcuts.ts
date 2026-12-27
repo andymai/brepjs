@@ -70,6 +70,29 @@ export const SHORTCUTS = {
   },
 } as const satisfies Record<string, ShortcutDef>;
 
+export type ShortcutKeyEvent = Pick<
+  KeyboardEvent,
+  'key' | 'code' | 'ctrlKey' | 'metaKey' | 'shiftKey'
+>;
+
+export function findShortcut(
+  event: ShortcutKeyEvent,
+  shortcuts: readonly ShortcutDef[],
+  inEditable: boolean
+): ShortcutDef | undefined {
+  const ctrl = event.ctrlKey || event.metaKey;
+  return shortcuts.find((def) => {
+    if (inEditable && def.inEditor === false) return false;
+    // Shift changes the printed char (Shift+\ → '|'), so a `\` binding can
+    // never match on event.key when it requires Shift — match the physical key.
+    const keyMatches =
+      def.key === '\\'
+        ? event.code === 'Backslash'
+        : event.key.toLowerCase() === def.key.toLowerCase();
+    return ctrl === def.ctrl && event.shiftKey === def.shift && keyMatches;
+  });
+}
+
 export const isMac =
   typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent);
 
