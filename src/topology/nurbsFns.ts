@@ -15,7 +15,8 @@ export function getNurbsCurveData(edge: Edge): NurbsCurveData | null {
 
 /**
  * Extract NURBS data from a BSpline face.
- * Returns null if the face is not a BSpline surface (e.g., plane, cylinder).
+ * Returns null if the face is not a BSpline surface (e.g., plane, cylinder),
+ * and also if the kernel cannot read one (occt-wasm before 5.16).
  */
 export function getNurbsSurfaceData<D extends Dimension>(face: Face<D>): NurbsSurfaceData | null {
   const kernel = getKernel();
