@@ -192,6 +192,32 @@ describe('autoHeal — healing pipeline (invalid shape paths)', () => {
     }
   });
 
+  it('does not sew a wire before the self-intersection fix', () => {
+    using edge = line([0, 0, 0], [10, 0, 0]);
+    using broken = unwrap(wire([edge]));
+    const spy = mockKernelIsValid('first-false');
+    const fixSpy = vi
+      .spyOn(getKernel(), 'fixSelfIntersection')
+      .mockImplementation((w) => getKernel().translate(w, 0, 0, 7));
+
+    try {
+      const { shape, report } = unwrap(
+        autoHeal(broken, { fixSelfIntersection: true, sewTolerance: 0.01 })
+      );
+      using healed = shape;
+      expect(getBounds(healed).zMin).toBeCloseTo(7, 5);
+      expect(report.diagnostics).toContainEqual({
+        name: 'sew',
+        attempted: false,
+        succeeded: false,
+        detail: 'a wire has no faces',
+      });
+    } finally {
+      fixSpy.mockRestore();
+      spy.mockRestore();
+    }
+  });
+
   it('reports a self-intersection fix that fails', () => {
     using edge = line([0, 0, 0], [10, 0, 0]);
     using broken = unwrap(wire([edge]));

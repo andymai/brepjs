@@ -240,8 +240,15 @@ export function autoHeal(
     }
   };
 
-  // Sewing step (if tolerance provided)
-  if (sewTolerance !== undefined) {
+  if (sewTolerance !== undefined && isWire(shape)) {
+    steps.push('Skipped sewing: a wire has no faces');
+    diagnostics.push({
+      name: 'sew',
+      attempted: false,
+      succeeded: false,
+      detail: 'a wire has no faces',
+    });
+  } else if (sewTolerance !== undefined) {
     try {
       setCurrent(castResultShape(getKernel().sew([current.wrapped], sewTolerance)));
       steps.push(`Applied sewing with tolerance ${sewTolerance}`);
