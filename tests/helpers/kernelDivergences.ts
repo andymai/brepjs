@@ -211,12 +211,12 @@ export const divergences: DivergenceMap = {
     'modifierFns.filletCylindricalEdge': {
       kind: 'skip',
       reason:
-        'manifold is a mesh kernel: a cylinder rim tessellates to planar facets, so a filleted-rim volume cannot match the analytic B-rep reference at the asserted precision.',
+        'manifold is a mesh kernel. Its fillet of 2 (6164.80) is outside the ±0.1% band around the B-rep volume. Its fillet of 0.5 (6275.454) is inside.',
     },
     'extrudeFns.revolveCircularProfile': {
       kind: 'skip',
       reason:
-        'manifold is a mesh kernel: the revolved (and torus-primitive) surface is faceted, so the volume undershoots the analytic 2π²Rr² reference beyond the asserted tolerance.',
+        'manifold is a mesh kernel. Its revolved circle and its torus primitive (789.5287) are 0.04 below 2π²Rr², and the tolerance is 0.005. Its washer (376.9817) is inside the tolerance.',
     },
     // -----------------------------------------------------------------------
     // modifierFns / draftFns / chamferAngle exact edge treatments

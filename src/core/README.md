@@ -4,6 +4,8 @@ Layer 1 foundation providing memory management, immutable geometry primitives, R
 
 ## Architecture
 
+The graph shows only the main files. An arrow goes from a file to a file or a folder that it imports, also when it imports only types.
+
 ```mermaid
 graph TB
     subgraph "Geometry Primitives"
@@ -14,7 +16,7 @@ graph TB
     end
 
     subgraph "Kernel Boundary"
-        kernelBoundary[kernelBoundary.ts<br/>Vec3 ↔ kernel type conversions<br/><i>internal to abstraction layer</i>]
+        kernelBoundary[kernelBoundary.ts<br/>Vec3 ↔ kernel type conversions]
     end
 
     subgraph "Memory Management"
@@ -27,21 +29,22 @@ graph TB
         errors[errors.ts<br/>BrepError types]
     end
 
-    subgraph "Helpers"
-        geometryHelpers[geometryHelpers.ts<br/>makePlane + mirror]
-    end
-
-    types --> vecOps
-    types --> planeOps
-    planeTypes --> planeOps
-    vecOps --> planeOps
-    vecOps --> kernelBoundary
-    planeOps --> kernelBoundary
-    planeOps --> geometryHelpers
+    vecOps --> types
+    planeTypes --> types
+    planeOps --> types
+    planeOps --> planeTypes
+    planeOps --> vecOps
+    planeOps --> result
+    planeOps --> errors
+    kernelBoundary --> types
     kernelBoundary --> kernel([kernel/])
-    disposal --> shapeTypes
+    shapeTypes --> disposal
+    shapeTypes --> kernel
+    disposal --> kernel
+    disposal --> result
+    disposal --> errors
     result --> errors
-    errors --> utils([utils/bug.ts])
+    errors --> utils([utils/])
 
     style types fill:#e1f5ff
     style vecOps fill:#e1f5ff
@@ -52,29 +55,26 @@ graph TB
     style shapeTypes fill:#e8f5e9
     style result fill:#fce4ec
     style errors fill:#fce4ec
-    style geometryHelpers fill:#f5f5f5
 ```
 
 ## Key Files
 
-| File                 | Purpose                                                        | Dependencies                                                  |
-| -------------------- | -------------------------------------------------------------- | ------------------------------------------------------------- |
-| `types.ts`           | Core geometry types: `Vec3`, `Vec2`, `PointInput`, `Direction` | None                                                          |
-| `vecOps.ts`          | Pure vector math operations (add, cross, normalize, etc.)      | `types.ts`                                                    |
-| `planeTypes.ts`      | `Plane` interface, `PlaneName` union, `PlaneInput`             | `types.ts`                                                    |
-| `planeOps.ts`        | Pure plane operations (create, transform, coord conversion)    | `types.ts`, `planeTypes.ts`, `vecOps.ts`, `kernelBoundary.ts` |
-| `kernelBoundary.ts`  | Bridge between Vec3/Plane and kernel geometry types            | `types.ts`, `kernel/`                                         |
-| `disposal.ts`        | TC39 `Symbol.dispose` resource management + GC safety net      | `kernel/types.js`                                             |
-| `shapeTypes.ts`      | Branded shape types (`Vertex`, `Edge`, `Solid`, etc.)          | `disposal.ts`, `kernel/`                                      |
-| `result.ts`          | Rust-style `Result<T,E>` for error handling                    | None                                                          |
-| `errors.ts`          | `BrepError` types and constructor functions                    | `utils/bug.js`                                                |
-| `paramFns.ts`        | `defineParams`, `resolveParams`: declared part parameters      | `result.ts`, `errors.ts`                                      |
-| `sizeChecks.ts`      | Guards that refuse a size that is not finite                   | `types.ts`, `result.ts`, `errors.ts`, `vecOps.ts`             |
-| `constants.ts`       | `HASH_CODE_MAX`, `DEG2RAD`, `RAD2DEG`                          | None                                                          |
-| `definitionMaps.ts`  | `CurveType` union, lazy kernel enum mappings                   | None                                                          |
-| `kernelCall.ts`      | `kernelCall`, `kernelCallRaw`, `kernelCallScoped` wrappers     | `kernel/`, `disposal.ts`, `result.ts`                         |
-| `memory.ts`          | Re-export hub for disposal utilities                           | `disposal.ts`                                                 |
-| `geometryHelpers.ts` | `makePlane` factory + `mirror` kernel helper                   | `planeOps.ts`, `vecOps.ts`                                    |
+| File                   | Purpose                                                        | Dependencies                                                                                                                      |
+| ---------------------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `types.ts`             | Core geometry types: `Vec3`, `Vec2`, `PointInput`, `Direction` | None                                                                                                                              |
+| `vecOps.ts`            | Pure vector math operations (add, cross, normalize, etc.)      | `types.ts`                                                                                                                        |
+| `planeTypes.ts`        | `Plane` interface, `PlaneName` union, `PlaneInput`             | `types.ts`                                                                                                                        |
+| `planeOps.ts`          | Pure plane operations (create, transform, coord conversion)    | `types.ts`, `planeTypes.ts`, `vecOps.ts`, `constants.ts`, `result.ts`, `errors.ts`                                                |
+| `kernelBoundary.ts`    | Bridge between Vec3 and kernel geometry types                  | `types.ts`, `kernel/`                                                                                                             |
+| `disposal.ts`          | TC39 `Symbol.dispose` resource management + GC safety net      | `kernel/`, `result.ts`, `errors.ts`                                                                                               |
+| `shapeTypes.ts`        | Branded shape types (`Vertex`, `Edge`, `Solid`, etc.)          | `kernel/`, `disposal.ts`, `dimensionTypes.ts`, `validityTypes.ts`, `typeDiscriminants.ts`, `shapeTypeCache.ts`, `cleanupError.ts` |
+| `result.ts`            | Rust-style `Result<T,E>` for error handling                    | `errors.ts`                                                                                                                       |
+| `errors.ts`            | `BrepError` types and constructor functions                    | `utils/`, `kernelErrorTranslation.ts`                                                                                             |
+| `paramFns.ts`          | `defineParams`, `resolveParams`: declared part parameters      | `result.ts`, `errors.ts`                                                                                                          |
+| `sizeChecks.ts`        | Guards that refuse a size that is not finite                   | `types.ts`, `result.ts`, `errors.ts`, `vecOps.ts`                                                                                 |
+| `constants.ts`         | `HASH_CODE_MAX`, `DEG2RAD`, `RAD2DEG`                          | None                                                                                                                              |
+| `typeDiscriminants.ts` | `CurveType` union, `findCurveType`, `getShapeKind`             | `kernel/`, `result.ts`, `errors.ts`, `shapeTypes.ts`, `dimensionTypes.ts`, `shapeTypeCache.ts`                                    |
+| `kernelCall.ts`        | `kernelCall`, `kernelCallRaw`, `kernelCallScoped` wrappers     | `kernel/`, `shapeTypes.ts`, `disposal.ts`, `result.ts`, `errors.ts`                                                               |
 
 ## Geometry Primitives (Functional, Immutable)
 
@@ -158,7 +158,7 @@ type PlaneInput = Plane | PlaneName;
 ```typescript
 createPlane(
   origin: Vec3,
-  xDirection: Vec3 | null = null,  // Auto-derived from kernel if null
+  xDirection: Vec3 | null = null,  // Derived from the normal if null
   normal: Vec3 = [0, 0, 1]
 ): Plane
 
@@ -168,6 +168,9 @@ createNamedPlane(
 ): Result<Plane>
 
 resolvePlane(input: PlaneInput, origin?: PointInput | number): Result<Plane>
+
+// Returns a new Plane, not a Result. Throws on an unknown name. The default plane is 'XY'.
+makePlane(plane?: PlaneInput, origin?: PointInput | number): Plane
 ```
 
 **Coordinate Transforms:**
@@ -238,7 +241,7 @@ makeKernelAx2(origin: Vec3, zDir: Vec3, xDir?: Vec3): KernelType
 makeKernelAx3(origin: Vec3, zDir: Vec3, xDir?: Vec3): KernelType
 ```
 
-## Memory Management (`disposal.ts`, `memory.ts`)
+## Memory Management (`disposal.ts`)
 
 Uses **TC39 Explicit Resource Management** (`Symbol.dispose`) with `FinalizationRegistry` as safety net.
 
@@ -305,7 +308,7 @@ const pnt = scope.register(new oc.gp_Pnt_3(0, 0, 0));
 ```typescript
 return withScopeResult((scope) => {
   const axis = scope.register(makeKernelAx1(origin, dir));
-  return ok(castShape(getKernel().makeSomething(axis)) as Solid);
+  return ok(castResultShape(getKernel().makeSomething(axis)) as Solid);
   // axis deleted automatically on both ok() and err() paths
 });
 ```
@@ -351,7 +354,7 @@ return predicate;
 
 ### Kernel Call Wrappers (`kernelCall.ts`)
 
-Thin wrappers that run kernel operations inside `Result<AnyShape>` and handle errors uniformly:
+Thin wrappers that run kernel operations, return a `Result`, and handle errors uniformly:
 
 ```typescript
 // Wraps a kernel call; catches exceptions and wraps in BrepError.
@@ -370,8 +373,8 @@ kernelCallScoped(fn: (scope: DisposalScope) => KernelShape, code: string, messag
 return kernelCallScoped(
   (scope) => {
     const axis = scope.register(makeKernelAx1(origin, dir));
-    return oc.BRepBuilderAPI_MakeRevol_1(shape.wrapped, axis).Shape();
-    // axis deleted automatically even if Shape() throws
+    return getKernel().revolve(shape.wrapped, axis, angle);
+    // On occt, the scope deletes axis, even if revolve() throws
   },
   'REVOLUTION_FAILED',
   'Revolution failed'
@@ -597,9 +600,9 @@ export const DEG2RAD = Math.PI / 180;
 export const RAD2DEG = 180 / Math.PI;
 ```
 
-## Definition Maps (`definitionMaps.ts`)
+## Type Discriminants (`typeDiscriminants.ts`)
 
-Lazy mappings between brepjs types and kernel enums.
+Functions that return the type of a curve or a shape as a string.
 
 ```typescript
 type CurveType =
@@ -612,9 +615,14 @@ type CurveType =
   | 'BSPLINE_CURVE'
   | 'OFFSET_CURVE'
   | 'OTHER_CURVE';
+
+findCurveType(type: number | { value: number }): Result<CurveType>
+getShapeKind(shape: AnyShape<Dimension>): ShapeKind
 ```
 
-Kernel enum mappings are created lazily on first access.
+`findCurveType()` uses `type`, or its `value`, as an index into a constant array. It does not call the kernel. If the array has no entry for the index, it returns an `Err` with the code `UNKNOWN_CURVE_TYPE`.
+
+`getShapeKind()` returns the cached type of the kernel shape. If there is none, it asks the kernel and caches the answer.
 
 ## Gotchas
 
@@ -700,7 +708,7 @@ Kernel enum mappings are created lazily on first access.
 
    ```typescript
    const results = [ok(1), err('fail'), ok(3)];
-   const combined = collect(results); // Err('fail'), never evaluates ok(3)
+   const combined = collect(results); // Err('fail'), does not read ok(3)
    ```
 
 9. **Disposal order matters** - `DisposalScope` disposes in **reverse order (LIFO)**:
