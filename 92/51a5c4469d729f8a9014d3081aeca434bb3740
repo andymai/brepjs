@@ -1,0 +1,31 @@
+src/sketching/sketcher.ts
+  s_16e4c3aefa66e5::t_cac1dd8f251ddf 141
+src/2d/blueprints/baseSketcher2d.ts
+  s_16e4c3aefa66e5::t_cac1dd8f251ddf 460-461,466-472
+  s_16e4c3aefa66e5::t_2baacaee91bad3 20,25-26
+  s_16e4c3aefa66e5::t_1ef51ccd3b741d 27,473-474
+src/2d/blueprints/blueprintSketcher.ts
+  s_16e4c3aefa66e5::t_cac1dd8f251ddf 51
+src/sketching/drawingPen.ts
+  s_16e4c3aefa66e5::t_cac1dd8f251ddf 51
+tests/sketcher2d.test.ts
+  s_16e4c3aefa66e5::t_2baacaee91bad3 701-713
+src/sketching/faceSketcher.ts
+  s_16e4c3aefa66e5::t_cac1dd8f251ddf 128
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9251a5c4469d729f8a9014d3081aeca434bb3740",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
