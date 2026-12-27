@@ -117,6 +117,9 @@ export interface KernelSurfaceOps {
     hidden: { outline: KernelShape; smooth: KernelShape; sharp: KernelShape };
   };
 
-  /** Extract NURBS data from a BSpline face. Returns null for non-BSpline surfaces. */
+  /**
+   * Extract NURBS data from a BSpline face. Returns null for non-BSpline
+   * surfaces, and for a kernel build that cannot read one.
+   */
   getNurbsSurfaceData?(face: KernelShape): NurbsSurfaceData | null;
 }

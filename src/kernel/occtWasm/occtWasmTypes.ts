@@ -101,6 +101,31 @@ export interface EmNurbsCurveData {
   delete(): void;
 }
 
+/** The B-spline part of {@link EmSurfaceData}. Poles and weights run along v first. */
+export interface EmNurbsSurfaceData {
+  degreeU: number;
+  degreeV: number;
+  nbPolesU: number;
+  nbPolesV: number;
+  periodicU: boolean;
+  periodicV: boolean;
+  knotsU: EmVectorDouble;
+  knotsV: EmVectorDouble;
+  multiplicitiesU: EmVectorInt;
+  multiplicitiesV: EmVectorInt;
+  poles: EmVectorDouble;
+  /** Empty on a surface that is not rational. */
+  weights: EmVectorDouble;
+  delete(): void;
+}
+
+/** SurfaceData struct returned from surfaceData. */
+export interface EmSurfaceData {
+  kind: string;
+  bspline: EmNurbsSurfaceData;
+  delete(): void;
+}
+
 /** Embind std::vector<std::string> wrapper. */
 export interface EmVectorString {
   size(): number;
@@ -661,6 +686,8 @@ export interface OcctKernelWasm {
 
   // --- NURBS introspection ---
   getNurbsCurveData(edgeId: number): EmNurbsCurveData;
+  /** occt-wasm >= 5.16.0: the kind of a face's surface with its exact parameters. */
+  surfaceData?(faceId: number): EmSurfaceData;
   curveDegreeElevate(edgeId: number, elevateBy: number): number;
   curveKnotInsert(edgeId: number, knot: number, times: number): number;
   curveKnotRemove(edgeId: number, knot: number, tolerance: number): number;
