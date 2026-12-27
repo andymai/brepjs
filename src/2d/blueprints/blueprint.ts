@@ -48,8 +48,11 @@ function assembleWire(listOfEdges: { wrapped: unknown }[]): Wire {
   return createWire(getKernel().makeWire(edgeShapes));
 }
 
-/** Points along an outline, each curve read from the end where the outline comes to it. */
-function pointsAlong(curves: Curve2D[]): Point2D[] {
+/**
+ * Points along an outline, each curve read from the end where the outline comes to it. `density`
+ * multiplies the number of points on a curve that is not a line.
+ */
+function pointsAlong(curves: Curve2D[], density: number): Point2D[] {
   const meets = (p: Point2D, c: Curve2D) => samePoint(p, c.firstPoint) || samePoint(p, c.lastPoint);
   const [first, second] = curves;
   if (!first) return [];
@@ -67,9 +70,33 @@ function pointsAlong(curves: Curve2D[]): Point2D[] {
     at = end;
     if (geomType === 'LINE') return [start];
     // Two points are not enough for an outline of one closed curve.
-    const count = geomType === 'CIRCLE' || geomType === 'ELLIPSE' ? 4 : 16;
+    const count = density * (geomType === 'CIRCLE' || geomType === 'ELLIPSE' ? 4 : 16);
     return Array.from({ length: count }, (_, i) => c.value(from + (i / count) * (to - from)));
   });
+}
+
+/** Twice the area of the polygon, positive when it runs clockwise. */
+function clockwiseArea(vertices: Point2D[]): number {
+  return vertices
+    .map((v1, i) => {
+      const v2 = getAtOrThrow(vertices, (i + 1) % vertices.length);
+      return (v2[0] - v1[0]) * (v2[1] + v1[1]);
+    })
+    .reduce((a, b) => a + b, 0);
+}
+
+function isClockwise(curves: Curve2D[]): boolean {
+  let area = clockwiseArea(pointsAlong(curves, 1));
+  if (curves.every((c) => c.geomType === 'LINE')) return area > 0;
+  // Twice the points leave about a quarter of the error, so an area that changed by less than
+  // itself has the correct sign. A thin outline between two curves needs more points.
+  for (let density = 2; density <= 64; density *= 2) {
+    const finer = clockwiseArea(pointsAlong(curves, density));
+    const change = Math.abs(finer - area);
+    area = finer;
+    if (Math.abs(area) > change) break;
+  }
+  return area > 0;
 }
 
 /**
@@ -169,16 +196,7 @@ export default class Blueprint implements DrawingInterface {
     if (this._orientation) return this._orientation;
     if (this._guessedOrientation) return this._guessedOrientation;
 
-    const vertices = pointsAlong(this.curves);
-
-    const approximateArea = vertices
-      .map((v1, i) => {
-        const v2 = getAtOrThrow(vertices, (i + 1) % vertices.length);
-        return (v2[0] - v1[0]) * (v2[1] + v1[1]);
-      })
-      .reduce((a, b) => a + b, 0);
-
-    this._guessedOrientation = approximateArea > 0 ? 'clockwise' : 'counterClockwise';
+    this._guessedOrientation = isClockwise(this.curves) ? 'clockwise' : 'counterClockwise';
     return this._guessedOrientation;
   }
 
