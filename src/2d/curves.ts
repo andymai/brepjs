@@ -165,33 +165,11 @@ export function curvesAsEdgesOnFace(
   }
 
   if (scale === 'bounds') {
-    transformation = kernel.createIdentityGTrsf2d();
+    // The rightmost factor applies first: scale [0, 1] to the UV range, then move it to the minimum.
+    transformation = translationTransform2d([bounds.uMin, bounds.vMin]);
     try {
-      kernel.setGTrsf2dTranslationPart(transformation, 0, 0); // ensure identity state
-
-      // Apply u-axis affinity
-      const uAffinity = kernel.createAffinityGTrsf2d(0, 0, 0, 1, bounds.uMax - bounds.uMin);
-      kernel.multiplyGTrsf2d(transformation, uAffinity);
-      uAffinity.delete();
-
-      if (bounds.uMin !== 0) {
-        const trans = kernel.createIdentityGTrsf2d();
-        kernel.setGTrsf2dTranslationPart(trans, -bounds.uMin, 0);
-        kernel.multiplyGTrsf2d(transformation, trans);
-        trans.delete();
-      }
-
-      // Apply v-axis affinity
-      const vAffinity = kernel.createAffinityGTrsf2d(0, 0, 1, 0, bounds.vMax - bounds.vMin);
-      kernel.multiplyGTrsf2d(transformation, vAffinity);
-      vAffinity.delete();
-
-      if (bounds.vMin !== 0) {
-        const trans = kernel.createIdentityGTrsf2d();
-        kernel.setGTrsf2dTranslationPart(trans, 0, -bounds.vMin);
-        kernel.multiplyGTrsf2d(transformation, trans);
-        trans.delete();
-      }
+      multiplyByStretch(transformation, bounds.uMax - bounds.uMin, [1, 0]);
+      multiplyByStretch(transformation, bounds.vMax - bounds.vMin, [0, 1]);
     } catch (e) {
       transformation.delete();
       throw e;
@@ -204,6 +182,15 @@ export function curvesAsEdgesOnFace(
   if (transformation) transformation.delete();
 
   return ok(edges);
+}
+
+function multiplyByStretch(transformation: KernelType, ratio: number, direction: Point2D): void {
+  const stretch = stretchTransform2d(ratio, direction);
+  try {
+    getKernel().multiplyGTrsf2d(transformation, stretch);
+  } finally {
+    stretch.delete();
+  }
 }
 
 /** Extract the 2D parametric curve of an edge on a face's surface. */

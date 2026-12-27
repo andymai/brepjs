@@ -65,6 +65,9 @@ export const EXACT_BREP_CAPABILITIES: KernelCapabilities = {
   tessellationModel: 'extract-time',
 };
 
+/** Ids of the OCCT-family kernels, in the order that a mesh kernel prefers for exact results. */
+export const OCCT_KERNEL_IDS = ['occt', 'occt-wasm'] as const;
+
 /** OCCT-family kernels: exact B-rep with OCCT's own shape history and sewing. */
 export const OCCT_CAPABILITIES: KernelCapabilities = {
   ...EXACT_BREP_CAPABILITIES,

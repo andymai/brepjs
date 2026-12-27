@@ -5,10 +5,17 @@ export interface InitManifoldOptions {
   locateFile?: (path: string, prefix: string) => string;
 }
 
-let cached: ManifoldToplevel | undefined;
+let manifold: Promise<ManifoldToplevel> | null = null;
 
-export async function initManifold(options?: InitManifoldOptions): Promise<ManifoldToplevel> {
-  if (cached) return cached;
+export function initManifold(options?: InitManifoldOptions): Promise<ManifoldToplevel> {
+  manifold ??= instantiate(options).catch((e: unknown) => {
+    manifold = null;
+    throw e;
+  });
+  return manifold;
+}
+
+async function instantiate(options?: InitManifoldOptions): Promise<ManifoldToplevel> {
   const locateFile = options?.locateFile;
   const wasm = await Module(
     locateFile
@@ -16,6 +23,5 @@ export async function initManifold(options?: InitManifoldOptions): Promise<Manif
       : undefined
   );
   wasm.setup();
-  cached = wasm;
   return wasm;
 }

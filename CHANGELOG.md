@@ -1,5 +1,21 @@
 # Changelog
 
+## [20.32.6](https://github.com/andymai/brepjs/compare/brepjs-v20.32.5...brepjs-v20.32.6) (2026-12-27)
+
+
+### Bug Fixes
+
+* **2d:** fill the whole face when a sketch uses the bounds scale ([#2865](https://github.com/andymai/brepjs/issues/2865)) ([77011a9](https://github.com/andymai/brepjs/commit/77011a97f07fe99c85dc009d5972887f6cbbd092))
+* **kernel:** load one kernel when init() calls overlap ([#2858](https://github.com/andymai/brepjs/issues/2858)) ([9ceab35](https://github.com/andymai/brepjs/commit/9ceab350b4369820d3793164303459d81ef411e2))
+* **sketching:** apply the origin when a sketch gets a Plane object ([#2874](https://github.com/andymai/brepjs/issues/2874)) ([00af882](https://github.com/andymai/brepjs/commit/00af882216180bfb5b4b4436f708a10b9b191408))
+
+## [20.32.5](https://github.com/andymai/brepjs/compare/brepjs-v20.32.4...brepjs-v20.32.5) (2026-12-27)
+
+
+### Bug Fixes
+
+* **topology:** read the positionOnCurve parameter as a fraction of the curve ([#2870](https://github.com/andymai/brepjs/issues/2870)) ([0c1ae02](https://github.com/andymai/brepjs/commit/0c1ae02a1fbf2e0465b584488628ba47caeb662a))
+
 ## [20.32.4](https://github.com/andymai/brepjs/compare/brepjs-v20.32.3...brepjs-v20.32.4) (2026-12-27)
 
 

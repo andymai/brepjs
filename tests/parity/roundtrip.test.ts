@@ -93,9 +93,9 @@ describeBrep('SPEC: BREP round-trip on sketch.extrude pipeline output', () => {
     // error beyond what was already in the original. Compare against
     // volOf(original) instead of the closed-form expected so the test
     // gates the round-trip's faithfulness, not the kernel's circle precision.
-    expect(volOf(restored)).toBeCloseTo(volOf(make()), 6);
+    expect(volOf(restored)).toBeCloseTo(volOf(original), 6);
     // Sanity: the original is within 0.5 of the closed-form expected.
-    expect(volOf(make())).toBeCloseTo(expected, 0);
+    expect(volOf(original)).toBeCloseTo(expected, 0);
   });
 });
 
