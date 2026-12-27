@@ -171,15 +171,17 @@ describe('init() before a kernel is registered', () => {
   ])('loads a brepkit-wasm that gives BrepKernel $name', async ({ shape }) => {
     const fresh = await import('@/kernel/index.js');
     const { importOptionalBackend } = await import('@/kernel/optionalBackend.js');
+    const started = vi.fn();
     const BrepKernel = vi.fn();
     vi.mocked(importOptionalBackend)
       .mockRejectedValueOnce(new Error('occt-wasm is not installed'))
       .mockRejectedValueOnce(new Error('brepjs-opencascade is not installed'))
-      .mockResolvedValueOnce(shape({ BrepKernel }));
+      .mockResolvedValueOnce(shape({ BrepKernel, default: started }));
 
     await expect(fresh.init()).resolves.toBe('brepkit');
     expect(fresh.getKernel().kernelId).toBe('brepkit');
     expect(BrepKernel).toHaveBeenCalledTimes(1);
+    expect(started).toHaveBeenCalledBefore(BrepKernel);
   });
 
   it('gives the reason for each package that did not load', async () => {

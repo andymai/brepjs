@@ -317,11 +317,11 @@ async function loadAvailableKernel(): Promise<string> {
   // Fallback: brepkit
   try {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- dynamic import of optional peer
-    const bk = (await importOptionalBackend('brepkit-wasm')) as any;
+    const imported = (await importOptionalBackend('brepkit-wasm')) as any;
+    const bk = imported.BrepKernel ? imported : imported.default;
     if (typeof bk.default === 'function') await bk.default();
     if (_defaultKernelId) return _defaultKernelId;
-    const BrepKernel = bk.BrepKernel ?? bk.default?.BrepKernel;
-    registerKernel('brepkit', new BrepkitAdapter(new BrepKernel()));
+    registerKernel('brepkit', new BrepkitAdapter(new bk.BrepKernel()));
     return 'brepkit';
   } catch (e) {
     recordFailure('brepkit-wasm', e);
