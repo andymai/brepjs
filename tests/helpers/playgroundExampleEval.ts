@@ -176,9 +176,12 @@ export async function evalAndMeshExample(code: string): Promise<MeshCheck> {
  */
 export async function bodySolidCounts(code: string): Promise<number[]> {
   const shapes = await runExample(code);
-  return shapes.map((s) => {
+  return shapes.map((s, i) => {
     const shape = unwrapResultShape(s);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- brepjs barrel over WASM handles
-    return ((brepjs as any).getSolids(shape) as unknown[]).length;
+    const { getSolids, getShapeKind } = brepjs as any;
+    const count = (getSolids(shape) as unknown[]).length;
+    if (count === 0) throw new Error(`body[${i}] is a ${getShapeKind(shape)} without a solid`);
+    return count;
   });
 }

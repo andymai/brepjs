@@ -450,7 +450,7 @@ export function defeature(
 /** Map a public join-type kind onto the brepkit kernel's join-type strings. */
 function brepkitJoinType(
   joinType?: number | 'arc' | 'intersection' | 'tangent'
-): 'intersection' | 'arc' | 'chamfer' {
+): 'intersection' | 'arc' {
   switch (joinType) {
     case 'arc':
     case 'tangent':

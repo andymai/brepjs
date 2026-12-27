@@ -18,7 +18,7 @@ import {
   vecNormalize,
 } from 'brepjs';
 import type { BendFeature, SheetMetalPart } from './types.js';
-import { normalizeSolid } from './internal.js';
+import { BuildScope, normalizeSolid } from './internal.js';
 
 /** An oriented cutting plane: material on the `+normal` side is removed. */
 export interface MiterPlane {
@@ -39,10 +39,13 @@ export function miterCut(part: SheetMetalPart, plane: MiterPlane): Result<SheetM
   const tool = halfSpaceTool(solid, plane);
   if (!tool.ok) return tool;
 
-  const result = cut(solid, tool.value);
+  using scope = new BuildScope();
+  const result = cut(solid, scope.register(tool.value));
   if (!result.ok) return result;
+  const single = normalizeSolid(scope.register(result.value), scope);
+  if (!single.ok) return single;
 
-  return ok({ ...part, solid: normalizeSolid(result.value) });
+  return ok({ ...part, solid: scope.release(single.value) });
 }
 
 /**
@@ -155,14 +158,17 @@ function halfSpaceTool(solid: Solid, plane: MiterPlane): Result<Solid> {
   // up in +Z, then rotated so +Z maps onto the plane normal and translated onto the
   // plane origin. After alignment its open boundary is the miter plane and its body
   // fills the +normal half-space.
-  let tool: Solid = box(size, size, size);
-  tool = translate(tool, [-size / 2, -size / 2, 0]);
-
-  const aligned = alignZTo(tool, normal);
+  using scope = new BuildScope();
+  const cube = scope.register(box(size, size, size));
+  const centred = scope.register(translate(cube, [-size / 2, -size / 2, 0]));
+  const aligned = scope.register(alignZTo(centred, normal));
   return ok(translate(aligned, plane.origin));
 }
 
-/** Rotate a shape so its local +Z axis points along `target` (about the origin). */
+/**
+ * Rotate a shape so its local +Z axis points along `target` (about the origin).
+ * Returns `shape` itself when it points there already.
+ */
 function alignZTo(shape: Solid, target: Vec3): Solid {
   const dot = vecDot(Z_AXIS, target);
   if (dot > 1 - 1e-9) return shape;

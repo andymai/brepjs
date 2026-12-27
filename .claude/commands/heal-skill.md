@@ -15,17 +15,17 @@ The geometry-producing skills each have an automated signal — pick one with th
 (default `implement`). Brainstorm/design are text-only and are reviewed via the `skill-reviewer`
 agent + `bench/specFixtures.ts`, not healed here.
 
-- **implement** — heals `skills/brepjs-implement/SKILL.md`. Fan out **clean-room subagent authors** (each
+- **implement** — heals `packages/brepjs-cad/skills/brepjs-implement/SKILL.md`. Fan out **clean-room subagent authors** (each
   reads only the implement skill + its references) over the corpus; signal = `auto` (valid +
   declared dims) + blind visual judge. The full procedure below is this target.
-- **verify** — heals `skills/brepjs-verify/SKILL.md` (and, if the gap is in code, the `HINT_TABLE` in
+- **verify** — heals `packages/brepjs-cad/skills/brepjs-verify/SKILL.md` (and, if the gap is in code, the `HINT_TABLE` in
   `src/verify/report.ts` **with a matching `tests/report.test.ts` case**). Signal =
   `npm run eval:verify -w brepjs-cad` (`bench/verifyEval.ts`): precision over the good corpus +
   recall over the known-bad fixtures (`bench/mutate.ts`). RED→GREEN = a missed code in the recall
   table flips to PASS because the verifier now emits/explains it. Recall is a lower bound (only the
   mutate.ts codes) — say so; add a fixture when a new code appears.
-- **polish** — heals `skills/brepjs-polish/SKILL.md`. Corpus = the implement heal's first-valid parts
-  (fallback: the 16 `skills/brepjs-implement/examples`). Signal = the pre/post protocol in
+- **polish** — heals `packages/brepjs-cad/skills/brepjs-polish/SKILL.md`. Corpus = the implement heal's first-valid parts
+  (fallback: the 16 `packages/brepjs-cad/skills/brepjs-implement/examples`). Signal = the pre/post protocol in
   `bench/blind-judge-polish.md`: render pre → run polish → render post; a heal is confirmed only if
   post is **still valid** AND the blind judge prefers post AND the change is attributable to a
   named polish rule.
@@ -81,7 +81,7 @@ author part AND the playground reference serially, strip the labels to neutral `
 (coin-flipped per part), and a judge that never saw the heal or which render is whose returns the
 verdict — you only render, shuffle, decode, aggregate. One judge per part, escalate to a panel of 3
 on `tie-good`/`confidence:low` (`tie-blob` re-renders instead — see `bench/blind-judge.md`). Note: clean-room authors stop at `ok:true` with no `--snapshot`, skipping
-the polish pass (SKILL.md authoring step 8), so this measures _first-valid_ design quality — call
+the polish pass (`packages/brepjs-cad/skills/brepjs-polish/SKILL.md`), so this measures _first-valid_ design quality — call
 that out.
 
 ## 3. Diagnose — verify before healing

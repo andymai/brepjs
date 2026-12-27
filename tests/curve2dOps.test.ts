@@ -7,7 +7,7 @@
  * their own sampled implementations of several of them.
  */
 
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { currentKernel, initKernel } from './setup.js';
 import {
   createNamedPlane,
@@ -23,11 +23,13 @@ import {
   measureLength,
   reverseCurve,
   unwrap,
+  unwrapErr,
 } from '@/index.js';
 import type { Drawing } from '@/index.js';
 import {
   bspline2d,
   circle2d,
+  copyCurve2d,
   createCurve2DHandle,
   distanceBetweenCurves2d,
   evaluateCurve2d as evaluateHandle,
@@ -566,6 +568,18 @@ describeOcctWasm('lifting without makeBSplineEdge', () => {
       expect(unwrap(measureLength(edge))).toBeCloseTo(2, 9);
     } finally {
       delete raw['makeBSplineEdge'];
+    }
+  });
+});
+
+describe('kernel results that are not a curve', () => {
+  it('returns an error when the kernel gives no curve', () => {
+    using circle = unwrap(circle2d([0, 0], 5));
+    const spy = vi.spyOn(getKernel(), 'copyCurve2d').mockReturnValue(undefined);
+    try {
+      expect(unwrapErr(copyCurve2d(circle)).code).toBe('CURVE2D_CONSTRUCTION_FAILED');
+    } finally {
+      spy.mockRestore();
     }
   });
 });

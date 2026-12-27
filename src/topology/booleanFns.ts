@@ -23,7 +23,13 @@ import {
   isShape3D,
 } from '@/core/shapeTypes.js';
 import { type Result, ok, err, isErr } from '@/core/result.js';
-import { validationError, typeCastError, kernelError, BrepErrorCode } from '@/core/errors.js';
+import {
+  validationError,
+  typeCastError,
+  kernelError,
+  getSuggestionForCode,
+  BrepErrorCode,
+} from '@/core/errors.js';
 import type { Plane } from '@/core/planeTypes.js';
 import type { PlaneInput } from '@/core/planeTypes.js';
 import { resolvePlane } from '@/core/planeOps.js';
@@ -81,7 +87,7 @@ function castToShape3D(
         `${errorMsg}. Got ${typeName} instead.`,
         undefined,
         diagnostics ? { diagnostics } : undefined,
-        suggestion
+        suggestion ?? getSuggestionForCode(errorCode)
       )
     );
   }

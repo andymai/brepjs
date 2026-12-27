@@ -1,11 +1,13 @@
 import { describe, it, beforeAll, expect } from 'vitest';
 import { initKernel } from './setup.js';
-import { draw, measureVolume } from '@/index.js';
+import { draw, measureLength, measureVolume, reverseCurve } from '@/index.js';
 import { isOk, unwrap } from '@/core/result.js';
 import { getKernel } from '@/kernel/index.js';
 import { bspline2d, evaluateCurve2d, liftCurve2dToPlane } from '@/2d/curve2dGeometryFns.js';
 import { makePlane } from '@/core/planeOps.js';
 import { curvePointAt } from '@/topology/curveFns.js';
+import { createCurve2DHandle } from '@/core/curve2dHandle.js';
+import { make2dThreePointArc } from '@/2d/lib/makeCurves.js';
 
 beforeAll(async () => {
   await initKernel();
@@ -87,5 +89,25 @@ descBk('brepkit lifts a sketched Bezier as its own curve', () => {
       expect(y).toBeCloseTo(v, 6);
       expect(z).toBeCloseTo(0, 6);
     }
+  });
+});
+
+descBk('brepkit lifts a reversed arc as the same arc', () => {
+  it('keeps the length of a quarter circle', () => {
+    const arc = make2dThreePointArc([5, 0], [5 * Math.SQRT1_2, 5 * Math.SQRT1_2], [0, 5]);
+    using handle = createCurve2DHandle(reverseCurve(arc).wrapped);
+    using edge = unwrap(liftCurve2dToPlane(handle, makePlane('XY')));
+    expect(unwrap(measureLength(edge))).toBeCloseTo((5 * Math.PI) / 2, 6);
+  });
+
+  it('fills a profile that a mirror closes along an arc', () => {
+    const lobe = draw()
+      .hLine(10)
+      .threePointsArcTo([13, 3], [10 + 3 * Math.SQRT1_2, 3 - 3 * Math.SQRT1_2])
+      .vLine(3)
+      .hLine(-13)
+      .closeWithMirror();
+    using solid = lobe.sketchOnPlane('XY').extrude(1);
+    expect(unwrap(measureVolume(solid))).toBeCloseTo(2 * (13 * 6 - 9 * (1 - Math.PI / 4)), 6);
   });
 });

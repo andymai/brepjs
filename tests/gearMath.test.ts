@@ -430,5 +430,7 @@ describe('planetPlacements', () => {
     const placements = unwrap(planetPlacements({ sunTeeth: 20, planetTeeth: 16, numPlanets: 4 }));
     // i=0 → orbital=0, selfRot = 0·(1+20/16) + π/16 (zp even). In degrees: 180/16.
     expect(placements[0]?.rotationDeg).toBeCloseTo(180 / 16, 6);
+    // i=1 → orbital=90°, selfRot = 90·(1+20/16) + 180/16.
+    expect(placements[1]?.rotationDeg).toBeCloseTo(90 * (1 + 20 / 16) + 180 / 16, 6);
   });
 });

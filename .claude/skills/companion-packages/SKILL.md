@@ -70,16 +70,16 @@ See the **release-publishing** skill for the operator playbook on cutting and re
 
 ## CI coverage per package
 
-| Workspace                                         | CI gate (`.github/workflows/ci.yml`)                                                      |
-| ------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| root                                              | typecheck/lint/boundaries/patterns + 4-way sharded tests                                  |
-| brepjs-viewer                                     | `packages-viewer`: typecheck, lint, test, build                                           |
-| brepjs-cad                                        | `packages-verify`: typecheck, lint, test, build, eval, smoke, smoke:standalone            |
-| brepjs-sheetmetal                                 | `packages-sheetmetal`: typecheck, lint, test, build                                       |
-| brepjs-bim                                        | `packages-bim`: typecheck, lint, test, build                                              |
-| brepjs-voxel-wasm                                 | `voxel-wasm-rust`: cargo test + clippy (path-filtered on `packages/brepjs-voxel-wasm/**`) |
-| apps/playground                                   | `playground-build` (path-filtered; mirrors the Vercel build)                              |
-| brepjs-vscode, brepjs-manifold, brepjs-voxel (TS) | **no CI job** — changes here are ungated; run their checks manually                       |
+| Workspace                                         | CI gate (`.github/workflows/ci.yml`)                                                                   |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| root                                              | typecheck/lint/boundaries/patterns + 4-way sharded tests                                               |
+| brepjs-viewer                                     | `packages-viewer`: typecheck, lint, test, build                                                        |
+| brepjs-cad                                        | `packages-verify`: typecheck, lint, test, build, eval, smoke, smoke:standalone                         |
+| brepjs-sheetmetal                                 | `packages-sheetmetal`: typecheck, lint, test, build                                                    |
+| brepjs-bim                                        | `packages-bim`: typecheck, lint, test, build                                                           |
+| brepjs-voxel-wasm                                 | `voxel-wasm-rust`: cargo test + clippy (path-filtered on `packages/brepjs-voxel-wasm/**`)              |
+| apps/playground                                   | `site-build` (path-filtered; runs the Vercel build), and `tests/playground*.test.ts` in the `test` job |
+| brepjs-vscode, brepjs-manifold, brepjs-voxel (TS) | **no CI job** — changes here are ungated; run their checks manually                                    |
 
 Two consequences worth internalizing: root `npm run validate` does **not** cover satellites (run `npm run <script> --workspace=<name>` directly when touching one), and the ungated packages rot silently — verify manually before relying on them.
 

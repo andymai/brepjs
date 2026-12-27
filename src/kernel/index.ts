@@ -283,6 +283,11 @@ function needsExactKernel(): boolean {
 // added next to a mesh kernel, which needs an OCCT one for exact results, and
 // is dropped when the app does not need it.
 async function loadAvailableKernel(): Promise<string> {
+  const failures: Error[] = [];
+  const recordFailure = (name: string, cause: unknown): void => {
+    failures.push(new Error(`${name} did not load`, { cause }));
+  };
+
   // Try occt-wasm first (the default kernel). Browser-safe: OcctKernel.init()
   // auto-locates its .wasm via import.meta.url.
   try {
@@ -292,8 +297,8 @@ async function loadAvailableKernel(): Promise<string> {
     if (needsExactKernel()) registerKernel('occt-wasm', OcctWasmAdapter.fromKernel(kernel));
     else kernel[Symbol.dispose]();
     return _defaultKernelId ?? 'occt-wasm';
-  } catch {
-    // occt-wasm not available, try brepjs-opencascade
+  } catch (e) {
+    recordFailure('occt-wasm', e);
   }
   if (_defaultKernelId && !needsExactKernel()) return _defaultKernelId;
 
@@ -304,21 +309,22 @@ async function loadAvailableKernel(): Promise<string> {
     const oc = await mod.default();
     if (needsExactKernel()) registerOC(oc);
     return _defaultKernelId ?? 'occt';
-  } catch {
-    // OCCT not available, try brepkit
+  } catch (e) {
+    recordFailure('brepjs-opencascade', e);
   }
   if (_defaultKernelId) return _defaultKernelId;
 
   // Fallback: brepkit
   try {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- dynamic import of optional peer
-    const bk = (await importOptionalBackend('brepkit-wasm')) as any;
+    const imported = (await importOptionalBackend('brepkit-wasm')) as any;
+    const bk = imported.BrepKernel ? imported : imported.default;
     if (typeof bk.default === 'function') await bk.default();
     if (_defaultKernelId) return _defaultKernelId;
     registerKernel('brepkit', new BrepkitAdapter(new bk.BrepKernel()));
     return 'brepkit';
-  } catch {
-    // brepkit not available either
+  } catch (e) {
+    recordFailure('brepkit-wasm', e);
   }
 
   if (_defaultKernelId) return _defaultKernelId;
@@ -327,7 +333,8 @@ async function loadAvailableKernel(): Promise<string> {
     'brepjs: no kernel package found. Install one of:\n' +
       '  npm install occt-wasm            (recommended, default)\n' +
       '  npm install brepjs-opencascade\n' +
-      '  npm install brepkit-wasm'
+      '  npm install brepkit-wasm',
+    { cause: new AggregateError(failures, 'no kernel package loaded') }
   );
 }
 

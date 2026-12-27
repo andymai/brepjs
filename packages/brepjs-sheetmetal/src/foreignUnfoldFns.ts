@@ -1,13 +1,17 @@
 import {
+  type Bounds3D,
   type Result,
   type Vec3,
   type Solid,
   type Face,
+  type Wire,
   ok,
   err,
   validationError,
   getFaces,
   getEdges,
+  getWires,
+  getCurveType,
   getSurfaceType,
   pointOnSurface,
   normalAt,
@@ -16,6 +20,13 @@ import {
   measureArea,
   measureDistance,
   measureLength,
+  measureVolume,
+  outerWire,
+  isClosedWire,
+  isPlanarWire,
+  curvePointAt,
+  curveTangentAt,
+  face as planarFace,
   vertex,
   getBounds,
   isValid,
@@ -36,6 +47,7 @@ import type {
   SheetMetalWarning,
 } from './types.js';
 import { developedLength } from './allowanceFns.js';
+import { BuildScope, disposePattern, patternShapes } from './internal.js';
 
 /** Default neutral-axis K-factor for a purely geometric unfold (mid-surface). */
 const DEFAULT_FOREIGN_K = 0.5;
@@ -43,6 +55,13 @@ const DEFAULT_FOREIGN_K = 0.5;
 const FIT_RESIDUAL_TOL = 1e-2;
 /** Absolute tolerance for matching parallel planes / coincident geometry. */
 const GEOM_TOL = 1e-4;
+/** Share of the part's material that a pattern can miss without a warning. */
+const COVERAGE_TOL = 1e-2;
+const FULL_TURN = 2 * Math.PI;
+/** Relative difference in depth above which a panel is not at the sheet thickness. */
+const DEPTH_TOL = 1e-2;
+/** Inset from an outer edge to a point inside the face; a point this far outside fails {@link GEOM_TOL}. */
+const EDGE_INSET = GEOM_TOL * 10;
 
 /** A fitted cylinder recovered numerically from a face's sampled points + normals. */
 export interface FittedCylinder {
@@ -144,7 +163,8 @@ export function fitCylinder(face: Face): FittedCylinder | null {
   const residual = maxDev / radius;
   if (residual > FIT_RESIDUAL_TOL) return null;
 
-  const angleSpan = angularExtent(pts2, circle.cx, circle.cy);
+  const { min, max } = angularRange(pts2, circle.cx, circle.cy);
+  const angleSpan = max - min;
   return { axisOrigin, axisDir, radius, angleSpan, residual };
 }
 
@@ -264,33 +284,60 @@ function det3(m: number[][]): number {
   );
 }
 
-/** Angular extent (radians) spanned by 2D points about a centre. */
-function angularExtent(pts: [number, number][], cx: number, cy: number): number {
+/** Angles (radians) about a centre from the first of the 2D points to the last. */
+function angularRange(pts: [number, number][], cx: number, cy: number): Range {
   const angles = pts.map(([x, y]) => Math.atan2(y - cy, x - cx)).sort((a, b) => a - b);
-  if (angles.length < 2) return 0;
-  // Largest gap between consecutive sorted angles (wrapping); the span is 2π minus it.
-  let maxGap = (angles[0] ?? 0) + 2 * Math.PI - (angles[angles.length - 1] ?? 0);
+  const [first = 0] = angles;
+  // Largest gap between consecutive sorted angles (wrapping); the range is the rest.
+  let min = first;
+  let maxGap = first + FULL_TURN - (angles[angles.length - 1] ?? 0);
   for (let i = 1; i < angles.length; i += 1) {
-    maxGap = Math.max(maxGap, (angles[i] ?? 0) - (angles[i - 1] ?? 0));
+    const gap = (angles[i] ?? 0) - (angles[i - 1] ?? 0);
+    if (gap <= maxGap) continue;
+    maxGap = gap;
+    min = angles[i] ?? 0;
   }
-  return 2 * Math.PI - maxGap;
+  return { min, max: min + FULL_TURN - maxGap };
+}
+
+/** Angle (radians) about an axis that the faces cover together. */
+function coveredAngle(faces: Face[], { axisDir, axisOrigin }: FittedCylinder): number {
+  const { e1, e2 } = perpBasis(axisDir);
+  const ranges = faces
+    .map((face) => {
+      const pts = sampleFace(face, 6).map(({ point }): [number, number] => {
+        const arm = vecSub(point, axisOrigin);
+        return [vecDot(arm, e1), vecDot(arm, e2)];
+      });
+      return angularRange(pts, 0, 0);
+    })
+    .sort((a, b) => a.min - b.min);
+  let end = Math.max(...ranges.map(({ max }) => max));
+  let open = 0;
+  for (const { min, max } of ranges) {
+    open += Math.max(0, min + FULL_TURN - end);
+    end = Math.max(end, max + FULL_TURN);
+  }
+  return FULL_TURN - open;
 }
 
 // ---------------------------------------------------------------------------
 // Foreign-solid unfold
 // ---------------------------------------------------------------------------
 
-/** A detected flat panel: a pair of large parallel planar faces a thickness apart. */
+/** A detected flat panel: two parallel planar sides a thickness apart. */
 interface DetectedFlat {
   id: string;
-  /** The two parallel planar faces (outer + inner) of the panel. */
-  faces: [Face, Face];
+  /** The planar faces of each side. A seam or a rib can leave a side in several faces. */
+  sides: [Face[], Face[]];
   /** Mid-surface plane normal (unit). */
   normal: Vec3;
   /** Centroid of the mid-surface. */
   center: Vec3;
-  /** Mid-surface area (mean of the two face areas). */
+  /** Mid-surface area (mean of the areas of the two sides). */
   area: number;
+  /** Depth of the material between each pair of opposite sides. */
+  depths: number[];
 }
 
 /** A detected bend: a pair of coaxial inner/outer cylindrical faces. */
@@ -302,6 +349,13 @@ interface DetectedBend {
   innerRadius: number;
   /** Swept angle in degrees. */
   angleDeg: number;
+  /** Stretches of the axis that the bend covers, as distances along `fit.axisDir`. */
+  spans: Range[];
+}
+
+interface Range {
+  min: number;
+  max: number;
 }
 
 /**
@@ -311,9 +365,9 @@ interface DetectedBend {
  *
  * 1. Classify faces by surface type — planar faces are panel faces, cylindrical
  *    faces are bend faces. Any other surface type is reported `UNSUPPORTED_FACE`.
- * 2. Pair the two large parallel planar faces of each flat panel (a thickness
- *    apart); pair the inner/outer cylindrical faces of each bend and fit its
- *    axis + inner radius + swept angle via {@link fitCylinder}.
+ * 2. Join the coplanar faces of each panel side, and pair the two sides of each
+ *    flat panel (a thickness apart); pair the inner/outer cylindrical faces of each
+ *    bend and fit its axis + inner radius + swept angle via {@link fitCylinder}.
  * 3. Build a bend graph (flats = nodes; a bend connects the two flats it shares
  *    edges with), take a spanning tree from a root flat, and turn any non-tree
  *    bend into a seam cut (warned).
@@ -362,12 +416,50 @@ export function unfoldForeignSolid(
     }
   }
 
-  const planar = planarFaces.map(describePlanar);
-  const thicknessResult = detectThickness(planar);
-  if (!thicknessResult.ok) return thicknessResult;
-  const thickness = thicknessResult.value;
+  const sides = joinCoplanar(planarFaces.map(describePlanar));
+  const volume = measureVolume(solid);
+  const missingShare = (layout: ForeignLayout) =>
+    volume.ok ? Math.abs(layout.material / volume.value - 1) : 0;
 
-  const flats = pairFlats(planar, thickness, warnings);
+  let best: Result<ForeignLayout> = err(
+    validationError('NO_THICKNESS', 'could not detect a sheet thickness (no opposed planar pair)')
+  );
+  let least = Infinity;
+  for (const [i, thickness] of possibleThicknesses(sides).entries()) {
+    const layout = unfoldAtThickness(sides, cylFaces, thickness, kFactor);
+    const missing = layout.ok ? missingShare(layout.value) : Infinity;
+    if (i === 0 || missing < least) {
+      if (best.ok) disposePattern(best.value.pattern);
+      best = layout;
+      least = missing;
+    } else if (layout.ok) disposePattern(layout.value.pattern);
+    if (least <= COVERAGE_TOL) break;
+  }
+  if (!best.ok) return best;
+
+  const { pattern, report, material } = best.value;
+  warnings.push(...best.value.warnings);
+  if (volume.ok && least > COVERAGE_TOL && !warnings.some(isIncomplete)) {
+    warnings.push({
+      code: 'DETECTION_INCOMPLETE',
+      message: `the pattern has ${((100 * material) / volume.value).toFixed(1)}% of the material of the part; the unfold does not recognize the rest`,
+    });
+  }
+  return ok({ pattern, report, warnings });
+}
+
+function isIncomplete({ code }: SheetMetalWarning): boolean {
+  return code === 'DETECTION_INCOMPLETE' || code === 'UNSUPPORTED_FACE';
+}
+
+function unfoldAtThickness(
+  sides: PanelSide[],
+  cylFaces: Face[],
+  thickness: number,
+  kFactor: number
+): Result<ForeignLayout> {
+  const warnings: SheetMetalWarning[] = [];
+  const flats = pairSides(sides, thickness, warnings);
   if (flats.length === 0) {
     return err(
       validationError('NO_FLATS', 'no planar panel pairs detected; not a recognizable sheet-metal solid')
@@ -377,10 +469,7 @@ export function unfoldForeignSolid(
   const bends = pairBends(cylFaces, thickness, warnings);
 
   const graph = buildBendGraph(flats, bends, warnings);
-  const layout = layoutForeign(flats, graph, thickness, kFactor, warnings);
-  if (!layout.ok) return layout;
-
-  return ok({ pattern: layout.value.pattern, report: layout.value.report, warnings });
+  return layoutForeign(flats, graph, thickness, kFactor, warnings);
 }
 
 interface PlanarFace {
@@ -393,194 +482,542 @@ interface PlanarFace {
 
 function describePlanar(face: Face): PlanarFace {
   const center = faceCenter(face);
-  const n = 4;
-  const candidates: Vec3[] = [center];
-  for (let i = 0; i < n; i += 1) {
-    for (let j = 0; j < n; j += 1) {
-      candidates.push(pointOnSurface(face, (i + 0.5) / n, (j + 0.5) / n));
-    }
-  }
-  const interior = candidates.filter((p) => liesOnFace(face, p));
-  return { face, normal: faceNormal(face), center, interior };
+  const normal = faceNormal(face);
+  const onFace = [center, ...outlineGrid(face, normal, center)].filter((p) => liesOnFace(face, p));
+  const interior = onFace.length > 0 ? onFace : pointsInsideOuterEdges(face, normal);
+  return { face, normal, center, interior };
 }
 
-/** True if `point` (already on the face's surface) lies within the face's trimmed boundary. */
+/**
+ * Grid over the box around the outline of a planar face. The UV bounds do not give that
+ * box on each kernel: brepkit gives the bounds of the plane and not of the face.
+ */
+function outlineGrid(face: Face, normal: Vec3, origin: Vec3): Vec3[] {
+  using outline = outerWire(face);
+  const { e1, e2 } = perpBasis(normal);
+  const corners = getEdges(outline)
+    .flatMap((edge) => [0, 0.25, 0.5, 0.75].map((t) => vecSub(curvePointAt(edge, t), origin)));
+  const reach = (axis: Vec3): number[] => {
+    const along = corners.map((corner) => vecDot(corner, axis));
+    const min = Math.min(...along);
+    const size = Math.max(...along) - min;
+    return [0.125, 0.375, 0.625, 0.875].map((part) => min + part * size);
+  };
+  const across = reach(e2);
+  return reach(e1).flatMap((u) =>
+    across.map((v) => vecAdd(origin, vecAdd(vecScale(e1, u), vecScale(e2, v))))
+  );
+}
+
+/**
+ * Points just inside the middle of each outer edge of a planar face. A large opening
+ * can swallow every grid sample of a face, but it leaves material along the outline.
+ */
+function pointsInsideOuterEdges(face: Face, normal: Vec3): Vec3[] {
+  using outline = outerWire(face);
+  return getEdges(outline)
+    .flatMap((edge) => {
+      const mid = curvePointAt(edge, 0.5);
+      const across = vecScale(vecNormalize(vecCross(normal, curveTangentAt(edge, 0.5))), EDGE_INSET);
+      return [vecAdd(mid, across), vecSub(mid, across)];
+    })
+    .filter((p) => liesOnFace(face, p));
+}
+
+/** True if `point` (already on the plane of the face) lies within the face's trimmed boundary. */
 function liesOnFace(face: Face, point: Vec3): boolean {
   using probe = vertex(point);
   const d = measureDistance(probe, face);
   return d.ok && d.value < GEOM_TOL;
 }
 
-/** Normal-direction gap between two planar faces, or `null` unless they are antiparallel. */
-function antiparallelGap(a: PlanarFace, b: PlanarFace): number | null {
-  if (vecDot(a.normal, b.normal) > -0.99) return null;
-  return Math.abs(vecDot(vecSub(b.center, a.center), a.normal));
+/** Coplanar faces that meet edge to edge, with their outward normals on the same side. */
+interface PanelSide {
+  faces: PlanarFace[];
+  normal: Vec3;
+  /** A point on the plane of the side. */
+  origin: Vec3;
 }
 
 /**
- * Antiparallel faces are the two sides of one panel only if they face each other:
- * an interior point of one projects inside the other. The normal-direction gap
- * alone also matches faces that merely sit on parallel planes, e.g. a flange's end
- * cap and the adjacent flange's inner face across a corner. Their gap is the bend's
- * inner radius, which passes for the sheet thickness as T approaches or exceeds R.
+ * Join the faces that make one side of a panel. A boolean can leave the seam between two
+ * coplanar bodies in the solid, on both sides of the panel or on one only.
  */
-function facesOppose(a: PlanarFace, b: PlanarFace): boolean {
+function joinCoplanar(planar: PlanarFace[]): PanelSide[] {
+  const rest = new Map(planar.map((p) => [p, getBounds(p.face)]));
+  const sides: PanelSide[] = [];
+  for (const [first, firstBounds] of rest) {
+    rest.delete(first);
+    const joined = [{ piece: first, bounds: firstBounds }];
+    for (const { piece, bounds } of joined) {
+      for (const [other, otherBounds] of rest) {
+        if (!isCoplanar(piece, other) || !boundsMeet(bounds, otherBounds)) continue;
+        if (!facesShareEdge(piece.face, other.face)) continue;
+        rest.delete(other);
+        joined.push({ piece: other, bounds: otherBounds });
+      }
+    }
+    sides.push({
+      faces: joined.map(({ piece }) => piece),
+      normal: first.normal,
+      origin: first.center,
+    });
+  }
+  return sides;
+}
+
+function isCoplanar(a: PlanarFace, b: PlanarFace): boolean {
+  if (vecDot(a.normal, b.normal) <= 0) return false;
+  if (vecLength(vecCross(a.normal, b.normal)) > GEOM_TOL) return false;
+  return Math.abs(vecDot(vecSub(b.center, a.center), a.normal)) <= GEOM_TOL * 10;
+}
+
+function boundsMeet(a: Bounds3D, b: Bounds3D): boolean {
   return (
-    b.interior.some((p) => liesOnFace(a.face, projectToPlane(p, a.normal, a.center))) ||
-    a.interior.some((p) => liesOnFace(b.face, projectToPlane(p, b.normal, b.center)))
+    a.xMin <= b.xMax + GEOM_TOL &&
+    b.xMin <= a.xMax + GEOM_TOL &&
+    a.yMin <= b.yMax + GEOM_TOL &&
+    b.yMin <= a.yMax + GEOM_TOL &&
+    a.zMin <= b.zMax + GEOM_TOL &&
+    b.zMin <= a.zMax + GEOM_TOL
   );
 }
 
 /**
- * Detect the sheet thickness as the smallest gap between two antiparallel planar
- * faces that oppose each other (the two faces of one flat panel).
+ * Depth of the material between two parallel sides, or `null` when they do not bound a
+ * slab. The outward normals of a slab point away from each other. The walls of a slot
+ * are also antiparallel, but their normals point at each other.
  */
-function detectThickness(planar: PlanarFace[]): Result<number> {
-  const pairs: { gap: number; a: PlanarFace; b: PlanarFace }[] = [];
-  for (let i = 0; i < planar.length; i += 1) {
-    for (let j = i + 1; j < planar.length; j += 1) {
-      const a = planar[i];
-      const b = planar[j];
-      if (a === undefined || b === undefined) continue;
-      const gap = antiparallelGap(a, b);
-      if (gap !== null && gap > GEOM_TOL) pairs.push({ gap, a, b });
-    }
-  }
-  pairs.sort((p, q) => p.gap - q.gap);
-  const thinnest = pairs.find((p) => facesOppose(p.a, p.b));
-  if (thinnest === undefined) {
-    return err(validationError('NO_THICKNESS', 'could not detect a sheet thickness (no opposed planar pair)'));
-  }
-  return ok(thinnest.gap);
-}
-
-/** Unused face opposing `a` whose gap is nearest the sheet thickness, within tolerance. */
-function bestOpposedPartner(
-  planar: PlanarFace[],
-  i: number,
-  thickness: number,
-  used: Set<number>
-): number | null {
-  const a = planar[i];
-  if (a === undefined) return null;
-  const candidates: { j: number; e: number }[] = [];
-  for (let j = 0; j < planar.length; j += 1) {
-    const b = planar[j];
-    if (j === i || used.has(j) || b === undefined) continue;
-    const gap = antiparallelGap(a, b);
-    if (gap === null) continue;
-    const e = Math.abs(gap - thickness);
-    if (e <= thickness * 0.5 + GEOM_TOL) candidates.push({ j, e });
-  }
-  candidates.sort((p, q) => p.e - q.e);
-  const match = candidates.find((c) => {
-    const b = planar[c.j];
-    return b !== undefined && facesOppose(a, b);
-  });
-  return match === undefined ? null : match.j;
+function slabDepth(a: PanelSide, b: PanelSide): number | null {
+  if (vecDot(a.normal, b.normal) > -0.99) return null;
+  const depth = vecDot(vecSub(a.origin, b.origin), a.normal);
+  return depth > GEOM_TOL ? depth : null;
 }
 
 /**
- * Pair planar faces into flat panels: each panel is two antiparallel faces a
- * `thickness` apart that oppose each other. Greedy nearest-match by gap.
+ * Parallel sides belong to one panel only if they face each other: an interior point
+ * of one projects inside the other. The depth alone also matches sides that merely sit
+ * on parallel planes, such as the end caps of two flanges.
  */
-function pairFlats(
-  planar: PlanarFace[],
+function sidesOppose(a: PanelSide, b: PanelSide): boolean {
+  return projectsInto(a, b) || projectsInto(b, a);
+}
+
+function projectsInto(from: PanelSide, onto: PanelSide): boolean {
+  return from.faces.some(({ interior }) => interior.some((point) => isOver(point, onto)));
+}
+
+function isOver(point: Vec3, side: PanelSide): boolean {
+  const foot = projectToPlane(point, side.normal, side.origin);
+  return side.faces.some(({ face }) => liesOnFace(face, foot));
+}
+
+/**
+ * Depth of the material behind most of a side. A pocket makes the material thinner under
+ * a part of the side only, so its floor does not give the depth.
+ */
+function depthBehind(sides: PanelSide[], side: PanelSide): number | null {
+  const behind = sides
+    .flatMap((other) => {
+      const depth = slabDepth(side, other);
+      return depth === null ? [] : [{ other, depth }];
+    })
+    .sort((p, q) => p.depth - q.depth);
+
+  const overlaps = new Map<(typeof behind)[number], number>();
+  for (const piece of side.faces) {
+    const share = (weigh([piece]).area ?? 1) / Math.max(1, piece.interior.length);
+    for (const point of piece.interior) {
+      const hit = behind.find(({ other }) => isOver(point, other));
+      if (hit) overlaps.set(hit, (overlaps.get(hit) ?? 0) + share);
+    }
+  }
+  const areaAt = new Map<number, number>();
+  const parts = [...overlaps].map(([{ other, depth }, sampled]) => ({
+    depth,
+    sampled,
+    limit: weigh(other.faces).area ?? Infinity,
+  }));
+  const addArea = (depth: number, area: number): void => {
+    const known = [...areaAt.keys()].find((d) => Math.abs(d - depth) <= GEOM_TOL) ?? depth;
+    areaAt.set(known, (areaAt.get(known) ?? 0) + area);
+  };
+  let missed = parts.reduce((sum, { sampled }) => sum + sampled, 0);
+  for (const [i, area] of limitedShares(parts).entries()) {
+    addArea(parts[i]?.depth ?? 0, area);
+    missed -= area;
+  }
+  // Small pockets in a regular grid can take all of the sample points.
+  for (const part of behind) {
+    if (missed <= GEOM_TOL) break;
+    if (overlaps.has(part) || !sidesOppose(side, part.other)) continue;
+    const area = Math.min(missed, weigh(part.other.faces).area ?? Infinity);
+    addArea(part.depth, area);
+    missed -= area;
+  }
+  const [widest] = [...areaAt].sort((p, q) => q[1] - p[1] || p[0] - q[0]);
+  return widest?.[0] ?? behind.find(({ other }) => sidesOppose(side, other))?.depth ?? null;
+}
+
+/**
+ * Sampled areas, corrected by the true area of each part. The sample points are few, so
+ * narrow parts can get too many of them. What a part has over its limit goes to the
+ * parts below theirs.
+ */
+function limitedShares(parts: { sampled: number; limit: number }[]): number[] {
+  const areas = parts.map(({ sampled }) => sampled);
+  for (;;) {
+    let excess = 0;
+    for (const [i, { limit }] of parts.entries()) {
+      excess += Math.max(0, (areas[i] ?? 0) - limit);
+      areas[i] = Math.min(areas[i] ?? 0, limit);
+    }
+    const open = parts.flatMap(({ limit }, i) => ((areas[i] ?? 0) < limit ? [i] : []));
+    const total = open.reduce((sum, i) => sum + (areas[i] ?? 0), 0);
+    if (excess <= GEOM_TOL || total === 0) return areas;
+    for (const i of open) areas[i] = (areas[i] ?? 0) * (1 + excess / total);
+  }
+}
+
+/**
+ * The sheet thickness is the depth of the material behind the largest side that has
+ * another side behind it. The smallest depth in the part can be a web between two slots,
+ * which can be thinner than the sheet. A side whose material is narrower than the depth
+ * behind it is the end of a short closed profile, or a frame with thin bars. The first is
+ * the usual one, so that depth comes second.
+ */
+function possibleThicknesses(sides: PanelSide[]): number[] {
+  const largestFirst = sides
+    .map((side) => ({ side, area: weigh(side.faces).area ?? 0 }))
+    .sort((p, q) => q.area - p.area);
+  const narrow: number[] = [];
+  for (const { side } of largestFirst) {
+    const depth = depthBehind(sides, side);
+    if (depth === null) continue;
+    if (materialWidth(side) >= depth * (1 - WIDTH_TOL)) return [depth, ...narrow];
+    if (narrow.length === 0) narrow.push(depth);
+  }
+  return narrow;
+}
+
+/** The side opposing `a` whose depth is nearest the sheet thickness, within tolerance. */
+function oppositeSide(sides: PanelSide[], a: PanelSide, thickness: number): PanelSide | undefined {
+  return sides
+    .flatMap((b) => {
+      const depth = slabDepth(a, b);
+      const error = depth === null ? Infinity : Math.abs(depth - thickness);
+      return error <= thickness * 0.5 + GEOM_TOL ? [{ b, error }] : [];
+    })
+    .sort((p, q) => p.error - q.error)
+    .find(({ b }) => sidesOppose(a, b))?.b;
+}
+
+/**
+ * Pair the sides into flat panels: each side goes with its {@link oppositeSide}. A rib
+ * or a groove leaves one side of a panel in parts that do not touch, and they all go
+ * with the same opposite side, so a panel is a group of sides that these pairs connect.
+ */
+function pairSides(
+  sides: PanelSide[],
   thickness: number,
   warnings: SheetMetalWarning[]
 ): DetectedFlat[] {
-  const used = new Set<number>();
-  const flats: DetectedFlat[] = [];
-  for (let i = 0; i < planar.length; i += 1) {
-    if (used.has(i)) continue;
-    const pa = planar[i];
-    if (pa === undefined) continue;
-    const fa = pa.face;
-    const best = bestOpposedPartner(planar, i, thickness, used);
-    if (best === null) {
-      // No usable antiparallel partner at the sheet thickness. A bend-edge cap or
-      // rim band is plate-thin in one in-plane direction (≈ thickness) — expected,
-      // skip quietly. A face that is wide in BOTH in-plane directions is a real
-      // panel; dropping it means non-uniform thickness or unrecognised topology, so
-      // flag it. (Area alone can't tell them apart — a long rim is large by area.)
-      const size = inPlaneSize(fa);
-      if (size.short > thickness * 4) {
-        warnings.push({
-          code: 'DETECTION_INCOMPLETE',
-          message: `a panel-sized planar face (${size.long.toFixed(1)}×${size.short.toFixed(1)}) has no opposite face at the sheet thickness ${thickness.toFixed(3)}; omitted (possible non-uniform thickness)`,
-        });
-      }
-      continue;
-    }
-    const pb = planar[best];
-    if (pb === undefined) continue;
-    const fb = pb.face;
-    used.add(i);
-    used.add(best);
-    const areaA = measureArea(fa);
-    const areaB = measureArea(fb);
-    let area: number;
-    if (areaA.ok && areaB.ok) area = (areaA.value + areaB.value) / 2;
-    else if (areaA.ok) area = areaA.value;
-    else if (areaB.ok) area = areaB.value;
-    else {
-      // Neither face area is measurable: fall back to the panel's bounding-box
-      // footprint so developedArea isn't silently zero, and flag the estimate.
-      const b = getBounds(fa);
-      const dx = b.xMax - b.xMin;
-      const dy = b.yMax - b.yMin;
-      const dz = b.zMax - b.zMin;
-      area = Math.max(dx * dy, dy * dz, dx * dz);
-      warnings.push({
-        code: 'DETECTION_INCOMPLETE',
-        message: `flat-${flats.length}: face area unmeasurable; using a bounding-box estimate (${area.toFixed(2)})`,
-      });
-    }
-    flats.push({
-      id: `flat-${flats.length}`,
-      faces: [fa, fb],
-      normal: pa.normal,
-      center: vecScale(vecAdd(pa.center, pb.center), 0.5),
-      area,
-    });
+  const links = new Map<PanelSide, PanelSide[]>(sides.map((side) => [side, []]));
+  const depths = new Map<PanelSide, number>();
+  for (const side of sides) {
+    const opposite = oppositeSide(sides, side, thickness);
+    if (opposite === undefined) continue;
+    links.get(side)?.push(opposite);
+    links.get(opposite)?.push(side);
+    depths.set(side, slabDepth(side, opposite) ?? thickness);
   }
-  if (flats.length === 0 && planar.length > 0) {
+
+  const flats: DetectedFlat[] = [];
+  const seen = new Set<PanelSide>();
+  for (const first of sides) {
+    if (seen.has(first)) continue;
+    seen.add(first);
+    const panel = [first];
+    for (const side of panel) {
+      for (const next of links.get(side) ?? []) {
+        if (seen.has(next)) continue;
+        seen.add(next);
+        panel.push(next);
+      }
+    }
+    if (panel.length === 1) warnUnpaired(first, thickness, warnings);
+    else {
+      const flat = flatFrom(`flat-${flats.length}`, panel, warnings);
+      flats.push({ ...flat, depths: panel.flatMap((side) => depths.get(side) ?? []) });
+    }
+  }
+  if (flats.length === 0 && sides.length > 0) {
     warnings.push({
       code: 'DETECTION_INCOMPLETE',
-      message: 'no parallel planar face pairs matched the detected thickness; the part may have non-uniform thickness',
+      message:
+        'no parallel planar face pairs matched the detected thickness; the part may have non-uniform thickness',
     });
   }
   return flats;
 }
 
 /**
- * In-plane size of a planar face: the sides of the rectangle with the same area
- * and perimeter. Unlike a world-axis bounding box it ignores orientation, and a
- * strip of width w along any path (a merged side face tracing the whole bent
- * profile) measures w wide.
+ * A side with no opposite at the sheet thickness. A bend-edge cap or rim band is
+ * plate-thin in one in-plane direction (≈ thickness): expected, so skip it quietly. A
+ * face that is wide in BOTH in-plane directions is a real panel; dropping it means
+ * non-uniform thickness or unrecognised topology, so flag it. (Area alone can't tell
+ * them apart: a long rim is large by area.)
  */
-function inPlaneSize(face: Face): { long: number; short: number } {
-  const area = measureArea(face);
-  let perimeter = 0;
-  let measured = area.ok;
-  for (const edge of getEdges(face)) {
-    const len = measureLength(edge);
-    if (len.ok) perimeter += len.value;
-    else measured = false;
+function warnUnpaired(side: PanelSide, thickness: number, warnings: SheetMetalWarning[]): void {
+  const faces = side.faces.map(({ face }) => face);
+  const wide = faces.filter((face) => !isRim(face, thickness));
+  const size = joinedPanelSize(faces, thickness) ?? firstPanelSize(wide, thickness);
+  if (size === null) return;
+  warnings.push({
+    code: 'DETECTION_INCOMPLETE',
+    message: `a panel-sized planar face (${size.long.toFixed(1)}×${size.short.toFixed(1)}) has no opposite face at the sheet thickness ${thickness.toFixed(3)}; omitted (possible non-uniform thickness)`,
+  });
+}
+
+function flatFrom(
+  id: string,
+  panel: PanelSide[],
+  warnings: SheetMetalWarning[]
+): Omit<DetectedFlat, 'depths'> {
+  const normal = (panel[0] as PanelSide).normal;
+  const front = facesTowards(panel, normal);
+  const back = facesTowards(panel, vecScale(normal, -1));
+  const [a, b] = [weigh(front), weigh(back)];
+  const measured = [a.area, b.area].filter((area) => area !== null);
+  let area = measured.reduce((sum, value) => sum + value, 0) / measured.length;
+  if (measured.length === 0) {
+    // Neither side is measurable: fall back to the panel's bounding-box footprint so
+    // developedArea isn't silently zero, and flag the estimate.
+    area = front.reduce((sum, { face }) => sum + boundsFootprint(face), 0);
+    warnings.push({
+      code: 'DETECTION_INCOMPLETE',
+      message: `${id}: face area unmeasurable; using a bounding-box estimate (${area.toFixed(2)})`,
+    });
   }
-  if (!measured || !area.ok) {
-    const b = getBounds(face);
-    const ext = [b.xMax - b.xMin, b.yMax - b.yMin, b.zMax - b.zMin].sort((p, q) => q - p);
-    return { long: ext[0] ?? 0, short: ext[1] ?? 0 };
+  return {
+    id,
+    sides: [front.map(({ face }) => face), back.map(({ face }) => face)],
+    normal,
+    center: vecScale(vecAdd(a.center, b.center), 0.5),
+    area,
+  };
+}
+
+function facesTowards(panel: PanelSide[], direction: Vec3): PlanarFace[] {
+  return panel
+    .filter((side) => vecDot(side.normal, direction) > 0)
+    .flatMap((side) => side.faces);
+}
+
+/** Centroid and total area of coplanar faces; the area is `null` if a face has none to measure. */
+function weigh(faces: PlanarFace[]): { area: number | null; center: Vec3 } {
+  const areas = faces.map(({ face }) => measureArea(face));
+  const known = areas.every((area) => area.ok);
+  const weights = areas.map((area) => (known && area.ok ? area.value : 1));
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
+  const center = faces.reduce<Vec3>(
+    (sum, face, i) => vecAdd(sum, vecScale(face.center, (weights[i] ?? 0) / total)),
+    [0, 0, 0]
+  );
+  return { area: known ? total : null, center };
+}
+
+function boundsFootprint(face: Face): number {
+  const b = getBounds(face);
+  const [dx, dy, dz] = [b.xMax - b.xMin, b.yMax - b.yMin, b.zMax - b.zMin];
+  return Math.max(dx * dy, dy * dz, dx * dz);
+}
+
+/**
+ * Reach of a flat along a direction, over the outlines of both its sides. The UV
+ * bounds of a face do not give it: they follow the axes of the plane, which an
+ * imported file can turn by any angle.
+ */
+function outlineRange(flat: DetectedFlat, direction: Vec3): Range {
+  const range: Range = { min: Infinity, max: -Infinity };
+  for (const face of flat.sides.flat()) {
+    using outline = outerWire(face);
+    for (const edge of getEdges(outline)) {
+      const reach = (t: number) => vecDot(curvePointAt(edge, t), direction);
+      const straight = getCurveType(edge) === 'LINE';
+      range.min = Math.min(range.min, -highest((t) => -reach(t), straight));
+      range.max = Math.max(range.max, highest(reach, straight));
+    }
   }
-  const half = perimeter / 2;
-  const disc = half * half - 4 * area.value;
+  return range;
+}
+
+const CURVE_STEPS = 64;
+const GOLDEN = (Math.sqrt(5) - 1) / 2;
+/** Samples that differ by less than this are a flat run, and it has no turn to look for. */
+const FLAT_RUN_TOL = 1e-9;
+
+/** Highest value on [0, 1] of a coordinate along an edge: at an end, or at a turn of the curve. */
+function highest(value: (t: number) => number, straight: boolean): number {
+  if (straight) return Math.max(value(0), value(1));
+  const values = Array.from({ length: CURVE_STEPS + 1 }, (_, i) => value(i / CURVE_STEPS));
+  const at = (step: number) => values[step] ?? -Infinity;
+  const refined = (step: number) => {
+    let lo = Math.max(0, step - 1) / CURVE_STEPS;
+    let hi = Math.min(CURVE_STEPS, step + 1) / CURVE_STEPS;
+    while (hi - lo > 1e-6) {
+      const part = (hi - lo) * GOLDEN;
+      if (value(hi - part) > value(lo + part)) hi = lo + part;
+      else lo = hi - part;
+    }
+    return value((lo + hi) / 2);
+  };
+  // A turn can be higher than the highest sample when it is between two lower ones.
+  const turns = values
+    .map((_, step) => step)
+    .filter((step) => {
+      const lowest = Math.min(...values.slice(Math.max(0, step - 1), step + 2));
+      return (
+        at(step) >= at(step - 1) &&
+        at(step) >= at(step + 1) &&
+        at(step) - lowest > FLAT_RUN_TOL
+      );
+    });
+  return Math.max(...values, ...turns.map(refined));
+}
+
+interface InPlaneSize {
+  long: number;
+  short: number;
+}
+
+/** A face is panel-sized when it is this many times wider than the sheet is thick. */
+const PANEL_RATIO = 4;
+/** Relative tolerance for a width that is measured from an area and a length. */
+const WIDTH_TOL = 1e-3;
+
+/** Size of a panel-sized planar face, openings ignored, or `null` for a narrow face. */
+function panelSize(face: Face, thickness: number): InPlaneSize | null {
+  const outline = outlineSize(face) ?? inPlaneSize([face]);
+  return outline.short > thickness * PANEL_RATIO ? outline : null;
+}
+
+function firstPanelSize(faces: Face[], thickness: number): InPlaneSize | null {
+  return faces.map((face) => panelSize(face, thickness)).find((size) => size !== null) ?? null;
+}
+
+/** Size of a panel that seams divide, also when each piece of it is narrow. */
+function joinedPanelSize(faces: Face[], thickness: number): InPlaneSize | null {
+  if (faces.length === 1) return null;
+  const joined = inPlaneSize(faces);
+  return joined.short > thickness * PANEL_RATIO ? joined : null;
+}
+
+/**
+ * The rim at the open end of a closed profile has an outline as wide as the part, but
+ * its material is a band between the outline and one large opening, only a thickness
+ * wide.
+ */
+function isRim(face: Face, thickness: number): boolean {
+  return bandWidth(face) <= thickness * (1 + WIDTH_TOL);
+}
+
+function materialWidth(side: PanelSide): number {
+  const faces = side.faces.map(({ face }) => face);
+  const joined = faces.length > 1 ? inPlaneSize(faces).short : 0;
+  return Math.max(joined, ...faces.map(bandWidth));
+}
+
+/**
+ * Width of the band between the outline of a face and its largest opening. Many slots
+ * can leave a perforated panel with as little material as a rim, so the other openings
+ * count as material.
+ */
+function bandWidth(face: Face): number {
+  const [outline, opening] = getWires(face)
+    .map((wire) => ({ area: enclosedArea(wire), length: measureLength(wire) }))
+    .sort((a, b) => b.area - a.area);
+  if (outline === undefined || opening === undefined) {
+    return (outlineSize(face) ?? inPlaneSize([face])).short;
+  }
+  if (!outline.length.ok || !opening.length.ok) return Infinity;
+  const middle = (outline.length.value + opening.length.value) / 2;
+  return (outline.area - opening.area) / middle;
+}
+
+/** Area that a planar wire encloses, or 0 when no plane face fits it. */
+function enclosedArea(wire: Wire<'3D'>): number {
+  if (!isClosedWire(wire) || !isPlanarWire(wire)) return 0;
+  const enclosed = planarFace(wire);
+  if (!enclosed.ok) return 0;
+  using filled = enclosed.value;
+  const area = measureArea(filled);
+  return area.ok ? area.value : 0;
+}
+
+/** In-plane size of the area that a planar face's outer wire encloses. */
+function outlineSize(face: Face): InPlaneSize | null {
+  using wire = outerWire(face);
+  if (!isPlanarWire(wire)) return null;
+  const enclosed = planarFace(wire);
+  if (!enclosed.ok) return null;
+  using filled = enclosed.value;
+  return inPlaneSize([filled]);
+}
+
+/**
+ * In-plane size of a planar face, or of the faces that seams divide it into: the sides
+ * of the rectangle with the same area and perimeter. Unlike a world-axis bounding box it
+ * ignores orientation, and a strip of width w along any path (a merged side face tracing
+ * the whole bent profile) measures w wide.
+ */
+function inPlaneSize(faces: Face[]): InPlaneSize {
+  const areas = faces.map((face) => measureArea(face));
+  const lengths = faces.flatMap((face) => getEdges(face).map((edge) => measureLength(edge)));
+  if (![...areas, ...lengths].every((measured) => measured.ok)) return boundsSize(faces);
+  const total = (measured: Result<number>[]) =>
+    measured.reduce((sum, value) => sum + (value.ok ? value.value : 0), 0);
+  const area = total(areas);
+  const half = total(lengths) / 2 - seamLength(faces);
+  const disc = half * half - 4 * area;
   const short = disc > 0 ? (half - Math.sqrt(disc)) / 2 : half / 2;
   return { long: half - short, short };
 }
 
-interface FittedFace {
-  face: Face;
+function boundsSize(faces: Face[]): InPlaneSize {
+  const bounds = faces.map((face) => getBounds(face));
+  const extent = (min: 'xMin' | 'yMin' | 'zMin', max: 'xMax' | 'yMax' | 'zMax') =>
+    Math.max(...bounds.map((b) => b[max])) - Math.min(...bounds.map((b) => b[min]));
+  const [long = 0, short = 0] = [
+    extent('xMin', 'xMax'),
+    extent('yMin', 'yMax'),
+    extent('zMin', 'zMax'),
+  ].sort((p, q) => q - p);
+  return { long, short };
+}
+
+/** Length of the edges that two of the faces share. */
+function seamLength(faces: Face[]): number {
+  const bounds = faces.map((face) => getBounds(face));
+  let length = 0;
+  for (const [i, a] of faces.entries()) {
+    for (const [j, b] of faces.entries()) {
+      const [boundsA, boundsB] = [bounds[i], bounds[j]];
+      if (j <= i || boundsA === undefined || boundsB === undefined) continue;
+      if (!boundsMeet(boundsA, boundsB)) continue;
+      for (const edge of sharedEdges(a, b)) {
+        const measured = measureLength(edge);
+        if (measured.ok) length += measured.value;
+        edge.delete();
+      }
+    }
+  }
+  return length;
+}
+
+/** One side of a bend. A seam along the axis can leave it in several faces. */
+interface FittedArc {
+  faces: Face[];
   fit: FittedCylinder;
 }
 
@@ -590,23 +1027,56 @@ interface FittedFace {
  * alone also matches separate features that happen to line up, such as matching
  * corner rounds or holes on two parallel walls.
  */
-function isBendMate(a: FittedFace, b: FittedFace, thickness: number): boolean {
-  const axis = a.fit.axisDir;
-  if (Math.abs(vecDot(axis, b.fit.axisDir)) < 0.99) return false;
-  if (distanceToAxis(b.fit.axisOrigin, a.fit.axisOrigin, axis) > GEOM_TOL * 10) return false;
+function isBendMate(a: FittedArc, b: FittedArc, thickness: number): boolean {
+  if (!isCoaxial(a.fit, b.fit)) return false;
   const radiusGap = Math.abs(a.fit.radius - b.fit.radius);
   if (Math.abs(radiusGap - thickness) > thickness * 0.5 + GEOM_TOL) return false;
-  const ra = axialRange(a.face, axis);
-  const rb = axialRange(b.face, axis);
+  return overlapAlongAxis(a, b);
+}
+
+function isCoaxial(a: FittedCylinder, b: FittedCylinder): boolean {
+  return (
+    Math.abs(vecDot(a.axisDir, b.axisDir)) >= 0.99 &&
+    distanceToAxis(b.axisOrigin, a.axisOrigin, a.axisDir) <= GEOM_TOL * 10
+  );
+}
+
+function overlapAlongAxis(a: FittedArc, b: FittedArc): boolean {
+  const [ra, rb] = [a, b].map(({ faces }) =>
+    faces
+      .map((face) => axialRange(face, a.fit.axisDir))
+      .reduce((p, q) => ({ min: Math.min(p.min, q.min), max: Math.max(p.max, q.max) }))
+  ) as [Range, Range];
   return Math.min(ra.max, rb.max) - Math.max(ra.min, rb.min) > GEOM_TOL;
+}
+
+/** True for two pieces of one cylinder with a seam between them. */
+function isNextArc(a: FittedArc, b: FittedArc): boolean {
+  return (
+    isCoaxial(a.fit, b.fit) &&
+    Math.abs(a.fit.radius - b.fit.radius) <= GEOM_TOL * 10 &&
+    overlapAlongAxis(a, b) &&
+    a.faces.some((face) => b.faces.some((other) => facesShareEdge(face, other)))
+  );
+}
+
+function joinArcs(pieces: FittedArc[]): FittedArc[] {
+  return pieces.reduce<FittedArc[]>((arcs, piece) => {
+    const next = arcs.filter((arc) => isNextArc(arc, piece));
+    if (next.length === 0) return [...arcs, piece];
+    const faces = [...next, piece].flatMap((arc) => arc.faces);
+    const fit = { ...piece.fit, angleSpan: coveredAngle(faces, piece.fit) };
+    return [...arcs.filter((arc) => !next.includes(arc)), { faces, fit }];
+  }, []);
 }
 
 /**
  * Pair cylindrical faces into bends: each bend has an inner + outer coaxial face
- * (same axis, radii a thickness apart) or, failing a pair, a single fitted face.
+ * (same axis, radii a thickness apart) or, failing a pair, a single fitted face. When a
+ * seam divides one side only, the pieces of that side all go with the whole face.
  */
 function pairBends(cyl: Face[], thickness: number, warnings: SheetMetalWarning[]): DetectedBend[] {
-  const fitted: FittedFace[] = [];
+  const pieces: FittedArc[] = [];
   for (const face of cyl) {
     const fit = fitCylinder(face);
     if (fit === null) {
@@ -616,43 +1086,44 @@ function pairBends(cyl: Face[], thickness: number, warnings: SheetMetalWarning[]
       });
       continue;
     }
-    fitted.push({ face, fit });
+    pieces.push({ faces: [face], fit });
   }
 
-  const used = new Set<number>();
-  const bends: DetectedBend[] = [];
-  for (let i = 0; i < fitted.length; i += 1) {
-    if (used.has(i)) continue;
-    const a = fitted[i];
-    if (a === undefined) continue;
-    let mate = -1;
-    for (let j = i + 1; j < fitted.length; j += 1) {
-      if (used.has(j)) continue;
-      const b = fitted[j];
-      if (b === undefined || !isBendMate(a, b, thickness)) continue;
-      mate = j;
-      break;
+  const fitted = joinArcs(pieces);
+  const groups: FittedArc[][] = [];
+  const left = new Set(fitted);
+  for (const a of fitted) {
+    if (!left.delete(a)) continue;
+    const mate = [...left].find((b) => isBendMate(a, b, thickness));
+    if (mate !== undefined) {
+      left.delete(mate);
+      groups.push([a, mate]);
+      continue;
     }
-    const faces: Face[] = [a.face];
-    let innerRadius = a.fit.radius;
-    let fit = a.fit;
-    if (mate >= 0) {
-      const b = fitted[mate] as FittedFace;
-      faces.push(b.face);
-      innerRadius = Math.min(a.fit.radius, b.fit.radius);
-      fit = a.fit.radius <= b.fit.radius ? a.fit : b.fit;
-      used.add(mate);
-    }
-    used.add(i);
-    bends.push({
-      id: `bend-${bends.length}`,
-      faces,
-      fit,
-      innerRadius,
-      angleDeg: (fit.angleSpan * 180) / Math.PI,
-    });
+    const whole = groups.find((group) => group.some((b) => isBendMate(a, b, thickness)));
+    if (whole === undefined) groups.push([a]);
+    else whole.push(a);
   }
-  return bends;
+
+  return groups.map((group, i) => {
+    const [first, ...others] = [...group].sort((a, b) => a.fit.radius - b.fit.radius);
+    const inner = (first as FittedArc).fit;
+    const fit = others.reduce(
+      (widest, { fit: next }) =>
+        next.angleSpan > widest.angleSpan * (1 + FIT_RESIDUAL_TOL) ? next : widest,
+      inner
+    );
+    return {
+      id: `bend-${i}`,
+      faces: group.flatMap(({ faces }) => faces),
+      fit,
+      innerRadius: inner.radius,
+      angleDeg: (fit.angleSpan * 180) / Math.PI,
+      spans: mergeRanges(
+        group.flatMap(({ faces }) => faces.map((face) => axialRange(face, fit.axisDir)))
+      ),
+    };
+  });
 }
 
 interface BendGraphEdge {
@@ -668,7 +1139,9 @@ interface BendGraph {
  * Connect bends to the flats they touch: a bend's cylindrical face shares edges
  * with exactly the two flats tangent to it. A bend that touches fewer than two
  * detected flats is dropped (it is a free rim); more than two is ambiguous and
- * warned. Spanning-tree / seam handling happens in {@link layoutForeign}.
+ * warned. Bends on one axis between the same two flats are one bend in parts, as two
+ * flanges end to end or a relief notch leave it. Spanning-tree / seam handling happens
+ * in {@link layoutForeign}.
  */
 function buildBendGraph(
   flats: DetectedFlat[],
@@ -684,9 +1157,7 @@ function buildBendGraph(
       if (bendTouchesFlat(bend, flat)) touching.push(fi);
     }
     if (touching.length < 2) {
-      const [only] = touching;
-      const flat = only !== undefined ? flats[only] : undefined;
-      if (flat !== undefined && goesThroughFlat(bend, flat)) continue;
+      if (flats.some((flat) => goesThroughFlat(bend, flat))) continue;
       warnings.push({
         code: 'DETECTION_INCOMPLETE',
         message: `bend '${bend.id}' connects ${touching.length} flats (expected 2); ignored`,
@@ -701,31 +1172,64 @@ function buildBendGraph(
         featureId: bend.id,
       });
     }
-    edges.push({ bend, flats: [touching[0] as number, touching[1] as number] });
+    const joined: [number, number] = [touching[0] as number, touching[1] as number];
+    const same = edges.find(
+      (e) => e.flats[0] === joined[0] && e.flats[1] === joined[1] && isSameBend(e.bend, bend)
+    );
+    if (same === undefined) edges.push({ bend, flats: joined });
+    else same.bend = withPart(same.bend, bend);
   }
   return { edges };
 }
 
+function isSameBend(a: DetectedBend, b: DetectedBend): boolean {
+  return isCoaxial(a.fit, b.fit) && Math.abs(a.innerRadius - b.innerRadius) <= GEOM_TOL * 10;
+}
+
+function withPart(bend: DetectedBend, part: DetectedBend): DetectedBend {
+  const opposed = vecDot(bend.fit.axisDir, part.fit.axisDir) < 0;
+  const spans = opposed ? part.spans.map(({ min, max }) => ({ min: -max, max: -min })) : part.spans;
+  return {
+    ...bend,
+    faces: [...bend.faces, ...part.faces],
+    spans: mergeRanges([...bend.spans, ...spans]),
+  };
+}
+
+/** The ranges in order, with those that touch or overlap made into one. */
+function mergeRanges(ranges: Range[]): Range[] {
+  const merged: Range[] = [];
+  for (const { min, max } of [...ranges].sort((a, b) => a.min - b.min)) {
+    const last = merged[merged.length - 1];
+    if (last === undefined || min > last.max + GEOM_TOL) merged.push({ min, max });
+    else last.max = Math.max(last.max, max);
+  }
+  return merged;
+}
+
 /**
  * True for a cylinder that goes through the sheet: a round hole, the end of an
- * obround slot or a rounded corner of the outline. A bend axis lies in the plane
- * of its flats; this axis is along the flat normal, and the cylinder meets both
- * faces of the panel. A boss or a blind recess meets one face only, so it keeps
- * its warning.
+ * obround slot or a rounded corner of the outline. Its axis is along the flat normal,
+ * and it meets both sides of the panel. A boss or a blind recess meets one side only,
+ * so it keeps its warning.
  */
 function goesThroughFlat(bend: DetectedBend, flat: DetectedFlat): boolean {
   if (Math.abs(vecDot(bend.fit.axisDir, flat.normal)) <= 0.99) return false;
-  return flat.faces.every((ff) => bend.faces.some((bf) => facesShareEdge(bf, ff)));
+  return bend.faces.some((bf) =>
+    flat.sides.every((side) => side.some((face) => facesShareEdge(bf, face)))
+  );
 }
 
-/** True if any of the bend's faces shares an edge with either face of the flat. */
+/**
+ * True if the bend runs out into the flat. Its axis then lies in the plane of the flat,
+ * which tells the flat from the end cap that closes the bend: that one is square to the
+ * axis, but it shares an edge with the bend too.
+ */
 function bendTouchesFlat(bend: DetectedBend, flat: DetectedFlat): boolean {
-  for (const bf of bend.faces) {
-    for (const ff of flat.faces) {
-      if (facesShareEdge(bf, ff)) return true;
-    }
-  }
-  return false;
+  if (Math.abs(vecDot(bend.fit.axisDir, flat.normal)) > 0.1) return false;
+  return flat.sides.some((side) =>
+    side.some((face) => bend.faces.some((bf) => facesShareEdge(bf, face)))
+  );
 }
 
 /** True if two faces share an edge. `sharedEdges` returns handles that the caller owns. */
@@ -735,18 +1239,77 @@ function facesShareEdge(a: Face, b: Face): boolean {
   return edges.length > 0;
 }
 
+/** A pad, a pocket or a thicker wall is material that a flat pattern does not show. */
+function warnOffThickness(
+  flat: DetectedFlat,
+  thickness: number,
+  warnings: SheetMetalWarning[]
+): void {
+  const other = flat.depths.find((depth) => Math.abs(depth - thickness) > thickness * DEPTH_TOL);
+  if (other === undefined) return;
+  warnings.push({
+    code: 'DETECTION_INCOMPLETE',
+    message: `${flat.id} is ${other.toFixed(3)} thick in one part, and the sheet thickness is ${thickness.toFixed(3)}; the pattern does not show the difference`,
+  });
+}
+
 interface ForeignLayout {
   pattern: FlatPattern;
   report: BendReport;
+  warnings: SheetMetalWarning[];
+  /** Volume of the flats and the bends in the layout. */
+  material: number;
+}
+
+function flatMaterial({ area, depths }: DetectedFlat, thickness: number): number {
+  const total = depths.reduce((sum, depth) => sum + depth, 0);
+  return area * (depths.length > 0 ? total / depths.length : thickness);
+}
+
+function bendMaterial({ fit, innerRadius, spans }: DetectedBend, thickness: number): number {
+  const span = spans.reduce((sum, { min, max }) => sum + max - min, 0);
+  return fit.angleSpan * (innerRadius + thickness / 2) * thickness * span;
+}
+
+/**
+ * The first flat of the bend-joined group with the largest total area. The two walls
+ * of a slot or of a narrow frame also pass for a flat when they are about a thickness
+ * apart, and such a sliver can come before the panels in the face order.
+ */
+function pickRoot(flats: DetectedFlat[], adjacency: Map<number, BendGraphEdge[]>): number {
+  const seen = new Set<number>();
+  let root = 0;
+  let largest = 0;
+  for (const start of flats.keys()) {
+    if (seen.has(start)) continue;
+    seen.add(start);
+    const group = [start];
+    let area = 0;
+    for (const i of group) {
+      area += flats[i]?.area ?? 0;
+      for (const next of (adjacency.get(i) ?? []).flatMap((e) => e.flats)) {
+        if (seen.has(next)) continue;
+        seen.add(next);
+        group.push(next);
+      }
+    }
+    if (area > largest * (1 + GEOM_TOL)) {
+      largest = area;
+      root = start;
+    }
+  }
+  return root;
 }
 
 /**
  * Lay out detected flats into the developed plane. A spanning tree over the bend
- * graph (BFS from flat 0) places each flat as a rectangle and each tree bend as a
+ * graph (BFS from {@link pickRoot}) places each flat as a rectangle and each tree bend as a
  * developed strip; non-tree bends become seam cuts (warned). The developed area
- * is the sum of flat mid-surface areas plus each developed-strip area, computed
- * directly from detected geometry. Bend direction is read from the cylinder
- * centre relative to the parent flat's outward normal.
+ * is the sum of the placed flats' mid-surface areas plus each developed-strip area,
+ * computed directly from detected geometry. A flat that no chain of bends joins to
+ * the root has no place in the layout, so it is left out of both (warned if it is
+ * panel-sized). Bend direction is read from the cylinder centre relative to the
+ * parent flat's outward normal.
  */
 function layoutForeign(
   flats: DetectedFlat[],
@@ -762,10 +1325,11 @@ function layoutForeign(
     adjacency.get(e.flats[1])?.push(e);
   }
 
-  const visited = new Set<number>([0]);
+  const rootIndex = pickRoot(flats, adjacency);
+  const visited = new Set<number>([rootIndex]);
   const treeEdges = new Set<BendGraphEdge>();
   const treeBends: { edge: BendGraphEdge; parent: number; child: number }[] = [];
-  const queue: number[] = [0];
+  const queue: number[] = [rootIndex];
   while (queue.length > 0) {
     const cur = queue.shift();
     if (cur === undefined) break;
@@ -781,7 +1345,7 @@ function layoutForeign(
   }
 
   for (const e of graph.edges) {
-    if (treeEdges.has(e)) continue;
+    if (treeEdges.has(e) || !visited.has(e.flats[0])) continue;
     warnings.push({
       code: 'SEAM_CUT',
       message: `closed profile: bend '${e.bend.id}' becomes a seam cut`,
@@ -789,9 +1353,22 @@ function layoutForeign(
     });
   }
 
-  // Each bend's strip width = the bend cylinder's axial extent (its span).
-  const bendSpan = new Map<DetectedBend, number>();
-  for (const e of graph.edges) bendSpan.set(e.bend, bendAxialExtent(e.bend));
+  for (const [i, flat] of flats.entries()) {
+    if (visited.has(i)) {
+      warnOffThickness(flat, thickness, warnings);
+      continue;
+    }
+    const [front, back] = flat.sides;
+    const size =
+      joinedPanelSize(front, thickness) ??
+      joinedPanelSize(back, thickness) ??
+      firstPanelSize([...front, ...back], thickness);
+    if (size === null) continue;
+    warnings.push({
+      code: 'DETECTION_INCOMPLETE',
+      message: `no bend joins ${flat.id} (${size.long.toFixed(1)}×${size.short.toFixed(1)}) to ${flats[rootIndex]?.id}; it is left out of the layout and the developed area`,
+    });
+  }
 
   // 2D placement: develop each flat into the plane preserving its real fold
   // direction (perpendicular to the bend axis), so an L-bracket lays out L-shaped,
@@ -800,13 +1377,13 @@ function layoutForeign(
   // in-plane basis, so the bend line, edges and develop-out direction are all
   // derived in 3D then mapped to 2D — keeping signs/edges consistent. The root is
   // laid at the origin; a child is placed past its developed strip, out from the
-  // shared bend line. The developed AREA is geometry-exact (Σ flat mid-surface
+  // shared bend line. The developed AREA is geometry-exact (Σ placed-flat mid-surface
   // areas + Σ developed-strip areas).
   const placed = new Map<number, PlacedFlat>();
-  const root = flats[0] as DetectedFlat;
+  const root = flats[rootIndex] as DetectedFlat;
   const rootAxis = treeBends[0]?.edge.bend.fit.axisDir ?? perpBasis(root.normal).e1;
   const rootBasis = planeBasis(root.normal, rootAxis);
-  placed.set(0, {
+  placed.set(rootIndex, {
     flat: root,
     a: rootBasis.along,
     b: rootBasis.out,
@@ -816,13 +1393,14 @@ function layoutForeign(
     b2: [0, 1],
   });
 
-  let developedArea = 0;
-  for (const f of flats) developedArea += f.area;
+  let developedArea = root.area;
+  let material = flatMaterial(root, thickness);
 
+  using scope = new BuildScope();
   const bendReportRows: BendReport['bends'] = [];
   const rects: Rect2[] = [];
   const bendLines: FlatPattern['bendLines'] = [];
-  rects.push(flatRect2(placed.get(0) as PlacedFlat));
+  rects.push(flatRect2(placed.get(rootIndex) as PlacedFlat));
 
   for (const tb of treeBends) {
     const bend = tb.edge.bend;
@@ -833,19 +1411,18 @@ function layoutForeign(
     const child = flats[tb.child] as DetectedFlat;
     if (parentPlace === undefined) continue;
     const direction = bendDirection(bend, parent);
-    const axis = bend.fit.axisDir;
-    const span = bendSpan.get(bend) ?? bendAxialExtent(bend);
 
-    const placement = placeChildFlat(parentPlace, child, bend, axis, span, dev.value);
+    const placement = placeChildFlat(parentPlace, child, bend, dev.value);
     const bendLine = segment2(placement.bendA, placement.bendB);
     if (bendLine === null) {
       warnings.push({
         code: 'DETECTION_INCOMPLETE',
-        message: `bend '${bend.id}' has no length along ${parent.id} (zero span, or an axis that crosses the flat instead of lying in it); ${child.id} and the flats beyond it are left out of the layout`,
+        message: `bend '${bend.id}' has no length along ${parent.id} (zero span, or an axis that crosses the flat instead of lying in it); ${child.id} and the flats beyond it are left out of the layout and the developed area`,
         featureId: bend.id,
       });
       continue;
     }
+    scope.register(bendLine);
     placed.set(tb.child, placement.child);
 
     rects.push(placement.strip);
@@ -857,7 +1434,9 @@ function layoutForeign(
       direction,
       inward: [-placement.outDir2[0], -placement.outDir2[1]],
     });
-    developedArea += dev.value * span;
+    const span = bend.spans.reduce((sum, { min, max }) => sum + max - min, 0);
+    developedArea += child.area + dev.value * span;
+    material += flatMaterial(child, thickness) + bendMaterial(bend, thickness);
 
     bendReportRows.push({
       id: bend.id,
@@ -872,6 +1451,19 @@ function layoutForeign(
   const bbox = aabb2(rects);
   const outline = buildRectOutline2(bbox);
   if (!outline.ok) return outline;
+  const [width, height] = [bbox.x1 - bbox.x0, bbox.y1 - bbox.y0];
+  const missing = width * height - developedArea;
+  // Too small to change the area sum. A pad gives an inner wire on its own side only.
+  const hasOpening = [...visited].some((i) =>
+    flats[i]?.sides.every((side) => side.some((face) => getWires(face).length > 1))
+  );
+  if (hasOpening || missing > GEOM_TOL * (width + height)) {
+    warnings.push({
+      code: 'DEVELOPMENT_APPROXIMATE',
+      message: `the outline is the ${width.toFixed(1)}×${height.toFixed(1)} rectangle around the pattern, and ${missing.toFixed(1)} of its ${(width * height).toFixed(1)} area is not sheet; openings and cut-off corners are not in the outline`,
+    });
+  }
+  for (const edge of outline.value) scope.register(edge);
   const outlineWire = wireLoop(outline.value);
   if (!outlineWire.ok) return outlineWire;
 
@@ -887,9 +1479,14 @@ function layoutForeign(
   };
   const report: BendReport = {
     bends: bendReportRows,
-    totalFlatSize: [bbox.x1 - bbox.x0, bbox.y1 - bbox.y0],
+    totalFlatSize: [width, height],
   };
-  return ok({ pattern, report });
+  for (const { bend, flats: joined } of graph.edges) {
+    if (treeBends.some(({ edge }) => edge.bend === bend)) continue;
+    if (joined.every((flat) => placed.has(flat))) material += bendMaterial(bend, thickness);
+  }
+  for (const shape of patternShapes(pattern)) scope.release(shape);
+  return ok({ pattern, report, warnings, material });
 }
 
 /**
@@ -929,11 +1526,16 @@ function planeBasis(normal: Vec3, axis: Vec3): { along: Vec3; out: Vec3 } {
   return { along, out };
 }
 
-/** AABB rectangle of a placed flat in 2D (mapping its mid-surface sample corners). */
+/** AABB rectangle of a placed flat in 2D. */
 function flatRect2(p: PlacedFlat): Rect2 {
-  const samples = sampleFace(p.flat.faces[0], 4);
-  const pts2 = samples.map((s) => mapPoint(p, s.point));
-  return rectFrom(pts2);
+  const along = (axis: 0 | 1): Range => {
+    const direction = vecAdd(vecScale(p.a, p.a2[axis]), vecScale(p.b, p.b2[axis]));
+    const { min, max } = outlineRange(p.flat, direction);
+    const shift = p.o2[axis] - vecDot(p.o3, direction);
+    return { min: min + shift, max: max + shift };
+  };
+  const [x, y] = [along(0), along(1)];
+  return { x0: x.min, y0: y.min, x1: x.max, y1: y.max };
 }
 
 interface ChildPlacement {
@@ -946,70 +1548,54 @@ interface ChildPlacement {
 }
 
 /**
- * Place a child flat past its developed bend strip. The shared bend line is the
- * bend axis projected into the parent's plane; the child develops `out` from it on
- * the side away from the parent. Both the bend line and the develop-out direction
- * are computed in 3D then mapped to 2D through the parent's affine map, so the 2D
- * placement stays consistent with the real geometry regardless of basis sign.
+ * Place a child flat past its developed bend strip. The child develops `out` from the
+ * bend line on the side away from the material of the parent. A cylinder touches each of its two flats
+ * straight below its axis, so the axis projected into a flat's plane is the bend line
+ * on that flat. The bend's own range along the axis sets the ends of the line. The
+ * line on the child starts at the far edge of the strip, so the two flats keep their
+ * true offset along the bend. All of it is computed in 3D, then mapped to 2D through
+ * the parent's affine map, so the placement holds regardless of basis sign.
  */
 function placeChildFlat(
   parent: PlacedFlat,
   childFlat: DetectedFlat,
   bend: DetectedBend,
-  axis: Vec3,
-  span: number,
   dev: number
 ): ChildPlacement {
-  // In-plane bend axis direction (the strip-width direction).
+  const { axisDir, axisOrigin } = bend.fit;
+  const alongAxis = (distance: number) =>
+    vecAdd(axisOrigin, vecScale(axisDir, distance - vecDot(axisOrigin, axisDir)));
+  const start = alongAxis(bend.spans[0]?.min ?? 0);
+  const end = alongAxis(bend.spans[bend.spans.length - 1]?.max ?? 0);
+
+  const parentNormal = parent.flat.normal;
+  const lineStart = projectToPlane(start, parentNormal, parent.o3);
   const axisInPlane = vecNormalize(
-    vecSub(axis, vecScale(parent.flat.normal, vecDot(axis, parent.flat.normal)))
+    vecSub(axisDir, vecScale(parentNormal, vecDot(axisDir, parentNormal)))
   );
-  // The shared bend line is where the bend meets the parent: the bend axis line
-  // projected onto the parent plane, positioned over the parent/child along-axis
-  // overlap (the fit's axial origin is arbitrary, so the line is placed by the
-  // parent's footprint, not the fit point). Its mid-point along the axis is the
-  // centre of the parent footprint along the axis; it spans `span` (the bend's
-  // axial extent).
-  const axisLineMid = projectToPlane(bend.fit.axisOrigin, parent.flat.normal, parent.o3);
-  const lineMid = parentFootprintCentreAlong(parent, axisInPlane, axisLineMid);
-  const toBend = vecSub(axisLineMid, parent.flat.center);
-  let outDir3 = vecSub(toBend, vecScale(axisInPlane, vecDot(toBend, axisInPlane)));
-  if (vecLength(outDir3) < GEOM_TOL) outDir3 = vecNormalize(vecCross(parent.flat.normal, axisInPlane));
-  else outDir3 = vecNormalize(outDir3);
+  const across = vecNormalize(vecCross(parentNormal, axisInPlane));
+  const outDir3 = vecScale(across, -materialSide(parent.flat, bend, across));
 
-  const bend3A = vecSub(lineMid, vecScale(axisInPlane, span / 2));
-  const bend3B = vecAdd(lineMid, vecScale(axisInPlane, span / 2));
-  const bendA = mapPoint(parent, bend3A);
-  const bendB = mapPoint(parent, bend3B);
-
-  // 2D develop-out direction = image of `outDir3`; 2D along = image of axisInPlane.
-  const outBase2 = mapPoint(parent, vecAdd(lineMid, outDir3));
-  const lineMid2 = mapPoint(parent, lineMid);
-  const outDir2 = unit2([outBase2[0] - lineMid2[0], outBase2[1] - lineMid2[1]]);
+  const bendA = mapPoint(parent, lineStart);
+  const bendB = mapPoint(parent, projectToPlane(end, parentNormal, parent.o3));
+  const outward = mapPoint(parent, vecAdd(lineStart, outDir3));
+  const outDir2 = unit2([outward[0] - bendA[0], outward[1] - bendA[1]]);
   const along2 = unit2([bendB[0] - bendA[0], bendB[1] - bendA[1]]);
 
   const stripFarA: [number, number] = [bendA[0] + outDir2[0] * dev, bendA[1] + outDir2[1] * dev];
-  const childBasis = planeBasis(childFlat.normal, axis);
-  const runLen = inPlaneRun(childFlat, childBasis.out);
-
-  // The child's 2D frame: origin maps the child corner that develops onto
-  // `stripFarA` — the corner at minimum bend-axis position (the bend-line start)
-  // and minimum run (nearest the bend). `a2`=along2, `b2`=outDir2. Its 3D basis
-  // `a`=axisInPlane (shared bend axis, oriented to match `along2`), `b`=child run
-  // direction pointing away from the bend.
-  const childRunDir = runDirectionAway(childFlat, childBasis.out, bend.fit.axisOrigin);
+  const stripFarB: [number, number] = [bendB[0] + outDir2[0] * dev, bendB[1] + outDir2[1] * dev];
+  const { out } = planeBasis(childFlat.normal, axisDir);
   const child: PlacedFlat = {
     flat: childFlat,
     a: axisInPlane,
-    b: childRunDir,
-    o3: childNearCorner(childFlat, axisInPlane, childRunDir),
+    b: vecScale(out, materialSide(childFlat, bend, out)),
+    o3: projectToPlane(start, childFlat.normal, childFlat.center),
     o2: stripFarA,
     a2: along2,
     b2: outDir2,
   };
-  const stripFarB: [number, number] = [bendB[0] + outDir2[0] * dev, bendB[1] + outDir2[1] * dev];
   const strip = rectFrom([bendA, bendB, stripFarA, stripFarB]);
-  return { child, strip, bendA, bendB, outDir2, runLen };
+  return { child, strip, bendA, bendB, outDir2, runLen: inPlaneRun(childFlat, out) };
 }
 
 /** Project a point onto a plane (point `o`, unit normal `n`). */
@@ -1017,65 +1603,33 @@ function projectToPlane(p: Vec3, n: Vec3, o: Vec3): Vec3 {
   return vecSub(p, vecScale(n, vecDot(vecSub(p, o), n)));
 }
 
-/**
- * A point on the parent plane at the centre of the parent's footprint along the
- * bend axis, keeping the bend's out-position (so the bend line sits on the parent's
- * edge but is centred over the parent's along-extent). This pins the bend line to
- * the parent footprint rather than the fit's arbitrary axial origin.
- */
-function parentFootprintCentreAlong(parent: PlacedFlat, axisInPlane: Vec3, axisRef: Vec3): Vec3 {
-  const samples = sampleFace(parent.flat.faces[0], 4);
-  let min = Infinity;
-  let max = -Infinity;
-  for (const s of samples) {
-    const v = vecDot(s.point, axisInPlane);
-    min = Math.min(min, v);
-    max = Math.max(max, v);
-  }
-  const mid = (min + max) / 2;
-  const refAlong = vecDot(axisRef, axisInPlane);
-  return vecAdd(axisRef, vecScale(axisInPlane, mid - refAlong));
-}
-
 /** In-plane run extent of a flat along `out` (perpendicular to the bend axis). */
 function inPlaneRun(flat: DetectedFlat, out: Vec3): number {
-  const samples = sampleFace(flat.faces[0], 4);
-  let min = Infinity;
-  let max = -Infinity;
-  for (const s of samples) {
-    const v = vecDot(s.point, out);
-    min = Math.min(min, v);
-    max = Math.max(max, v);
-  }
-  return Number.isFinite(max - min) ? max - min : 0;
-}
-
-/** Run direction of a child flat pointing away from the bend axis. */
-function runDirectionAway(flat: DetectedFlat, out: Vec3, axisOrigin: Vec3): Vec3 {
-  const toCenter = vecSub(flat.center, axisOrigin);
-  return vecDot(toCenter, out) >= 0 ? out : vecScale(out, -1);
+  const { min, max } = outlineRange(flat, out);
+  return max - min;
 }
 
 /**
- * The child corner that develops onto the strip-far near point: minimum along the
- * (oriented) bend axis and minimum along the run (nearest the bend). Searched over
- * the in-plane bounds so `(P−o3)·a ∈ [0, span]` and `(P−o3)·b ∈ [0, runLen]`.
+ * 1 when the material of `flat` next to the bend line is on the side of `across`, else -1.
+ * The centroid is only the second choice: a bend on the edge of a large opening has it
+ * on the wrong side.
  */
-function childNearCorner(flat: DetectedFlat, axis: Vec3, run: Vec3): Vec3 {
-  const samples = sampleFace(flat.faces[0], 4);
-  let minAxis = Infinity;
-  let minRun = Infinity;
-  for (const s of samples) {
-    minAxis = Math.min(minAxis, vecDot(s.point, axis));
-    minRun = Math.min(minRun, vecDot(s.point, run));
+function materialSide(flat: DetectedFlat, { fit, spans }: DetectedBend, across: Vec3): 1 | -1 {
+  const { axisDir, axisOrigin } = fit;
+  const faces = flat.sides.flat().map((face) => ({ face, origin: faceCenter(face) }));
+  const isSheet = (point: Vec3) =>
+    faces.some(({ face, origin }) => liesOnFace(face, projectToPlane(point, flat.normal, origin)));
+  let votes = 0;
+  for (const { min, max } of spans) {
+    for (const t of [0.1, 0.5, 0.9]) {
+      const along = min + t * (max - min) - vecDot(axisOrigin, axisDir);
+      const onAxis = vecAdd(axisOrigin, vecScale(axisDir, along));
+      votes += Number(isSheet(vecAdd(onAxis, vecScale(across, EDGE_INSET))));
+      votes -= Number(isSheet(vecAdd(onAxis, vecScale(across, -EDGE_INSET))));
+    }
   }
-  // Reconstruct the corner in the plane: shift a reference sample to the
-  // (minAxis, minRun) coordinates so `(P−corner)·axis ∈ [0, span]` and
-  // `(P−corner)·run ∈ [0, runLen]` over the flat.
-  const ref = samples[0]?.point ?? flat.center;
-  const da = minAxis - vecDot(ref, axis);
-  const db = minRun - vecDot(ref, run);
-  return vecAdd(vecAdd(ref, vecScale(axis, da)), vecScale(run, db));
+  if (votes === 0) votes = vecDot(vecSub(flat.center, axisOrigin), across);
+  return votes >= 0 ? 1 : -1;
 }
 
 function unit2(v: [number, number]): [number, number] {
@@ -1134,7 +1688,7 @@ function buildRectOutline2(b: Rect2): Result<ReturnType<typeof line>[]> {
 }
 
 /** Range of a face's sampled points along `axis`. */
-function axialRange(face: Face, axis: Vec3): { min: number; max: number } {
+function axialRange(face: Face, axis: Vec3): Range {
   let min = Infinity;
   let max = -Infinity;
   for (const s of sampleFace(face, 6)) {
@@ -1143,14 +1697,6 @@ function axialRange(face: Face, axis: Vec3): { min: number; max: number } {
     max = Math.max(max, a);
   }
   return { min, max };
-}
-
-/** Axial extent of a bend (its cylindrical face span along the fitted axis). */
-function bendAxialExtent(bend: DetectedBend): number {
-  const face = bend.faces[0];
-  if (face === undefined) return 0;
-  const { min, max } = axialRange(face, bend.fit.axisDir);
-  return Number.isFinite(max - min) ? max - min : 0;
 }
 
 /**

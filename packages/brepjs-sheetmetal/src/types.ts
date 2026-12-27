@@ -551,6 +551,8 @@ export type SheetMetalWarning = {
     | 'MIN_RADIUS'
     | 'INVALID_SOLID'
     | 'MITER_NOT_DEVELOPED'
+    /** The flat pattern is not exact: a lofted flange has no exact development, or a
+     * foreign unfold gives the rectangle around a pattern that does not fill it. */
     | 'DEVELOPMENT_APPROXIMATE'
     /** Foreign unfold: a face is outside the supported planar/cylindrical class
      * (unknown surface type, or a cylinder that didn't fit) and was ignored. */

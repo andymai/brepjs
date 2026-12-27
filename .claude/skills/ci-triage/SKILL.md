@@ -11,9 +11,9 @@ Most failure modes are documented in inline comments in the workflow files thems
 
 ## Job map — what runs, when
 
-The single required PR check is **`ci-pass`** (`ci.yml:431-459`). It `needs` every gate job and fails if any result is `failure` or `cancelled` (a `skipped` result passes). Its needs-list: `changes, typecheck, lint, quality, build, playground-build, packages-viewer, packages-verify, packages-sheetmetal, packages-bim, voxel-wasm-rust, test, test-brepkit, size, benchmark`. Deliberately **not** in the list: `coverage`.
+The single required PR check is **`ci-pass`** (the last job in `ci.yml`). It `needs` every gate job and fails if any result is `failure` or `cancelled` (a `skipped` result passes). Read its `needs` list for the current gates. Deliberately **not** in the list: `coverage`.
 
-The `changes` job (`ci.yml:18-67`) path-filters into three outputs — `code`, `playground`, `voxel` — that gate the rest. Branches named `release-please--*` skip the filter entirely (`ci.yml:29-36`): release PRs run no code jobs (they touch only CHANGELOG/version/manifest).
+The `changes` job path-filters into the outputs `code`, `site`, `voxel`, `mesh2solid`, `bim_exchange` and `docs`, which gate the rest. Branches named `release-please--*` skip the filter: release PRs run no code jobs, only `release-install-check` (they touch only CHANGELOG/version/manifest).
 
 | Job                                        | Command(s)                                                                                                   | Event / gate                       |
 | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------ | ---------------------------------- |
@@ -21,7 +21,7 @@ The `changes` job (`ci.yml:18-67`) path-filters into three outputs — `code`, `
 | `lint`                                     | `npm run lint` + `format:check`                                                                              | PR+push, `code`                    |
 | `quality`                                  | `check:boundaries` + `check:patterns` + `knip`                                                               | PR+push, `code`                    |
 | `build`                                    | `npm run build` + `docs:api` + function-lookup staleness gate                                                | PR+push, `code`                    |
-| `playground-build`                         | build root + brepjs-bim + brepjs-sheetmetal + apps/playground (mirrors Vercel)                               | PR+push, `playground`              |
+| `site-build`                               | `npm run build:site`, the exact build command of Vercel (playground, mesh-to-solid page and docs site)       | PR+push, `site`                    |
 | `packages-viewer` / `-sheetmetal` / `-bim` | typecheck+lint+test+build per workspace (root `build` first for `-sheetmetal`/`-bim`; viewer builds no root) | PR+push, `code`                    |
 | `packages-verify` (brepjs-cad)             | build root+viewer+cad, then `eval`, `smoke`, `smoke:standalone`                                              | PR+push, `code`                    |
 | `voxel-wasm-rust`                          | `cargo test` + `cargo clippy -D warnings`                                                                    | PR+push, `voxel` only              |
@@ -80,9 +80,9 @@ Regenerate from a full run: `npx vitest run --project brepkit --reporter=json --
 
 `smoke` runs the **built** brepjs-cad CLI under plain node (catches bin/TS-load breaks that tsx/vitest hide in-repo). `smoke:standalone` packs the tarball into a clean project with **no brepjs present** (catches bundling / fallback-resolve breaks invisible in-repo). A green in-repo test with a red standalone smoke means a packaging or resolution regression, not a logic bug. See the `companion-packages` skill.
 
-### `playground-build` fails but the library builds fine
+### `site-build` fails but the library builds fine
 
-Type-resolution or bundler regression scoped to `apps/playground` (this job mirrors what Vercel runs). Historical example: a duplicate `@types/three` install broke `tsc -b` only inside the playground (`#963`, `ci.yml:119-137`). See the `playground-examples` skill.
+Type-resolution or bundler regression in `apps/playground`, `apps/mesh2solid` or `apps/docs` (this job runs what Vercel runs). Find the failing workspace in the log: `build:site` in the root `package.json` lists the order. Historical example: a duplicate `@types/three` install broke `tsc -b` only inside the playground (`#963`). See the `playground-examples` skill.
 
 ### `npm publish` failed
 
@@ -130,7 +130,7 @@ Expected during a release train: while the **root** brepjs release PR (branch `r
 - **`alwaysExclude` tests never execute in any CI project** (`vitest.config.ts`): `tests/brepkit-adapter.test.ts`, `tests/brepkit-validation.test.ts`, `tests/kernel-agreement.test.ts`, `tests/io-stress.test.ts`, plus `benchmarks/`, the cad/viewer packages (own jobs), `apps/`, and worktree dirs. They rot silently — run them locally when touching that code.
 - **The `occt` and `manifold` projects never run in CI**: the gates are occt-wasm (`test`) and brepkit (`test-brepkit`). Run `npm run test:occt` or `npx vitest run --project manifold` locally when touching those adapters.
 - **`test-brepkit` skips the docs snippets**: it does not run `docs:extract-tests`, so `tests/docs/extracted.test.ts` runs on occt-wasm only.
-- **apps/playground is outside root lint + vitest**: only `tsc -b` (via `playground-build`) gates it in CI. See `playground-examples`.
+- **No job runs ESLint on apps/playground**: `site-build` gates its types, its examples' types and its bundle, and `tests/playground*.test.ts` run in the `test` job. See `playground-examples`.
 
 ## Stale docs — do not inherit
 

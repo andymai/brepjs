@@ -22,18 +22,16 @@ wait $PID4 || exit 1
 
 # Tier 2: Tests (only if Tier 1 passes)
 # Default: run only tests affected by changed files (fast, no coverage thresholds).
-# FULL_TESTS=1: run full suite with coverage thresholds (same as pre-push).
+# FULL_TESTS=1: run full suite with coverage thresholds, also when no code is staged.
 #
-# Skip entirely when no code is staged: vitest's forceRerunTriggers treat a
+# Without it, skip the tests when no code is staged: vitest's forceRerunTriggers treat a
 # package.json/lockfile/vitest-config change as "everything changed", so a
 # manifest-only commit would boot the WASM kernel for the whole suite. CI's
 # test:ci is the full gate regardless.
-if git diff --cached --name-only --diff-filter=ACMR | grep -qE '^((packages/[^/]+/)?(src|tests)/|vitest\.)'; then
-  if [ "${FULL_TESTS:-0}" = "1" ]; then
-    npm run test:full
-  else
-    npm run test
-  fi
+if [ "${FULL_TESTS:-0}" = "1" ]; then
+  npm run test:full
+elif git diff --cached --name-only --diff-filter=ACMR | grep -qE '^((packages/[^/]+/)?(src|tests)/|vitest\.)'; then
+  npm run test
 else
   echo "⏭  No src/ or tests/ changes staged — skipping changed-file tests (CI runs the full suite)."
 fi
