@@ -191,7 +191,7 @@ describe('2D curve queries', () => {
     const result = unwrap(tangentCurve2d(curve, bounds.first));
     expect(result.point[0]).toBeCloseTo(0, 5);
     expect(result.point[1]).toBeCloseTo(0, 5);
-    // Tangent direction should be along X
+    expect(result.tangent[0]).toBeCloseTo(1, 5);
     expect(result.tangent[1]).toBeCloseTo(0, 5);
   });
 

@@ -153,21 +153,24 @@ describe('makeExternalGear', () => {
   });
 
   it('samples override produces a valid solid; volume converges as samples grow', () => {
-    // Coarse and fine samples should both build valid solids; the fine-sample
-    // gear approximates the true involute more closely, so its volume sits
-    // between coarse (under-sampled) and analytic (effectively unreachable).
-    const coarse = unwrap(makeExternalGear({ teeth: 24, moduleSize: 2, thickness: 8, samples: 4 }));
-    const fine = unwrap(makeExternalGear({ teeth: 24, moduleSize: 2, thickness: 8, samples: 32 }));
-    expect(isSolid(coarse.solid)).toBe(true);
-    expect(isSolid(fine.solid)).toBe(true);
-    const vCoarse = unwrap(measureVolume(coarse.solid));
-    const vFine = unwrap(measureVolume(fine.solid));
-    // Within 5% — flank approximation noise; mostly to assert sane geometry both sides.
-    expect(Math.abs(vCoarse - vFine) / vFine).toBeLessThan(0.05);
+    const volumeWith = (samples: number): number => {
+      const gear = makeExternalGear({ teeth: 24, moduleSize: 2, thickness: 8, samples });
+      using solid = unwrap(gear).solid;
+      expect(isValid(solid)).toBe(true);
+      return unwrap(measureVolume(solid));
+    };
+    const [coarse, medium, fine] = [4, 8, 32].map(volumeWith) as [number, number, number];
+    expect(Math.abs(medium - coarse) / fine).toBeLessThan(2e-4);
+    expect(Math.abs(fine - medium)).toBeLessThan(Math.abs(medium - coarse) / 4);
   });
 });
 
 describe('makeInternalGear (ring)', () => {
+  it.each([0, -3, 4.5])('rejects %d samples', (samples) => {
+    const r = makeInternalGear({ teeth: 39, moduleSize: 2, thickness: 8, samples });
+    expect(isErr(r) && r.error.code).toBe('GEAR_SAMPLES_INVALID');
+  });
+
   it('builds a valid annular solid for a 39-tooth ring', () => {
     const r = makeInternalGear({ teeth: 39, moduleSize: 2, thickness: 8 });
     expect(isOk(r)).toBe(true);

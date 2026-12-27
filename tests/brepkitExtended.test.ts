@@ -43,6 +43,24 @@ import {
 import { getKernel } from '@/kernel/index.js';
 import { shouldSkipSuite, skipIfDiverges } from './helpers/kernelDivergences.js';
 
+/** Drafts one side face of a 10 mm box by 5 degrees about its bottom edge. */
+function draftSideFace(): { volumeChange: number; wedge: number } {
+  const kernel = getKernel();
+  using b = box(10, 10, 10);
+  // Only a face that runs along the pull direction can take a draft.
+  const side = getFaces(b).find((f) => {
+    const bounds = getBounds(f);
+    return bounds.zMax - bounds.zMin > 1;
+  });
+  if (!side) throw new Error('box has no side face');
+  using result = castShape(kernel.draft(b.wrapped, [side.wrapped], [0, 0, 1], [0, 0, 0], 5));
+  if (!isSolid(result)) throw new Error('draft did not return a solid');
+  return {
+    volumeChange: Math.abs(unwrap(measureVolume(result)) - 1000),
+    wedge: (1000 * Math.tan((5 * Math.PI) / 180)) / 2,
+  };
+}
+
 const descBk = shouldSkipSuite('brepkitExtended') ? describe.skip : describe;
 
 beforeAll(async () => {
@@ -156,27 +174,8 @@ descBk('Advanced modeling (brepkit)', () => {
   });
 
   it('draft applies taper angle', () => {
-    const kernel = getKernel();
-    const b = box(10, 10, 10);
-    // Only a face that runs along the pull direction can take a draft.
-    const side = getFaces(castShape(b.wrapped)).find((f) => {
-      const bounds = getBounds(f);
-      return bounds.zMax - bounds.zMin > 1;
-    });
-    if (!side) throw new Error('box has no side face');
-    const result = castShape(
-      kernel.draft(
-        b.wrapped,
-        [side.wrapped],
-        [0, 0, 1], // pull direction
-        [0, 0, 0], // neutral plane origin
-        5 // angle degrees
-      )
-    );
-    if (!isSolid(result)) throw new Error('draft did not return a solid');
-    // The face turns 5 degrees about its bottom edge: a wedge of 10 * 10 * 10 * tan(5) / 2.
-    const wedge = (1000 * Math.tan((5 * Math.PI) / 180)) / 2;
-    expect(Math.abs(unwrap(measureVolume(result)) - 1000)).toBeCloseTo(wedge, 3);
+    const { volumeChange, wedge } = draftSideFace();
+    expect(volumeChange).toBeCloseTo(wedge, 3);
   });
 
   it('helicalSweep creates a helix solid', () => {
@@ -599,15 +598,9 @@ descOcct('Brepkit-only methods throw on OCCT', () => {
     );
   });
 
-  it('draft either works or throws binding-unavailable on OCCT', () => {
-    const kernel = getKernel();
-    const b = box(10, 10, 10);
-    try {
-      kernel.draft(b.wrapped, [], [0, 0, 1], [0, 0, 0], 5);
-    } catch (e) {
-      // Acceptable: old WASM builds lack BRepOffsetAPI_DraftAngle
-      expect(String(e)).toMatch(/DraftAngle not available/);
-    }
+  it('draft also works on OCCT and applies the taper angle', () => {
+    const { volumeChange, wedge } = draftSideFace();
+    expect(volumeChange).toBeCloseTo(wedge, 3);
   });
 
   it('detectSmallFeatures throws', () => {
