@@ -115,7 +115,7 @@ it('reclaims the union result when native result casting fails', () => {
         ok: false,
         error: {
           itemIndex: 0,
-          cause: { cause: primary },
+          cause: { cause: { cause: primary } },
           cleanup: { kind: 'COMPLETE' },
         },
       });

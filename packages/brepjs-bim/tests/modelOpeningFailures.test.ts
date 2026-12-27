@@ -182,13 +182,8 @@ for (const kind of ['Door', 'Window', 'Slab'] as const) {
         expect(host.open()).toMatchObject({
           ok: false,
           error: {
-            code:
-              failure === 'throw'
-                ? `${host.cutPrefix}_BUILD_FAILED`
-                : kind === 'Slab'
-                  ? 'SLAB_CUT_FAILED'
-                  : 'WALL_CUT_FAILED',
-            cause: failure === 'throw' ? cause : { cause },
+            code: kind === 'Slab' ? 'SLAB_CUT_FAILED' : 'WALL_CUT_FAILED',
+            cause: { cause },
           },
         });
         expect(model.getAllElements()).toEqual(before);
