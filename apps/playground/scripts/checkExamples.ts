@@ -98,6 +98,53 @@ const solid: Solid = unwrap(extrude(profile, 5));
 const wire: Wire = profile;
 export default [solid, wire];`,
 });
+snippets.push({
+  id: 'typecheck:parameter-types',
+  code: `import { defineParams, type NumberParamDef } from 'brepjs';
+const { values } = defineParams({
+  width: { type: 'number', default: 40, description: 'Width of the plate' },
+  bolt: { type: 'choice', default: 'M4', options: ['M4', 'M5'] },
+});
+export const radius: number = { M4: 2.2, M5: 2.7 }[values.bolt];
+export const width: NumberParamDef = { type: 'number', default: 40, description: 'Width of the plate' };
+// @ts-expect-error -- The default of a number must be a number.
+defineParams({ width: { type: 'number', default: 'x' } });
+// @ts-expect-error -- The default of a choice must be one of its options.
+defineParams({ bolt: { type: 'choice', default: 'M8', options: ['M4', 'M5'] } });`,
+});
+snippets.push({
+  id: 'typecheck:operation-options',
+  code: `import { box, cut, fillet, loft, mesh, transformCopy } from 'brepjs';
+const block = box(10, 10, 10);
+fillet(block, (edges) => edges, 1, { corners: [] });
+// @ts-expect-error -- fillet() has no such option.
+fillet(block, (edges) => edges, 1, { nonsense: 3 });
+// @ts-expect-error -- cut() has no such option.
+cut(block, block, { nonsense: 3 });
+// @ts-expect-error -- mesh() has no such option.
+mesh(block, { nonsense: 3 });
+// @ts-expect-error -- loft() has no such option.
+loft([], { nonsense: 3 });
+// @ts-expect-error -- transformCopy() needs a composed transform.
+transformCopy(block, { nonsense: 3 });`,
+});
+snippets.push({
+  id: 'typecheck:private-names',
+  code: `import { Drawing, booleans, isQueueEmpty, type csg } from 'brepjs';
+export { booleans, isQueueEmpty };
+// @ts-expect-error -- A brand symbol is private.
+export { __valid } from 'brepjs';
+// @ts-expect-error -- The base type of the parameter types is private.
+export type { ParamDefBase } from 'brepjs';
+// @ts-expect-error -- The base type of the finders is private.
+export type { Finder } from 'brepjs';
+// @ts-expect-error -- The base type of the nodes is private in the namespace.
+export type NodeBase = csg.IRNodeBase;
+// @ts-expect-error -- The type of the key property is private.
+export type { WithKey } from 'brepjs-families';
+// @ts-expect-error -- The package exports this class only as a type.
+new Drawing();`,
+});
 const virtual = new Map<string, string>();
 virtual.set(
   MODULE_FILE,
