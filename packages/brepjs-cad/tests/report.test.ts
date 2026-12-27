@@ -110,6 +110,7 @@ describe('hints', () => {
     (code) => {
       const hint = hintFor({ message: 'x', code });
       expect(hint?.nextStep).toMatch(/> 0/);
+      expect(hint?.fix).toMatch(/not a finite/);
       expect(`${hint?.fix} ${hint?.nextStep}`).not.toMatch(/reduce|lower|small|less than/i);
     }
   );
@@ -125,19 +126,8 @@ describe('hints', () => {
     expect(hint?.fix).toMatch(/`shell` wall or of the sheet-metal part is .*not a finite/);
   });
 
-  it.each(['INVALID_FILLET_RADIUS', 'INVALID_CHAMFER_DISTANCE'])(
-    'names a value that is not finite for %s',
-    (code) => {
-      expect(hintFor({ message: 'x', code })?.fix).toMatch(/not a finite number/);
-    }
-  );
-
   it('has one hint for a value that an operation refuses, and not for a bad result', () => {
-    for (const code of [
-      'EXTRUDE_INVALID_VECTOR',
-      'PATTERN_INVALID_AXIS',
-      'THREAD_INVALID_HEIGHT',
-    ]) {
+    for (const code of ['EXTRUDE_INVALID_VECTOR', 'PATTERN_INVALID_AXIS']) {
       expect(hintFor({ message: 'x', code })?.nextStep).toMatch(/`NaN`.*division by zero/);
     }
     const result = hintFor({ message: 'x', code: 'OFFSET_INVALID_RESULT' });

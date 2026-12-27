@@ -10,8 +10,8 @@ import { ok, err, isErr } from '@/core/result.js';
 import type { ClosedWire, Face, PlanarWire, Shape3D, Wire } from '@/core/shapeTypes.js';
 import type { OrientedFace, PlanarFace } from '@/core/validityTypes.js';
 import { validationError, queryError, BrepErrorCode } from '@/core/errors.js';
-import { refuseNonFiniteVec, refuseNonPositive } from '@/core/sizeChecks.js';
-import { vecScale, vecNormalize, vecIsZero, vecCross } from '@/core/vecOps.js';
+import { refuseNonFinite, refuseNonFiniteVec, refuseNonPositive } from '@/core/sizeChecks.js';
+import { vecScale, vecNormalize, vecIsZero, vecCross, vecLength } from '@/core/vecOps.js';
 import type {
   Shapeable,
   FinderFn,
@@ -159,7 +159,7 @@ function profileTool(
  *
  * @returns Err `DRILL_INVALID_RADIUS` when the radius is not positive and
  *   finite, `DRILL_INVALID_DEPTH` when the depth is NaN or -Infinity,
- *   `DRILL_INVALID_AXIS` when a value of `at` or `axis` is not finite.
+ *   `DRILL_INVALID_AXIS` when a value of `at` or the length of `axis` is not finite.
  */
 export function drill<T extends Shape3D>(shape: Shapeable<T>, options: DrillOptions): Result<T> {
   const s = resolve(shape);
@@ -176,7 +176,7 @@ export function drill<T extends Shape3D>(shape: Shapeable<T>, options: DrillOpti
     return err(validationError('DRILL_ZERO_AXIS', 'Drill axis cannot be zero'));
   }
   const axisErr =
-    refuseNonFiniteVec(axis, BrepErrorCode.DRILL_INVALID_AXIS, 'Drill axis') ??
+    refuseNonFinite(vecLength(axis), BrepErrorCode.DRILL_INVALID_AXIS, 'Drill axis length') ??
     refuseNonFiniteVec(at, BrepErrorCode.DRILL_INVALID_AXIS, 'Drill position');
   if (axisErr) return axisErr;
 
@@ -191,9 +191,9 @@ export function drill<T extends Shape3D>(shape: Shapeable<T>, options: DrillOpti
     // Explicit depth: cylinder starts at pos, extends along dir
     tool = _makeCylinder(radius, options.depth, pos, dir);
   } else {
-    // Through-all, or infinite from pos: project bounding box onto drill axis to
-    // find exact extent, then add a small overshoot. This avoids creating an
-    // oversized tool that confuses the mesh boolean's inside/outside classification.
+    // Through-all: project bounding box onto drill axis to find exact extent,
+    // then add a small overshoot. This avoids creating an oversized tool that
+    // confuses the mesh boolean's inside/outside classification.
     const b = getBounds(s);
     const corners: Vec3[] = [
       [b.xMin, b.yMin, b.zMin],
@@ -217,8 +217,8 @@ export function drill<T extends Shape3D>(shape: Shapeable<T>, options: DrillOpti
     tMin -= overshoot;
     tMax += overshoot;
     if (options.depth === Infinity) {
+      // Start at pos. A shape that is behind pos leaves nothing to cut, so keep the tool small.
       tMin = 0;
-      // A shape that is behind pos leaves nothing to cut: keep the tool small and past it.
       tMax = Math.max(tMax, overshoot);
     }
     const depth = tMax - tMin;
@@ -331,7 +331,7 @@ export function rectangularPattern<T extends Shape3D>(
   const s = resolve(shape);
   const { xDir, xCount, xSpacing, yDir, yCount, ySpacing } = options;
 
-  const countErr = refuseCount(xCount) ?? refuseCount(yCount);
+  const countErr = refuseCount(xCount, 'Pattern X') ?? refuseCount(yCount, 'Pattern Y');
   if (countErr) return countErr;
   if (vecIsZero(xDir)) {
     return err(validationError('PATTERN_ZERO_DIRECTION', 'X direction cannot be zero'));
@@ -341,7 +341,9 @@ export function rectangularPattern<T extends Shape3D>(
   }
 
   if (xCount === 1 && yCount === 1) return clone(s);
-  const stepErr = refuseNonFiniteStep(xDir, xSpacing) ?? refuseNonFiniteStep(yDir, ySpacing);
+  const stepErr =
+    refuseNonFiniteStep(xDir, xSpacing, 'Pattern X') ??
+    refuseNonFiniteStep(yDir, ySpacing, 'Pattern Y');
   if (stepErr) return stepErr;
 
   const xNorm = vecNormalize(xDir);

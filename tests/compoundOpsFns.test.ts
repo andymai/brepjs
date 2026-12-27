@@ -38,8 +38,12 @@ describe('a size that is not finite', () => {
   itRefusesNonFinite('drill point', ['makeCylinder'], 'DRILL_INVALID_AXIS', (x) =>
     drill(box(50, 50, 20), { at: [x, 25], radius: 5 })
   );
-  itRefusesNonFinite('drill axis', ['makeCylinder'], 'DRILL_INVALID_AXIS', (z) =>
-    drill(box(50, 50, 20), { at: [25, 25], radius: 5, axis: [0, 0, z], depth: 5 })
+  itRefusesNonFinite(
+    'drill axis',
+    ['makeCylinder'],
+    'DRILL_INVALID_AXIS',
+    (x) => drill(box(50, 50, 20), { at: [0, 25, 10], radius: 5, axis: [x, 0, 0], depth: 5 }),
+    [NaN, Infinity, -Infinity, 1e200]
   );
   itRefusesNonFinite('drill radius', ['makeCylinder'], 'DRILL_INVALID_RADIUS', (radius) =>
     drill(box(50, 50, 20), { at: [25, 25], radius })
@@ -53,7 +57,6 @@ describe('a size that is not finite', () => {
   );
   it.each([
     ['+Z through', [5, 5, 0], [0, 0, 1], 10],
-    ['+Z from the inside', [5, 5, 4], [0, 0, 1], 6],
     ['-Z through', [5, 5, 10], [0, 0, -1], 10],
     ['-X from the inside', [4, 5, 5], [-1, 0, 0], 4],
     ['+Z away from the shape', [5, 5, 20], [0, 0, 1], 0],

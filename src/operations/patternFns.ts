@@ -16,18 +16,18 @@ import { castResultShape } from '@/core/shapeTypes.js';
 import { clone } from '@/topology/shapeFns.js';
 
 /** Err `PATTERN_INVALID_COUNT` when `count` is less than 1 or not finite. */
-export function refuseCount(count: number) {
+export function refuseCount(count: number, name = 'Pattern') {
   if (Number.isFinite(count) && count >= 1) return undefined;
-  const message = `Pattern count must be at least 1 and finite, got ${count}`;
+  const message = `${name} count must be at least 1 and finite, got ${count}`;
   return err(validationError('PATTERN_INVALID_COUNT', message));
 }
 
 /** Err when the length of the direction of a pattern, or its spacing, is not finite. */
-export function refuseNonFiniteStep(direction: Vec3, spacing: number) {
+export function refuseNonFiniteStep(direction: Vec3, spacing: number, name = 'Pattern') {
   const length = vecLength(direction);
   return (
-    refuseNonFinite(length, 'PATTERN_INVALID_DIRECTION', 'The length of the pattern direction') ??
-    refuseNonFinite(spacing, 'PATTERN_INVALID_SPACING', 'Pattern spacing')
+    refuseNonFinite(length, 'PATTERN_INVALID_DIRECTION', `${name} direction length`) ??
+    refuseNonFinite(spacing, 'PATTERN_INVALID_SPACING', `${name} spacing`)
   );
 }
 
@@ -140,7 +140,8 @@ export function circularPattern(
  * @param spacingX - Distance between copies along directionX
  * @param spacingY - Distance between copies along directionY
  * @param options - Boolean options for the fuse operation (used in fallback path)
- * @returns Compound shape containing all copies, or fused result
+ * @returns Compound shape containing all copies, or fused result, or Err `PATTERN_INVALID_COUNT`,
+ *   `PATTERN_INVALID_DIRECTION` or `PATTERN_INVALID_SPACING` when a value is not finite.
  */
 export function gridPattern(
   shape: Shape3D,
@@ -152,7 +153,7 @@ export function gridPattern(
   spacingY: number,
   options?: BooleanOptions
 ): Result<Shape3D> {
-  const countErr = refuseCount(countX) ?? refuseCount(countY);
+  const countErr = refuseCount(countX, 'Pattern X') ?? refuseCount(countY, 'Pattern Y');
   if (countErr) return countErr;
   if (countX === 1 && countY === 1) return clone(shape);
   if (vecIsZero(directionX))
@@ -161,14 +162,18 @@ export function gridPattern(
     return err(validationError('PATTERN_ZERO_DIRECTION', 'Grid directionY cannot be zero'));
 
   const kernel = getKernel();
+  // The fallback does not use the direction or the spacing of an axis with one copy.
+  const native = typeof kernel.gridPattern === 'function';
+  const stepErr =
+    (native || countX > 1 ? refuseNonFiniteStep(directionX, spacingX, 'Pattern X') : undefined) ??
+    (native || countY > 1 ? refuseNonFiniteStep(directionY, spacingY, 'Pattern Y') : undefined);
+  if (stepErr) return stepErr;
+
   const dirX = vecNormalize(directionX);
   const dirY = vecNormalize(directionY);
 
   // Use native gridPattern if available (brepkit), otherwise fall back to nested linearPattern
   if (typeof kernel.gridPattern === 'function') {
-    const stepErr =
-      refuseNonFiniteStep(directionX, spacingX) ?? refuseNonFiniteStep(directionY, spacingY);
-    if (stepErr) return stepErr;
     const compound = kernel.gridPattern(
       shape.wrapped,
       [...dirX],
