@@ -1,0 +1,25 @@
+tests/manifoldProfileFace.test.ts
+  s_16e4c3aefa66e5::t_20b66c0484b25f 97-118
+tests/sketcher3d.test.ts
+  s_16e4c3aefa66e5::t_56fa46494858e2 272-274
+src/kernel/manifold/profileOps.ts
+  s_16e4c3aefa66e5::t_20b66c0484b25f 169,174,183,186-188,313-317
+src/sketching/sketchFns.ts
+  s_16e4c3aefa66e5::t_20b66c0484b25f 257
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4dca2ebc47fe3b7e1275c946354754821939f198",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
