@@ -17,7 +17,7 @@ crate-type = ["cdylib", "rlib"]
 # Pinned exactly: the wasm-bindgen CLI that generates pkg/ must match this version.
 wasm-bindgen = "=0.2.128"
 miniz_oxide = "0.8"
-quick-xml = "0.37"
+quick-xml = "0.41"
 
 [profile.release]
 opt-level = "s"
