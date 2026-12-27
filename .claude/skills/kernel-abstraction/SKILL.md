@@ -62,7 +62,7 @@ Do not conflate them: the runtime flags describe kernel _nature_, the guards des
 Inside adapters, detect optional native features rather than version-checking:
 
 - **WASM-build detection with a resettable cache**: `hasCppMeasurement ??= typeof oc.MeasurementExtractor?.extract === 'function'` in `src/kernel/occt/measureOps.ts`, paired with a `resetMeasureDetectionCache()` that `initFromOC` calls. Any new detection cache must get a reset function registered in `initFromOC` or it leaks state across WASM instances.
-- **Optional-method detection**: `typeof bk.chamferAsymmetric === 'function'` (`src/kernel/brepkit/modifierOps.ts`), with the method declared _optional_ in `src/kernel/brepkit/brepkitWasmTypes.ts` under a `@future Not in brepkit-wasm 2.116.1` doc tag. Fall back with a `warnOnce(...)` so degraded behavior is visible exactly once.
+- **Optional-method detection**: `typeof bk.validateSolidDetails === 'function'` (`src/kernel/brepkit/repairOps.ts`), with the method declared _optional_ in `src/kernel/brepkit/brepkitWasmTypes.ts` under a `@future` doc tag. `scripts/sync-brepkit-types.ts` writes the tag and its version. Fall back with a `warnOnce(...)` so degraded behavior is visible exactly once (`kernelBoolean` in `src/kernel/brepkit/booleanOps.ts`).
 
 ## Multi-kernel testing and conformance
 
@@ -84,7 +84,7 @@ Inside adapters, detect optional native features rather than version-checking:
 | Build fails resolving `occt-wasm`/`brepkit-wasm` in a consumer bundle                 | `importOptionalBackend` was replaced with a literal `import()`                                                                                                        | Restore the variable-specifier indirection in `src/kernel/optionalBackend.ts`                              |
 | 2D ops work on occt-wasm despite the raw kernel having no 2D API                      | 2D is fulfilled by the shared pure-TS engine `src/kernel/geometry2d.ts` (also used by brepkit)                                                                        | Nothing to fix — implement 2D features there, not per-kernel                                               |
 
-Known-stale docs (trust code over these spots): `docs/kernel-swap.md` hardcoded 3-project vitest snippet; `.claude/commands/new-kernel-method.md` (`types.ts`, two adapters, `OcShape`); `src/kernel/README.md` "three adapters" (manifold missing).
+Known-stale docs (trust code over these spots): `.claude/commands/new-kernel-method.md` (`types.ts`, `OcShape`).
 
 ## Additional resources
 

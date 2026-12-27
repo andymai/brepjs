@@ -35,14 +35,14 @@ Tests gate with `skipIfDiverges(ctx, key)` (`:548-556`). Cross-kernel assertions
 1. Analytic reference (closed-form volume/area).
 2. An alternate representation of the same shape.
 
-Worked example (#968): a torus **primitive** matches its analytic volume exactly, but a **revolve** sweep of the same profile undershoots by ~2% (inscribed-polygon surface). Two references isolate the loss to the _sweep_, not the primitive (`kernelDivergenceCoverage.test.ts`).
+Worked example (#968): a torus **primitive** matched its analytic volume exactly on brepkit, but a **revolve** sweep of the same profile undershot by ~2% (inscribed-polygon surface). Two references isolated the loss to the _sweep_, not the primitive (`kernelDivergenceCoverage.test.ts`).
 
 ## Known brepkit inscribed-polygon family (#965–968)
 
-Status as of brepkit-wasm 2.116.1:
+The registry has no brepkit entry for #967 or #968, so both tests run on brepkit. Only **manifold** stays gated:
 
-- **#967** (fillet-on-cylinder-rim collapse) — **FIXED** on brepkit; the test now runs green there as a regression tripwire. Only **manifold** stays gated (`kernelDivergenceCoverage.test.ts`; registry `manifold.modifierFns.filletCylindricalEdge`).
-- **#968** (`extrudeFns.revolveCircularProfile`) — **still divergent** on brepkit (~2% torus-volume undershoot).
+- **#967** (fillet-on-cylinder-rim collapse): `modifierFns.filletCylindricalEdge`, in `kernelDivergenceCoverage.test.ts`.
+- **#968** (torus-volume undershoot of a revolve): `extrudeFns.revolveCircularProfile`, in the same file.
 - #965 (sweep) / #966 (extrude) — same inscribed-polygon family. Tests cite upstream andymai/brepkit issues.
 
 ## occt-wasm has no raw `oc`

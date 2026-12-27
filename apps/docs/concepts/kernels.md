@@ -5,26 +5,27 @@ description: 'How brepjs swaps geometry kernels behind a single API. Pick OpenCa
 
 # Kernels and withKernel
 
-brepjs is not married to OpenCascade. The library sits behind a small abstraction (the `KernelAdapter` interface) that lets multiple WASM-based geometry kernels back the same API. Today there are two: OpenCascade (production) and brepkit (beta, written in Rust). This chapter explains how to pick one, how to swap, and what `withKernel(...)` does for advanced use cases.
+brepjs is not married to OpenCascade. The library sits behind a small abstraction (the `KernelAdapter` interface) that lets multiple WASM-based geometry kernels back the same API. Today there are three: OpenCascade (production), brepkit (beta, written in Rust), and Manifold (experimental, a mesh kernel for previews). This chapter explains how to pick one, how to swap, and what `withKernel(...)` does for advanced use cases.
 
-## The two kernels
+## The kernels
 
-| Kernel          | Status     | Backend               | Install        | Strengths                                                          |
-| --------------- | ---------- | --------------------- | -------------- | ------------------------------------------------------------------ |
-| **OpenCascade** | Production | C++ via Emscripten    | `occt-wasm`    | Mature, complete operation set, STEP/IGES, decades of CAD heritage |
-| **brepkit**     | Beta       | Rust via wasm-bindgen | `brepkit-wasm` | Smaller, faster, simpler API surface, no JS heritage               |
+| Kernel          | Status       | Backend               | Install        | Strengths                                                          |
+| --------------- | ------------ | --------------------- | -------------- | ------------------------------------------------------------------ |
+| **OpenCascade** | Production   | C++ via Emscripten    | `occt-wasm`    | Mature, complete operation set, STEP/IGES, decades of CAD heritage |
+| **brepkit**     | Beta         | Rust via wasm-bindgen | `brepkit-wasm` | Smaller, faster, simpler API surface, no JS heritage               |
+| **Manifold**    | Experimental | C++ via Emscripten    | `manifold-3d`  | Fast mesh booleans; exact results need an OpenCascade kernel       |
 
-occt-wasm (OpenCascade compiled to WebAssembly) is the default kernel. brepkit is a drop-in alternative for environments where binary size or performance matters more than the long tail of operations OpenCascade supports.
+occt-wasm (OpenCascade compiled to WebAssembly) is the default kernel. `brepjs-opencascade` is an older OpenCascade build with the ID `'occt'`. It is deprecated. brepkit is a drop-in alternative for environments where binary size or performance matters more than the long tail of operations OpenCascade supports.
 
 ## Selecting a kernel at init
 
 There are three init paths from [Install & Initialize](../getting-started/install). Each picks a kernel:
 
-| Init style                                                | Kernel chosen                                  |
-| --------------------------------------------------------- | ---------------------------------------------- |
-| `import 'brepjs/quick'`                                   | Whatever's installed; prefers `occt-wasm`      |
-| `await init()`                                            | Auto-detect: `occt-wasm` first, then `brepkit` |
-| `OcctKernel.init(); registerKernel('occt-wasm', adapter)` | OpenCascade (occt-wasm) explicitly             |
+| Init style                                                | Kernel chosen                                                            |
+| --------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `import 'brepjs/quick'`                                   | Whatever's installed; prefers `occt-wasm`                                |
+| `await init()`                                            | Auto-detect: `occt-wasm`, then `brepjs-opencascade`, then `brepkit-wasm` |
+| `OcctKernel.init(); registerKernel('occt-wasm', adapter)` | OpenCascade (occt-wasm) explicitly                                       |
 
 For brepkit explicitly:
 
@@ -89,7 +90,7 @@ This is a real footgun. The pattern checker (`npm run check:patterns`) flags `as
 Three reasons:
 
 1. **Future-proofing.** brepkit may eventually replace the OpenCascade-based default. The abstraction means user code doesn't change when that happens.
-2. **Testing.** The same test suite runs against every kernel. CI runs it on `occt-wasm` and on brepkit. `npm test` runs `occt-wasm`; the other kernels run via `npm run test:occt` and `npm run test:brepkit`. Bugs that show in one kernel and not the other surface when you compare the runs.
+2. **Testing.** The same test suite runs against every kernel. CI runs it on `occt-wasm` and on brepkit. `npm test` runs `occt-wasm`; the other kernels run via `npm run test:occt`, `npm run test:brepkit`, and `npx vitest run --project manifold`. Bugs that show in one kernel and not the other surface when you compare the runs.
 3. **Custom kernels.** If you have your own geometry library, you can implement `KernelAdapter` and plug it in. See [Writing a Custom Kernel](../extending/custom-kernel).
 
 The kernel interface is intentionally minimal: only the methods brepjs actually calls. New methods are added when new operations are added; the interface is segregated by concern (booleans, mesh, IO, etc.) so partial-conformance kernels are possible.

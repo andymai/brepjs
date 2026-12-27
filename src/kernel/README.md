@@ -1,6 +1,6 @@
 # Kernel
 
-Kernel abstraction layer: all geometry operations go through `KernelAdapter`, making the library kernel-agnostic. Three adapters are provided: OpenCascade WASM (via `brepjs-opencascade`), brepkit WASM (via `brepkit-wasm`), and occt-wasm (via `occt-wasm`). Additional kernels can be registered at runtime.
+Kernel abstraction layer: all geometry operations go through `KernelAdapter`, making the library kernel-agnostic. Four adapters are provided: occt-wasm (via `occt-wasm`, the default), OpenCascade WASM (via `brepjs-opencascade`, deprecated), brepkit WASM (via `brepkit-wasm`), and Manifold (via `manifold-3d`, a mesh kernel). Additional kernels can be registered at runtime.
 
 ```mermaid
 graph TD
@@ -35,6 +35,7 @@ This is enforced by an ESLint `no-restricted-syntax` rule that bans `x.wrapped.m
 | `defaultAdapter.ts`           | Default OCCT adapter class: thin delegation layer implementing both interfaces                                                    |
 | `brepkitAdapter.ts`           | brepkit WASM adapter (`BrepkitAdapter`): alternative kernel with growing operation coverage                                       |
 | `occtWasm/occtWasmAdapter.ts` | occt-wasm adapter (`OcctWasmAdapter`): arena-based OCCT V8 kernel with handle-based memory model                                  |
+| `manifold/manifoldAdapter.ts` | Manifold adapter (`ManifoldAdapter`): mesh CSG kernel that replays shapes on an OCCT kernel for exact results                     |
 | `geometry2d.ts`               | Pure-TypeScript 2D geometry engine: kernel-agnostic, used by brepkit and occt-wasm adapters                                       |
 | `brepkitWasmTypes.ts`         | TypeScript type definitions for the brepkit WASM module                                                                           |
 

@@ -1,9 +1,11 @@
 # Custom Kernel Guide
 
-brepjs is kernel-agnostic. All geometry operations go through a `KernelAdapter` interface. Two adapters are provided:
+brepjs is kernel-agnostic. All geometry operations go through a `KernelAdapter` interface. Four adapters are provided:
 
 - **occt-wasm** (via `occt-wasm`), the default kernel: arena-based OCCT V8 compiled to WASM with a handle-based memory model
 - **brepkit WASM** (via `brepkit-wasm`), alternative kernel in beta: [`tests/knownFailures/brepkit.json`](../tests/knownFailures/brepkit.json) lists the brepjs tests that still fail on it
+- **opencascade.js** (via `brepjs-opencascade`), deprecated: the older OCCT build. `init()` and `initFromOC()` register it as `'occt'`
+- **Manifold** (via `manifold-3d`), mesh kernel for previews: `initFromManifold()` registers it as `'manifold'`. `init()` does not load it
 
 You can also register your own kernel at runtime.
 
@@ -12,7 +14,7 @@ You can also register your own kernel at runtime.
 ```typescript
 // Easiest: auto-detect and initialize the best available kernel
 import { init, box } from 'brepjs';
-await init(); // tries occt-wasm (default), then brepkit-wasm
+await init(); // tries occt-wasm (default), then brepjs-opencascade, then brepkit-wasm
 const myBox = box(10, 10, 10);
 ```
 
@@ -47,7 +49,9 @@ Register a `KernelAdapter` under a unique string ID. The first kernel registered
 
 ### `init()`
 
-Auto-detect and initialize the best available kernel. Tries `occt-wasm` (the default kernel) first, then `brepkit-wasm`. Returns a `Promise<string>` with the kernel ID (`'occt-wasm'` or `'brepkit'`). Idempotent: calling it again after a kernel is registered returns the current kernel ID immediately. Calls that overlap share one load, and a call after a failed load tries again.
+Auto-detect and initialize the best available kernel. Tries `occt-wasm` (the default kernel) first, then `brepjs-opencascade`, then `brepkit-wasm`. Returns a `Promise<string>` with the ID of the default kernel: `'occt-wasm'`, `'occt'`, or `'brepkit'`, or the ID of a kernel that you registered first. Idempotent: when no load is in progress, a call after a kernel is registered returns the current kernel ID immediately. Calls that overlap share one load, and a call after a failed load tries again.
+
+A mesh kernel (such as Manifold) that you register during a load does not stop that load. The mesh kernel stays the default, and `init()` registers an OCCT kernel next to it if `occt-wasm` or `brepjs-opencascade` loads. If you register the mesh kernel before you call `init()`, `init()` loads nothing.
 
 ### `BrepkitAdapter`
 
@@ -202,22 +206,24 @@ registerKernel('test', myKernelAdapter);
 
 ## Multi-Kernel Testing
 
-brepjs tests can run against each kernel (OpenCascade, brepkit, and occt-wasm); CI runs the occt-wasm and brepkit projects. This is configured via vitest projects:
+brepjs tests can run against each kernel (OpenCascade, brepkit, occt-wasm, and Manifold); CI runs the occt-wasm and brepkit projects. The vitest projects come from the kernel list in `tests/helpers/kernelRegistry.ts`:
 
 ```typescript
 // vitest.config.ts (simplified)
+import { kernelConfigs } from './tests/helpers/kernelRegistry.js';
+
 export default defineConfig({
   test: {
-    projects: [
-      { name: 'occt', env: { TEST_KERNEL: 'occt' } },
-      { name: 'brepkit', env: { TEST_KERNEL: 'brepkit' } },
-      { name: 'occt-wasm', env: { TEST_KERNEL: 'occt-wasm' } },
-    ],
+    // One project for each kernel: occt, brepkit, occt-wasm, manifold
+    projects: kernelConfigs.map((k) => ({
+      extends: true,
+      test: { name: k.id, env: { TEST_KERNEL: k.id } },
+    })),
   },
 });
 ```
 
-The test setup reads `TEST_KERNEL` and initializes the correct adapter. See `tests/helpers/kernelInit.ts` for the full implementation covering all three kernels.
+The test setup reads `TEST_KERNEL` and initializes the correct adapter. See `tests/helpers/kernelInit.ts` for the full implementation covering all four kernels.
 
 ### Running tests against a specific kernel
 
@@ -229,12 +235,13 @@ npm run test
 npx vitest run --project occt
 npx vitest run --project brepkit
 npx vitest run --project occt-wasm
+npx vitest run --project manifold
 
 # Run a single test file on all kernels
 npx vitest run tests/booleanFns.test.ts
 ```
 
-Some tests are kernel-specific (e.g., tests for OCCT-only or brepkit-only features). These are listed in `tests/helpers/kernelRegistry.ts` under each kernel's `excludeTests`. See the [Kernel Conformance Matrix](./kernel-conformance.md) for a detailed breakdown of feature parity across all three kernels.
+Some tests are kernel-specific (e.g., tests for OCCT-only or brepkit-only features). These are listed in `tests/helpers/kernelRegistry.ts` under each kernel's `excludeTests`. See the [Kernel Conformance Matrix](./kernel-conformance.md) for a detailed breakdown of feature parity across all four kernels.
 
 ### Testing your custom kernel
 

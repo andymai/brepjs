@@ -82,10 +82,10 @@ graph TB
 
 Imports nothing above Layer 0. `kernel/` may import `utils/`; `utils/` imports nothing internal.
 
-| Module    | Purpose                                                                                                                                                   |
-| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `kernel/` | Kernel adapter interface + adapters for occt-wasm (`occt-wasm`, the default), brepkit (`brepkit-wasm`), and the deprecated opencascade.js build (`occt/`) |
-| `utils/`  | Pure utilities (no dependencies)                                                                                                                          |
+| Module    | Purpose                                                                                                                                                                                            |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `kernel/` | Kernel adapter interface + adapters for occt-wasm (`occt-wasm`, the default), brepkit (`brepkit-wasm`), Manifold (`manifold-3d`, mesh previews), and the deprecated opencascade.js build (`occt/`) |
+| `utils/`  | Pure utilities (no dependencies)                                                                                                                                                                   |
 
 ### Layer 1: Core
 

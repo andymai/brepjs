@@ -40,7 +40,7 @@ export interface KernelMeasureOps {
 }
 
 export interface KernelCore {
-  readonly kernelId: string; // 'occt-wasm' | 'brepkit' | 'manifold' | your-id
+  readonly kernelId: string; // 'occt-wasm' | 'occt' | 'brepkit' | 'manifold' | your-id
   dispose(handle: { delete(): void }): void;
   // …capabilities, checkpoints, …
 }

@@ -29,7 +29,7 @@ brepjs_single.js`; any `brepjs_threaded.*` / `brepjs_with_exceptions.*` files pr
 -sEXPORT_ES6=1            ES module output
 -sALLOW_MEMORY_GROWTH=1   heap can grow — WHY heap views go stale after a WASM call
 -sEXPORTED_RUNTIME_METHODS=["FS","HEAP32","HEAPU32","HEAPF32","HEAPF64","HEAPU8"]
--msimd128                 SIMD IS enabled (docs/compatibility.md's "SIMD not used" is stale)
+-msimd128                 lets the compiler emit WASM SIMD
 -mtail-call
 -sWASM_BIGINT
 -sEVAL_CTORS=2

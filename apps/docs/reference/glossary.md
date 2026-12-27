@@ -11,7 +11,7 @@ Terms used throughout brepjs documentation, in alphabetical order. Where a term 
 
 **`autoHeal`**: operation that runs OpenCascade's `ShapeFix` solid, face, and wire fixers to repair gaps, fix orientations, and propagate tolerances. It sews faces only if you set `sewTolerance`. Always call on imported shapes before further operations. See [Healing & Sewing](../advanced/healing).
 
-**Adapter** (kernel adapter): a class implementing `KernelAdapter` that bridges brepjs to a specific geometry kernel. Two ship: occt-wasm (the default) and brepkit. See [Writing a Custom Kernel](../extending/custom-kernel).
+**Adapter** (kernel adapter): a class implementing `KernelAdapter` that bridges brepjs to a specific geometry kernel. Four ship: occt-wasm (the default), brepkit, Manifold, and the deprecated opencascade.js adapter. See [Writing a Custom Kernel](../extending/custom-kernel).
 
 **Archetype**: `archetype: 'wall'` on a family. The domain-neutral kind a BIM export routes on, so a copied registry family keeps its IFC mapping after being renamed. Undeclared families fall back to matching their display name. See [IFC Export](../families/ifc-export).
 
@@ -103,7 +103,7 @@ Terms used throughout brepjs documentation, in alphabetical order. Where a term 
 
 ## K
 
-**Kernel**: the WASM-based geometry library underlying brepjs. Two ship: OpenCascade (production) and brepkit (development). See [Kernels](../concepts/kernels).
+**Kernel**: the WASM-based geometry library underlying brepjs. brepjs has adapters for three: OpenCascade (production), brepkit (development), and Manifold (mesh previews). See [Kernels](../concepts/kernels).
 
 **`KernelAdapter`**: the abstract interface every kernel adapter implements. Defined under `src/kernel/interfaces/` and re-exported from `src/kernel/types.ts`.
 
