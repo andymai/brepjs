@@ -1,0 +1,16 @@
+src/2d/curve2dGeometryFns.ts
+  h_b755e1950659f4 20,50
+tests/curve2dOps.test.ts
+  h_b755e1950659f4 10,26,32,574-585
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b5a87634948d9914231a8952e46f1bb6c841afd5",
+  "prompts": {},
+  "humans": {
+    "h_b755e1950659f4": {
+      "author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
