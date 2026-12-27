@@ -34,8 +34,7 @@ Tier 2 runs the tests only when you stage a new, changed or renamed file under
 `src/` or `tests/` (at the root or in a package), or a root `vitest.*` file.
 `FULL_TESTS=1` always runs the full suite.
 For hook anatomy, `FULL_TESTS=1`, pre-push, commit-msg, and `--no-verify`, see the
-**git-pr-workflow** skill. (Note: `scripts/pre-commit-help.sh` prints "coverage
-thresholds enforced at push time" — that line is stale; pre-push runs only knip.)
+**git-pr-workflow** skill. (Pre-push runs only knip.)
 
 ## ESLint failures
 

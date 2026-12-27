@@ -168,7 +168,7 @@ export function fuseWithEvolution(
     resultShape,
     'FUSE_NOT_3D',
     'Fuse did not produce a 3D shape',
-    'Common causes: overlapping coplanar faces, zero-thickness geometry, or non-manifold input. Try autoHeal() on inputs first.'
+    'Common causes: overlapping coplanar faces, zero-thickness geometry, or non-manifold input. Run isValid() on each operand, and run autoHeal() only on one that returns false.'
   );
   if (fuseResult.ok) {
     propagateAllMetadata(evolution, [a, b], fuseResult.value);

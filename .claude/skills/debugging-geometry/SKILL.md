@@ -58,12 +58,12 @@ Boolean ops pre-validate null operands → `NULL_SHAPE_INPUT` before touching th
 
 Symptom → cause → fix:
 
-| Symptom                                       | Likely cause                       | Fix                                                                   |
-| --------------------------------------------- | ---------------------------------- | --------------------------------------------------------------------- |
-| `fuse` gives `Ok`, but the parts are separate | operands share no volume or face   | give a real overlap, until `getSolids(result).length` is 1            |
-| `FUSE_FAILED`/`CUT_FAILED`/`INTERSECT_FAILED` | coincident/near-tangent faces      | perturb one operand slightly, or set `fuzzyValue` (OCCT kernels only) |
-| overlapping coplanar / zero-thickness input   | non-manifold input                 | `autoHeal()` operands first (the baked-in FUSE suggestion)            |
-| in-memory checks all pass, STEP writer traps  | **#1126 disjoint-fuse corruption** | `fuseAll(shapes, { strategy: 'pairwise' })`                           |
+| Symptom                                       | Likely cause                       | Fix                                                                                                                                                                                |
+| --------------------------------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fuse` gives `Ok`, but the parts are separate | operands share no volume or face   | give a real overlap, until `getSolids(result).length` is 1                                                                                                                         |
+| `FUSE_FAILED`/`CUT_FAILED`/`INTERSECT_FAILED` | coincident/near-tangent faces      | change one operand so that no faces coincide, or set `fuzzyValue` (OCCT kernels only); then compare the volume with the expected value, because a small move can give a wrong `Ok` |
+| overlapping coplanar / zero-thickness input   | non-manifold input                 | run `isValid()` on each operand, and `autoHeal()` only on one that returns `false` (the baked-in FUSE suggestion)                                                                  |
+| in-memory checks all pass, STEP writer traps  | **#1126 disjoint-fuse corruption** | `fuseAll(shapes, { strategy: 'pairwise' })`                                                                                                                                        |
 
 **The #1126 export-crash class** is the nastiest: `fuseAll` with the default `strategy: 'native'` (N-way `BRepAlgoAPI_BuilderAlgo`) can silently corrupt certain disjoint inputs so the result passes `isValid`, `validSolid`, `mesh`, `measureArea`, and `getBounds` — yet traps the STEP writer with a `WebAssembly.RuntimeError` that **corrupts the Emscripten heap and poisons the kernel for the rest of the session** (`meshFns.ts`). No known non-trapping check detects it; the only safety nets are the pre-export bounding-box probe (`probeSerializable`, catches _some_ degenerates → `STEP_EXPORT_UNSERIALIZABLE`/`STL_EXPORT_UNSERIALIZABLE` with the offending sub-solid localized) and `exportError` classifying the trap as `*_EXPORT_CRASHED`. The **fix** is `strategy: 'pairwise'` (divide-and-conquer over `BRepAlgoAPI_Fuse`, a different algorithm that is unaffected; `booleanFns.ts`). Tracked upstream at andymai/opencascade.js#3.
 

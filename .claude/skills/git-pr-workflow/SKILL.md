@@ -41,7 +41,7 @@ Before committing multi-file changes, prefer `npm run validate` (typecheck → l
 
 Bypass with `git commit --no-verify` only as a last resort. When a PR matches the `code` filter in `ci.yml`, CI runs most of these gates again on the full tree, so a bypassed failure moves to the PR. Two hook steps have no copy in CI: ESLint on the root `tests/`, and Prettier on Markdown and `*.config.ts` files.
 
-Note: `scripts/pre-commit-help.sh` says that coverage thresholds are enforced "at push time". That is wrong: pre-push runs only knip. In CI, the root thresholds run only in the `coverage` job. It needs a push to `main` that changes code, and it does not block. Locally, they run only in `npm run test:full`. `brepjs-bim` has its own thresholds, and the `packages-bim` job fails a PR that is below them.
+Note: a push does not run the coverage thresholds, because pre-push runs only knip. In CI, the root thresholds run only in the `coverage` job. It needs a push to `main` that changes code, and it does not block. Locally, they run only in `npm run test:full`. `brepjs-bim` has its own thresholds, and the `packages-bim` job fails a PR that is below them.
 
 ## commit-msg and pre-push
 
