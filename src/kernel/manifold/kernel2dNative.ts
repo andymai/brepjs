@@ -79,6 +79,9 @@ function closestParamOn(c: LineC | ConicC | BezierC, x: number, y: number): numb
     return Math.min(Math.max(t, 0), len);
   }
   if (c.k === 'conic') {
+    // A clockwise conic runs from the larger angle to the smaller one.
+    const lo = Math.min(c.a0, c.a1);
+    const hi = Math.max(c.a0, c.a1);
     const ru = Math.hypot(c.u[0], c.u[1]);
     const rv = Math.hypot(c.v[0], c.v[1]);
     // A circle (equal conjugate radii, orthogonal axes) closes in one step.
@@ -89,9 +92,9 @@ function closestParamOn(c: LineC | ConicC | BezierC, x: number, y: number): numb
         (px * c.v[0] + py * c.v[1]) / (rv * rv || 1),
         (px * c.u[0] + py * c.u[1]) / (ru * ru || 1)
       );
-      return clampToArc(a, c.a0, c.a1);
+      return clampToArc(a, lo, hi);
     }
-    return bracketedMin(c.a0, c.a1, (t) => distSqAt(c, t, x, y), stepsFor(c, CHORD_TOL));
+    return bracketedMin(lo, hi, (t) => distSqAt(c, t, x, y), stepsFor(c, CHORD_TOL));
   }
   return bracketedMin(0, 1, (t) => distSqAt(c, t, x, y), stepsFor(c, CHORD_TOL));
 }
@@ -120,16 +123,19 @@ function bracketedMin(lo: number, hi: number, f: (t: number) => number, steps: n
   return goldenMin(a, b, f);
 }
 
-/** Wrap an angle into [a0, a1] where possible, else clamp to the nearer end. */
-function clampToArc(a: number, a0: number, a1: number): number {
-  const span = a1 - a0;
-  if (span >= 2 * Math.PI - 1e-12) return a;
-  let t = a;
-  while (t < a0) t += 2 * Math.PI;
-  while (t > a0 + 2 * Math.PI) t -= 2 * Math.PI;
-  if (t <= a1) return t;
+const FULL_TURN = 2 * Math.PI;
+
+/** The angle in [0, 2π) that differs from `a` by whole turns. */
+function withinTurn(a: number): number {
+  return ((a % FULL_TURN) + FULL_TURN) % FULL_TURN;
+}
+
+/** Wrap an angle into [lo, hi] where possible, else clamp to the nearer end. */
+function clampToArc(a: number, lo: number, hi: number): number {
+  const t = lo + withinTurn(a - lo);
+  if (t <= hi) return t;
   // Outside the arc: whichever endpoint the angle sits nearer to.
-  return t - a1 < a0 + 2 * Math.PI - t ? a1 : a0;
+  return t - hi < lo + FULL_TURN - t ? hi : lo;
 }
 
 function distSqAt(c: LineC | ConicC | BezierC, t: number, x: number, y: number): number {
@@ -717,9 +723,8 @@ function makeNativeKernel2DOps(
       const xl = Math.hypot(xdx, xdy) || 1;
       const u: Vec2 = [(xdx / xl) * maj, (xdy / xl) * maj];
       const v: Vec2 = [(-xdy / xl) * min, (xdx / xl) * min];
-      const turn = 2 * Math.PI;
-      const swept = (((sense ? a1 - a0 : a0 - a1) % turn) + turn) % turn;
-      const span = swept < 1e-12 ? turn : swept;
+      const swept = sense ? a1 - a0 : a0 - a1;
+      const span = swept >= 0 ? swept : withinTurn(swept) || FULL_TURN;
       return conic([cx, cy], u, v, a0, sense ? a0 + span : a0 - span);
     },
     makeBezier2d: (points) => ({
@@ -1098,9 +1103,12 @@ function makeNativeKernel2DOps(
       if (!isNative(c)) return occtOr('splitCurve2d').splitCurve2d(toOcct(c), params);
       const n = asC(c);
       const { first, last } = nativeBounds(n);
+      const along = first <= last ? 1 : -1;
       const cuts = [
         first,
-        ...params.filter((t) => t > first && t < last).sort((a, b) => a - b),
+        ...params
+          .filter((t) => along * (t - first) > 0 && along * (last - t) > 0)
+          .sort((a, b) => along * (a - b)),
         last,
       ];
       const out: Curve2dHandle[] = [];

@@ -95,6 +95,8 @@ describe('manifold 2D curve types', () => {
     ['counter-clockwise', 0.2, 1.2, true],
     ['clockwise', 0.2, 1.2, false],
     ['past the X axis', 5, 1, true],
+    ['between equal angles', 1, 1, true],
+    ['over a full turn', 0, 2 * Math.PI, false],
   ])('an ellipse arc that runs %s', (_name, from, to, sense) => {
     const arcPoints = (kernel: string, reversed: boolean, offset: number): number[] =>
       withKernel(kernel, () => {
@@ -137,6 +139,28 @@ describe('manifold 2D curve types', () => {
         return xMax - xMin;
       });
     expect(width('manifold')).toBeCloseTo(width('occt-wasm'), 2);
+  });
+
+  it.each([
+    ['circle', 5],
+    ['ellipse', 3],
+  ])('splits and crosses a clockwise %s arc', (_name, minor) => {
+    withKernel('manifold', () => {
+      const k = getKernel2D();
+      const arc = k.makeEllipseArc2d(0, 0, 5, minor, 2, 0.5, 1, 0, false);
+      const pieces = k.splitCurve2d(arc, [1, 1.5]).map((piece) => k.getCurve2dBounds(piece));
+      expect(pieces).toEqual([
+        { first: 2, last: 1.5 },
+        { first: 1.5, last: 1 },
+        { first: 1, last: 0.5 },
+      ]);
+
+      const [x, y] = k.evaluateCurve2d(arc, 1);
+      const crossing = k.intersectCurves2d(arc, k.makeLine2d(0, 0, 2 * x, 2 * y), 1e-6);
+      expect(crossing.points).toHaveLength(1);
+      expect(crossing.points[0]?.[0]).toBeCloseTo(x, 6);
+      expect(crossing.points[0]?.[1]).toBeCloseTo(y, 6);
+    });
   });
 
   it('gives the exact bounds of a circle, a turned ellipse and an arc', () => {
