@@ -8,10 +8,10 @@ Registry: `tests/helpers/kernelRegistry.ts` — four kernels, `occt-wasm` is the
 | ----------- | ------------------------------------------------------- |
 | `occt-wasm` | Default. No raw `oc` handle exposed. CI gate.           |
 | `occt`      | opencascade.js WASM (`initFromOC`).                     |
-| `brepkit`   | External `brepkit-wasm`. Local-only.                    |
+| `brepkit`   | External `brepkit-wasm`. CI gate (known-failure list).  |
 | `manifold`  | Mesh/CSG preview kernel. Local-only, several ops gated. |
 
-Commands (root `package.json`): `npm run test` / `test:ci` / `test:full` run the `occt-wasm` project only; `npm run test:occt` and `npm run test:brepkit` run those projects. Each vitest project sets `env: { TEST_KERNEL: k.id }` (`vitest.config.ts`). **CI runs only `occt-wasm`** (`.github/workflows/ci.yml:254-258`, sharded 4-way) — reproduce brepkit/manifold divergences locally.
+Commands (root `package.json`): `npm run test` / `test:ci` / `test:full` run the `occt-wasm` project only; `npm run test:occt` and `npm run test:brepkit` run those projects. Each vitest project sets `env: { TEST_KERNEL: k.id }` (`vitest.config.ts`). **CI runs only `occt-wasm`** (`test` job in `.github/workflows/ci.yml`, sharded 4-way) **and `brepkit`** (`test-brepkit` job, gated by `tests/knownFailures/brepkit.json`) — reproduce occt/manifold divergences locally.
 
 Kernel capability flags (`kernelRegistry.ts`): `projection`, `constraintSketch`, `kernel2D`, `variableFillet`, `offsetSolidV2`, `gridPattern`. `excludeTests` lists files a kernel can't run (occt-wasm excludes brepkit-only + gltfRoundTrip files).
 

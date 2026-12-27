@@ -95,7 +95,7 @@ Compare geometry with `brep diff <a> <b>` (volumeDelta/areaDelta/bboxDelta/symme
 
 Full mechanics in `references/kernel-divergence.md`. When a part passes on the default kernel but fails elsewhere (or vice-versa):
 
-1. **Re-run under the other kernel.** `npm run test:occt` and `npm run test:brepkit` set `TEST_KERNEL` and run that vitest project (`vitest.config.ts`; `tests/setup-kernel.ts`). **CI runs only `occt-wasm`** (`.github/workflows/ci.yml`), so brepkit/manifold divergences must be reproduced locally.
+1. **Re-run under the other kernel.** `npm run test:occt` and `npm run test:brepkit` set `TEST_KERNEL` and run that vitest project (`vitest.config.ts`; `tests/setup-kernel.ts`). **CI runs only `occt-wasm` and `brepkit`** (jobs `test` and `test-brepkit` in `.github/workflows/ci.yml`), so occt/manifold divergences must be reproduced locally.
 2. **Localize the diverging op.** The in-repo technique (`tests/kernelDivergenceCoverage.test.ts`): compare against an **analytic reference** AND against an **alternate representation** of the same shape — e.g. a torus _primitive_ is exact while a _revolve_ sweep undershoots its volume by ~2%, which pins the loss to the sweep, not the primitive (#968).
 3. **When confirmed, register it** in `tests/helpers/kernelDivergences.ts` (single source of truth; key = `operation.specificCase`, kinds `not-implemented | skip | tolerance | topology-differs`) and gate tests with `skipIfDiverges(ctx, key)`. Always cite the upstream issue. The conformance matrix `docs/kernel-conformance.md` is auto-generated (`npm run conformance:generate`).
 

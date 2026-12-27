@@ -24,13 +24,14 @@ a fixed target to implement against.
 
 ## How parity failure surfaces
 
-| Suite                            | What runs            | Required-to-merge? |
-| -------------------------------- | -------------------- | ------------------ |
-| `npm test` / `npm run test:full` | OCCT project only    | yes: CI gate       |
-| `npm run test:brepkit`           | brepkit project only | no: informational  |
+| Suite                            | What runs              | Required-to-merge? |
+| -------------------------------- | ---------------------- | ------------------ |
+| `npm test` / `npm run test:full` | occt-wasm project only | yes: CI gate       |
+| `npm run test:brepkit`           | brepkit project only   | yes: CI gate       |
 
-Failures in the brepkit project on these files are **expected** during the
-cleanroom rewrite and represent the parity gap. They do not block PRs.
+Failures in the brepkit project on these files represent the parity gap. The CI
+job `test-brepkit` compares them with `tests/knownFailures/brepkit.json`. A
+failure that is not on that list blocks the PR.
 
 ## How to debug a parity failure
 

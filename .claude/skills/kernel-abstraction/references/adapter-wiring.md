@@ -118,4 +118,4 @@ Never stub by returning a fabricated value; higher layers turn the throw into a 
 
 ## Writing a whole custom kernel (out of tree)
 
-Follow `docs/kernel-swap.md` (minimal skeleton, shape-handle contract, return-value contract), then `registerKernel('my-kernel', adapter)`. Two corrections to that doc: CI runs only the occt-wasm test project (not "all three kernels"), and the vitest projects are generated from `tests/helpers/kernelRegistry.ts`, not hardcoded. An in-tree kernel additionally needs a `kernelConfigs` entry there plus an init branch in `tests/helpers/kernelInit.ts`.
+Follow `docs/kernel-swap.md` (minimal skeleton, shape-handle contract, return-value contract), then `registerKernel('my-kernel', adapter)`. One correction to that doc: the vitest projects are generated from `tests/helpers/kernelRegistry.ts`, not hardcoded. An in-tree kernel additionally needs a `kernelConfigs` entry there plus an init branch in `tests/helpers/kernelInit.ts`.

@@ -202,7 +202,7 @@ registerKernel('test', myKernelAdapter);
 
 ## Multi-Kernel Testing
 
-brepjs tests can run against each kernel (OpenCascade, brepkit, and occt-wasm); CI runs the occt-wasm project. This is configured via vitest projects:
+brepjs tests can run against each kernel (OpenCascade, brepkit, and occt-wasm); CI runs the occt-wasm and brepkit projects. This is configured via vitest projects:
 
 ```typescript
 // vitest.config.ts (simplified)
