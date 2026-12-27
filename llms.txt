@@ -985,7 +985,7 @@ face(wire: ClosedWire & PlanarWire, holes?: (ClosedWire & PlanarWire)[]): Result
 filledFace(wire: ClosedWire): Result<OrientedFace>
 subFace(originFace, wire: ClosedWire): OrientedFace
 addHoles(face, holes: ClosedWire[]): OrientedFace
-polygon(points): Result<OrientedFace>
+polygon(points): Result<OrientedFace & PlanarFace>
 
 // 3D solids (return ValidSolid)
 box(width, depth, height, { at?, centered? }?): ValidSolid

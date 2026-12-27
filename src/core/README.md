@@ -190,31 +190,31 @@ Bridges brepjs functional geometry with kernel-internal mutable types. **Critica
 ### Direct Conversions (Caller Must Delete)
 
 ```typescript
-toOcVec(v: Vec3): gp_Vec          // Caller must call .delete()
-toOcPnt(v: Vec3): gp_Pnt          // Caller must call .delete()
-toOcDir(v: Vec3): gp_Dir          // Caller must call .delete()
+toKernelVec(v: Vec3): KernelType  // Caller must call .delete()
+toKernelPnt(v: Vec3): KernelType  // Caller must call .delete()
+toKernelDir(v: Vec3): KernelType  // Caller must call .delete()
 ```
 
 ### Extraction (No Cleanup Needed)
 
 ```typescript
-fromOcVec(ocVec): Vec3
-fromOcPnt(ocPnt): Vec3
-fromOcDir(ocDir): Vec3
+fromKernelVec(ocVec: KernelType): Vec3
+fromKernelPnt(ocPnt: KernelType): Vec3
+fromKernelDir(ocDir: KernelType): Vec3
 ```
 
 ### Scoped Conversions (Auto-Cleanup)
 
 ```typescript
-withOcVec<T>(v: Vec3, fn: (ocVec: gp_Vec) => T): T
-withOcPnt<T>(v: Vec3, fn: (ocPnt: gp_Pnt) => T): T
-withOcDir<T>(v: Vec3, fn: (ocDir: gp_Dir) => T): T
+withKernelVec<T>(v: Vec3, fn: (ocVec: KernelType) => T): T
+withKernelPnt<T>(v: Vec3, fn: (ocPnt: KernelType) => T): T
+withKernelDir<T>(v: Vec3, fn: (ocDir: KernelType) => T): T
 ```
 
 **Example:**
 
 ```typescript
-const result = withOcPnt([1, 2, 3], (pnt) => {
+const result = withKernelPnt([1, 2, 3], (pnt) => {
   // Use pnt here
   return someKernelOperation(pnt);
 }); // pnt.delete() called automatically
@@ -223,9 +223,9 @@ const result = withOcPnt([1, 2, 3], (pnt) => {
 ### Axis Helpers (Caller Must Delete)
 
 ```typescript
-makeOcAx1(center: Vec3, dir: Vec3): gp_Ax1
-makeOcAx2(origin: Vec3, zDir: Vec3, xDir?: Vec3): gp_Ax2
-makeOcAx3(origin: Vec3, zDir: Vec3, xDir?: Vec3): gp_Ax3
+makeKernelAx1(center: Vec3, dir: Vec3): KernelType
+makeKernelAx2(origin: Vec3, zDir: Vec3, xDir?: Vec3): KernelType
+makeKernelAx3(origin: Vec3, zDir: Vec3, xDir?: Vec3): KernelType
 ```
 
 ## Memory Management (`disposal.ts`, `memory.ts`)
@@ -236,12 +236,14 @@ Uses **TC39 Explicit Resource Management** (`Symbol.dispose`) with `Finalization
 
 ```typescript
 interface ShapeHandle {
-  readonly wrapped: OcShape; // Raw kernel shape
+  readonly wrapped: KernelShape; // Raw kernel shape
   readonly disposed: boolean;
   [Symbol.dispose](): void;
+  delete(): void; // Alias for [Symbol.dispose]()
+  onDispose(callback: () => void): void; // The callback runs before the kernel shape is released
 }
 
-interface OcHandle<T extends Deletable> {
+interface KernelHandle<T extends Deletable> {
   readonly value: T;
   readonly disposed: boolean;
   [Symbol.dispose](): void;
@@ -251,15 +253,15 @@ interface OcHandle<T extends Deletable> {
 ### Handle Creation
 
 ```typescript
-createHandle(ocShape: OcShape): ShapeHandle
-createOcHandle<T>(ocObj: T): OcHandle<T>
+createHandle(ocShape: KernelShape): ShapeHandle
+createKernelHandle<T extends Deletable>(ocObj: T): KernelHandle<T>
 ```
 
 **Usage with `using` declaration (auto-disposal):**
 
 ```typescript
 using solid = createSolid(ocShape);
-// solid.dispose() called automatically at end of scope
+// solid[Symbol.dispose]() runs at the end of the scope
 ```
 
 ### Disposal Scope
@@ -285,14 +287,14 @@ function withScopeResultAsync<T, E = BrepError>(
 ```typescript
 using scope = new DisposalScope();
 const pnt = scope.register(new oc.gp_Pnt_3(0, 0, 0));
-// scope.delete() called automatically, pnt deleted
+// scope[Symbol.dispose]() runs at the end of the block and deletes pnt
 ```
 
 **`withScopeResult`: for Result-returning functions:**
 
 ```typescript
 return withScopeResult((scope) => {
-  const axis = scope.register(makeOcAx1(origin, dir));
+  const axis = scope.register(makeKernelAx1(origin, dir));
   return ok(castShape(getKernel().makeSomething(axis)) as Solid);
   // axis deleted automatically on both ok() and err() paths
 });
@@ -314,7 +316,7 @@ return withScopeResultAsync(async (scope) => {
 ### Lifecycle Guard
 
 ```typescript
-function isLive(handle: ShapeHandle | OcHandle<Deletable>): boolean;
+function isLive(handle: ShapeHandle | KernelHandle<Deletable>): boolean;
 ```
 
 Named alternative to `!handle.disposed`. Use for validation at function boundaries:
@@ -343,13 +345,13 @@ Thin wrappers that run kernel operations inside `Result<AnyShape>` and handle er
 
 ```typescript
 // Wraps a kernel call; catches exceptions and wraps in BrepError.
-kernelCall(fn: () => OcShape, code: string, message: string, kind?: BrepErrorKind): Result<AnyShape>
+kernelCall(fn: () => KernelShape, code: string, message: string, kind?: BrepErrorKind): Result<AnyShape>
 
 // Like kernelCall but returns the value of fn as it is (no branded wrapping).
 kernelCallRaw<T>(fn: () => T, code: string, message: string, kind?: BrepErrorKind): Result<T>
 
 // Like kernelCall but provides a DisposalScope - for operations that need intermediate kernel objects.
-kernelCallScoped(fn: (scope: DisposalScope) => OcShape, code: string, message: string, kind?: BrepErrorKind): Result<AnyShape>
+kernelCallScoped(fn: (scope: DisposalScope) => KernelShape, code: string, message: string, kind?: BrepErrorKind): Result<AnyShape>
 ```
 
 **Example:**
@@ -357,7 +359,7 @@ kernelCallScoped(fn: (scope: DisposalScope) => OcShape, code: string, message: s
 ```typescript
 return kernelCallScoped(
   (scope) => {
-    const axis = scope.register(makeOcAx1(origin, dir));
+    const axis = scope.register(makeKernelAx1(origin, dir));
     return oc.BRepBuilderAPI_MakeRevol_1(shape.wrapped, axis).Shape();
     // axis deleted automatically even if Shape() throws
   },
@@ -425,14 +427,14 @@ isValidSolid(s: Solid): s is ValidSolid
 **Use these instead of manual casting:**
 
 ```typescript
-createVertex(ocShape: OcShape): Vertex
-createEdge(ocShape: OcShape): Edge
-createWire(ocShape: OcShape): Wire
-createFace(ocShape: OcShape): Face
-createShell(ocShape: OcShape): Shell
-createSolid(ocShape: OcShape): Solid
-createCompSolid(ocShape: OcShape): CompSolid
-createCompound(ocShape: OcShape): Compound
+createVertex<D extends Dimension = '3D'>(ocShape: KernelShape, dim?: D): Vertex<D>
+createEdge<D extends Dimension = '3D'>(ocShape: KernelShape, dim?: D): Edge<D>
+createWire<D extends Dimension = '3D'>(ocShape: KernelShape, dim?: D): Wire<D>
+createFace<D extends Dimension = '3D'>(ocShape: KernelShape, dim?: D): Face<D>
+createShell(ocShape: KernelShape): Shell
+createSolid(ocShape: KernelShape): Solid
+createCompSolid(ocShape: KernelShape): CompSolid
+createCompound<D extends Dimension = '3D'>(ocShape: KernelShape, dim?: D): Compound<D>
 ```
 
 ### Type Guards (Runtime Checks)
@@ -454,7 +456,7 @@ isShape1D(s: AnyShape): s is Shape1D
 ### Shape Casting
 
 ```typescript
-castShape(ocShape: OcShape): AnyShape
+castShape<D extends Dimension = '3D'>(ocShape: KernelShape, dim?: D): AnyShape<D>
 ```
 
 Performs kernel topology downcast and wraps in correct branded type.
@@ -621,12 +623,12 @@ Kernel enum mappings are created lazily on first access.
 
    ```typescript
    // Wrong (memory leak):
-   const pnt = toOcPnt([0, 0, 0]);
+   const pnt = toKernelPnt([0, 0, 0]);
    someOperation(pnt);
    // pnt never deleted!
 
    // Right:
-   const pnt = toOcPnt([0, 0, 0]);
+   const pnt = toKernelPnt([0, 0, 0]);
    try {
      someOperation(pnt);
    } finally {
@@ -634,7 +636,7 @@ Kernel enum mappings are created lazily on first access.
    }
 
    // Better - scoped:
-   withOcPnt([0, 0, 0], (pnt) => someOperation(pnt));
+   withKernelPnt([0, 0, 0], (pnt) => someOperation(pnt));
    ```
 
 3. **FinalizationRegistry is safety net, not primary cleanup** - Always dispose explicitly:
