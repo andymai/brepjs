@@ -7,7 +7,7 @@ description: This skill should be used when a brepjs GitHub Actions job is red o
 
 Diagnose a red or stuck brepjs GitHub Actions run. Triage in two moves: first classify **which workflow and job** failed and **on what event** (PR vs push-to-main vs manual dispatch vs deployment); then match the symptom to the table below.
 
-Most failure modes are documented in inline comments in the workflow files themselves — cite line refs (e.g. `.github/workflows/ci.yml:244-250`) rather than re-deriving. This skill is the index and the recovery recipes.
+Most failure modes are documented in inline comments in the workflow files themselves — cite the job or the step by name (e.g. the `test` job in `.github/workflows/ci.yml`) rather than re-deriving. Do not cite line numbers, because they move. This skill is the index and the recovery recipes.
 
 ## Job map — what runs, when
 
@@ -17,23 +17,29 @@ The `changes` job path-filters into the outputs `code`, `site`, `voxel`, `mesh2s
 
 | Job                                        | Command(s)                                                                                                   | Event / gate                       |
 | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------ | ---------------------------------- |
-| `typecheck`                                | `npm run typecheck`                                                                                          | PR+push, `code`                    |
+| `typecheck`                                | `npm run typecheck` + `typecheck:tests`                                                                      | PR+push, `code`                    |
 | `lint`                                     | `npm run lint` + `format:check`                                                                              | PR+push, `code`                    |
 | `quality`                                  | `check:boundaries` + `check:patterns` + `knip`                                                               | PR+push, `code`                    |
 | `build`                                    | `npm run build` + `docs:api` + function-lookup staleness gate                                                | PR+push, `code`                    |
 | `site-build`                               | `npm run build:site`, the exact build command of Vercel (playground, mesh-to-solid page and docs site)       | PR+push, `site`                    |
 | `packages-viewer` / `-sheetmetal` / `-bim` | typecheck+lint+test+build per workspace (root `build` first for `-sheetmetal`/`-bim`; viewer builds no root) | PR+push, `code`                    |
-| `packages-verify` (brepjs-cad)             | build root+viewer+cad, then `eval`, `smoke`, `smoke:standalone`                                              | PR+push, `code`                    |
+| `packages-families` / `-mesh2solid`        | root `build` first, then typecheck+lint+test+build per workspace                                             | PR+push, `code`                    |
+| `packages-create`                          | `create-brepjs` tests, with an install from the npm registry (`SCAFFOLD_SMOKE=1`)                            | PR+push, `code`                    |
+| `packages-verify` (brepjs-cad)             | build root+viewer+families+bim, then typecheck+lint+build+test, `eval`, `smoke`, `smoke:standalone`          | PR+push, `code`                    |
+| `bim-exchange`                             | packs the IFC producer, then checks its files with independent validators                                    | PR+push, `bim_exchange` only       |
 | `voxel-wasm-rust`                          | `cargo test` + `cargo clippy -D warnings`                                                                    | PR+push, `voxel` only              |
-| `test`                                     | `test:ci --shard=N/4`, matrix `[1,2,3,4]`                                                                    | PR+push, `code`                    |
+| `mesh2solid-engine-rust`                   | `cargo test` + `cargo clippy -D warnings`                                                                    | PR+push, `mesh2solid` only         |
+| `test`                                     | `docs:extract-tests`, then `test:ci --shard=N/4`, matrix `[1,2,3,4]`                                         | PR+push, `code`                    |
 | `test-brepkit`                             | `vitest run --project brepkit`, then `scripts/checkKernelBaseline.ts` against the known-failure list         | PR+push, `code`                    |
+| `docs-tests`                               | `docs:extract-tests`, then `vitest run tests/docs`                                                           | PR+push, `docs` without `code`     |
+| `release-install-check`                    | `npm ci --ignore-scripts`                                                                                    | release PRs only                   |
 | `coverage`                                 | `test:full` (maxWorkers=2, timeout 180s)                                                                     | **push-only**, `continue-on-error` |
 | `size`                                     | size-limit-action                                                                                            | **PR-only**                        |
 | `benchmark`                                | compare vs main, 25% regression threshold                                                                    | **PR-only**                        |
 
 Consequence: a **PR** failure can never come from `coverage` (push-only); a **main-only** failure can never come from `size`/`benchmark` (PR-only).
 
-Concurrency: `ci-${{ github.ref }}`, `cancel-in-progress` on non-main refs only (`ci.yml:10-12`).
+Concurrency: `ci-${{ github.ref }}`, `cancel-in-progress` on non-main refs only (`concurrency` in `ci.yml`).
 
 ## Symptom → cause → fix
 
@@ -41,22 +47,22 @@ Ordered roughly by frequency.
 
 ### `npm ci` fails with EUSAGE in every job's setup step
 
-Lock file out of sync with `package.json` ("lock file does not satisfy"). Classic trigger: a Dependabot group bump silently drops the two top-level `@emnapi/*` peer-dep entries (`package-lock.json` `node_modules/@emnapi/core` + `node_modules/@emnapi/runtime`, ~lines 1180-1201) that satisfy `@napi-rs/wasm-runtime`'s `peerDependencies` (~lines 2285-2286). **Fix: surgically restore the dropped entries — never regenerate the lockfile from scratch.** Run `--package-lock-only` from main to reproduce the correct shape. See the `git-pr-workflow` and `companion-packages` skills for lockfile-surgery discipline.
+Lock file out of sync with `package.json` ("lock file does not satisfy"). Classic trigger: npm older than 11.11 drops the two top-level `@emnapi/*` entries (`node_modules/@emnapi/core` + `node_modules/@emnapi/runtime` in `package-lock.json`) that satisfy `@napi-rs/wasm-runtime`'s `peerDependencies`. The root `package.json` lists both as `devDependencies` to prevent this, so do not remove them. **Fix: surgically restore the dropped entries — never regenerate the lockfile from scratch.** Run `npm install --package-lock-only` from main to reproduce the correct shape. See the `git-pr-workflow` and `companion-packages` skills for lockfile-surgery discipline.
 
 ### `npm ci` fails with ETARGET / 404 on an internal package (in a CI run)
 
-An internal workspace package is pinned to a version not yet on npm. Two causes:
+No published version satisfies the range for an internal workspace package. Two causes:
 
-1. **release-please re-pin**: the node-workspace plugin repins a leaf's `brepjs` dep to a _pending_ (unmerged) root release version. This is why leaf release PRs are held until root merges+publishes (see auto-merge below).
+1. **Floor above npm**: a commit raised a `>=` floor to a version that is not on npm. release-please does not change these ranges (`plugins: []` in `release-please-config.json`).
 2. **0.x caret exclusion**: a `^0.<older>` range excludes the next `0.(x+1)` minor, so an internal bump 404s any consumer still on the caret.
 
-**Fix: use an open floor range, not a pin.** Main already does this — `packages/brepjs-cad/package.json:60` (`"brepjs": ">=18.117.1"`) and `packages/brepjs-voxel/package.json:24` (`"brepjs-voxel-wasm": ">=0.2.0"`). Full mechanics in the `release-publishing` skill.
+**Fix: use an open floor range, not a pin.** Main already does this: `brepjs-cad` has a `>=` floor for `brepjs`, and `brepjs-voxel` has one for `brepjs-voxel-wasm`. Full mechanics in the `release-publishing` skill.
 
-Note: for **internal workspace** devDeps the `"*"` wildcard is intentional (e.g. `brepjs-cad`'s `"brepjs-viewer": "*"`, `package.json:81`) — pinning it to a concrete version is what repeatedly broke `npm ci` when the pin outran what was published. A Dependabot alert on such a `"*"` spec is a false positive: raise the floor (`>=x.y.z`) if it must be cleared, don't pin it or bump the lockfile.
+Note: for **internal workspace** devDeps the `"*"` wildcard is intentional (e.g. `brepjs-cad`'s `"brepjs-viewer": "*"`) — pinning it to a concrete version is what repeatedly broke `npm ci` when the pin outran what was published. A Dependabot alert on such a `"*"` spec is a false positive: raise the floor (`>=x.y.z`) if it must be cleared, don't pin it or bump the lockfile.
 
 ### `build` job fails on `git diff --exit-code docs/function-lookup.md`
 
-A `*Fns.ts` change added/renamed an exported function but `docs/function-lookup.md` wasn't regenerated (the gate at `ci.yml:112-117` runs `docs:generate-lookup` → `prettier --write` → diff; pre-commit only _reminds_, so it's easy to miss locally). **Fix: regenerate + prettier-align + commit the file** — full recipe in the `adding-operations` skill.
+A `*Fns.ts` change added/renamed an exported function but `docs/function-lookup.md` wasn't regenerated (the gate in the `build` job runs `docs:generate-lookup` → `prettier --write` → diff; pre-commit only _reminds_, so it's easy to miss locally). **Fix: regenerate + prettier-align + commit the file** — full recipe in the `adding-operations` skill.
 
 ### `quality` job fails `check:patterns` on code the PR didn't touch
 
@@ -64,7 +70,7 @@ An unbaselined pattern violation reached main and now fails the `quality` job on
 
 ### `test` shard times out or stalls
 
-OCCT WASM linear memory grows monotonically across tests; a long run over-commits the 16 GB runner into swap and a fork stalls past the 90s per-test timeout (`#1102`, rationale at `ci.yml:244-250`). The 4-way shard exists precisely so each fork exits before accumulation hits that threshold. **Do not "fix" by widening the timeout.** Check whether one shard is genuinely slower (real leak / new heavy test) or just an infra blip — re-run the single shard. Coverage can't shard (vitest `--merge-reports` can't recombine v8 coverage here), which is why the `coverage` job runs single-runner with a raised timeout. Test-authoring details in the `writing-tests` skill.
+OCCT WASM linear memory grows monotonically across tests; a long run over-commits the 16 GB runner into swap and a fork stalls past the 90s per-test timeout (`#1102`, rationale in the comments of the `test` job). The 4-way shard exists precisely so each fork exits before accumulation hits that threshold. **Do not "fix" by widening the timeout.** Check whether one shard is genuinely slower (real leak / new heavy test) or just an infra blip — re-run the single shard. Coverage can't shard (vitest `--merge-reports` can't recombine v8 coverage here), which is why the `coverage` job runs single-runner with a raised timeout. Test-authoring details in the `writing-tests` skill.
 
 ### `test-brepkit` fails against the known-failure list
 
@@ -88,18 +94,18 @@ Type-resolution or bundler regression in `apps/playground`, `apps/mesh2solid` or
 
 Publishes are OIDC-bound to the exact workflow **filename** — inlining `npm publish` elsewhere fails auth. Never re-run the failed push-event job; **re-dispatch the same workflow**. Recovery recipes:
 
-- **Root brepjs**: `gh workflow run release-please.yml -f republish=true` (input at `release-please.yml:6-12`; publish gate at `:146-149`).
-- **A satellite** (cad/bim/sheetmetal/viewer/opencascade): `gh workflow run publish-<pkg>.yml -f dry_run=false --ref <release-tag>` — `dry_run` defaults to **true**, and dispatch against the immutable tag, not main.
+- **Root brepjs**: `gh workflow run release-please.yml -f republish=true` (the `republish` input; the `if` of the `publish-brepjs` job reads it). It publishes at once, because this workflow has no `dry_run` input.
+- **A satellite** (cad/bim/families/sheetmetal/mesh2solid): `gh workflow run publish-brepjs-<pkg>.yml -f dry_run=false --ref <release-tag>` — `dry_run` defaults to **true**, and dispatch against the immutable tag, not main. The files for `create-brepjs` and opencascade are `publish-create-brepjs.yml` and `publish-opencascade.yml`. release-please makes no tags for viewer, so dispatch `publish-brepjs-viewer.yml` from main.
 
 Full recipe set and the OIDC-binding rationale: the `release-publishing` skill.
 
 ### `prepack` fails: "Too many files" or ".d.ts.map"
 
-`scripts/validate-pack.sh` (root `prepack` hook, `package.json:216`) caps the packed tarball at `MAX_FILES=600` and rejects any `.d.ts.map` sidecars (count must be 0). It fires during **pack/publish**, not PR CI, so an overflow first shows up as a red `publish-brepjs` after the release PR merges: the version is tagged and GitHub-released but missing from npm. `rollupTypes: false` emits one `.d.ts` per source module, so every new `src/` file adds one packed file. Count with `npm run build && npm pack --dry-run --ignore-scripts`. If the growth is just new modules, raise `MAX_FILES` (`ci:` commit, no release) and then `gh workflow run release-please.yml -f republish=true`. Fix `.d.ts.map` by keeping `declarationMap` off in `vite.config.ts`.
+`scripts/validate-pack.sh` (root `prepack` script) caps the number of packed files at `MAX_FILES`, a constant in that script, and rejects any `.d.ts.map` sidecars (count must be 0). It fires during **pack/publish**, not PR CI, so an overflow first shows up as a red `publish-brepjs` after the release PR merges: the version is tagged and GitHub-released but missing from npm. `rollupTypes: false` emits one `.d.ts` per source module, so every new `src/` file adds one packed file. Count with `npm run build && npm pack --dry-run --ignore-scripts`. If the growth is just new modules, raise `MAX_FILES` (`ci:` commit, no release) and then `gh workflow run release-please.yml -f republish=true`. Fix `.d.ts.map` by keeping `declarationMap` off in `vite.config.ts`.
 
 ### "Deploy API Docs" didn't run after a main merge
 
-`docs.yml` triggers on `workflow_run` of **CI completing on main with `conclusion == 'success'`**. A red CI on main blocks the docs deploy. This is exactly why `coverage` is `continue-on-error` (`ci.yml:260-266`): an informational threshold dip must not flip CI's conclusion to failure and starve the docs gate. Emergency redeploy: `gh workflow run docs.yml` (`workflow_dispatch` bypasses the CI gate, main-only).
+`docs.yml` triggers on `workflow_run` of **CI completing on main with `conclusion == 'success'`**, from a push. A red CI on main blocks the docs deploy. This is exactly why `coverage` is `continue-on-error` (see the comment on that job in `ci.yml`): an informational threshold dip must not flip CI's conclusion to failure and starve the docs gate. Emergency redeploy: `gh workflow run docs.yml` (`workflow_dispatch` bypasses the CI gate, main-only).
 
 ### "Playground Smoke" is red
 
@@ -115,26 +121,22 @@ False positive. An internal devDep pinned to `"*"` (e.g. `brepjs-cad`'s `"brepjs
 
 ### A release PR won't auto-merge
 
-Expected during a release train: while the **root** brepjs release PR (branch `release-please--branches--main--components--brepjs`) is open, every **leaf** PR (cad/bim/sheetmetal) is held; leaves auto-merge only after root merges+publishes. `brepjs-opencascade` is held **permanently** (manual, expensive WASM build). Mechanism at `release-please.yml:57-133`; deep dive in the `release-publishing` skill.
+Expected during a release train: while the **root** brepjs release PR (branch `release-please--branches--main--components--brepjs`) is open, every **leaf** PR is held; leaves auto-merge only after root merges. The `brepjs-bim` PR also waits for an open `brepjs-families` PR. `brepjs-opencascade` is held **permanently** (manual, expensive WASM build). Mechanism: the `auto-merge` job in `release-please.yml`; deep dive in the `release-publishing` skill.
 
 ## Looks like a failure but isn't
 
-- **`coverage` red on main**: informational only (`continue-on-error`, push-only, out of `ci-pass`). Not a gate.
-- **benchmark "main install failed" warning**: `continue-on-error` on the main-baseline install so a broken main can't deadlock the PR that fixes it (`ci.yml:323-330`). The PR's own benchmark still runs; only the comparison is skipped.
-- **benchmark shows ±9-15% noise**: shared runners vary run-to-run; the threshold is 25% for that reason (`ci.yml:366`).
+- **`coverage` red on main**: informational only (`continue-on-error`, push-only, out of `ci-pass`). Not a gate. The thresholds are in `vitest.config.ts`.
+- **benchmark "main install failed" warning**: `continue-on-error` on the main-baseline install so a broken main can't deadlock the PR that fixes it (`Install main branch dependencies` step of the `benchmark` job). The PR's own benchmark still runs; only the comparison is skipped.
+- **benchmark shows a small change**: shared runners vary run-to-run. The job alternates 5 rounds of PR and main, and fails only above `REGRESSION_THRESHOLD_PCT` (25%).
 - **held release PRs**: opencascade always held; leaves held while root is open. See above.
 - **`skipped` jobs**: a skipped `needs` result passes `ci-pass` — only `failure`/`cancelled` fail it.
 
 ## Blind spots — things CI never runs
 
-- **`alwaysExclude` tests never execute in any CI project** (`vitest.config.ts`): `tests/brepkit-adapter.test.ts`, `tests/brepkit-validation.test.ts`, `tests/kernel-agreement.test.ts`, `tests/io-stress.test.ts`, plus `benchmarks/`, the cad/viewer packages (own jobs), `apps/`, and worktree dirs. They rot silently — run them locally when touching that code.
+- **`alwaysExclude` tests never execute in any CI project** (`vitest.config.ts`): `tests/brepkit-adapter.test.ts`, `tests/brepkit-validation.test.ts`, `tests/kernel-agreement.test.ts`, `tests/io-stress.test.ts`, plus `benchmarks/` (the `benchmark` job runs only `regression.bench.test.ts`), the cad/viewer/mesh2solid packages (own jobs), the `create-brepjs` templates, `apps/`, and worktree dirs. They rot silently — run them locally when touching that code. For the four test files, see "Excluded suites" in `writing-tests/references/multi-kernel.md`.
 - **The `occt` and `manifold` projects never run in CI**: the gates are occt-wasm (`test`) and brepkit (`test-brepkit`). Run `npm run test:occt` or `npx vitest run --project manifold` locally when touching those adapters.
 - **`test-brepkit` skips the docs snippets**: it does not run `docs:extract-tests`, so `tests/docs/extracted.test.ts` runs on occt-wasm only.
 - **No job runs ESLint on apps/playground**: `site-build` gates its types, its examples' types and its bundle, and `tests/playground*.test.ts` run in the `test` job. See `playground-examples`.
-
-## Stale docs — do not inherit
-
-`CONTRIBUTING.md` (~lines 222-235) lists coverage thresholds as **83/73/64/73** and claims "CI runs the full test suite with coverage enforcement." Both are wrong. Actual thresholds (`vitest.config.ts`): **statements 85, branches 71, functions 91, lines 88**. Coverage is main-only, informational, and `continue-on-error` — never a PR gate. Trust `vitest.config.ts`, not `CONTRIBUTING.md`.
 
 ## Additional resources
 

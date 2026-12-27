@@ -4,7 +4,7 @@ How the monorepo's package layout shapes what release-please manages and how the
 
 ## What release-please manages
 
-Eight components, each with its own release PR (`separate-pull-requests: true`) and no release plugins (`plugins: []`):
+`release-please-config.json` is the list of record. Each component has its own release PR (`separate-pull-requests: true`), and there are no release plugins (`plugins: []`):
 
 | Component            | Path                          | Published by                                                                                                             |
 | -------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
@@ -15,12 +15,14 @@ Eight components, each with its own release PR (`separate-pull-requests: true`) 
 | `brepjs-bim`         | `packages/brepjs-bim`         | Dispatched `publish-brepjs-bim.yml`                                                                                      |
 | `brepjs-families`    | `packages/brepjs-families`    | Dispatched `publish-brepjs-families.yml` (its release PR merges before bim's)                                            |
 | `brepjs-sheetmetal`  | `packages/brepjs-sheetmetal`  | Dispatched `publish-brepjs-sheetmetal.yml`                                                                               |
+| `brepjs-mesh2solid`  | `packages/brepjs-mesh2solid`  | Dispatched `publish-brepjs-mesh2solid.yml`                                                                               |
 | `create-brepjs`      | `packages/create-brepjs`      | Dispatched `publish-create-brepjs.yml`                                                                                   |
 
 ## What is deliberately unmanaged
 
 - `brepjs-viewer`: versioned by hand and published via manual `publish-brepjs-viewer.yml` dispatch, because automated version re-pinning of brepjs-cad's build-time `brepjs-viewer` devDependency repeatedly broke `npm ci`. Rationale comment: bottom of `release-please.yml`.
 - `brepjs-voxel` — an unpublished workspace consumer, so there is nothing to release.
+- `brepjs-manifold` (unpublished) and `brepjs-vscode` (private): nothing to release.
 
 ## The `exclude-paths` nuance
 
@@ -34,7 +36,7 @@ The publish workflows re-encode the same build order the CI `packages-*` jobs us
 
 - `publish-brepjs-viewer.yml` runs `npm ci --ignore-scripts` — viewer needs no OpenCascade WASM, and skipping the root `prepare` (husky + `scripts/ensure-wasm.sh`) makes the job faster and network-independent.
 - `publish-brepjs-cad.yml` needs the WASM: it re-runs `bash scripts/ensure-wasm.sh` explicitly with a 3-attempt retry loop, then builds root → viewer → cad in that order (the viewer worker imports `brepjs`; cad bundles `brepjs-viewer`).
-- `publish-brepjs-bim.yml` and `publish-brepjs-sheetmetal.yml` build root `brepjs` first, because their `vite-plugin-dts` step needs root's emitted types.
+- `publish-brepjs-bim.yml`, `publish-brepjs-families.yml`, `publish-brepjs-mesh2solid.yml`, and `publish-brepjs-sheetmetal.yml` build root `brepjs` first, because their `vite-plugin-dts` step needs root's emitted types. `publish-brepjs-bim.yml` then builds `brepjs-families` before bim.
 
 ## Operating the pipeline
 

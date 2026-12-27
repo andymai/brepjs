@@ -11,7 +11,7 @@ signature stores.
 
 ### Prerequisites
 
-- Node.js 20+ and npm
+- Node.js 24+ and npm
 - Git
 
 ### Clone and Install
@@ -32,7 +32,7 @@ The build generates ES and CommonJS distributions in the `dist/` directory.
 
 ## Architecture Overview
 
-See the chapter [Architecture & Layers](https://andymai.github.io/brepjs/extending/architecture) for the layer structure, data flow diagrams, and key patterns.
+See the chapter [Architecture & Layers](https://brepjs.dev/extending/architecture) for the layer structure, data flow diagrams, and key patterns.
 
 **The one rule:** imports flow downward only (Layer 3 → 2 → 1 → 0, never the reverse). `npm run check:boundaries` enforces this.
 
@@ -51,11 +51,11 @@ npm run docs:api            # build TypeDoc API reference
 npm run docs:generate-lookup # regenerate docs/function-lookup.md from sources
 ```
 
-When you add or modify a code block in a chapter, the doc-test harness picks it up automatically. Every fenced ` ```typescript ` block becomes a test that runs against the OCCT kernel. Mark blocks with `<!-- @no-test -->` (immediately preceding) to opt out, or `<!-- @setup -->` for shared setup that's prepended to subsequent blocks in the same file.
+When you add or modify a code block in a chapter, the doc-test harness picks it up automatically. Every fenced ` ```typescript ` or ` ```ts ` block becomes a test, but the harness skips it by default. Mark a block with `<!-- @run-test -->` (immediately preceding) to run it on the default `occt-wasm` kernel, or `<!-- @setup -->` for shared setup that's prepended to subsequent blocks in the same file.
 
 ### Docs deployment
 
-The chapter site (`apps/docs/`) and the playground (`apps/playground/`) are deployed together to Vercel at `https://brepjs.dev` via a single project rooted at the repo root (config: `vercel.json`). The build runs the playground build, then the VitePress build, then stages the playground assets into `apps/docs/.vitepress/dist/playground/` so both ship from one origin and the playground gets the COOP/COEP headers it needs. Pushing to `main` produces a production deploy; PRs get preview deploys.
+The chapter site (`apps/docs/`), the playground (`apps/playground/`), and the mesh-to-solid page (`apps/mesh2solid/`) are deployed together to Vercel at `https://brepjs.dev` via a single project rooted at the repo root (config: `vercel.json`). The build runs the playground build, the mesh-to-solid build, and then the VitePress build. It stages the assets of the two apps into `apps/docs/.vitepress/dist/`, so all three ship from one origin and the apps get the COOP/COEP headers they need. Pushing to `main` produces a production deploy. PRs get no preview deploy, because the `ignoreCommand` in `vercel.json` skips every other branch.
 
 The TypeDoc API reference is a separate deploy on GitHub Pages (`https://andymai.github.io/brepjs/`) via `.github/workflows/docs.yml`. Keeping them split lets the chapter site iterate without re-running TypeDoc.
 
@@ -197,9 +197,9 @@ npx eslint src/ --quiet     # lint check
 ### If You Get a Boundary Error
 
 ```
-Error: Layer violation in src/operations/box.ts
-  Importing from src/sketching/draw.ts (Layer 3)
-  But src/operations/box.ts is in Layer 2
+Layer boundary violations found:
+
+  VIOLATION: src/operations/box.ts (layer 2: operations) imports from '@/sketching/draw.js' (layer 3: sketching)
 ```
 
 You're importing from a higher layer into a lower one. Fix by moving the code to a layer that can import from both, extracting shared logic into a lower layer, or refactoring to remove the dependency.
@@ -222,16 +222,16 @@ npm run test:full        # Full suite with coverage thresholds
 
 ### Code Coverage Requirements
 
-brepjs enforces minimum coverage thresholds in pre-commit hooks and CI:
+`npm run test:full` prints a detailed coverage report and fails when coverage is below a threshold in `vitest.config.ts`. Each threshold is the measured coverage of the default kernel, rounded down:
 
-| Metric     | Threshold | Why This Threshold?                  |
-| ---------- | --------- | ------------------------------------ |
-| Functions  | **83%**   | Ensures all exported APIs are tested |
-| Statements | **73%**   | Accounts for error handling branches |
-| Branches   | **64%**   | Allows defensive error paths         |
-| Lines      | **73%**   | Baseline code execution coverage     |
+| Metric     | Threshold |
+| ---------- | --------- |
+| Functions  | **91%**   |
+| Statements | **85%**   |
+| Branches   | **71%**   |
+| Lines      | **88%**   |
 
-Run `npm run test:full` to see a detailed coverage report.
+Coverage does not block a PR. The `coverage` job in CI runs only on a push to `main`, and it does not fail the CI run. The pre-commit hook measures coverage only when you set `FULL_TESTS=1`.
 
 **If coverage drops below threshold:**
 
@@ -239,7 +239,7 @@ Run `npm run test:full` to see a detailed coverage report.
 2. Remove untested code (may be dead code)
 3. Consider if code is intentionally untested (e.g., emergency fallbacks)
 
-**Note:** Pre-commit runs changed tests only for speed; CI runs the full test suite with coverage enforcement.
+**Note:** Pre-commit runs changed tests only for speed; CI runs the full test suite without coverage.
 
 ## Pull Request Process
 
