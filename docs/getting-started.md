@@ -36,7 +36,7 @@ Best for: scripts, quick prototypes, any ESM environment that supports top-level
 ```typescript
 import { init, box, cylinder, shape } from 'brepjs';
 
-await init(); // auto-detects occt-wasm or brepkit-wasm
+await init(); // tries occt-wasm, then brepjs-opencascade, then brepkit-wasm
 const b = box(30, 20, 10);
 ```
 

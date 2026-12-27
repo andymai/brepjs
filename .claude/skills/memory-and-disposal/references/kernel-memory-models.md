@@ -5,15 +5,19 @@ effect of disposing a handle depends on which kernel is active. This matters
 when hunting a leak: the same `using` statement frees memory under one kernel
 and is a no-op under another. Disposal discipline is still mandatory everywhere
 — it is the one contract that is correct on every kernel, and it is the only
-leak protection on the Embind kernels.
+deterministic free on occt-wasm, brepjs-opencascade, and manifold.
 
 ## The two models
 
-| Kernel                          | Handle shape                                                  | What `handle.delete()` does                      | Real free path                                                                     |
-| ------------------------------- | ------------------------------------------------------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------- |
-| **occt-wasm** (default)         | plain JS object `{ __occtWasm, type, id, delete: noop, ... }` | **nothing** — `delete` is `noop`                 | `getKernel().dispose(h)` → `k.release(h.id)`, or `releaseAll()` on kernel teardown |
-| **brepjs-opencascade** (Embind) | raw `TopoDS_Shape` Embind proxy                               | genuinely frees the WASM object                  | `handle.delete()` / `[Symbol.dispose]()` frees directly                            |
-| **manifold / brepkit**          | arena / Embind mix                                            | varies; brepkit 2D arena handles lack `delete()` | kernel-managed arena or `dispose()`                                                |
+`using` on a branded shape calls `kernel.dispose(raw)` on every kernel. The table
+shows the raw handle (`shape.wrapped`) and what that call does with it.
+
+| Kernel                          | Raw handle                                                    | What `raw.delete()` does                 | What `kernel.dispose(raw)` does                           |
+| ------------------------------- | ------------------------------------------------------------- | ---------------------------------------- | --------------------------------------------------------- |
+| **occt-wasm** (default)         | plain JS object `{ __occtWasm, type, id, delete: noop, ... }` | **nothing** — `delete` is `noop`         | `k.release(raw.id)` frees the arena slot                  |
+| **brepjs-opencascade** (Embind) | raw `TopoDS_Shape` Embind proxy                               | genuinely frees the WASM object          | calls `raw.delete()`                                      |
+| **manifold**                    | plain JS object `{ manifold, node }`                          | no such method                           | deletes the mesh and the cached B-rep of its op-node      |
+| **brepkit**                     | plain JS object `{ __brepkit, type, id, delete: noop, ... }`  | nothing, except for a synthetic compound | **nothing** — only `BrepKernel.free()` releases the arena |
 
 ## occt-wasm arena details (the default)
 
@@ -33,23 +37,20 @@ dispose(h: { delete(): void }): void {
 }
 ```
 
-Consequence for `createHandle` (`src/core/disposal.ts`): disposing a branded
-shape calls `ocShape.delete()` (line 153), which is the no-op under occt-wasm. So
-`using`/`Symbol.dispose` on a branded shape:
+`createHandle` (`src/core/disposal.ts`) captures the kernel and calls
+`kernel.dispose(ocShape)`, not `ocShape.delete()`. So `using`/`Symbol.dispose` on a
+branded shape marks the JS wrapper disposed (use-after-dispose throws, stats
+decrement) **and** releases the arena slot. The finalizer takes the same path.
 
-- **does** mark the JS wrapper disposed (use-after-dispose throws, stats decrement),
-- **does not** release the arena entity.
-
-Under occt-wasm the arena is reclaimed wholesale when the whole `OcctKernel` is
-disposed or GC'd (a kernel-level `FinalizationRegistry` inside the `occt-wasm`
-package). For a single long-lived process this means occt-wasm shapes accumulate
-in the arena until kernel teardown unless internal code calls
-`getKernel().dispose(shape.wrapped)` on raw temporaries it created.
+A raw slot that no branded handle owns has no finalizer. Code that creates a raw
+temporary must call `getKernel().dispose(raw)` on it, or the slot stays in the arena
+until the whole `OcctKernel` is disposed or GC'd (a kernel-level
+`FinalizationRegistry` inside the `occt-wasm` package).
 
 ## Embind details (brepjs-opencascade)
 
-Here `.wrapped` is a real `TopoDS_Shape` Embind proxy. `ocShape.delete()` frees
-the WASM object immediately. A missed `using` is a true leak that grows linear
+Here `.wrapped` is a real `TopoDS_Shape` Embind proxy. `kernel.dispose(ocShape)`
+calls its `.delete()`, which frees the WASM object immediately. A missed `using` is a true leak that grows linear
 memory — the `FinalizationRegistry` safety net in `disposal.ts` is the only
 thing that eventually reclaims it, and only on a non-deterministic GC pass.
 

@@ -1,9 +1,9 @@
 # `tests/parity/`: brepjs behavioral spec
 
 These tests are the **kernel-agnostic specification** that brepjs's geometric
-operations must satisfy. They exist because brepjs supports two kernels
-(OpenCascade and brepkit) and the in-flight brepkit cleanroom rewrite needs
-a fixed target to implement against.
+operations must satisfy. They exist because brepjs has four kernel
+adapters (occt-wasm, opencascade.js, brepkit, and Manifold) and the in-flight
+brepkit cleanroom rewrite needs a fixed target to implement against.
 
 ## Rules
 

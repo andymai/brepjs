@@ -134,7 +134,7 @@ If brepjs fails on a tested platform, file a bug at [github.com/andymai/brepjs/i
 - A minimal repro (ideally a playground link)
 - The error message and stack trace
 
-If it fails on an untested platform, please first confirm the runtime supports WASM 1.0+ and ESM modules; those are the only platform requirements.
+If it fails on an untested platform, please first confirm the runtime supports WASM and ESM modules. The default `occt-wasm` kernel also needs WASM SIMD and WASM exception handling.
 
 ## Next steps
 

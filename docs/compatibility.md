@@ -94,7 +94,7 @@ brepjs requires WebAssembly support:
 | WASM Exceptions | ✅ (for brepjs-with-exceptions)  |
 | WASM BigInt     | ✅                               |
 | WASM Threads    | ✅ (for brepjs_threaded variant) |
-| WASM SIMD       | ❌ Not used                      |
+| WASM SIMD       | ✅ (occt-wasm and brepkit-wasm)  |
 
 ### WASM Module Variants
 

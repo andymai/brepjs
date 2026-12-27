@@ -49,7 +49,7 @@ const b = box(30, 20, 10);
 const cyl = cylinder(5, 20);
 ```
 
-Best for apps where you control startup. `init()` is idempotent and returns the kernel ID it picked (`'occt-wasm'` if `occt-wasm` is installed, otherwise `'brepkit'` if `brepkit-wasm` is).
+Best for apps where you control startup. `init()` is idempotent and returns the kernel ID it picked. It tries `occt-wasm` first (`'occt-wasm'`), then the deprecated `brepjs-opencascade` (`'occt'`), then `brepkit-wasm` (`'brepkit'`).
 
 ### Manual registration
 

@@ -37,7 +37,7 @@ Any branded shape works directly this way, since every shape is a `ShapeHandle`.
 
 Two registration methods, both return their argument for inline use:
 
-- `scope.register(resource)` — for anything `Deletable` (`{ delete() }`); calls `.delete()` on dispose (`disposal.ts`).
+- `scope.register(resource)` — for anything `Deletable` (`{ delete() }`); on dispose it calls `[Symbol.dispose]()` if the resource has one, else `.delete()` (`disposal.ts`).
 - `scope.track(disposable)` — for anything with `[Symbol.dispose]` (branded shapes, `Curve2DHandle`); calls `[Symbol.dispose]()` (`disposal.ts`).
 
 `DisposalScope` disposes in **LIFO** (reverse-registration) order (`disposal.ts`). The ordering rule (also a CLAUDE.md gotcha): **register a dependency AFTER its dependee**, so the dependent is disposed first. If B is built from A, register A first and B second.
@@ -95,7 +95,7 @@ Where it runs: `npm run check:patterns`, pre-commit via lint-staged on staged `s
 
 ## Kernel-dependent reality (critical for leak hunting)
 
-The disposal API is uniform but the WASM-side effect of `.delete()` depends on the active kernel. **Under the default occt-wasm kernel, a handle's `delete()` is a no-op** — the shape lives in a WASM arena and is freed only by `getKernel().dispose(shape.wrapped)` → `k.release(id)`, or `releaseAll()` on kernel teardown. Under Embind kernels (brepjs-opencascade) `.delete()` genuinely frees. So `using` on a branded shape always gives use-after-dispose protection and stats, but only frees arena memory on Embind. This split is the single most common source of confusion when a leak reproduces on one kernel and not another.
+The disposal API is uniform: `createHandle()` (`src/core/disposal.ts`) sends `using`, `.delete()`, and the finalizer of a branded shape to `kernel.dispose(ocShape)`. What that call frees depends on the kernel. occt-wasm releases the arena slot (`k.release(id)`), brepjs-opencascade deletes the Embind object, and manifold deletes the mesh and its cached B-rep. **On brepkit, `dispose` is a no-op**: only `BrepKernel.free()` releases its arena. `shape.delete()` takes this path too, but **the raw handle's `shape.wrapped.delete()` is a no-op on occt-wasm**. Free a raw kernel result with `getKernel().dispose(raw)`. This split is the single most common source of confusion when a leak reproduces on one kernel and not another.
 
 Full file:line breakdown, the arena vs Embind table, Embind vector cleanup, and internal `getKernel().dispose()` call sites are in [references/kernel-memory-models.md](references/kernel-memory-models.md). Read it before diagnosing a kernel-specific leak.
 

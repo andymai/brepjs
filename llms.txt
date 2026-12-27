@@ -100,7 +100,7 @@ registerKernel('occt-wasm', OcctWasmAdapter.fromKernel(kernel));
 const b = box(10, 10, 10);
 ```
 
-`brepkit-wasm` is an experimental alternative kernel; `init()` falls back to it when occt-wasm is not installed. See `docs/kernel-swap.md` for registering and switching kernels.
+`brepkit-wasm` is an experimental alternative kernel; `init()` falls back to it when neither occt-wasm nor the deprecated brepjs-opencascade loads. See `docs/kernel-swap.md` for registering and switching kernels.
 
 ### Quick reference
 
