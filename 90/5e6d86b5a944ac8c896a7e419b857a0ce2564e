@@ -1,0 +1,23 @@
+packages/brepjs-sheetmetal/src/foreignUnfoldFns.ts
+  s_16e4c3aefa66e5::t_b90ac3f6bf4555 1369
+  s_16e4c3aefa66e5::t_10ba4a1b27645c 50
+  s_16e4c3aefa66e5::t_56ff38f6deb5db 1367
+packages/brepjs-sheetmetal/tests/foreignUnfold.test.ts
+  s_16e4c3aefa66e5::t_56ff38f6deb5db 1,38-39,51-62,960,988
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "905e6d86b5a944ac8c896a7e419b857a0ce2564e",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
