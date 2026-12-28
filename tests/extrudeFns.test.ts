@@ -113,6 +113,18 @@ describe('extrudeFns', () => {
     itRefusesNonFinite('revolve', ['revolveVec'], 'REVOLVE_INVALID_ANGLE', (angle) =>
       revolve(face, { angle })
     );
+    itRefusesNonFinite('revolve axis', ['revolveVec'], 'REVOLVE_INVALID_AXIS', (x) =>
+      revolve(face, { axis: [x, 0, 0] })
+    );
+    itRefusesNonFinite('revolve point', ['revolveVec'], 'REVOLVE_INVALID_AXIS', (y) =>
+      revolve(face, { at: [0, y, 0] })
+    );
+    itRefusesNonFinite('end factor', ['makeLineEdge'], 'EXTRUDE_INVALID_END_FACTOR', (endFactor) =>
+      complexExtrude(closed, [0, 0, 0], [0, 0, 5], { profile: 'linear', endFactor })
+    );
+    itRefusesNonFinite('twisted factor', ['makeLineEdge'], 'EXTRUDE_INVALID_END_FACTOR', (f) =>
+      twistExtrude(closed, 90, [0, 0, 0], [0, 0, 5], { profile: 's-curve', endFactor: f })
+    );
   });
 
   describe('extrude error paths', () => {

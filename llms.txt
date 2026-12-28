@@ -1550,7 +1550,7 @@ fromKernelVec(v): Vec3                      // reads { x, y, z } or .X()/.Y()/.Z
 fromKernelPnt(v): Vec3
 fromKernelDir(v): Vec3
 
-// Scoped (auto-cleanup)
+// Scoped
 withKernelVec(v, fn): T                     // Calls fn, then delete(); throws on brepkit and manifold
 withKernelPnt(v, fn): T
 withKernelDir(v, fn): T

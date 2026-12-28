@@ -6,7 +6,8 @@
 import { getKernel } from '@/kernel/index.js';
 import type { KernelType } from '@/kernel/types.js';
 import { type Result, ok, err } from '@/core/result.js';
-import { validationError } from '@/core/errors.js';
+import { BrepErrorCode, validationError } from '@/core/errors.js';
+import { refuseNonFinite } from '@/core/sizeChecks.js';
 
 // ---------------------------------------------------------------------------
 // Sweep configuration
@@ -60,6 +61,12 @@ export interface ExtrusionProfile {
   profile?: 's-curve' | 'linear';
   /** End scale factor (1 = same size, 0.5 = half size at end) */
   endFactor?: number;
+}
+
+/** Err `EXTRUDE_INVALID_END_FACTOR` when the end factor of `profile` is not finite. */
+export function refuseNonFiniteEndFactor(profile: ExtrusionProfile | undefined) {
+  const factor = profile?.endFactor ?? 1;
+  return refuseNonFinite(factor, BrepErrorCode.EXTRUDE_INVALID_END_FACTOR, 'The end factor');
 }
 
 // ---------------------------------------------------------------------------

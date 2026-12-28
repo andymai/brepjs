@@ -70,7 +70,8 @@ describe('kernel divergence coverage', () => {
   // and brepkit match the analytic 2π²Rr² to 9 digits. A revolved surface that is
   // an inscribed polygon loses about 2% of the volume (andymai/brepkit#968), so
   // the torus test fails on it. manifold is skipped: its torus is 0.04 below the
-  // analytic volume, and the tolerance is 0.005. Its washer is inside.
+  // analytic volume, and the tolerance of that test is 0.005. Its washer is 0.009
+  // below, and the tolerance of that test is 0.05.
   // -------------------------------------------------------------------------
   describe('revolveCircularProfile', () => {
     it('revolving a circle 360° produces a torus of the analytic volume', (ctx) => {

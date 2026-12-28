@@ -110,6 +110,7 @@ describe('hints', () => {
     (code) => {
       const hint = hintFor({ message: 'x', code });
       expect(hint?.nextStep).toMatch(/> 0/);
+      expect(hint?.fix).toMatch(/not a finite/);
       expect(`${hint?.fix} ${hint?.nextStep}`).not.toMatch(/reduce|lower|small|less than/i);
     }
   );
@@ -123,6 +124,14 @@ describe('hints', () => {
   it('names a value that is not finite for a shell wall and for sheet metal', () => {
     const hint = hintFor({ message: 'x', code: 'INVALID_THICKNESS' });
     expect(hint?.fix).toMatch(/`shell` wall or of the sheet-metal part is .*not a finite/);
+  });
+
+  it('has one hint for a value that an operation refuses, and not for a bad result', () => {
+    for (const code of ['EXTRUDE_INVALID_VECTOR', 'PATTERN_INVALID_AXIS']) {
+      expect(hintFor({ message: 'x', code })?.nextStep).toMatch(/`NaN`.*division by zero/);
+    }
+    const result = hintFor({ message: 'x', code: 'OFFSET_INVALID_RESULT' });
+    expect(result?.nextStep).not.toMatch(/NaN/);
   });
 
   it('covers a callback that mixes the two chamfer distance forms', () => {
