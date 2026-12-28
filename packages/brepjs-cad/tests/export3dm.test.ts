@@ -117,6 +117,16 @@ describe('brep export --3dm', () => {
     }
   });
 
+  it('names the necessary version when the project has rhino3dm 8', async () => {
+    stubTriangle([0, 0, 1, 0, 0, 1, 0, 0, 1]);
+    const rh = await rhino3dm();
+    Object.defineProperty(rh.File3dm.prototype, 'layers', { value: () => ({}) });
+    vi.mocked(rhino3dm).mockResolvedValueOnce(rh);
+    await expect(export3dm('part.ts', join(tmpdir(), 'unused.3dm'))).rejects.toThrow(
+      'Run: npm i rhino3dm@9'
+    );
+  });
+
   it('rejects with the text of a rhino3dm failure', async () => {
     stubTriangle([0, 0, 1, 0, 0, 1, 0, 0, 1]);
     const rh = await rhino3dm();

@@ -66,6 +66,7 @@ export async function export3dm(entryPath: string, outPath: string): Promise<Exp
   const doc = new rh.File3dm();
   const writeOptions = new rh.File3dmWriteOptions();
   try {
+    assertRhino3dm9(doc);
     const layerIndexByName = new Map<string, number>();
     const identities = identityByKeyPath(tree);
     const failed: string[] = [];
@@ -99,6 +100,13 @@ export async function export3dm(entryPath: string, outPath: string): Promise<Exp
 }
 
 type RhinoModule = Awaited<ReturnType<typeof rhino3dm>>;
+
+// A project that omits optional packages can have its own rhino3dm 8, where the tables are methods.
+function assertRhino3dm9(doc: { readonly layers: unknown }): void {
+  if (typeof doc.layers === 'function') {
+    throw new Error('the installed rhino3dm is older than version 9. Run: npm i rhino3dm@9');
+  }
+}
 
 interface ExceptionHelpers {
   getExceptionMessage(e: unknown): [type: string, message: string];
