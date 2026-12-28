@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.33.18](https://github.com/andymai/brepjs/compare/brepjs-v20.33.17...brepjs-v20.33.18) (2026-12-28)
+
+
+### Bug Fixes
+
+* **kernel:** revolve an open half section on Manifold without an OCCT kernel ([#3024](https://github.com/andymai/brepjs/issues/3024)) ([de6835f](https://github.com/andymai/brepjs/commit/de6835fa0eb0f263813afc4badfca2e346b51314))
+
 ## [20.33.17](https://github.com/andymai/brepjs/compare/brepjs-v20.33.16...brepjs-v20.33.17) (2026-12-28)
 
 
