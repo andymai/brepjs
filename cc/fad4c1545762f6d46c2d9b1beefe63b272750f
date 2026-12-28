@@ -1,0 +1,71 @@
+src/text/textBlueprints.ts
+  s_c1caa1584aa85c::t_a403dce1fa1b23 83
+  s_c1caa1584aa85c::t_0c53e0c738f906 102-107
+  s_c1caa1584aa85c::t_ff69dd9a0551be 1,10,13-14,18-33
+  s_c1caa1584aa85c::t_366e497d2f280b 40
+  s_c1caa1584aa85c::t_43dcfa1f2abb49 5,11-12,15-17,34
+  s_c1caa1584aa85c::t_7b759a0b9d777b 35
+src/text/README.md
+  s_c1caa1584aa85c::t_a403dce1fa1b23 17
+  s_c1caa1584aa85c::t_c070c41cb079f8 16
+src/2d/blueprints/fillNonzero.ts
+  s_c1caa1584aa85c::t_c8d5a08dd70757 5,7-8,11,18,23-25,52,69-70,88,93,97,115,117,120-122,134,150-158,160,162,168-171,203
+  s_c1caa1584aa85c::t_50042605599385 224-225
+  s_c1caa1584aa85c::t_c070c41cb079f8 26-27,116
+  s_c1caa1584aa85c::t_bead52cd1c8ecd 90-91,100-101
+  s_c1caa1584aa85c::t_a403dce1fa1b23 94-95,177
+  s_c1caa1584aa85c::t_53e46c731d6bdf 201
+  s_c1caa1584aa85c::t_14038cb92c3ca9 28,71,78,85
+  s_c1caa1584aa85c::t_9cec60152e5d43 107,109,113-114,149,159,161,163,211
+  s_c1caa1584aa85c::t_1c33419f09db7e 181-187,189,192-197
+  s_c1caa1584aa85c::t_0466ce58f9088d 111-112
+  s_c1caa1584aa85c::t_3a96fda254c56d 4,6,10,17,19-22,36-38,46-51,53-57,60-63,72-77,80-83,89,92,96,110,119,123-131,135-138,164,166-167,172,180,190-191,199,202
+  s_c1caa1584aa85c::t_9fcc71c910c942 30-35,212-215,219-220
+  s_c1caa1584aa85c::t_e5cadf0171c208 216-218
+  s_c1caa1584aa85c::t_0848b98d4756e1 98-99,102,104,165
+  s_c1caa1584aa85c::t_e3b9af24b002bd 64-66,68,141-145,209
+  s_c1caa1584aa85c::t_e19c52c732c860 13
+  s_c1caa1584aa85c::t_0a3a14d33a8183 16,175-176
+  s_c1caa1584aa85c::t_912afaa3e47ae0 2,29,39-45,108,139-140,188,198,204-208,210,221
+  s_c1caa1584aa85c::t_c4f68adadb86a9 132-133
+  s_c1caa1584aa85c::t_cecde83a04722c 222-223
+  s_c1caa1584aa85c::t_5deadbab25a278 118
+  s_c1caa1584aa85c::t_c2198a0b4956c8 173
+tests/2d.test.ts
+  s_c1caa1584aa85c::t_c070c41cb079f8 406-408
+  s_c1caa1584aa85c::t_ebb4a5812a433c 402-404,409
+  s_c1caa1584aa85c::t_46448602caff7b 405
+src/2d/blueprints/lib.ts
+  s_c1caa1584aa85c::t_cecde83a04722c 61-68,74
+  s_c1caa1584aa85c::t_43dcfa1f2abb49 20
+tests/boolean2dRegression.test.ts
+  s_c1caa1584aa85c::t_a403dce1fa1b23 330-339
+src/kernel/geometry2d.ts
+  s_c1caa1584aa85c::t_366e497d2f280b 1388
+tests/helpers/kernelDivergences.ts
+  s_c1caa1584aa85c::t_c070c41cb079f8 729
+  s_c1caa1584aa85c::t_ebb4a5812a433c 47-50,727-728,730
+tests/textCrossingOutlines.test.ts
+  s_c1caa1584aa85c::t_28eeda3ecc1c86 8-11,13-18,21-23,25-29,33,35-40,42,51,53,60-68,71-74,80,84-89
+  s_c1caa1584aa85c::t_c508884f60d22b 24
+  s_c1caa1584aa85c::t_9fcc71c910c942 19
+  s_c1caa1584aa85c::t_1c33419f09db7e 20
+  s_c1caa1584aa85c::t_ebb4a5812a433c 3,76-77
+  s_c1caa1584aa85c::t_0848b98d4756e1 52,78
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ccfad4c1545762f6d46c2d9b1beefe63b272750f",
+  "prompts": {},
+  "sessions": {
+    "s_c1caa1584aa85c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957996d5-7d00-489b-86c7-5e652a1fecb5",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
