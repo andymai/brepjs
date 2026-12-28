@@ -1,0 +1,35 @@
+src/kernel/manifold/transformOps.ts
+  s_19e0a98654abb2::t_8267c41a147050 134
+src/kernel/manifold/profileOps.ts
+  s_19e0a98654abb2::t_ea003b22620f5e 61-62,176-179,203,265
+  s_19e0a98654abb2::t_8267c41a147050 180-181,188-202,204-206,210-212,214,220,225-226,230-234,237,240-242,252-257,260-264,266,386,389-391,393,395-397,400,413-414,423
+  s_19e0a98654abb2::t_ed8fdddf8202bb 185-187,215-219,221-224,227-229,235-236,238
+  s_19e0a98654abb2::t_2be828e72c769c 182,243-251,258-259
+  s_19e0a98654abb2::t_f4f0c59f0d3a47 183
+src/kernel/brepkit/geometryOps.ts
+  s_19e0a98654abb2::t_64f82dbbb7460a 214
+tests/manifoldProfileFace.test.ts
+  s_19e0a98654abb2::t_7b9e559754aafc 246-266
+  s_19e0a98654abb2::t_29bc4bf167e8b3 12-14,189-220,222-245,267-318,322-323
+  s_19e0a98654abb2::t_374ee337e33799 221
+  s_19e0a98654abb2::t_9accdcc0a024df 145,147,153-154,156,319-321
+  s_19e0a98654abb2::t_a8928d567003d5 324
+src/kernel/occt/advancedOps.ts
+  s_19e0a98654abb2::t_3c29c5f7c264d1 15-16,289-293
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0334192ef9b71135615167ed4c64f54256896774",
+  "prompts": {},
+  "sessions": {
+    "s_19e0a98654abb2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3d82c573-9ac1-4dc8-90ba-71489bf811e9",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
