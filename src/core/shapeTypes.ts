@@ -281,6 +281,7 @@ export function castShape<D extends Dimension = '3D'>(ocShape: KernelShape, dim?
   const st = getOrQueryType(kernel, ocShape);
   // Pass type to downcast to avoid recomputing ShapeType() in WASM
   const dc = kernel.downcast(ocShape, st);
+  setCachedType(dc, st);
 
   if (st === 'vertex') return createVertex<D>(dc, dim);
   if (st === 'edge') return createEdge<D>(dc, dim);
