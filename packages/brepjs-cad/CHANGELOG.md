@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.199.9](https://github.com/andymai/brepjs/compare/brepjs-cad-v0.199.8...brepjs-cad-v0.199.9) (2026-12-28)
+
+
+### Bug Fixes
+
+* **deps:** update rhino3dm to 9.2.0 and keep the Rhino 8 file format ([#2953](https://github.com/andymai/brepjs/issues/2953)) ([7748c14](https://github.com/andymai/brepjs/commit/7748c142dab1a2f4e3520f1d3e5d34e9752034c5))
+
 ## [0.199.8](https://github.com/andymai/brepjs/compare/brepjs-cad-v0.199.7...brepjs-cad-v0.199.8) (2026-12-28)
 
 
