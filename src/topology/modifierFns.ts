@@ -85,7 +85,7 @@ export function isFilletRadiusPair([start, end]: ValuePair): boolean {
 export const FILLET_PAIR_MESSAGE =
   'Fillet radii must be finite and not negative, and one must be positive';
 export const FILLET_PAIR_HINT =
-  'A radius may run to 0 at one end of the edge, but the other must be greater than 0';
+  'Give two finite radii. No radius can be negative, and one must be greater than 0. For a radius that runs to 0 at one end, use variableFillet() on occt-wasm, and brepkit-wasm 4.12.8 or later on brepkit.';
 
 /**
  * Validate that a scalar is positive and that an `[a, b]` pair passes
@@ -297,7 +297,7 @@ function normalizeFilletInputs(
       code: 'INVALID_FILLET_RADIUS',
       scalar: 'Fillet radius must be positive and finite',
       pair: FILLET_PAIR_MESSAGE,
-      scalarHint: 'Provide a positive radius value greater than 0',
+      scalarHint: 'Provide a positive, finite radius greater than 0',
       pairHint: FILLET_PAIR_HINT,
     },
     isFilletRadiusPair
@@ -429,8 +429,11 @@ function filletWithCorners(
  * @param radius - Constant radius, variable radius `[r1, r2]`, or per-edge callback.
  * @param options - Evolution tracking, and how chosen corners are closed.
  * @returns Err `INVALID_FILLET_RADIUS` when a number or a pair is not positive and finite. A pair
- *   can have one 0. A callback that returns 0 or less leaves that edge out (`FILLET_NO_EDGES` if no
- *   edge is left), and one that returns NaN or Infinity gives `FILLET_FAILED`.
+ *   with one 0 passes this check, but occt-wasm and some brepkit-wasm versions before 4.12.8 cannot
+ *   build it. A callback that returns 0 or less leaves that edge out (`FILLET_NO_EDGES` if no edge is
+ *   left). One that returns NaN or Infinity gives `FILLET_FAILED`. Before occt-wasm 5.9, NaN or
+ *   different radii give `UNSUPPORTED_CAPABILITY`. Before brepkit-wasm 4.12, the result can be
+ *   `UNSUPPORTED_CAPABILITY` or a solid.
  */
 export function fillet(
   shape: ValidSolid,
@@ -484,11 +487,20 @@ export function fillet(
   }
 }
 
+const BREPKIT_RADIUS_LAW_HINT =
+  'On brepkit, two different radii need brepkit-wasm 4.6.9 or later. If one of them is 0, use 4.12.8 or later.';
+const FILLET_UNSUPPORTED_HINT = `Use one finite radius for all edges. On occt-wasm, two different radii need occt-wasm 5.9.0 or later, and both radii of a fillet() pair must be above 0: for a radius that runs to 0, use variableFillet() on one edge. ${BREPKIT_RADIUS_LAW_HINT}`;
+const VARIABLE_FILLET_PROFILE_HINT = `Give variableFillet() two radius points, one at param 0 and one at param 1, or one point for the same radius on the full edge. ${BREPKIT_RADIUS_LAW_HINT}`;
+const VARIABLE_FILLET_LINEAR_HINT = `Give variableFillet() one radius point, for the same radius on the full edge. ${BREPKIT_RADIUS_LAW_HINT}`;
+
 /**
- * `UNSUPPORTED_CAPABILITY` for a fillet the kernel cannot build as asked (a
- * multi-point variable radius), from its `UnsupportedKernelOperationError`.
+ * `UNSUPPORTED_CAPABILITY` for a fillet the kernel cannot build as asked, from
+ * its `UnsupportedKernelOperationError`.
  */
-export function filletUnsupportedError(e: unknown): BrepError {
+export function filletUnsupportedError(
+  e: unknown,
+  suggestion = FILLET_UNSUPPORTED_HINT
+): BrepError {
   const kernelId = getKernel().kernelId;
   const raw = e instanceof Error ? e.message : String(e);
   return unsupportedError(
@@ -496,7 +508,7 @@ export function filletUnsupportedError(e: unknown): BrepError {
     `fillet: the ${kernelId} kernel cannot build this fillet (${raw})`,
     e,
     { kernel: kernelId, operation: 'fillet' },
-    'Use a constant or linear (start, end) radius per edge. On occt-wasm, both radii of a fillet() pair must be above 0: for a radius that runs to 0, use variableFillet() on one edge.'
+    suggestion
   );
 }
 
@@ -567,7 +579,9 @@ export function chamferUnsupportedError(e: unknown): BrepError {
  * @returns Err `UNSUPPORTED_CAPABILITY` when the kernel cannot build the
  *   distances asked for, `INVALID_CHAMFER_DISTANCE` when a number or a pair is not positive and
  *   finite. A callback that returns 0 or less leaves that edge out (`CHAMFER_NO_EDGES` if no edge is
- *   left), and one that returns NaN or Infinity gives `CHAMFER_FAILED`.
+ *   left). One that returns NaN or Infinity gives `CHAMFER_FAILED`. It gives `UNSUPPORTED_CAPABILITY`
+ *   on brepkit when another edge keeps a different distance, and on occt-wasm before 5.9 for NaN or
+ *   different distances.
  */
 export function chamfer(
   shape: ValidSolid,
@@ -580,8 +594,8 @@ export function chamfer(
     code: 'INVALID_CHAMFER_DISTANCE',
     scalar: 'Chamfer distance must be positive and finite',
     pair: 'Chamfer distances must both be positive and finite',
-    scalarHint: 'Provide a positive distance value greater than 0',
-    pairHint: 'Both distance values must be greater than 0',
+    scalarHint: 'Provide a positive, finite distance greater than 0',
+    pairHint: 'Both distance values must be finite and greater than 0',
   });
   if (paramErr) return paramErr;
 
@@ -1300,7 +1314,8 @@ function buildVariableFillet(
  *
  * **Cross-kernel note:** occt-wasm, brepkit and opencascade.js build a constant
  * radius, or a linear one between a point at 0 and a point at 1, and return
- * `UNSUPPORTED_CAPABILITY` for another profile.
+ * `UNSUPPORTED_CAPABILITY` for another profile. On brepkit, a linear radius needs
+ * brepkit-wasm 4.6.9 or later, and some versions before 4.12.8 cannot run it to 0.
  */
 export function variableFillet(
   shape: ValidSolid,
@@ -1317,7 +1332,10 @@ export function variableFillet(
     (first?.param !== 0 || second?.param !== 1)
   ) {
     return err(
-      filletUnsupportedError(new Error('its two radius points are not at the ends of the edge'))
+      filletUnsupportedError(
+        new Error('its two radius points are not at the ends of the edge'),
+        VARIABLE_FILLET_PROFILE_HINT
+      )
     );
   }
 
@@ -1344,7 +1362,14 @@ export function variableFillet(
     else propagateUnchangedFaceMetadata(shape, wrapped);
     return ok(wrapped as ValidSolid);
   } catch (e) {
-    if (isUnsupportedKernelOperationError(e)) return err(filletUnsupportedError(e));
+    if (isUnsupportedKernelOperationError(e)) {
+      return err(
+        filletUnsupportedError(
+          e,
+          points.length > 2 ? VARIABLE_FILLET_PROFILE_HINT : VARIABLE_FILLET_LINEAR_HINT
+        )
+      );
+    }
     return err(
       kernelError(BrepErrorCode.VARIABLE_FILLET_FAILED, 'Variable-radius fillet failed', e)
     );

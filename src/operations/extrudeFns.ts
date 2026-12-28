@@ -131,9 +131,12 @@ export function extrude(
  * @param center - A point on the rotation axis. Defaults to the origin.
  * @param direction - Direction vector of the rotation axis. Defaults to Z-up.
  * @param angle - Rotation angle in **radians**. Defaults to 2π (a full revolution).
- * @returns `Result` containing the revolved 3D shape, or an error if the result is not 3D:
- *   `REVOLVE_INVALID_ANGLE` when the angle is not finite, `REVOLVE_INVALID_AXIS` when the center or
- *   the direction is not finite.
+ * @returns `Result` containing the revolved 3D shape, or an error:
+ *   - `NULL_SHAPE_INPUT` when the face is a null shape.
+ *   - `REVOLVE_INVALID_ANGLE` when the angle is not finite.
+ *   - `REVOLVE_INVALID_AXIS` when a value of the center or the length of the direction is not finite.
+ *   - `REVOLUTION_NOT_3D` when the result is not 3D.
+ *   - `REVOLVE_FAILED` when the kernel cannot build the result.
  */
 export function revolve(
   face: (OrientedFace<Dimension> & PlanarFace<Dimension>) | Wire<Dimension>,
