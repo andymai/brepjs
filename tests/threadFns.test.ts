@@ -1,6 +1,6 @@
 import { describe, expect, it, beforeAll } from 'vitest';
 import { initKernel } from './setup.js';
-import { itRefusesNonFinite } from './helpers/refusedSize.js';
+import { itRefusesNonFinite, withoutKernel } from './helpers/refusedSize.js';
 import {
   thread,
   cylinder,
@@ -11,6 +11,7 @@ import {
   isOk,
   isErr,
   unwrap,
+  unwrapErr,
 } from '@/index.js';
 
 beforeAll(async () => {
@@ -33,6 +34,39 @@ describe('a thread option that is not finite', () => {
     const build = (value: number) => thread({ radius: 5, pitch: 1, height: 2, [option]: value });
     itRefusesNonFinite(option, ['makeLineEdge'], code, build, values);
   }
+});
+
+describe('a thread with too many sections', () => {
+  it.each([
+    ['a small pitch', { pitch: 0.001, height: 50 }, 1_000_000],
+    ['a large height', { pitch: 1, height: 1e9 }, 20_000_000_000],
+    ['a large sectionsPerTurn', { pitch: 1, height: 50, sectionsPerTurn: 1e6 }, 50_000_000],
+    ['an infinite number of turns', { pitch: 1e-300, height: 1e300 }, Infinity],
+  ])('refuses %s before the kernel runs', (_name, options, count) => {
+    withoutKernel(['makeLineEdge'], () => {
+      const error = unwrapErr(thread({ radius: 5, ...options }));
+      expect(error).toMatchObject({ kind: 'VALIDATION', code: 'THREAD_TOO_MANY_SECTIONS' });
+      expect(error.message).toContain(`${count} sections`);
+    });
+  });
+
+  it.each([
+    ['sharp', 0, 500_000],
+    ['flat', 0.18, 400_000],
+  ])('takes a %s crest up to its limit and refuses one more section', (_name, crest, limit) => {
+    const build = (sections: number) => () =>
+      thread({ radius: 5, pitch: 1, height: sections / 20, crest });
+    expect(() => {
+      withoutKernel(['makeLineEdge'], build(limit));
+    }).toThrow('the call reached kernel.makeLineEdge');
+    withoutKernel(['makeLineEdge'], () => {
+      const { message, suggestion } = unwrapErr(build(limit + 1)());
+      expect(message).toBe(
+        `height ${(limit + 1) / 20} / pitch 1 * sectionsPerTurn 20 gives ${limit + 1} sections, and the limit is ${limit}`
+      );
+      expect(suggestion).toMatch(/larger pitch.*millimeters/);
+    });
+  });
 });
 
 describe('thread', () => {

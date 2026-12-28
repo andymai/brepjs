@@ -140,6 +140,7 @@ Input validation errors.
 | `PATTERN_INVALID_ANGLE`       | The pattern angle is not finite        | Give a finite angle                     |
 | `THREAD_INVALID_TOOTH_WIDTH`  | `toothHalfWidth` is not finite         | Give a finite `toothHalfWidth`          |
 | `THREAD_INVALID_SECTIONS`     | `sectionsPerTurn` is not finite        | Give a finite `sectionsPerTurn`         |
+| `THREAD_TOO_MANY_SECTIONS`    | More sections than `thread` can build  | Use a larger `pitch`, in millimeters    |
 | `CAMERA_ZERO_DIRECTION`       | Camera direction is zero-length        | Provide non-zero direction vector       |
 | `WIRE_NOT_CLOSED`             | Wire does not form a closed loop       | Ensure start and end points coincide    |
 

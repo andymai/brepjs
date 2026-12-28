@@ -11,12 +11,36 @@
 
 import type { Vec3 } from '@/core/types.js';
 import type { Dimension, Wire, Shape3D } from '@/core/shapeTypes.js';
-import { type Result, err, isOk } from '@/core/result.js';
-import { validationError } from '@/core/errors.js';
+import { type Err, type Result, err, isOk } from '@/core/result.js';
+import { BrepErrorCode, type BrepError, validationError } from '@/core/errors.js';
 import { refuseNonFinite, refuseNonPositive } from '@/core/sizeChecks.js';
 import { DisposalScope } from '@/core/disposal.js';
 import { line, wire } from '@/topology/primitiveFns.js';
 import { loft } from './loftFns.js';
+
+/**
+ * The largest number of loft sections. brepkit builds the longest threads: with a 4 GB heap, Node
+ * runs out of memory at these numbers. The OCCT kernels run out of memory sooner.
+ */
+const MAX_SECTIONS = { sharp: 500_000, flat: 400_000 };
+
+/** Err when a thread needs more loft sections than {@link MAX_SECTIONS} for its crest. */
+function refuseTooManySections(
+  count: number,
+  limit: number,
+  { pitch, height, sectionsPerTurn }: { pitch: number; height: number; sectionsPerTurn: number }
+): Err<BrepError> | undefined {
+  if (count <= limit) return undefined;
+  return err(
+    validationError(
+      BrepErrorCode.THREAD_TOO_MANY_SECTIONS,
+      `height ${height} / pitch ${pitch} * sectionsPerTurn ${sectionsPerTurn} gives ${count} sections, and the limit is ${limit}`,
+      undefined,
+      undefined,
+      'Use a larger pitch, a smaller height or fewer sectionsPerTurn. All sizes are in millimeters, so a pitch in meters is 1000 times too small.'
+    )
+  );
+}
 
 /** Configuration for {@link thread}. Units are mm; angles derive from pitch. */
 export interface ThreadOptions {
@@ -50,7 +74,8 @@ export interface ThreadOptions {
  *
  * @param options - {@link ThreadOptions}.
  * @returns `Result` with the thread-ridge solid, or an error with a `THREAD_` code when an option
- *   is out of its range or not finite.
+ *   is out of its range or not finite. The code is `THREAD_TOO_MANY_SECTIONS` when
+ *   `height / pitch * sectionsPerTurn` is more than 500,000, or 400,000 with a flat crest.
  *
  * @example External thread (Ø12 rod, 2.5 mm pitch):
  * ```ts
@@ -94,6 +119,9 @@ export function thread(options: ThreadOptions): Result<Shape3D> {
 
   const turns = height / pitch;
   const nSec = Math.max(2, Math.round(turns * sectionsPerTurn));
+  const limit = crest > 0 ? MAX_SECTIONS.flat : MAX_SECTIONS.sharp;
+  const tooMany = refuseTooManySections(nSec, limit, { pitch, height, sectionsPerTurn });
+  if (tooMany) return tooMany;
   const sign = lefthand ? -1 : 1;
   const apexU = inward ? -depth : depth; // tooth tip: outward (external) or inward (internal)
   const baseU = inward ? 0.3 : -0.3; // root: slightly into the mating solid for a clean boolean
