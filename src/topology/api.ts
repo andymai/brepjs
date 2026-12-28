@@ -321,9 +321,12 @@ function isDistAngle(value: ChamferDistance | ChamferEdgeDistance): value is Cha
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-// The rule modifierFns.chamfer applies to callback values: a non-positive distance skips the edge.
+// The rule modifierFns.chamfer applies to callback values: a non-positive distance skips the edge,
+// but a pair with a value that is not finite is an error. An untyped caller can return `false` or
+// `'-1'`, which JavaScript compares as numbers, so only a real number or pair can skip the edge.
 function skipsEdge(value: number | [number, number]): boolean {
-  return typeof value === 'number' ? value <= 0 : value[0] <= 0 || value[1] <= 0;
+  if (typeof value === 'number') return value <= 0;
+  return Array.isArray(value) && value.every(Number.isFinite) && (value[0] <= 0 || value[1] <= 0);
 }
 
 /**
@@ -344,7 +347,8 @@ function chamferEachEdge(
       const value = distanceOf(edge);
       if (value === null) continue;
       if (!isDistAngle(value)) distances.set(edge, value);
-      else if (value.distance > 0) distAngles.push({ edge, ...value });
+      // Not `distance > 0`, which would skip the edge for NaN: chamferDistAngles refuses NaN.
+      else if (!(value.distance <= 0)) distAngles.push({ edge, ...value });
     }
   } catch (e) {
     // A throwing callback fails the chamfer as a Result, as it does inside modifierFns.chamfer.

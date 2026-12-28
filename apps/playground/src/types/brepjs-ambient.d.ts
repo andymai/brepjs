@@ -5662,7 +5662,7 @@ declare function getFaceColor(shape: AnyShape<Dimension>, face: Face<Dimension>)
  *
  * @param shape   - The 3D shape to chamfer.
  * @param edges   - Edges to chamfer (must not be empty).
- * @param distance - Chamfer distance along the face (must be positive).
+ * @param distance - Chamfer distance along the face (must be positive and finite).
  * @param angleDeg - Chamfer angle in degrees (must be in range (0, 90)).
  * @returns Ok with the chamfered shape, or Err on invalid input or kernel
  *   failure. A kernel without a distance-angle chamfer returns
@@ -6341,9 +6341,9 @@ declare function intersectWithEvolution(a: Shape3D, b: Shape3D, options?: Boolea
  * @returns Err `INVALID_FILLET_RADIUS` when a number or a pair is not positive and finite. A pair
  *   with one 0 passes this check, but occt-wasm and some brepkit-wasm versions before 4.12.8 cannot
  *   build it. A callback that returns 0 or less leaves that edge out (`FILLET_NO_EDGES` if no edge is
- *   left). One that returns NaN or Infinity gives `FILLET_FAILED`. Before occt-wasm 5.9, NaN or
- *   different radii give `UNSUPPORTED_CAPABILITY`. Before brepkit-wasm 4.12, the result can be
- *   `UNSUPPORTED_CAPABILITY` or a solid.
+ *   left). One that returns another value that is not finite gives `INVALID_FILLET_RADIUS`. Different
+ *   radii give `UNSUPPORTED_CAPABILITY` on occt-wasm before 5.9, and on some brepkit-wasm versions
+ *   before 4.6.9.
  */
 declare function filletWithEvolution(shape: ValidSolid, edges: ReadonlyArray<Edge> | undefined, radius: number | [number, number] | ((edge: Edge) => number | [number, number] | null)): Result<EvolutionResult<ValidSolid>>;
 
@@ -6357,9 +6357,9 @@ declare function filletWithEvolution(shape: ValidSolid, edges: ReadonlyArray<Edg
  * @returns Err `UNSUPPORTED_CAPABILITY` when the kernel cannot build the
  *   distances asked for, `INVALID_CHAMFER_DISTANCE` when a number or a pair is not positive and
  *   finite. A callback that returns 0 or less leaves that edge out (`CHAMFER_NO_EDGES` if no edge is
- *   left). One that returns NaN or Infinity gives `CHAMFER_FAILED`. It gives `UNSUPPORTED_CAPABILITY`
- *   on brepkit when another edge keeps a different distance, and on occt-wasm before 5.9 for NaN or
- *   different distances.
+ *   left). One that returns another value that is not finite gives `INVALID_CHAMFER_DISTANCE`.
+ *   Different distances give `UNSUPPORTED_CAPABILITY` before occt-wasm 5.9, and on brepkit when they
+ *   are for different edges.
  */
 declare function chamferWithEvolution(shape: ValidSolid, edges: ReadonlyArray<Edge> | undefined, distance: number | [number, number] | ((edge: Edge) => number | [number, number] | null)): Result<EvolutionResult<ValidSolid>>;
 

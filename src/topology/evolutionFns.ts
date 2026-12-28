@@ -30,6 +30,7 @@ import {
   isFilletRadiusPair,
   FILLET_PAIR_HINT,
   FILLET_PAIR_MESSAGE,
+  refuseNonFiniteEdgeValue,
   runMoveFaces,
   runStretch,
 } from './modifierFns.js';
@@ -103,25 +104,31 @@ type KernelHashCallback<V> = (ocShape: KernelShape) => V;
 function resolveEdgeCallback(
   selectedEdges: ReadonlyArray<Edge>,
   callbackFn: (edge: Edge) => number | [number, number] | null,
+  code: string,
   isValidPair: (pair: readonly [number, number]) => boolean = ([a, b]) => a > 0 && b > 0
-): { edges: Edge[]; kernelParam: KernelHashCallback<number | [number, number]> } | null {
+): Result<{
+  edges: Edge[];
+  kernelParam: KernelHashCallback<number | [number, number]>;
+} | null> {
   const filteredEdges: Edge[] = [];
   const hashToValue = new Map<number, number | [number, number]>();
 
   for (const edge of selectedEdges) {
     const val = callbackFn(edge) ?? 0;
     if (typeof val === 'number' && val <= 0) continue;
+    const valueErr = refuseNonFiniteEdgeValue(val, code);
+    if (valueErr) return valueErr;
     if (Array.isArray(val) && !isValidPair(val)) continue;
     filteredEdges.push(edge);
     hashToValue.set(getKernel().hashCode(edge.wrapped, HASH_CODE_MAX), val);
   }
-  if (filteredEdges.length === 0) return null;
+  if (filteredEdges.length === 0) return ok(null);
 
   const kernelParam: KernelHashCallback<number | [number, number]> = (ocEdge) => {
     const v = hashToValue.get(getKernel().hashCode(ocEdge, HASH_CODE_MAX));
     return v ?? 1;
   };
-  return { edges: filteredEdges, kernelParam };
+  return ok({ edges: filteredEdges, kernelParam });
 }
 
 // ---------------------------------------------------------------------------
@@ -292,9 +299,9 @@ export function intersectWithEvolution(
  * @returns Err `INVALID_FILLET_RADIUS` when a number or a pair is not positive and finite. A pair
  *   with one 0 passes this check, but occt-wasm and some brepkit-wasm versions before 4.12.8 cannot
  *   build it. A callback that returns 0 or less leaves that edge out (`FILLET_NO_EDGES` if no edge is
- *   left). One that returns NaN or Infinity gives `FILLET_FAILED`. Before occt-wasm 5.9, NaN or
- *   different radii give `UNSUPPORTED_CAPABILITY`. Before brepkit-wasm 4.12, the result can be
- *   `UNSUPPORTED_CAPABILITY` or a solid.
+ *   left). One that returns another value that is not finite gives `INVALID_FILLET_RADIUS`. Different
+ *   radii give `UNSUPPORTED_CAPABILITY` on occt-wasm before 5.9, and on some brepkit-wasm versions
+ *   before 4.6.9.
  */
 // brepjs-patterns-disable: max-function-lines
 export function filletWithEvolution(
@@ -345,7 +352,14 @@ export function filletWithEvolution(
     let kernelRadius: number | [number, number] | KernelHashCallback<number | [number, number]>;
 
     if (typeof radius === 'function') {
-      const resolved = resolveEdgeCallback(selectedEdges, radius, isFilletRadiusPair);
+      const resolution = resolveEdgeCallback(
+        selectedEdges,
+        radius,
+        BrepErrorCode.INVALID_FILLET_RADIUS,
+        isFilletRadiusPair
+      );
+      if (isErr(resolution)) return resolution;
+      const resolved = resolution.value;
       if (!resolved) {
         return err(
           validationError(
@@ -402,9 +416,9 @@ export function filletWithEvolution(
  * @returns Err `UNSUPPORTED_CAPABILITY` when the kernel cannot build the
  *   distances asked for, `INVALID_CHAMFER_DISTANCE` when a number or a pair is not positive and
  *   finite. A callback that returns 0 or less leaves that edge out (`CHAMFER_NO_EDGES` if no edge is
- *   left). One that returns NaN or Infinity gives `CHAMFER_FAILED`. It gives `UNSUPPORTED_CAPABILITY`
- *   on brepkit when another edge keeps a different distance, and on occt-wasm before 5.9 for NaN or
- *   different distances.
+ *   left). One that returns another value that is not finite gives `INVALID_CHAMFER_DISTANCE`.
+ *   Different distances give `UNSUPPORTED_CAPABILITY` before occt-wasm 5.9, and on brepkit when they
+ *   are for different edges.
  */
 // brepjs-patterns-disable: max-function-lines
 export function chamferWithEvolution(
@@ -447,7 +461,13 @@ export function chamferWithEvolution(
     let kernelDistance: number | [number, number] | KernelHashCallback<number | [number, number]>;
 
     if (typeof distance === 'function') {
-      const resolved = resolveEdgeCallback(selectedEdges, distance);
+      const resolution = resolveEdgeCallback(
+        selectedEdges,
+        distance,
+        BrepErrorCode.INVALID_CHAMFER_DISTANCE
+      );
+      if (isErr(resolution)) return resolution;
+      const resolved = resolution.value;
       if (!resolved) {
         return err(
           validationError(

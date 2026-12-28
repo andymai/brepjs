@@ -1,8 +1,10 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { initKernel } from './setup.js';
 import { skipIfDiverges } from './helpers/kernelDivergences.js';
+import { itRefusesNonFinite, NON_FINITE } from './helpers/refusedSize.js';
 import {
   box,
+  BrepErrorCode,
   chamfer,
   chamferDistAngleShape,
   fillet,
@@ -24,6 +26,8 @@ import {
 } from '@/index.js';
 import { faultyEdgeIndexesOf } from '@/kernel/faultyEdges.js';
 import { UnsupportedKernelOperationError } from '@/kernel/unsupported.js';
+import type { ChamferDistance } from '@/index.js';
+import type { KernelAdapter } from '@/kernel/types.js';
 import type { Edge, Face, Shape3D } from '@/core/shapeTypes.js';
 
 beforeAll(async () => {
@@ -275,6 +279,50 @@ describe('chamfer() with { distance, angle } per edge', () => {
     using b = box(10, 10, 10);
     const error = unwrapErr(chamfer(b, verticalEdges(b), bySide(near, { distance: 1, angle: 90 })));
     expect(error.code).toBe('CHAMFER_ANGLE_BAD_ANGLE');
+  });
+
+  describe('a value that is not finite', () => {
+    const kernelMethods: (keyof KernelAdapter)[] = [
+      'chamferDistAngle',
+      'chamferDistAngles',
+      'chamferDistAnglesWithHistory',
+      'chamferWithHistory',
+    ];
+    const refuses = (name: string, code: string, value: (n: number) => DistAngle, ns: number[]) => {
+      const run = (distance: ChamferDistance) => {
+        using b = box(10, 10, 10);
+        return chamfer(b, distance);
+      };
+      itRefusesNonFinite(`${name} for all edges`, kernelMethods, code, (n) => run(value(n)), ns);
+      const forOneSide = (n: number) => run(bySide(near, value(n)));
+      itRefusesNonFinite(`${name} from a callback`, kernelMethods, code, forOneSide, ns);
+    };
+    const { CHAMFER_ANGLE_BAD_DISTANCE, CHAMFER_ANGLE_BAD_ANGLE } = BrepErrorCode;
+    refuses('distance', CHAMFER_ANGLE_BAD_DISTANCE, (n) => ({ distance: n, angle: 45 }), [
+      NaN,
+      Infinity,
+    ]);
+    refuses('angle', CHAMFER_ANGLE_BAD_ANGLE, (n) => ({ distance: 1, angle: n }), NON_FINITE);
+
+    it.each([0, -1, -Infinity])('leaves an edge out for a distance of %s', (distance) => {
+      using b = box(10, 10, 10);
+      const error = unwrapErr(chamfer(b, verticalEdges(b), () => ({ distance, angle: NaN })));
+      expect(error.code).toBe('CHAMFER_NO_EDGES');
+    });
+
+    it.each<[string, unknown, DistAngle]>([
+      ['[1, NaN]', [1, NaN], near],
+      ['[1, -Infinity]', [1, -Infinity], near],
+      ["'1'", '1', near],
+      ["'-1'", '-1', near],
+      ['false', false, near],
+      ['undefined', undefined, near],
+      ['{ distance: NaN }', 1, { distance: NaN, angle: 45 }],
+    ])('does not leave an edge out for %s in a mixed callback', (_, plain, distAngle) => {
+      using b = box(10, 10, 10);
+      const mixed = bySide(plain, distAngle) as ChamferDistance;
+      expect(unwrapErr(chamfer(b, verticalEdges(b), mixed)).code).toBe('INVALID_CHAMFER_DISTANCE');
+    });
   });
 
   it('returns UNSUPPORTED on a kernel without per-edge distance-angle chamfers', () => {

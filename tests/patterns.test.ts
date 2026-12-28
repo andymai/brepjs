@@ -15,6 +15,9 @@ import {
   translate,
   getBounds,
   rectangularPattern,
+  getKernel,
+  registerKernel,
+  withKernel,
 } from '@/index.js';
 import type { Bounds3D, Result, Shape3D, Vec3 } from '@/index.js';
 import { gridPattern } from '@/operations/patternFns.js';
@@ -76,6 +79,19 @@ describe('a pattern value that is not finite', () => {
   it.skipIf(!currentKernel.startsWith('occt'))('has no effect on an axis with one copy', () => {
     const row = unwrap(gridPattern(box(1, 1, 1), X, Y, 2, 1, 2, NaN));
     expect(unwrap(measureVolume(row))).toBeCloseTo(2, 6);
+  });
+
+  it('is an error on an axis with one copy for a kernel with its own grid method', () => {
+    const gridMethod = () => {
+      throw new Error('the call reached kernel.gridPattern');
+    };
+    registerKernel(
+      'own-grid',
+      Object.assign(Object.create(getKernel()), { gridPattern: gridMethod })
+    );
+    using cube = box(1, 1, 1);
+    const result = withKernel('own-grid', () => gridPattern(cube, X, Y, 2, 1, 2, NaN));
+    expect(unwrapErr(result).code).toBe('PATTERN_INVALID_SPACING');
   });
 });
 
