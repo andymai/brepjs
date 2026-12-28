@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.33.17](https://github.com/andymai/brepjs/compare/brepjs-v20.33.16...brepjs-v20.33.17) (2026-12-28)
+
+
+### Bug Fixes
+
+* **operations:** build the correct roof for a footprint with more than three corners ([#2997](https://github.com/andymai/brepjs/issues/2997)) ([5a6f7f1](https://github.com/andymai/brepjs/commit/5a6f7f11428a0c75e83b7b6a0ee160932b620bce))
+
 ## [20.33.16](https://github.com/andymai/brepjs/compare/brepjs-v20.33.15...brepjs-v20.33.16) (2026-12-28)
 
 
