@@ -16,7 +16,10 @@ const profile = (...points: [number, number][]) =>
 const itOnManifold = (name: string, run: () => unknown) => {
   it(name, () => withKernel('manifold', run));
 };
-const square = () => profile([5, 0], [15, 0], [15, 10], [5, 10]);
+const fromSquare = <T>(build: (face: ReturnType<typeof profile>) => brepjs.Result<T>): T => {
+  using face = profile([5, 0], [15, 0], [15, 10], [5, 10]);
+  return unwrap(build(face));
+};
 
 describe('manifold-3d 4', () => {
   beforeAll(() => initKernel('manifold'), 60_000);
@@ -42,12 +45,10 @@ describe('manifold-3d 4', () => {
   });
 
   itOnManifold('keeps a thin plate far from the origin', () => {
-    using blank = box(100, 100, 0.1);
-    using plate = translate(blank, [1e6, 0, 0]);
+    using plate = box(100, 100, 0.1, { at: [1e6, 0, 0] });
     expect(getFaces(plate)).toHaveLength(6);
-    using block = box(10, 10, 10);
-    using placed = translate(block, [1e6, 0, 0]);
-    using fused = unwrap(fuse(plate, placed));
+    using block = box(10, 10, 10, { at: [1e6, 0, 0] });
+    using fused = unwrap(fuse(plate, block));
     expect(unwrap(brepjs.measureVolume(fused))).toBeCloseTo(1990, 3);
   });
 
@@ -62,7 +63,7 @@ describe('manifold-3d 4', () => {
 
   it.each<{ name: string; build: (blank: brepjs.ValidSolid) => brepjs.Shape3D }>([
     { name: 'a box', build: () => box(10, 10, 10) },
-    { name: 'an extruded square', build: () => unwrap(brepjs.extrude(square(), 10)) },
+    { name: 'an extruded square', build: () => fromSquare((face) => brepjs.extrude(face, 10)) },
     { name: 'a hull', build: (blank) => unwrap(brepjs.hull([blank])) },
     { name: 'a box with an offset', build: (blank) => unwrap(brepjs.offset(blank, 1)) },
     { name: 'a box with an inward offset', build: (blank) => unwrap(brepjs.offset(blank, -1)) },
@@ -82,11 +83,11 @@ describe('manifold-3d 4', () => {
   it.each([
     { name: 'cylinder', build: () => brepjs.cylinder(5, 10) },
     { name: 'torus', build: () => brepjs.torus(10, 5) },
-    { name: 'revolved square', build: () => unwrap(brepjs.revolve(square(), { axis: [0, 1, 0] })) },
+    { name: 'ring', build: () => fromSquare((face) => brepjs.revolve(face, { axis: [0, 1, 0] })) },
     {
       name: 'shell with a concave corner',
       build: () => {
-        const outline = profile([0, 0], [40, 0], [10, 10], [0, 40]);
+        using outline = profile([0, 0], [40, 0], [10, 10], [0, 40]);
         using solid = unwrap(brepjs.validSolid(unwrap(brepjs.extrude(outline, 12))));
         const top = brepjs.faceFinder().parallelTo('Z').atDistance(12, [0, 0, 0]).findAll(solid);
         return unwrap(brepjs.shell(solid, top, 3));
@@ -121,16 +122,15 @@ describe('manifold-3d 4', () => {
   });
 
   it('keeps the quality for each adapter, and ignores a value that is not possible', async () => {
-    const first = withVersion3Functions(await initManifold());
-    const second = withVersion3Functions(await initManifold());
+    const [first, second] = [await initManifold(), await initManifold()].map(withVersion3Functions);
     expect(withVersion3Functions(first)).toBe(first);
-    first.setMinCircularEdgeLength(0.1);
-    first.setMinCircularAngle(30);
-    first.setMinCircularEdgeLength(0);
-    first.setMinCircularAngle(0);
+    [0.1, 0].forEach(first.setMinCircularEdgeLength);
+    [30, 0].forEach(first.setMinCircularAngle);
     first.setCircularSegments(2);
     expect([first, second].map((module) => module.getCircularSegments(0.5))).toEqual([12, 4]);
-    expect([0, 16].map((count) => first.Manifold.sphere(5, count).numTri())).toEqual([72, 128]);
+    const spheres = [0, 16].map((count) => first.Manifold.sphere(5, count));
+    expect(spheres.map((sphere) => sphere.numTri())).toEqual([72, 128]);
+    spheres.forEach((sphere) => sphere.delete());
     first.resetToCircularDefaults();
     expect(first.getCircularSegments(0.5)).toBe(4);
   });
