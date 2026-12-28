@@ -27,7 +27,7 @@ import {
   unwrapErr,
   variableFillet,
 } from '@/index.js';
-import type { Result } from '@/index.js';
+import type { Result, ValidSolid } from '@/index.js';
 import { getSuggestionForCode, kernelError, typeCastError } from '@/core/errors.js';
 import { UnsupportedKernelOperationError } from '@/kernel/unsupported.js';
 
@@ -89,24 +89,19 @@ describe('Error suggestions', () => {
       }
     });
 
-    it.each<[string, () => Result<unknown>]>([
-      ['fillet', () => fillet(box(10, 10, 10), Infinity)],
-      ['fillet pair', () => fillet(box(10, 10, 10), [1, Infinity])],
-      ['filletWithEvolution', () => filletWithEvolution(box(10, 10, 10), undefined, Infinity)],
-      [
-        'filletWithEvolution pair',
-        () => filletWithEvolution(box(10, 10, 10), undefined, [1, Infinity]),
-      ],
-      ['chamfer', () => chamfer(box(10, 10, 10), Infinity)],
-      ['chamfer pair', () => chamfer(box(10, 10, 10), [1, Infinity])],
-      ['chamferWithEvolution', () => chamferWithEvolution(box(10, 10, 10), undefined, Infinity)],
-      [
-        'chamferWithEvolution pair',
-        () => chamferWithEvolution(box(10, 10, 10), undefined, [1, Infinity]),
-      ],
+    it.each<[string, (b: ValidSolid) => Result<unknown>]>([
+      ['fillet', (b) => fillet(b, Infinity)],
+      ['fillet pair', (b) => fillet(b, [1, Infinity])],
+      ['filletWithEvolution', (b) => filletWithEvolution(b, undefined, Infinity)],
+      ['filletWithEvolution pair', (b) => filletWithEvolution(b, undefined, [1, Infinity])],
+      ['chamfer', (b) => chamfer(b, Infinity)],
+      ['chamfer pair', (b) => chamfer(b, [1, Infinity])],
+      ['chamferWithEvolution', (b) => chamferWithEvolution(b, undefined, Infinity)],
+      ['chamferWithEvolution pair', (b) => chamferWithEvolution(b, undefined, [1, Infinity])],
     ])('asks for a finite size for an infinite %s', (_name, call) => {
+      using b = box(10, 10, 10);
       withoutKernel(['filletWithHistory', 'chamferWithHistory'], () => {
-        expect(unwrapErr(call()).suggestion).toMatch(/\bfinite\b/);
+        expect(unwrapErr(call(b)).suggestion).toMatch(/\bfinite\b/);
       });
     });
 
@@ -168,11 +163,12 @@ describe('Error suggestions', () => {
       }
     });
 
-    it.each<[string, () => Result<unknown>]>([
-      ['fillet', () => fillet(box(10, 10, 10), [0, 0])],
-      ['filletWithEvolution', () => filletWithEvolution(box(10, 10, 10), undefined, [0, 0])],
+    it.each<[string, (b: ValidSolid) => Result<unknown>]>([
+      ['fillet', (b) => fillet(b, [0, 0])],
+      ['filletWithEvolution', (b) => filletWithEvolution(b, undefined, [0, 0])],
     ])('gives the rule for a %s pair with a 0', (_name, call) => {
-      const { suggestion } = unwrapErr(call());
+      using b = box(10, 10, 10);
+      const { suggestion } = unwrapErr(call(b));
       expect(suggestion).toContain('No radius can be negative, and one must be greater than 0');
       expect(suggestion).toContain('variableFillet() on occt-wasm');
       expect(suggestion).toContain('brepkit-wasm 4.12.8 or later');
