@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.34.1](https://github.com/andymai/brepjs/compare/brepjs-bim-v0.34.0...brepjs-bim-v0.34.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* **operations:** build the correct roof for a footprint with more than three corners ([#2997](https://github.com/andymai/brepjs/issues/2997)) ([5a6f7f1](https://github.com/andymai/brepjs/commit/5a6f7f11428a0c75e83b7b6a0ee160932b620bce))
+
 ## [0.34.0](https://github.com/andymai/brepjs/compare/brepjs-bim-v0.33.2...brepjs-bim-v0.34.0) (2026-12-28)
 
 
