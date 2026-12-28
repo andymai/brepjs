@@ -1397,4 +1397,147 @@ describe('wall opening cutter alignment (#2845)', () => {
     expect(flush15El.spec.offsetAlongWall).toBeCloseTo(2000, 9);
     expect(flush15El.spec.offsetFromFloor).toBeCloseTo(500, 9);
   });
+
+  interface FillSolidCase {
+    readonly label: string;
+    readonly archetype: 'door' | 'window';
+    readonly size: readonly [number, number];
+    readonly node: csg.IRNode;
+    readonly move: readonly [number, number, number];
+    /** Without a cutter, the solid of the fill cuts the wall. */
+    readonly hasCutter: boolean;
+    readonly expected: readonly [number, number];
+  }
+
+  it.each<FillSolidCase>([
+    {
+      // Leaf at x [950, 1000]: 50 mm wide along the wall, and as high as the door.
+      label: 'a door leaf drawn open by 90 degrees',
+      archetype: 'door',
+      size: [900, 2100],
+      node: csg.rotate(csg.box(900, 50, 2100), 90),
+      move: [1000, 0, 0],
+      hasCutter: true,
+      expected: [1000, 0],
+    },
+    {
+      // Leaf at x [1050, 1850], z [0, 2050].
+      label: 'a door leaf 100 mm narrower than its opening',
+      archetype: 'door',
+      size: [900, 2100],
+      node: csg.translate(csg.box(800, 50, 2050), [50, 75, 0]),
+      move: [1000, 0, 0],
+      hasCutter: true,
+      expected: [1000, 0],
+    },
+    {
+      // Leaf at x [1000, 1900], z [10, 2100]: only the height differs from the door.
+      label: 'a door leaf with a 10 mm floor gap',
+      archetype: 'door',
+      size: [900, 2100],
+      node: csg.translate(csg.box(900, 50, 2090), [0, 75, 10]),
+      move: [1000, 0, 0],
+      hasCutter: true,
+      expected: [1000, 0],
+    },
+    {
+      // The origin of the cylinder is its centre, at x 1500 + 500, z 900 + 500.
+      label: 'a round window',
+      archetype: 'window',
+      size: [1000, 1000],
+      node: csg.translate(
+        csg.rotate(csg.cylinder(500, 60), -90, { axis: [1, 0, 0] }),
+        [500, 70, 500]
+      ),
+      move: [1500, 0, 900],
+      hasCutter: true,
+      expected: [1500, 900],
+    },
+    {
+      // Window at x [1500, 2500], z [900, 2100]. Sill at x [1440, 2560], z [850, 900].
+      label: 'a window with a sill',
+      archetype: 'window',
+      size: [1000, 1200],
+      node: csg.translate(
+        csg.fuse(csg.translate(csg.box(1000, 60, 1200), [60, 60, 50]), csg.box(1120, 60, 50)),
+        [-60, 0, -50]
+      ),
+      move: [1500, 0, 900],
+      hasCutter: true,
+      expected: [1500, 900],
+    },
+    {
+      // Solid at x [1450, 2550], z [850, 2150]: 50 mm of trim on each side of the window.
+      label: 'a window with trim',
+      archetype: 'window',
+      size: [1000, 1200],
+      node: csg.translate(csg.box(1100, 200, 1300), [-50, 0, -50]),
+      move: [1500, 0, 900],
+      hasCutter: false,
+      expected: [1500, 900],
+    },
+    {
+      // Centre at x 2000, z 1500: 2000 - 1000 / 2 = 1500 and 1500 - 1200 / 2 = 900.
+      label: 'a window that starts at its centre',
+      archetype: 'window',
+      size: [1000, 1200],
+      node: csg.translate(csg.box(1000, 60, 1200), [-500, 0, -600]),
+      move: [2000, 0, 1500],
+      hasCutter: true,
+      expected: [1500, 900],
+    },
+    {
+      label: 'a window moved only in its geometry',
+      archetype: 'window',
+      size: [1000, 1200],
+      node: csg.translate(csg.box(1000, 200, 1200), [1500, 0, 900]),
+      move: [0, 0, 0],
+      hasCutter: false,
+      expected: [1500, 900],
+    },
+  ])(
+    'exports the authored filler offset for $label',
+    async ({
+      archetype,
+      size: [width, height],
+      node,
+      move,
+      hasCutter,
+      expected: [along, floor],
+    }) => {
+      const cutter = () =>
+        el('Box', { size: [width, 200, height], transform: [tTranslate([along, 0, floor])] });
+      const Fill = family<{ readonly width: number; readonly height: number }>(
+        'Fill',
+        () => el('Geometry', { node, transform: [tTranslate(move)] }),
+        { role: 'fill', archetype, ...(hasCutter ? { opening: cutter } : {}) }
+      );
+      const voids = [Fill({ key: 'f', width, height })];
+      const wall = RecipeWall({ key: 'w', length: 4000, thickness: 200, height: 2700, voids });
+      const tree = resolve(Storey({ key: 's', items: [wall] }));
+
+      const projected = unwrap(familiesToBim(tree, { project: PROJECT }));
+      using model = projected.model;
+      const fillId = projected.idByKeyPath.get('s/w/voids:f/fill');
+      if (!fillId) throw new Error('Missing projected filler');
+      const filler = model.getElement(fillId);
+      expect(filler).toMatchObject({
+        spec: { width, height, offsetAlongWall: along, offsetFromFloor: floor },
+      });
+
+      const imported = unwrap(await fromIfc(unwrap(await toIfc(model, META))));
+      try {
+        const solid = imported.elements.find((e) => e.guid === filler?.guid)?.geometry.solids[0];
+        if (!solid) throw new Error('Missing imported filler solid');
+        expectBoundsClose(getBounds(solid), {
+          xMin: along,
+          xMax: along + width,
+          zMin: floor,
+          zMax: floor + height,
+        });
+      } finally {
+        disposeImportedModel(imported);
+      }
+    }
+  );
 });

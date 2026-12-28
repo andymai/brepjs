@@ -149,9 +149,11 @@ export function extractWallOpeningSpec(
 
 /**
  * Derive a fill element's host-local offsets along the wall's length and
- * height axes, matching `extractWallOpeningSpec` when the fill positions its
- * solid via IR transforms (`csg.translate`, `csg.rotate`) or offset
- * rectangular extrusions rather than `fill.localTransforms` alone.
+ * height axes. When the solid of the fill is a rectangular box as wide and as
+ * high as the fill's `width` and `height` props, its corner gives the offsets,
+ * so IR transforms (`csg.translate`, `csg.rotate`) and offset extrusions count.
+ * Any other solid (an open leaf, a round window, a frame with a sill) does not
+ * locate the filler, and the offsets come from `fill.localTransforms` alone.
  */
 export function extractWallFillerOffsets(
   fill: ResolvedElement,
@@ -167,16 +169,17 @@ export function extractWallFillerOffsets(
         const rawCuboid = extractBaseCuboid(unwrapped.base);
         if (rawCuboid !== null) {
           const cuboid = transformCuboid(rawCuboid, totalFrame.value);
-          return {
-            offsetAlongWall: snapZero(projectCuboid(cuboid, axisX).min),
-            offsetFromFloor: snapZero(projectCuboid(cuboid, axisZ).min),
-          };
+          const along = projectCuboid(cuboid, axisX);
+          const vertical = projectCuboid(cuboid, axisZ);
+          const same = (i: Interval, size: unknown): boolean =>
+            typeof size === 'number' && Math.abs(i.max - i.min - size) <= THICKNESS_TOLERANCE_MM;
+          if (same(along, fill.props['width']) && same(vertical, fill.props['height'])) {
+            return {
+              offsetAlongWall: snapZero(along.min),
+              offsetFromFloor: snapZero(vertical.min),
+            };
+          }
         }
-        const origin = transformPoint(totalFrame.value, [0, 0, 0]);
-        return {
-          offsetAlongWall: snapZero(vecDot(origin, axisX)),
-          offsetFromFloor: snapZero(vecDot(origin, axisZ)),
-        };
       }
     }
   }
