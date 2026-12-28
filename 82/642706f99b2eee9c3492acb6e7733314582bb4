@@ -1,0 +1,45 @@
+src/kernel/geometry2d.ts
+  s_c1caa1584aa85c::t_b2e699cd10decc 1359-1365,1396-1397
+  s_c1caa1584aa85c::t_bc807fb5ff8c92 1395
+tests/textCrossingOutlines.test.ts
+  s_c1caa1584aa85c::t_0f88d78613e860 58
+  s_c1caa1584aa85c::t_edb83ddbd10c50 170
+  s_c1caa1584aa85c::t_7579728ffb5d38 1-57,59-96,98,119-169,171-179
+  s_c1caa1584aa85c::t_07b5ea9c612fac 97,99-118
+src/text/README.md
+  s_c1caa1584aa85c::t_276ba71a60bcbf 16-17
+src/2d/README.md
+  s_c1caa1584aa85c::t_82e14ca6a319da 61
+src/2d/blueprints/fillNonzero.ts
+  s_c1caa1584aa85c::t_7b7006bc46efde 13-27,40-41
+  s_c1caa1584aa85c::t_276ba71a60bcbf 52,59-62
+  s_c1caa1584aa85c::t_d892ddf019885e 3-8,10,51,53-54
+  s_c1caa1584aa85c::t_1e5b3f5f7548e2 1-2,9,11-12,28-39,42-50,55-58,63-107
+src/2d/blueprints/blueprint.ts
+  s_c1caa1584aa85c::t_bc807fb5ff8c92 492-510
+  s_c1caa1584aa85c::t_be8f163092bb74 23-24
+  s_c1caa1584aa85c::t_6de8a703bc26fc 511
+src/text/textBlueprints.ts
+  s_c1caa1584aa85c::t_ee15a336254f8f 73
+  s_c1caa1584aa85c::t_d892ddf019885e 74
+  s_c1caa1584aa85c::t_bc807fb5ff8c92 1,3,41-46
+  s_c1caa1584aa85c::t_1e5b3f5f7548e2 5,63-70,80-81
+  s_c1caa1584aa85c::t_276ba71a60bcbf 91-92
+  s_c1caa1584aa85c::t_812036babcfa73 15,38-40,47,71-72,75-79,82-85,112
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "82642706f99b2eee9c3492acb6e7733314582bb4",
+  "prompts": {},
+  "sessions": {
+    "s_c1caa1584aa85c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957996d5-7d00-489b-86c7-5e652a1fecb5",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
