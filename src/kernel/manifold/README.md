@@ -15,13 +15,9 @@ B-rep export degrades to a **faceted approximation with a `console.warn`**.
 
 ## Versions of `manifold-3d`
 
-The caller loads `manifold-3d` and gives the module to `initFromManifold()`, so the
-adapter supports version 3 and version 4. The operations use the functions of version 3.
-[`moduleCompat.ts`](./moduleCompat.ts) adds them to a version 4 module: the circular
-quality of the module, the ID and the precision of each new solid, and the mesh input.
-Use `withOwnId()` for a solid from a method such as `minkowskiSum`, and
-[`meshWithFaces()`](./coplanarFaces.ts) to read faces, edges or vertices, because
-version 4 writes no `faceID`.
+The adapter supports versions 3 and 4. The operations use the functions of version 3, and
+`moduleCompat.ts` adds them to version 4. Use `withOwnId()` for a solid from a method such as
+`minkowskiSum`. Use `meshWithFaces()` to read faces, because version 4 writes no `faceID`.
 
 ## Op-support matrix
 

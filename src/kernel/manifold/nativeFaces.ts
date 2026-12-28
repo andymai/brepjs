@@ -1,8 +1,8 @@
 /**
  * Native B-rep-like face extraction from a Manifold mesh — no OCCT replay.
  *
- * Every triangle has a `faceID` (coplanar triangles share one, see
- * {@link ./coplanarFaces.js}), plus `runOriginalID` recording which
+ * Manifold tags every triangle with a `faceID` (coplanar triangles share one)
+ * and `coplanarFaces.ts` does it for version 4, plus `runOriginalID` recording which
  * construction op each triangle came from. Grouping triangles by `faceID`
  * recovers planar faces with stable identity and provenance, so `faceFinder`
  * predicates (parallelTo / atDistance / ofSurfaceType) can run against native

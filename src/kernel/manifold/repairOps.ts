@@ -21,12 +21,13 @@ export function isWellFormed(shape: KernelShape): boolean {
   if (typeof solid.status === 'function') {
     const status = solid.status();
     // The status is a name, or an enum object in the first releases of manifold-3d 3.
-    const hasError = typeof status === 'string' && status !== 'NoError';
-    const code = hasError ? 1 : Number(status?.value ?? status);
+    if (typeof status === 'string' && status !== 'NoError') return false;
+    const code = typeof status === 'number' ? status : Number(status?.value ?? status);
     if (!Number.isNaN(code) && code !== 0) return false;
   }
   // In version 4, isEmpty() throws for a solid with an error.
-  return !solid.isEmpty?.();
+  if (typeof solid.isEmpty === 'function' && solid.isEmpty()) return false;
+  return true;
 }
 
 export function makeRepairOps(_module: ManifoldModule): KernelRepairOps {

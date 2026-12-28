@@ -1,17 +1,17 @@
-// The adapter uses the functions of manifold-3d 3. This file adds them to a version 4
-// module. The README of this directory gives the reason for each one.
+// The adapter uses the functions of manifold-3d 3. This file adds them to version 4.
 
-import { nextInTriangle } from './coplanarFaces.js';
+import { largestCoordinate, nextInTriangle } from './coplanarFaces.js';
 import type { ManifoldModule } from './helpers.js';
 import type { ManifoldSolid } from './meshHandle.js';
 import type { ManifoldMesh } from './nativeFaces.js';
 
 // Version 3 gives each new solid an ID of its own and a precision of 1e-12. Version 4 gives
-// the ID 0, which hides the inputs of a boolean, and 1.2e-7, which loses thin parts.
+// the ID 0, which hides the inputs of a boolean, and 1.2e-7, which loses thin parts. In
+// version 4, a precision of 1e-12 makes small fillets wrong.
 export function withOwnId(solid: ManifoldSolid): ManifoldSolid {
   if (typeof solid.getMesh64 !== 'function') return solid;
   const original = solid.asOriginal();
-  const result = original.withPrecision(1e-12);
+  const result = original.withPrecision(1e-10);
   solid.delete();
   original.delete();
   return result;
@@ -21,17 +21,19 @@ export function withOwnId(solid: ManifoldSolid): ManifoldSolid {
 // the two corners have the same index.
 function withMergedCorners(mesh: ManifoldMesh): ManifoldMesh {
   const { triVerts, vertProperties, numProp } = mesh;
-  let scale = 0;
-  for (const x of vertProperties) scale = Math.max(scale, Math.abs(x));
-  const isEqual = (a = NaN, b = NaN): boolean => Math.abs(a - b) <= 1e-12 * scale;
+  const tolerance = 1e-12 * largestCoordinate(mesh);
+  const isEqual = (a = NaN, b = NaN): boolean => Math.abs(a - b) <= tolerance;
   const isSamePlace = (a: number, b: number): boolean =>
     [0, 1, 2].every((axis) => isEqual(vertProperties[a + axis], vertProperties[b + axis]));
 
   const merged = new Map<number, number>();
   const target = (v: number): number => {
-    let end = v;
-    for (let next = merged.get(end); next !== undefined; next = merged.get(end)) end = next;
-    return end;
+    for (let next = merged.get(v); next !== undefined; next = merged.get(v)) {
+      // Each step also makes the chain shorter, because a chain can hold all corners.
+      merged.set(v, merged.get(next) ?? next);
+      v = next;
+    }
+    return v;
   };
   triVerts.forEach((v, h) => {
     const a = target(v);

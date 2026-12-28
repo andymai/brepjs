@@ -316,7 +316,9 @@ function defeature(shape: KernelShape, faces: readonly KernelShape[]): ManifoldS
 function simplify(shape: KernelShape): ManifoldShape {
   const input = asShape(shape);
   const solid = unwrap(input);
-  const simplified = typeof solid?.simplify === 'function' ? solid.simplify() : cloneSolid(solid);
+  // Version 3 keeps the tolerance of a raw mesh in the solid, and version 4 does not.
+  const tolerance = typeof solid?.getMesh64 === 'function' ? nodeOf(input).meshTolerance : 0;
+  const simplified = solid?.simplify?.(tolerance) ?? cloneSolid(solid);
   return wrap(simplified, makeNode('simplify', {}, [nodeOf(input)]));
 }
 

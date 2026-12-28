@@ -1,5 +1,4 @@
-// manifold-3d 3 writes a `faceID` for each group of coplanar triangles. Version 4
-// writes none for the solids of this adapter, so this file finds the groups.
+// Version 4 of manifold-3d writes no `faceID`, so this file finds the coplanar triangles.
 
 import { type Vec3, cross, dot, length3, sub } from './approximations.js';
 import type { ManifoldSolid } from './meshHandle.js';
@@ -7,6 +6,9 @@ import { type ManifoldMesh, originsOfTriangles } from './nativeFaces.js';
 import { isWellFormed } from './repairOps.js';
 
 export const nextInTriangle = (h: number): number => (h % 3 === 2 ? h - 2 : h + 1);
+
+export const largestCoordinate = (mesh: { vertProperties: ArrayLike<number> }): number =>
+  new Float64Array(mesh.vertProperties).reduce((max, x) => Math.max(max, Math.abs(x)), 0);
 
 // For each edge of a triangle, the same edge of the adjacent triangle, or -1.
 function pairedEdges(triVerts: Uint32Array): Int32Array {
@@ -60,7 +62,5 @@ export function meshWithFaces(solid: ManifoldSolid): ManifoldMesh {
     return { numProp: 3, vertProperties: new Float32Array(), triVerts: new Uint32Array() };
   }
   const mesh: ManifoldMesh = solid.getMesh64();
-  const { min, max } = solid.boundingBox() as { min: number[]; max: number[] };
-  const scale = Math.max(...[...min, ...max].map(Math.abs));
-  return { ...mesh, faceID: coplanarFaceIds(mesh, 2 ** -23 * scale) };
+  return { ...mesh, faceID: coplanarFaceIds(mesh, 2 ** -23 * largestCoordinate(mesh)) };
 }

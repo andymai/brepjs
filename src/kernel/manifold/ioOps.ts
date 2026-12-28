@@ -14,6 +14,7 @@ import type { KernelAdapter } from '@/kernel/interfaces/index.js';
 import type { KernelIOOps } from '@/kernel/interfaces/ioOps.js';
 import type { KernelShape, KernelType, StepAssemblyPart } from '@/kernel/types.js';
 import type { ManifoldModule } from './helpers.js';
+import { largestCoordinate } from './coplanarFaces.js';
 import { makeNode } from './opGraph.js';
 import { type ManifoldShape, nodeOf, occtOrThrow, unwrap, wrap } from './meshHandle.js';
 import { replay } from './replay.js';
@@ -180,7 +181,7 @@ function meshToManifold(module: ManifoldModule, mesh: RawMesh, op = 'importMesh'
     triVerts: mesh.triVerts,
   });
   const solid = new module.Manifold(built);
-  return wrap(solid, makeNode(op, {}, []));
+  return wrap(solid, makeNode(op, {}, [], 2 ** -23 * largestCoordinate(mesh)));
 }
 
 function parseOBJ(module: ManifoldModule, data: ArrayBufferLike): ManifoldShape {
