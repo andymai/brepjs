@@ -1,0 +1,23 @@
+src/topology/api.ts
+  s_39d8b230a826f1::t_f6b8747e71b7b3 327
+tests/chamferAngle.test.ts
+  s_39d8b230a826f1::t_fd740c913e5fd4 292-295,313,316-317,321
+tests/patterns.test.ts
+  s_39d8b230a826f1::t_a264fa3ee779f4 92
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "31bd249079e63ccec1a901a6f1b4fe631b1ad281",
+  "prompts": {},
+  "sessions": {
+    "s_39d8b230a826f1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d3ddcac5-e62f-419f-9e8b-1e065ba734c3",
+        "model": "unknown"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
