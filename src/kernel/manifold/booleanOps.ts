@@ -20,6 +20,7 @@ import type { KernelBooleanOps } from '@/kernel/interfaces/booleanOps.js';
 import type { ManifoldModule } from './helpers.js';
 import { makeNode } from './opGraph.js';
 import { type ManifoldShape, type ManifoldSolid, nodeOf, unwrap, wrap } from './meshHandle.js';
+import { isWellFormed } from './repairOps.js';
 
 function asShape(shape: KernelShape): ManifoldShape {
   return shape as ManifoldShape;
@@ -152,10 +153,10 @@ export function makeBooleanOps(module: ManifoldModule): KernelBooleanOps {
     const issues: BooleanIssue[] = [];
     const base = asShape(shape);
     const toolShape = asShape(tool);
-    if (unwrap(base) === undefined || unwrap(base).isEmpty()) {
+    if (!isWellFormed(base)) {
       issues.push({ operand: 'base', issue: 'null-shape', message: 'Base shape is empty' });
     }
-    if (unwrap(toolShape) === undefined || unwrap(toolShape).isEmpty()) {
+    if (!isWellFormed(toolShape)) {
       issues.push({ operand: 'tool', issue: 'null-shape', message: 'Tool shape is empty' });
     }
     return { valid: issues.length === 0, issues };

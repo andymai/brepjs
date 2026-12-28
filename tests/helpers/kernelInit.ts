@@ -8,6 +8,7 @@
 import { initFromManifold, initFromOC, registerKernel } from '@/kernel/index.js';
 import { BrepkitAdapter } from '@/kernel/brepkit/brepkitAdapter.js';
 import { OcctWasmAdapter } from '@/kernel/occtWasm/occtWasmAdapter.js';
+import { withVersion3Functions } from '@/kernel/manifold/moduleCompat.js';
 import { kernelConfigs, defaultKernelId } from './kernelRegistry.js';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Emscripten instance
@@ -50,7 +51,7 @@ export async function initKernel(id?: string): Promise<void> {
     if (_manifoldInitialized) return;
     _manifoldInitialized = true;
     const { initManifold } = await import('brepjs-manifold');
-    const module = await initManifold();
+    const module = withVersion3Functions(await initManifold());
     // Parity tests assert against exact B-rep formulas; Manifold's default
     // tessellation is radius-dependent and coarse for small radii (a unit sphere
     // gets ~6 facets → ~30% volume error). Fix a fine global segment count so the

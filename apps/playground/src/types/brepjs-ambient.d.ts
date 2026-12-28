@@ -6303,7 +6303,9 @@ interface EvolutionResult<T> {
  * @param a - The first operand.
  * @param b - The second operand.
  * @param options - Boolean operation options.
- * @returns Ok with the fused shape and evolution, or Err on failure.
+ * @returns Ok with the fused shape and evolution, Err `FUSE_FAILED` with the kernel
+ *   message when the kernel throws, or Err `FUSE_NOT_3D` when the result is not 3D.
+ * @throws The reason of `options.signal`, when it aborts.
  */
 declare function fuseWithEvolution(a: ValidSolid, b: ValidSolid, options?: BooleanOptions): Result<EvolutionResult<ValidSolid>>;
 declare function fuseWithEvolution(a: Shape3D, b: Shape3D, options?: BooleanOptions): Result<EvolutionResult<Shape3D>>;
@@ -6315,7 +6317,9 @@ declare function fuseWithEvolution(a: Shape3D, b: Shape3D, options?: BooleanOpti
  * @param base - The shape to cut from.
  * @param tool - The shape to subtract.
  * @param options - Boolean operation options.
- * @returns Ok with the cut shape and evolution, or Err on failure.
+ * @returns Ok with the cut shape and evolution, Err `CUT_FAILED` with the kernel
+ *   message when the kernel throws, or Err `CUT_NOT_3D` when the result is not 3D.
+ * @throws The reason of `options.signal`, when it aborts.
  */
 declare function cutWithEvolution(base: ValidSolid, tool: ValidSolid, options?: BooleanOptions): Result<EvolutionResult<ValidSolid>>;
 declare function cutWithEvolution(base: Shape3D, tool: Shape3D, options?: BooleanOptions): Result<EvolutionResult<Shape3D>>;
@@ -6327,7 +6331,9 @@ declare function cutWithEvolution(base: Shape3D, tool: Shape3D, options?: Boolea
  * @param a - The first operand.
  * @param b - The second operand.
  * @param options - Boolean operation options.
- * @returns Ok with the intersection and evolution, or Err on failure.
+ * @returns Ok with the intersection and evolution, Err `INTERSECT_FAILED` with the kernel
+ *   message when the kernel throws, or Err `INTERSECT_NOT_3D` when the result is not 3D.
+ * @throws The reason of `options.signal`, when it aborts.
  */
 declare function intersectWithEvolution(a: ValidSolid, b: ValidSolid, options?: BooleanOptions): Result<EvolutionResult<ValidSolid>>;
 declare function intersectWithEvolution(a: Shape3D, b: Shape3D, options?: BooleanOptions): Result<EvolutionResult<Shape3D>>;
@@ -6344,7 +6350,7 @@ declare function intersectWithEvolution(a: Shape3D, b: Shape3D, options?: Boolea
  *   build it. A callback that returns 0 or less leaves that edge out (`FILLET_NO_EDGES` if no edge is
  *   left). One that returns another value that is not finite gives `INVALID_FILLET_RADIUS`. Different
  *   radii give `UNSUPPORTED_CAPABILITY` on occt-wasm before 5.9, and on some brepkit-wasm versions
- *   before 4.6.9.
+ *   before 4.6.9. `FILLET_FAILED` holds the kernel message when the kernel throws.
  */
 declare function filletWithEvolution(shape: ValidSolid, edges: ReadonlyArray<Edge> | undefined, radius: number | [number, number] | ((edge: Edge) => number | [number, number] | null)): Result<EvolutionResult<ValidSolid>>;
 
@@ -6360,7 +6366,7 @@ declare function filletWithEvolution(shape: ValidSolid, edges: ReadonlyArray<Edg
  *   finite. A callback that returns 0 or less leaves that edge out (`CHAMFER_NO_EDGES` if no edge is
  *   left). One that returns another value that is not finite gives `INVALID_CHAMFER_DISTANCE`.
  *   Different distances give `UNSUPPORTED_CAPABILITY` before occt-wasm 5.9, and on brepkit when they
- *   are for different edges.
+ *   are for different edges. `CHAMFER_FAILED` holds the kernel message when the kernel throws.
  */
 declare function chamferWithEvolution(shape: ValidSolid, edges: ReadonlyArray<Edge> | undefined, distance: number | [number, number] | ((edge: Edge) => number | [number, number] | null)): Result<EvolutionResult<ValidSolid>>;
 
@@ -6372,7 +6378,8 @@ declare function chamferWithEvolution(shape: ValidSolid, edges: ReadonlyArray<Ed
  * @param faces - Faces to remove.
  * @param thickness - Wall thickness.
  * @param tolerance - Shell operation tolerance (default 1e-3).
- * @returns Err `INVALID_THICKNESS` when the thickness is not positive and finite.
+ * @returns Err `INVALID_THICKNESS` when the thickness is not positive and finite, or
+ *   `SHELL_FAILED` with the kernel message when the kernel throws.
  */
 declare function shellWithEvolution(shape: ValidSolid, faces: ReadonlyArray<Face>, thickness: number, tolerance?: number): Result<EvolutionResult<Shape3D>>;
 
@@ -6386,6 +6393,7 @@ declare function shellWithEvolution(shape: ValidSolid, faces: ReadonlyArray<Face
  * @param faces - Faces of `shape` to move.
  * @param distance - One distance, or a per-face callback. Positive moves a
  *   face out of the material.
+ * @returns Err `MOVE_FACES_FAILED` with the kernel message when the kernel throws.
  */
 declare function moveFacesWithEvolution(shape: ValidSolid, faces: ReadonlyArray<Face>, distance: FaceDistance, options?: MoveFacesOptions): Result<EvolutionResult<Shape3D>>;
 
@@ -6399,6 +6407,7 @@ declare function moveFacesWithEvolution(shape: ValidSolid, faces: ReadonlyArray<
  * @param at - A plane, or a planar face of `shape`.
  * @param distance - How far the part past the plane moves. Positive moves it
  *   along the normal of the plane, or out of the material for a face.
+ * @returns Err `STRETCH_FAILED` with the kernel message when the kernel throws.
  */
 declare function stretchWithEvolution(shape: ValidSolid, at: Face | PlaneInput, distance: number): Result<EvolutionResult<Shape3D>>;
 

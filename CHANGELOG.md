@@ -1,5 +1,19 @@
 # Changelog
 
+## [20.33.15](https://github.com/andymai/brepjs/compare/brepjs-v20.33.14...brepjs-v20.33.15) (2026-12-28)
+
+
+### Bug Fixes
+
+* **deps:** update manifold-3d to 4.0.0 and keep version 3 working ([#2961](https://github.com/andymai/brepjs/issues/2961)) ([678dda0](https://github.com/andymai/brepjs/commit/678dda05a18517926401db363edbabf5a6e779fe))
+
+## [20.33.14](https://github.com/andymai/brepjs/compare/brepjs-v20.33.13...brepjs-v20.33.14) (2026-12-28)
+
+
+### Bug Fixes
+
+* **topology:** return an error when the kernel throws in a boolean with evolution ([#2972](https://github.com/andymai/brepjs/issues/2972)) ([ddd6f04](https://github.com/andymai/brepjs/commit/ddd6f0461d25c40413e89bd9c7ff2771a7cddced))
+
 ## [20.33.13](https://github.com/andymai/brepjs/compare/brepjs-v20.33.12...brepjs-v20.33.13) (2026-12-28)
 
 

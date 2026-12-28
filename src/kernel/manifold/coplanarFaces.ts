@@ -1,0 +1,65 @@
+// Version 4 of manifold-3d writes no `faceID`, so this file finds the coplanar triangles.
+
+import { type Vec3, cross, dot, length3, sub } from './approximations.js';
+import type { ManifoldSolid } from './meshHandle.js';
+import { type ManifoldMesh, originsOfTriangles } from './nativeFaces.js';
+import { isWellFormed } from './repairOps.js';
+
+export const nextInTriangle = (h: number): number => (h % 3 === 2 ? h - 2 : h + 1);
+
+export const largestCoordinate = (mesh: { vertProperties: ArrayLike<number> }): number =>
+  new Float64Array(mesh.vertProperties).reduce((max, x) => Math.max(max, Math.abs(x)), 0);
+
+// For each edge of a triangle, the same edge of the adjacent triangle, or -1.
+function pairedEdges(triVerts: Uint32Array): Int32Array {
+  const byEnds = new Map<number, number>();
+  const end = (h: number): number => triVerts[nextInTriangle(h)] ?? 0;
+  triVerts.forEach((start, h) => byEnds.set(start * 2 ** 26 + end(h), h));
+  return Int32Array.from(triVerts, (start, h) => byEnds.get(end(h) * 2 ** 26 + start) ?? -1);
+}
+
+// Connected triangles of one input get one ID when they are in the plane of the largest one.
+// The normals must agree too, because a plate far away can be thinner than `tolerance`.
+function coplanarFaceIds(mesh: ManifoldMesh, tolerance: number): Uint32Array {
+  const { triVerts, vertProperties, numProp } = mesh;
+  const pairs = pairedEdges(triVerts);
+  const point = (h: number): Vec3 => {
+    const v = (triVerts[h] ?? 0) * numProp;
+    return [vertProperties[v] ?? 0, vertProperties[v + 1] ?? 0, vertProperties[v + 2] ?? 0];
+  };
+  const triangles = Array.from(originsOfTriangles(mesh), (origin, triangle) => {
+    const base = point(triangle * 3);
+    const normal = cross(sub(point(triangle * 3 + 1), base), sub(point(triangle * 3 + 2), base));
+    return { triangle, origin, base, normal, size: length3(normal) };
+  });
+
+  const ids = new Uint32Array(triangles.length);
+  const largestFirst = [...triangles].sort((a, b) => b.size - a.size);
+  for (const { triangle: seed, origin, base, normal, size } of largestFirst) {
+    if (ids[seed] !== 0) continue;
+    ids[seed] = seed + 1;
+    const open = [seed * 3, seed * 3 + 1, seed * 3 + 2];
+    for (let edge = open.pop(); edge !== undefined; edge = open.pop()) {
+      const pair = pairs[edge] ?? -1;
+      const triangle = Math.floor(pair / 3);
+      const adjacent = triangles[triangle];
+      if (ids[triangle] !== 0 || adjacent?.origin !== origin) continue;
+      if (dot(adjacent.normal, normal) < 0.5 * adjacent.size * size) continue;
+      const second = nextInTriangle(pair);
+      const third = nextInTriangle(second);
+      if (Math.abs(dot(sub(point(third), base), normal)) >= tolerance * size) continue;
+      ids[triangle] = seed + 1;
+      open.push(second, third);
+    }
+  }
+  return ids;
+}
+
+export function meshWithFaces(solid: ManifoldSolid): ManifoldMesh {
+  if (typeof solid.getMesh64 !== 'function') return solid.getMesh();
+  if (!isWellFormed({ manifold: solid })) {
+    return { numProp: 3, vertProperties: new Float32Array(), triVerts: new Uint32Array() };
+  }
+  const mesh: ManifoldMesh = solid.getMesh64();
+  return { ...mesh, faceID: coplanarFaceIds(mesh, 2 ** -23 * largestCoordinate(mesh)) };
+}
