@@ -4014,8 +4014,7 @@ declare class BaseSketcher2d {
     /** Changes the corner between the previous and next segments. */
     customCorner(radius: number | ((first: Curve2D, second: Curve2D) => Curve2D[]), mode?: 'fillet' | 'chamfer'): this;
     protected _customCornerLastWithFirst(radius: number | ((f: Curve2D, s: Curve2D) => Curve2D[]), mode?: 'fillet' | 'chamfer' | 'dogbone'): void;
-    /** @param joinsEnds - `false` leaves a small gap for the corner function of the caller to fill. */
-    protected _closeSketch(joinsEnds?: boolean): void;
+    protected _closeSketch(): void;
     protected _closeWithMirror(): void;
 }
 

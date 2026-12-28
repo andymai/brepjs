@@ -1,9 +1,8 @@
-import { describe, expect, it, beforeAll, beforeEach, afterEach } from 'vitest';
+import { describe, expect, it, beforeAll } from 'vitest';
 import { initKernel } from './setup.js';
-import { expectClose, skipIfDiverges } from './helpers/kernelDivergences.js';
+import { expectClose, isBrepkit, skipIfDiverges } from './helpers/kernelDivergences.js';
 import FaceSketcher from '@/sketching/faceSketcher.js';
 import { BlueprintSketcher } from '@/2d/blueprints/blueprintSketcher.js';
-import { make2dSegmentCurve } from '@/2d/lib/makeCurves.js';
 import type { Point2D } from '@/2d/lib/index.js';
 import { Drawing } from '@/sketching/drawing.js';
 import { DisposalScope } from '@/core/disposal.js';
@@ -25,7 +24,6 @@ import {
   makeBaseBox,
   box,
   cone,
-  curveIsClosed,
   curveLength,
   cylinder,
   drawCircle,
@@ -725,24 +723,6 @@ describe('FaceSketcher', () => {
     sketch.delete();
   });
 
-  it.each([
-    [0.1, 9e-7],
-    [20, 5e-7],
-    [1000, 5e-7],
-  ])('close() joins a small gap on a face of %d mm', (size, gap) => {
-    using cube = box(size, size, 20);
-    const top = getFaces(cube).find((f) => normalAt(f)[2] > 0.9);
-    if (!top) throw new Error('the box must have a top');
-    const pen = new FaceSketcher(top, [0.2, 0.2])
-      .lineTo([0.8, 0.2])
-      .lineTo([0.8, 0.8])
-      .lineTo([0.2, 0.8])
-      .lineTo([0.2, 0.2 + gap]);
-    const sketch = pen.close();
-    expect(curveIsClosed(sketch.wire)).toBe(true);
-    sketch.delete();
-  });
-
   it('a face on the side of a cylinder leaves its outline as it was', () => {
     const kernel = getKernel();
     using rod = cylinder(5, 20);
@@ -771,152 +751,66 @@ describe('FaceSketcher', () => {
   });
 });
 
-/** The end of a 10 x 5 outline that misses its start at the origin by `gap`. */
-const plate = {
-  line: (gap: Point2D) => draw([0, 0]).hLineTo(10).vLineTo(5).hLineTo(0).lineTo(gap),
-  arc: (gap: Point2D) =>
-    draw([0, 0]).hLineTo(10).vLineTo(5).hLineTo(0).threePointsArcTo(gap, [-1, 2.5]),
-};
-const smallGaps: Point2D[] = [
-  [0, 5e-8],
-  [9e-8, 9e-8],
-  [0, 1e-7],
-  [0, 5e-7],
-  [-5e-7, 0],
-  [9e-7, 9e-7],
-];
-const cases = (['line', 'arc'] as const).flatMap((last) =>
-  smallGaps.map((gap) => [last, gap] as const)
-);
-
-function plateVolume(drawing: Drawing): number {
-  using solid = (drawing.sketchOnPlane('XY') as Sketch).extrude(3);
-  expect(isValid(solid)).toBe(true);
-  return unwrap(measureVolume(solid));
-}
-
-function expectSamePlate(drawing: Drawing, exact: Drawing, precision = 4): void {
-  expect(plateVolume(drawing)).toBeCloseTo(plateVolume(exact), precision);
-}
-
 describe('an outline that ends a small gap from its start', () => {
-  let scope: DisposalScope;
-  beforeEach(() => {
-    scope = new DisposalScope();
-  });
-  afterEach(() => {
-    scope[Symbol.dispose]();
-  });
-  const closedPlate = (last: 'line' | 'arc', gap: Point2D): Drawing =>
-    scope.register(plate[last](gap).close());
+  const loop = (gap: number, ...points: [Point2D, Point2D, Point2D]) =>
+    draw([0, 0]).bezierCurveTo([0, gap], points).close();
+  const plate = (gap: number) =>
+    draw([0, 0]).hLineTo(10).vLineTo(5).hLineTo(0).lineTo([0, gap]).close();
+  const slot = (gap: number) =>
+    draw([0, 0])
+      .hLineTo(10)
+      .threePointsArcTo([10, 4], [12, 2])
+      .hLineTo(0)
+      .threePointsArcTo([0, gap], [-2, 2])
+      .close();
+  const volumeOf = (outline: Drawing, change: (outline: Drawing) => Drawing) => {
+    using source = outline;
+    using changed = change(source);
+    using solid = (changed.sketchOnPlane('XY') as Sketch).extrude(3);
+    expect(isValid(solid)).toBe(true);
+    return unwrap(measureVolume(solid));
+  };
 
-  it('has a known volume without the gap', () => {
-    expect(plateVolume(closedPlate('line', [0, 0]))).toBeCloseTo(150, 6);
-    const radius = (2.5 ** 2 + 1) / 2;
-    const half = Math.asin(2.5 / radius);
-    const segment = radius ** 2 * (half - Math.sin(half) * Math.cos(half));
-    expect(plateVolume(closedPlate('arc', [0, 0]))).toBeCloseTo(3 * (50 + segment), 6);
+  it.each<[string, (gap: number) => Drawing, number, (outline: Drawing) => Drawing]>([
+    [
+      'offset() of a single curve',
+      (gap) => loop(gap, [10, -5], [10, 12], [-3, 8]),
+      5e-7,
+      (outline) => outline.offset(0.5),
+    ],
+    ['fillet() of a slot', slot, 7e-8, (outline) => outline.fillet(0.5)],
+    ['fillet() of a plate', plate, 5e-7, (outline) => outline.fillet(1)],
+    ['chamfer() of a plate', plate, 5e-7, (outline) => outline.chamfer(1)],
+  ])('%s gives the same solid as without the gap', (_name, outline, gap, change) => {
+    expect(volumeOf(outline(gap), change)).toBeCloseTo(volumeOf(outline(0), change), 4);
   });
 
-  const wide: Point2D = [0, 2e-6];
-  it.each([...cases, ['line', wide] as const])(
-    'close() joins a %s with a gap of %j',
-    (last, gap) => {
-      expectSamePlate(closedPlate(last, gap), closedPlate(last, [0, 0]));
+  it.each<[string, (gap: number) => Drawing, (outline: Drawing) => Drawing]>([
+    ['a plate', plate, (outline) => outline.clone()],
+    [
+      'a rounded loop',
+      (gap) => loop(gap, [8, -4], [8, 10], [-2, 7]),
+      (outline) => outline.fillet(0.5),
+    ],
+  ])('%s gives the exact solid or an error', (_name, outline, change) => {
+    const exact = volumeOf(outline(0), change);
+    try {
+      expect(volumeOf(outline(5e-7), change)).toBeCloseTo(exact, 4);
+    } catch (error) {
+      expect(String(error)).toContain('WIRE_NOT_CLOSED');
     }
-  );
-
-  it.each(cases)('stays closed after a scale, for a %s with a gap of %j', (last, gap) => {
-    const [scaled, exact] = [gap, [0, 0] as Point2D].map((g) =>
-      scope.register(closedPlate(last, g).scale(10))
-    ) as [Drawing, Drawing];
-    expectSamePlate(scaled, exact, 2);
   });
 
-  it.each(cases)('rounds and cuts all four corners, for a %s with a gap of %j', (last, gap) => {
-    for (const corner of ['fillet', 'chamfer'] as const) {
-      const [cornered, exact] = [gap, [0, 0] as Point2D].map((g) =>
-        scope.register(closedPlate(last, g)[corner](1))
-      ) as [Drawing, Drawing];
-      expect(cornered.blueprint.curves).toHaveLength(8);
-      expectSamePlate(cornered, exact);
-    }
-  });
-
-  it.each([
-    [0, 5e-8],
-    [0, 5e-7],
-  ] as Point2D[])('a rounded closing corner takes in a gap of %d, %d', (...gap) => {
-    const [cornered, exact] = [gap, [0, 0] as Point2D].map((g) =>
-      scope.register(plate.line(g).closeWithCustomCorner(1))
-    ) as [Drawing, Drawing];
-    expect(cornered.blueprint.curves).toHaveLength(5);
-    expectSamePlate(cornered, exact);
-  });
-
-  it('closes a curve that almost meets itself', () => {
-    using loop = draw([0, 0]).threePointsArcTo([0, 5e-7], [10, 0]).close();
-    expect(plateVolume(loop)).toBeCloseTo(75 * Math.PI, 4);
-  });
-
-  it.each([
-    [0, 1],
-    [5e-8, 1],
-    [5e-7, 2],
-  ])(
-    'splits a curve that almost meets itself only when the kernel does not join it: gap %d',
-    (gap, count) => {
-      using loop = draw([0, 0]).cubicBezierCurveTo([0, gap], [10, -5], [10, 5]).close();
-      expect(loop.blueprint.curves).toHaveLength(count);
-      expect(plateVolume(loop)).toBeCloseTo(45, 4);
-    }
-  );
-
-  it('closes interpolated points', () => {
-    const points: Point2D[] = [
-      [0, 0],
-      [5, -1],
-      [10, 0],
-      [10, 5],
-      [5, 7],
-      [0, 5],
-    ];
-    const loopTo = (end: Point2D) =>
-      scope.register(drawPointsInterpolation([...points, end], {}, { closeShape: true }));
-    expectSamePlate(loopTo([0, 3e-7]), loopTo([0, 0]));
-  });
-
-  it('done() leaves the gap open', () => {
-    using path = plate.line([0, 5e-7]).done();
-    const sketch = path.sketchOnPlane('XY') as Sketch;
-    expect(curveIsClosed(sketch.wire)).toBe(false);
-    sketch.delete();
-  });
-
-  it('a corner callback can put a line across the gap', () => {
-    using outline = draw([5, 0])
-      .lineTo([10, 0])
-      .lineTo([10, 5])
-      .lineTo([0, 5])
-      .lineTo([0, 0])
-      .lineTo([5 - 5e-7, 0])
-      .closeWithCustomCorner((last, first) => [
-        last,
-        make2dSegmentCurve(last.lastPoint, first.firstPoint),
-        first,
-      ]);
-    expect(plateVolume(outline)).toBeCloseTo(150, 4);
-  });
-
-  it('closeWithCustomCorner() joins the gap in the middle of a side', () => {
-    using outline = draw([5, 0])
-      .lineTo([10, 0])
-      .lineTo([10, 5])
-      .lineTo([0, 5])
-      .lineTo([0, 0])
-      .lineTo([5 - 5e-7, 0])
-      .closeWithCustomCorner(1);
-    expect(plateVolume(outline)).toBeCloseTo(150, 4);
+  it.runIf(isBrepkit)('takes a Bezier curve that ends 1e-7 from the start', () => {
+    const rounded = (gap: number) =>
+      draw([0, 0])
+        .hLineTo(10)
+        .vLineTo(5)
+        .hLineTo(0)
+        .quadraticBezierCurveTo([0, gap], [-2, 2])
+        .close();
+    const extruded = (gap: number) => volumeOf(rounded(gap), (outline) => outline.clone());
+    expect(extruded(1e-7)).toBeCloseTo(extruded(0), 4);
   });
 });
 

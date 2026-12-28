@@ -18,6 +18,8 @@ import {
   type AnyShape,
   type Drawing,
   type DrawingPen,
+  type Point2D,
+  type PointInput,
   type Shape3D,
   unwrap,
   unwrapErr,
@@ -251,7 +253,7 @@ describe('Sketcher 3D', () => {
     ];
     const expectSolid = (solid: AnyShape, volume: number) => {
       expect(isValid(solid)).toBe(true);
-      expect(Math.abs(unwrap(measureVolume(solid as Shape3D))) / volume).toBeCloseTo(1, 2);
+      expect(unwrap(measureVolume(solid as Shape3D)) / volume).toBeCloseTo(1, 2);
       solid[Symbol.dispose]();
     };
 
@@ -279,9 +281,50 @@ describe('Sketcher 3D', () => {
       holed.delete();
     });
 
+    it.for<[string, Point2D[], number]>([
+      ['once', [3, -4, 3].map((x, i) => [x, 2.5 * (i + 1)]), (16 / 7) * Math.PI],
+      [
+        'twice',
+        [15, -40, 59, -40, 15].map((x, i) => [x, (5 / 3) * (i + 1)]),
+        (24300 / 1001) * Math.PI,
+      ],
+      [
+        'three times',
+        [315, -780, 1235, -1424, 1235, -780, 315].map((x, i) => [x, 1.25 * (i + 1)]),
+        (35896000 / 7293) * Math.PI,
+      ],
+    ])(
+      'takes a curve that touches the axis %s between its ends',
+      ([count, points, volume], ctx) => {
+        if (count !== 'twice') skipIfDiverges(ctx, 'sketcher3d.touchesAxisInTheMiddle');
+        const sketch = () => new Sketcher('XZ').bezierCurveTo([0, 10], points).done();
+        expectSolid(sketch().revolve(), volume);
+        expectSolid(new Sketches([sketch()]).revolve(), volume);
+      }
+    );
+
+    it('takes an outline with a line on the axis', () => {
+      const sketch = new Sketcher('XZ').vLine(4).hLine(3).vLine(6).hLine(-3).done();
+      expectSolid(sketch.revolve(), 54 * Math.PI);
+    });
+
+    it.each<[string, PointInput, { origin?: PointInput }]>([
+      ['axis', [NaN, 0, 1], {}],
+      ['origin', [0, 0, 1], { origin: [NaN, 0, 0] }],
+    ])('reports an %s that is not a number', (_name, axis, config) => {
+      const sketch = new Sketcher('XZ').hLine(10).vLine(10).hLine(-10).done();
+      expect(() => sketch.revolve(axis, config)).toThrow('REVOLVE_INVALID_AXIS');
+      expect(() => new Sketches([sketch]).revolve(axis, config)).toThrow('REVOLVE_INVALID_AXIS');
+      sketch.delete();
+    });
+
     it.each<[string, (pen: Sketcher) => Sketcher]>([
       ['only one end on the axis', (pen) => pen.hLine(10).vLine(10)],
       ['only a line on the axis', (pen) => pen.vLine(10)],
+      [
+        'only a line and a curve on the axis',
+        (pen) => pen.vLine(4).cubicBezierCurveTo([0, 10], [0, 6], [0, 8]),
+      ],
     ])('refuses an outline with %s', (_name, path) => {
       const sketch = path(new Sketcher('XZ')).done();
       expect(() => sketch.revolve()).toThrow('WIRE_NOT_CLOSED');

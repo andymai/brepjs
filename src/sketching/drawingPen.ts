@@ -48,7 +48,7 @@ export class DrawingPen extends BaseSketcher2d implements GenericSketcher<Drawin
     radius: number | ((f: Curve2D, s: Curve2D) => Curve2D[]),
     mode: 'fillet' | 'chamfer' | 'dogbone' = 'fillet'
   ): Drawing {
-    this._closeSketch(typeof radius !== 'function');
+    this._closeSketch();
     this._customCornerLastWithFirst(radius, mode);
 
     return this.done();

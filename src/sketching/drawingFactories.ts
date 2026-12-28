@@ -1,6 +1,5 @@
 import { unwrap } from '@/core/result.js';
 import { bug } from '@/core/errors.js';
-import { firstOrThrow, lastOrThrow } from '@/utils/arrayAccess.js';
 import {
   make2dCircle,
   make2dEllipse,
@@ -134,12 +133,12 @@ export const drawPointsInterpolation = (
       `Need at least 2 points for interpolation, got ${points.length}`
     );
   }
-  const firstPoint = firstOrThrow(points);
-  const lastPoint = lastOrThrow(points);
-  const isLoop = options.closeShape && samePoint(firstPoint, lastPoint);
-  const curvePoints = isLoop ? [...points.slice(0, -1), firstPoint] : points;
-  const curves = [unwrap(make2dInerpolatedBSplineCurve(curvePoints, approximationConfig))];
-  if (options.closeShape && !isLoop) curves.push(make2dSegmentCurve(lastPoint, firstPoint));
+  const curves = [unwrap(make2dInerpolatedBSplineCurve(points, approximationConfig))];
+  const firstPoint = points[0];
+  const lastPoint = points[points.length - 1];
+  if (options.closeShape && firstPoint && lastPoint && !samePoint(firstPoint, lastPoint)) {
+    curves.push(make2dSegmentCurve(lastPoint, firstPoint));
+  }
 
   return new Drawing(new Blueprint(curves));
 };

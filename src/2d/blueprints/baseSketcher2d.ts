@@ -2,7 +2,6 @@ import { DEG2RAD, RAD2DEG } from '@/core/constants.js';
 import { getKernel } from '@/kernel/index.js';
 import { bug } from '@/core/errors.js';
 import {
-  angle2d,
   chamferCurves,
   Curve2D,
   dogboneFilletCurves,
@@ -10,7 +9,6 @@ import {
   normalize2d,
   polarAngle2d,
   samePoint,
-  subtract2d,
   distance2d,
   polarToCartesian,
   make2dSegmentCurve,
@@ -19,7 +17,6 @@ import {
   make2dBezierCurve,
 } from '@/2d/lib/index.js';
 import type { Point2D } from '@/2d/lib/index.js';
-import { PRECISION_INTERSECTION } from '@/2d/lib/precision.js';
 import { defaultsSplineOptions } from './genericSketcher.js';
 import type { SplineOptions } from './genericSketcher.js';
 import { normalizeEllipseRadii, makeEllipseArcFromSvgParams } from './ellipseUtils.js';
@@ -48,36 +45,6 @@ function buildCornerFunction(
   if (typeof radius === 'function') return radius;
   const makeFn = cornerModeFns[mode];
   return (first: Curve2D, second: Curve2D) => makeFn(first, second, radius);
-}
-
-/** The kernels join two ends that are at most 1e-7 apart. This leaves room for rounding. */
-const KERNEL_JOIN = 9e-8;
-
-/** A copy of `curve` that is turned and scaled about its start, so that it ends at `end`. */
-function turnedToEndAt(curve: Curve2D, end: Point2D): Curve2D {
-  const kernel = getKernel();
-  const start = curve.firstPoint;
-  const [x, y] = start;
-  const from = subtract2d(curve.lastPoint, start);
-  const to = subtract2d(end, start);
-  const factor = distance2d(to) / (distance2d(from) || 1);
-  using turned = new Curve2D(kernel.rotateCurve2d(curve.wrapped, angle2d(from, to), x, y));
-  return new Curve2D(kernel.scaleCurve2d(turned.wrapped, factor, x, y));
-}
-
-/** The curves that take the place of `curve`, so that its end moves the small distance to `end`. */
-function withEndAt(curve: Curve2D, end: Point2D): Curve2D[] {
-  const { firstPoint, lastPoint } = curve;
-  const middle = (curve.firstParameter + curve.lastParameter) / 2;
-  const chord = distance2d(firstPoint, lastPoint);
-  if (distance2d(firstPoint, curve.value(middle)) <= chord) return [turnedToEndAt(curve, end)];
-  // A turn moves the far side of a curve that almost closes too much, so only its second half turns.
-  // The kernel joins the smallest gaps, and then a split only adds a face to each extrusion.
-  if (distance2d(lastPoint, end) <= KERNEL_JOIN) return [curve];
-  const [half, otherHalf] = curve.splitAt([middle]);
-  if (!half || !otherHalf) return [turnedToEndAt(curve, end)];
-  using consumed = otherHalf;
-  return [half, turnedToEndAt(consumed, end)];
 }
 
 /**
@@ -486,21 +453,10 @@ export class BaseSketcher2d {
     this.pendingCurves.push(...cornered);
   }
 
-  /** @param joinsEnds - `false` leaves a small gap for the corner function of the caller to fill. */
-  protected _closeSketch(joinsEnds = true): void {
+  protected _closeSketch(): void {
     if (!samePoint(this.pointer, this.firstPoint)) {
       this.lineTo(this.firstPoint);
-      return;
     }
-    if (!joinsEnds) return;
-    // One point for this library can be two points for a kernel, or after a scale.
-    const [first, last] = [this.pendingCurves[0], this._lastCurve()];
-    if (!first || !last) return;
-    if (distance2d(last.lastPoint, first.firstPoint) <= PRECISION_INTERSECTION) return;
-    const joined = withEndAt(last, first.firstPoint);
-    this.pendingCurves.splice(-1, 1, ...joined);
-    disposeConsumedCurves([last], joined);
-    this.pointer = this.firstPoint;
   }
 
   protected _closeWithMirror(): void {

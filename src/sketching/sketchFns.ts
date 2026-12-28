@@ -27,7 +27,7 @@ import { extrude, revolve } from '@/operations/extrudeFns.js';
 import { sweep, complexExtrude, twistExtrude } from '@/operations/sweepFns.js';
 import { firstOrThrow, getAtOrThrow } from '@/utils/arrayAccess.js';
 import { BrepErrorCode, bug } from '@/core/errors.js';
-import { refuseNonFinite } from '@/core/sizeChecks.js';
+import { refuseNonFinite, refuseNonFiniteAxis } from '@/core/sizeChecks.js';
 import type { ExtrusionProfile, SweepOptions } from '@/operations/extrudeUtils.js';
 import { loft } from '@/operations/loftFns.js';
 import type { LoftOptions } from '@/operations/loftFns.js';
@@ -111,16 +111,23 @@ export function requireClosed(sketches: ReadonlyArray<Sketch | CompoundSketch>):
 /** A point this close to the axis of a revolution lies on it. */
 const ON_AXIS = 1e-7;
 
+/**
+ * The highest degree of a kernel curve is 25, so a curve that only touches the axis is away from it
+ * at one of these parameters or more.
+ */
+const AXIS_SAMPLES = Array.from({ length: 32 }, (_, i) => (i + 1) / 33);
+
 function revolutionAxisOf(
   sketch: Sketch | CompoundSketch,
   revolutionAxis?: PointInput,
   origin?: PointInput
 ): { center: Vec3; dir: Vec3 } {
   const { defaultOrigin } = sketch instanceof Sketch ? sketch : sketch.outerSketch;
-  return {
-    center: origin ? toVec3(origin) : defaultOrigin,
-    dir: revolutionAxis ? toVec3(revolutionAxis) : [0, 0, 1],
-  };
+  const center = origin ? toVec3(origin) : defaultOrigin;
+  const dir: Vec3 = revolutionAxis ? toVec3(revolutionAxis) : [0, 0, 1];
+  const refusal = refuseNonFiniteAxis(center, dir);
+  if (refusal) unwrap(refusal);
+  return { center, dir };
 }
 
 /** Says if both ends of the outline lie on the axis, but not the whole outline. */
@@ -128,7 +135,9 @@ function meetsAxisAtEnds(wire: Wire, center: Vec3, dir: Vec3): boolean {
   const unit = vecNormalize(dir);
   const isOnAxis = (p: Vec3): boolean => vecLength(vecCross(vecSub(p, center), unit)) <= ON_AXIS;
   if (!isOnAxis(curveStartPoint(wire)) || !isOnAxis(curveEndPoint(wire))) return false;
-  return !getEdges(wire).every((edge) => isOnAxis(curvePointAt(edge)));
+  return !getEdges(wire).every((edge) =>
+    AXIS_SAMPLES.every((t) => isOnAxis(curvePointAt(edge, t)))
+  );
 }
 
 /**

@@ -564,6 +564,11 @@ export const divergences: DivergenceMap = {
       reason:
         'brepkit has no sweep along an auxiliary spine, so a twist or a taper of an open outline is an error.',
     },
+    'sketcher3d.touchesAxisInTheMiddle': {
+      kind: 'skip',
+      reason:
+        'brepkit cannot revolve a curve that touches the axis at its middle point, also when the outline is closed.',
+    },
     // -----------------------------------------------------------------------
     // sketchFns.test.ts
     // -----------------------------------------------------------------------
