@@ -213,6 +213,8 @@ const part = sketch.extrude(15);
 Find specific features on a shape and modify them:
 
 ```typescript
+const part = box(40, 20, 15); // a ValidSolid, which fillet() and shell() need
+
 // Find vertical edges and fillet them
 const vertEdges = edgeFinder().inDirection('Z').findAll(part);
 const rounded = unwrap(fillet(part, vertEdges, 3));

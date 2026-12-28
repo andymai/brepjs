@@ -217,9 +217,9 @@ A small uniform fillet (1–2 mm on a 30 mm part) reads as "manufactured to spec
 ### Round only the rim of a bowl
 
 ```typescript
-import { shape, sketchCircle, faceCenter, getBounds } from 'brepjs/quick';
+import { shape, cylinder, faceCenter, getBounds } from 'brepjs/quick';
 
-const bowl = sketchCircle(30).extrude(40);
+const bowl = cylinder(30, 40);
 const rounded = shape(bowl)
   .shell((f) => f.inDirection('Z').when((face) => faceCenter(face)[2] > 39), 2) // hollow it, open at the top
   .fillet((e) => e.ofCurveType('CIRCLE').when((edge) => getBounds(edge).zMin > 39), 0.5).val;

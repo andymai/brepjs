@@ -219,6 +219,7 @@ import {
   shape,
   fillet,
   edgeFinder,
+  isValidSolid,
   mesh,
   meshEdges,
   toBufferGeometryData,
@@ -238,7 +239,7 @@ function rebuildShape(filletRadius: number) {
   const drilled = shape(b).cut(hole).val;
 
   let part = drilled;
-  if (filletRadius > 0) {
+  if (filletRadius > 0 && isValidSolid(drilled)) {
     const edges = edgeFinder().inDirection('Z').findAll(drilled);
     const result = fillet(drilled, edges, filletRadius);
     if (result.ok) part = result.value;

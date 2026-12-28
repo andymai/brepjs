@@ -221,9 +221,9 @@ After building a solid, hollow it out by removing one or more faces and offsetti
 <!-- @run-test -->
 
 ```typescript
-import { sketchCircle, faceFinder, shell, unwrap } from 'brepjs/quick';
+import { cylinder, faceFinder, shell, unwrap } from 'brepjs/quick';
 
-const closed = sketchCircle(20).extrude(40);
+const closed = cylinder(20, 40);
 // Top face is the only one whose minimum distance from the origin is 40 (the cylinder's height).
 const topFaces = faceFinder().atDistance(40, [0, 0, 0]).findAll(closed);
 const cup = unwrap(shell(closed, topFaces, 2)); // 2mm wall, top open
@@ -237,9 +237,9 @@ The fluent equivalent:
 <!-- @run-test -->
 
 ```typescript
-import { shape, sketchCircle } from 'brepjs/quick';
+import { shape, cylinder } from 'brepjs/quick';
 
-const cup = shape(sketchCircle(20).extrude(40)).shell((f) => f.atDistance(40, [0, 0, 0]), 2).val;
+const cup = shape(cylinder(20, 40)).shell((f) => f.atDistance(40, [0, 0, 0]), 2).val;
 export default cup;
 ```
 

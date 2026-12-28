@@ -48,7 +48,8 @@ import {
   isValidSolid,
 } from '@/core/shapeTypes.js';
 import { type Result, ok, err, unwrap } from '@/core/result.js';
-import { validationError, kernelError } from '@/core/errors.js';
+import { kernelError } from '@/core/errors.js';
+import { refuseNonPositive } from '@/core/sizeChecks.js';
 
 type P = [number, number, number];
 
@@ -57,9 +58,8 @@ type P = [number, number, number];
  * Vertices lie at distance `radius` along ±X, ±Y, ±Z.
  */
 export function octahedronR(radius: number): Result<ValidSolid> {
-  if (radius <= 0) {
-    return err(validationError('INVALID_PARAM', 'octahedron: radius must be positive'));
-  }
+  const sizeErr = refuseNonPositive(radius, 'INVALID_PARAM', 'octahedron: radius');
+  if (sizeErr) return sizeErr;
   const k = getKernel();
   // 6 vertices
   const px: P = [radius, 0, 0];
@@ -96,6 +96,8 @@ export function octahedron(radius: number): ValidSolid {
   return unwrap(octahedronR(radius));
 }
 ```
+
+`refuseNonPositive()` also refuses `NaN` and infinity. A `radius <= 0` check lets both pass, and some kernel operations never return from such a size.
 
 The throwing variant (`octahedron`) is fine when a bad radius is a programmer error. The Result variant (`octahedronR`) is for callers who want explicit error handling.
 
@@ -146,8 +148,8 @@ describe('octahedron', () => {
     expect(unwrap(measureVolume(octahedron(2)))).toBeCloseTo(32 / 3, 4);
   });
 
-  it('throws on negative radius', () => {
-    expect(() => octahedron(-1)).toThrow();
+  it.each([0, -1, NaN, Infinity])('throws on radius %s', (radius) => {
+    expect(() => octahedron(radius)).toThrow();
   });
 });
 ```

@@ -117,7 +117,7 @@ Booleans inherit the kind of their `a` argument; transforms inherit from `target
 
 ## Two equivalent ways to compute the same geometry
 
-Both snippets produce the same 1000 - π·125 ≈ 477 mm³ solid:
+Both snippets produce the same solid of about 992 mm³. The ball is centered on a corner of the cube, so the cut removes one eighth of the ball:
 
 ::: code-group
 
@@ -132,11 +132,13 @@ const v = unwrap(measureVolume(part));
 ```
 
 ```typescript [CSG IR]
-import { csg, measureVolume, unwrap } from 'brepjs/quick';
+import { csg, isShape3D, measureVolume, unwrap } from 'brepjs/quick';
 
 const tree = csg.cut(csg.box(10, 10, 10), csg.sphere(2.5));
 using ev = new csg.Evaluator();
-const v = unwrap(measureVolume(unwrap(ev.evaluate(tree))));
+const part = unwrap(ev.evaluate(tree));
+if (!isShape3D(part)) throw new Error('The part is not a 3D shape');
+const v = unwrap(measureVolume(part));
 // 3 kernel allocations the first time. 0 on every subsequent ev.evaluate(tree).
 ```
 
@@ -153,7 +155,7 @@ If none of those apply, the topology API is leaner. The IR is a tool, not a repl
 
 ## Where this fits in brepjs
 
-The IR is purely a build-time abstraction layered on top of the kernel adapter: `csg.Evaluator` calls the same `fuse`/`cut` functions (and through them `getKernel().fuse(...)`) that the topology API does. Everything that works on a `Solid` works on the result of `ev.evaluate(tree)`: finders, fillets, measurement, export. The IR is the parametric _front_ of the pipeline; the topology API picks up where it leaves off.
+The IR is purely a build-time abstraction layered on top of the kernel adapter: `csg.Evaluator` calls the same `fuse`/`cut` functions (and through them `getKernel().fuse(...)`) that the topology API does. Everything that works on a `Solid` works on the result of `ev.evaluate(tree)`: finders, fillets, measurement, export. The static type of that result is `AnyShape`, so narrow it first, for example with `isShape3D()`. The IR is the parametric _front_ of the pipeline; the topology API picks up where it leaves off.
 
 ## Operations without a built-in node
 
