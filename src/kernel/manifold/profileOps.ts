@@ -124,7 +124,9 @@ function circleFrom3(segmentsFor: SegmentCount, p1: Vec3, p2: Vec3, p3: Vec3): P
   const angleOf = (p: Vec3): number => Math.atan2(dot(sub(p, center), y), dot(sub(p, center), x));
   let a3 = angleOf(p3);
   if (a3 < 0) a3 += 2 * Math.PI;
-  return sampleArc(segmentsFor, center, nn, radius, 0, a3, x);
+  const pts = sampleArc(segmentsFor, center, nn, radius, 0, a3, x);
+  // The center of a very flat arc is so far away that its end samples miss the next edge.
+  return [p1, ...pts.slice(1, -1), p3];
 }
 
 /** De Casteljau sampling of a Bezier of arbitrary degree. */

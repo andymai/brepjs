@@ -155,6 +155,25 @@ it('joins edges at either end, and keeps each edge of a wire with a gap', () => 
   });
 });
 
+it('closes an outline with a very flat arc', () => {
+  if (!haveManifold) return;
+  withKernel('manifold', () => {
+    const k = getKernel();
+    const edges = [
+      k.makeArcEdge([0, 0, 0], [5000, -0.0005, 0], [10000, 0, 0]),
+      k.makeLineEdge([10000, 0, 0], [10000, 10, 0]),
+      k.makeLineEdge([10000, 10, 0], [0, 10, 0]),
+      k.makeLineEdge([0, 10, 0], [0, 0, 0]),
+    ];
+    const outline = k.makeWire(edges);
+    try {
+      expect(k.curveIsClosed(outline)).toBe(true);
+    } finally {
+      for (const shape of [...edges, outline]) k.dispose(shape);
+    }
+  });
+});
+
 it('classifies construction profiles, a solid and its native subshapes', () => {
   if (!haveManifold) return;
   withKernel('manifold', () => {
