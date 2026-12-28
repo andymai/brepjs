@@ -17,12 +17,15 @@ import {
   exportSTEP,
   extrude,
   importSVGPathD,
+  isValid,
+  line,
   polygon,
   measureVolume,
   unwrap,
   isErr,
   isOk,
-  type Sketch,
+  Sketch,
+  wire,
 } from '@/index.js';
 import { Drawing } from '@/sketching/drawing.js';
 
@@ -323,6 +326,61 @@ it('joins the sides of a square in each order and each direction', () => {
         expect(areaOfSides(SQUARE, order, backwards)).toBeCloseTo(200, 6);
       }
     }
+  });
+});
+
+/** The solid of `revolve()` around the Y axis. The outline has the given sides, in this order. */
+function revolvedSides(corners: Pt[], order: number[], backwards: number[]) {
+  using scope = new DisposalScope();
+  const sides = order.map((side) => {
+    const start = getAtOrThrow(corners, side);
+    const end = getAtOrThrow(corners, (side + 1) % corners.length);
+    return scope.register(backwards.includes(side) ? line(end, start) : line(start, end));
+  });
+  // `revolve()` also takes an open outline.
+  const outline = unwrap(wire(sides)) as ConstructorParameters<typeof Sketch>[0];
+  const options = { defaultOrigin: [0, 0, 0], defaultDirection: [0, 0, 1] } as const;
+  return new Sketch(outline, { ...options }).revolve([0, 1, 0]);
+}
+
+const on = (...points: [number, number][]): Pt[] => points.map(([x, y]) => [x, y, 0]);
+const ORDERS_OF_4 = permutations([0, 1, 2, 3]);
+const CONE_VOLUME = (80 * Math.PI) / 3;
+
+it.each<[string, Pt[], number[][], number[], number]>([
+  ['a rectangle', on([0, 0], [4, 0], [4, 5], [0, 5]), ORDERS_OF_4, [], 80 * Math.PI],
+  ['a backward rectangle', on([0, 0], [0, 5], [4, 5], [4, 0]), ORDERS_OF_4, [], 80 * Math.PI],
+  ['a triangle', on([0, 0], [4, 0], [0, 5]), permutations([0, 1, 2]), [], CONE_VOLUME],
+  ['an open half section', on([0, 0], [4, 2], [0, 5]), permutations([0, 1]), [], CONE_VOLUME],
+  [
+    'a concave outline with one side backwards',
+    on([1, 0], [5, 0], [2, 1], [3, 5]),
+    [
+      [2, 1, 3, 0],
+      [1, 3, 0, 2],
+      [3, 0, 2, 1],
+    ],
+    [0],
+    (50 * Math.PI) / 3,
+  ],
+])('revolves the sides of %s in another order', (_name, corners, orders, backwards, volume) => {
+  if (!haveManifold) return;
+  withKernel('manifold', () => {
+    for (const order of orders) {
+      using solid = revolvedSides(corners, order, backwards);
+      expect(isValid(solid), `order ${order.join()}`).toBe(true);
+      expect(unwrap(measureVolume(solid)) / volume, `order ${order.join()}`).toBeCloseTo(1, 3);
+    }
+  });
+});
+
+it.each(['M0 0H4V4H0Z', 'M0 0V4H4V0Z', 'M0 0H4V4H0'])('revolves the SVG path %s', (path) => {
+  if (!haveManifold) return;
+  withKernel('manifold', () => {
+    const drawing = new Drawing(unwrap(importSVGPathD(path)));
+    using solid = (drawing.sketchOnPlane('XY') as Sketch).revolve([0, 1, 0]);
+    expect(isValid(solid)).toBe(true);
+    expect(unwrap(measureVolume(solid)) / (64 * Math.PI)).toBeCloseTo(1, 3);
   });
 });
 

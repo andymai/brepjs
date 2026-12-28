@@ -44,13 +44,6 @@ export const isBrepkit: boolean = currentKernelId === 'brepkit';
 
 export const divergences: DivergenceMap = {
   manifold: {
-    // -----------------------------------------------------------------------
-    // svgImport.test.ts
-    // -----------------------------------------------------------------------
-    'svgImport.revolvedSquare': {
-      kind: 'skip',
-      reason: 'manifold gives an empty solid for a square below the X axis, also with one loop.',
-    },
     'textCrossingOutlines.a parabola': {
       kind: 'skip',
       reason: 'Manifold makes flat facets from a curve, so the volume is not exact.',

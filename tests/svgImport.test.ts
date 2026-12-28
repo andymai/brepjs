@@ -318,9 +318,10 @@ describe('a path with more than one loop', () => {
 
   it('revolves two squares that start on the axis', (ctx) => {
     skipIfDiverges(ctx, 'svgImport.separateLoops');
-    skipIfDiverges(ctx, 'svgImport.revolvedSquare');
     using solid = sketchOf('M0 0H4V4H0Z M0 6H4V10H0Z').revolve([0, 1, 0]);
-    expect(unwrap(measureVolume(solid))).toBeCloseTo(128 * Math.PI, 3);
+    // Manifold has a polygon in place of each circle.
+    const digits = currentKernel === 'manifold' ? 1 : 3;
+    expect(unwrap(measureVolume(solid))).toBeCloseTo(128 * Math.PI, digits);
   });
 
   it('takes a loop whose last edge is too short for a curve', (ctx) => {

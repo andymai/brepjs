@@ -339,8 +339,13 @@ function revolveOp(
   const section = profileCrossSection(shape);
   const angleDeg = clampRevolveDeg(angleRad);
   const radial = profileRadialOutline(section, axisOrigin, axisDirection);
-  const base = module.Manifold.revolve([radial], 0, angleDeg) as ManifoldOriented;
-  const solid = orientRevolution(base, axisOrigin, axisDirection);
+  let base = module.Manifold.revolve([radial], 0, angleDeg);
+  // Manifold gives an empty solid for a profile that runs clockwise.
+  if (base.isEmpty()) {
+    base.delete();
+    base = module.Manifold.revolve([radial.reverse()], 0, angleDeg);
+  }
+  const solid = orientRevolution(base as ManifoldOriented, axisOrigin, axisDirection);
   return wrap(solid, makeNode(op, params, [nodeOf(asShape(shape))]));
 }
 

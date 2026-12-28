@@ -225,7 +225,7 @@ function chainInOrder([first = [], ...rest]: Pts[]): Chain {
  * needed). A path that comes back to a corner takes in the loops that it left out there. At a corner
  * with a choice, only the given directions say which side is the inside, so a flip gives no order.
  */
-function joinOrder(edgePts: Pts[]): Pts[] | undefined {
+function joinOrder(edgePts: Pts[]): { order: Pts[]; flips: boolean } | undefined {
   const isLoose = (p: Vec3, own: number): boolean =>
     edgePts.every((pts, i) => i === own || !touches(pts, p));
   const looseStart = edgePts.findIndex((pts, i) => isLoose(at3(pts, 0), i));
@@ -251,16 +251,16 @@ function joinOrder(edgePts: Pts[]): Pts[] | undefined {
     rest.splice(rest.indexOf(next), 1);
     trail.push(straight ?? [...next].reverse());
   }
-  return rest.length > 0 || (flips && choices) ? undefined : order;
+  return rest.length > 0 || (flips && choices) ? undefined : { order, flips };
 }
 
-/** The chain without a gap that a flip of the first polyline or another order gives. */
+/** The chain without a gap that another order or a flip of the first polyline gives. */
 function joinedChain(edgePts: Pts[]): Chain | undefined {
+  const joined = joinOrder(edgePts);
+  if (joined && !joined.flips) return chainInOrder(joined.order);
   const [first = [], ...rest] = edgePts;
   const flipped = chainInOrder([[...first].reverse(), ...rest]);
-  if (flipped.gaps.length === 0) return flipped;
-  const order = joinOrder(edgePts);
-  return order && chainInOrder(order);
+  return flipped.gaps.length === 0 ? flipped : joined && chainInOrder(joined.order);
 }
 
 /** Says if each piece between two gaps ends at its start point. */
