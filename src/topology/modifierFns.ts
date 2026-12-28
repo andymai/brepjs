@@ -487,10 +487,9 @@ export function fillet(
   }
 }
 
-const FILLET_UNSUPPORTED_HINT =
-  'Use a constant or linear (start, end) radius per edge. On occt-wasm, both radii of a fillet() pair must be above 0: for a radius that runs to 0, use variableFillet() on one edge.';
 const BREPKIT_RADIUS_LAW_HINT =
   'On brepkit, two different radii need brepkit-wasm 4.6.9 or later. If one of them is 0, use 4.12.8 or later.';
+const FILLET_UNSUPPORTED_HINT = `Use one finite radius for all edges. On occt-wasm, two different radii need occt-wasm 5.9.0 or later, and both radii of a fillet() pair must be above 0: for a radius that runs to 0, use variableFillet() on one edge. ${BREPKIT_RADIUS_LAW_HINT}`;
 const VARIABLE_FILLET_PROFILE_HINT = `Give variableFillet() two radius points, one at param 0 and one at param 1, or one point for the same radius on the full edge. ${BREPKIT_RADIUS_LAW_HINT}`;
 const VARIABLE_FILLET_LINEAR_HINT = `Give variableFillet() one radius point, for the same radius on the full edge. ${BREPKIT_RADIUS_LAW_HINT}`;
 

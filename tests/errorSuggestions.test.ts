@@ -164,6 +164,28 @@ describe('Error suggestions', () => {
     });
 
     it.each<[string, (b: ValidSolid) => Result<unknown>]>([
+      ['fillet', (b) => fillet(b, [1, 2])],
+      ['filletWithEvolution', (b) => filletWithEvolution(b, undefined, [1, 2])],
+    ])('does not ask %s for the linear radius that an old kernel refuses', (_name, call) => {
+      using b = box(10, 10, 10);
+      const spy = vi.spyOn(getKernel(), 'filletWithHistory').mockImplementation(() => {
+        throw new UnsupportedKernelOperationError('needs a newer kernel');
+      });
+      try {
+        const error = unwrapErr(call(b));
+        expect(error.code).toBe('UNSUPPORTED_CAPABILITY');
+        expect(error.suggestion).not.toMatch(/linear|start, end/);
+        expect(error.suggestion).toContain('one finite radius for all edges');
+        expect(error.suggestion).toContain('occt-wasm 5.9.0 or later');
+        expect(error.suggestion).toContain('brepkit-wasm 4.6.9 or later');
+        expect(error.suggestion).toContain('use variableFillet() on one edge');
+        expect(spy).toHaveBeenCalledOnce();
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
+    it.each<[string, (b: ValidSolid) => Result<unknown>]>([
       ['fillet', (b) => fillet(b, [0, 0])],
       ['filletWithEvolution', (b) => filletWithEvolution(b, undefined, [0, 0])],
     ])('gives the rule for a %s pair with a 0', (_name, call) => {
