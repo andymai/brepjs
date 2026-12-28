@@ -1,0 +1,22 @@
+tests/roof.test.ts
+  s_c26302deffad7d::t_bfa418b9d14631 4,13-14,16-21,36,58,66,70,92,97
+  s_c26302deffad7d::t_e61bb066fa0af4 1,3,11-12,15,26-33,42,62,96,98
+src/operations/roofFns.ts
+  s_c26302deffad7d::t_e61bb066fa0af4 114-116,135,141-143
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8086dac100be4b8471a695ee25021ac58f61d9bc",
+  "prompts": {},
+  "sessions": {
+    "s_c26302deffad7d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e5c0c021-41c0-485d-8faf-24ed3a75babc",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
