@@ -1,0 +1,23 @@
+tests/manifoldProfileFace.test.ts
+  s_19e0a98654abb2::t_98c0fd7ceddf0b 315,381
+tests/sketcher2d.test.ts
+  s_19e0a98654abb2::t_98c0fd7ceddf0b 769-771
+tests/svgImport.test.ts
+  s_19e0a98654abb2::t_98c0fd7ceddf0b 345-346,349,351
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6da576c4e795fd9a631e70ddef854f66409e98d9",
+  "prompts": {},
+  "sessions": {
+    "s_19e0a98654abb2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3d82c573-9ac1-4dc8-90ba-71489bf811e9",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
