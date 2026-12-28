@@ -1,0 +1,41 @@
+apps/docs/concepts/csg-ir.md
+  s_f5c4bb110f0b04::t_75cce1de3769fa 120
+  s_f5c4bb110f0b04::t_71330de6d808a3 135,139-141,158
+apps/docs/concepts/result.md
+  s_f5c4bb110f0b04::t_ad2d0bcc120037 170
+  s_f5c4bb110f0b04::t_031f22f4656e46 173-174
+apps/docs/extending/custom-ops.md
+  s_f5c4bb110f0b04::t_4805631f38b01c 51-52,61-62,100-101,151-152
+apps/docs/migration/manual-csg-cache.md
+  s_f5c4bb110f0b04::t_30170844a9986e 101,109,150
+apps/docs/tasks/fillets.md
+  s_f5c4bb110f0b04::t_3a4f23b21993bc 220,222
+apps/docs/tasks/finders.md
+  s_f5c4bb110f0b04::t_d220a47bf98056 193,196,198
+apps/docs/tasks/lofts-sweeps.md
+  s_f5c4bb110f0b04::t_38d613ebc133d8 224,226,240,242
+apps/docs/tasks/parametric-csg.md
+  s_f5c4bb110f0b04::t_feb1f3d5ce10ab 68,77,85,133,137
+docs/concepts.md
+  s_f5c4bb110f0b04::t_fcbce021d90c4f 216-217
+docs/cookbook.md
+  s_f5c4bb110f0b04::t_4ee158c5e92af2 32,35,339-340,380-381
+docs/threejs-integration.md
+  s_f5c4bb110f0b04::t_c328c17f70753f 222,242
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "231e228a5d6add0ebb3189e0a817161669b25056",
+  "prompts": {},
+  "sessions": {
+    "s_f5c4bb110f0b04": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0d933a57-834a-4912-8bcc-7b5dfee167f9",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
