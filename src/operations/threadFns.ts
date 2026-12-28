@@ -21,18 +21,20 @@ import { loft } from './loftFns.js';
 
 /**
  * For each kernel, the smallest measured number of loft sections that runs out of memory in a Node
- * process with a 4 GB heap (occt-wasm 5.28.0, occt 0.16.0, brepkit-wasm 4.12.7). The OCCT kernels
- * fill the WebAssembly memory. brepkit fills the JavaScript heap, which ends the process.
+ * process with a 4 GB heap (occt-wasm 5.28.0, occt 0.16.0, manifold-3d 3.5.5, brepkit-wasm
+ * 4.12.7). The OCCT kernels fill the WebAssembly memory. manifold and brepkit fill the JavaScript
+ * heap, which ends the process.
  */
 const SECTION_LIMITS: Record<string, { sharp: number; flat: number }> = {
-  'occt-wasm': { sharp: 19_000, flat: 15_000 },
-  occt: { sharp: 20_000, flat: 15_000 },
+  'occt-wasm': { sharp: 19_000, flat: 14_500 },
+  occt: { sharp: 19_500, flat: 14_500 },
+  manifold: { sharp: 400_000, flat: 325_000 },
 };
 
 /** The numbers of brepkit, which builds the longest threads, for each kernel without its own. */
 const DEFAULT_SECTION_LIMITS = { sharp: 500_000, flat: 400_000 };
 
-/** Err when the current kernel runs out of memory with `count` sections. */
+/** Err when `count` reaches the section limit of the current kernel. */
 function refuseTooManySections(
   count: number,
   crest: 'sharp' | 'flat',
@@ -84,10 +86,12 @@ export interface ThreadOptions {
  *
  * @param options - {@link ThreadOptions}.
  * @returns `Result` with the thread-ridge solid, or an error with a `THREAD_` code when an option
- *   is out of its range or not finite. The code is `THREAD_TOO_MANY_SECTIONS` when the kernel does
- *   not have the memory for `height / pitch * sectionsPerTurn` sections: from 19,000 on occt-wasm,
- *   20,000 on occt and 500,000 on other kernels. With a flat crest, from 15,000 on occt-wasm and
- *   occt, and 400,000 on other kernels.
+ *   is out of its range or not finite. The code is `THREAD_TOO_MANY_SECTIONS` when the number
+ *   of sections (`height / pitch * sectionsPerTurn`) reaches the limit of the kernel: 19,000 on
+ *   occt-wasm, 19,500 on occt, 400,000 on manifold and 500,000 on other kernels. With a flat crest,
+ *   the limit is 14,500 on occt-wasm and occt, 325,000 on manifold and 400,000 on other kernels.
+ *   Just below a limit, a thread can still run out of memory: the limits are measured in steps, and
+ *   other shapes use the same memory.
  *
  * @example External thread (Ø12 rod, 2.5 mm pitch):
  * ```ts

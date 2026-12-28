@@ -171,13 +171,16 @@ The kernel couldn't build a face from the given wire; the wire may not be planar
 
 ### `THREAD_TOO_MANY_SECTIONS`
 
-`thread` lofts `height / pitch * sectionsPerTurn` sections, and the kernel does not have the memory for that many. The number must be lower than the limit of the kernel:
+`thread` lofts `height / pitch * sectionsPerTurn` sections, and this number reaches the limit of the kernel:
 
 | Kernel      | Sharp crest | Flat `crest` |
 | ----------- | ----------- | ------------ |
-| `occt-wasm` | 19,000      | 15,000       |
-| `occt`      | 20,000      | 15,000       |
+| `occt-wasm` | 19,000      | 14,500       |
+| `occt`      | 19,500      | 14,500       |
+| `manifold`  | 400,000     | 325,000      |
 | Others      | 500,000     | 400,000      |
+
+Just below a limit, a thread can still run out of memory: the limits are measured in steps, and other shapes use the same memory.
 
 **Fix**: Use a larger `pitch`, a smaller `height` or fewer `sectionsPerTurn`. All sizes are in millimeters: if a size is in meters, multiply it by 1,000.
 
