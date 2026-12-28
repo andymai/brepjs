@@ -26,12 +26,11 @@
 
 ## TypeScript
 
-| Version | Support                    |
-| ------- | -------------------------- |
-| 5.9+    | ✅ Required                |
-| 5.2-5.8 | ❌ Not supported (v4.0.0+) |
-| 5.0-5.1 | ❌ Not supported           |
-| < 5.0   | ❌ Not supported           |
+| Version | Support                                                          |
+| ------- | ---------------------------------------------------------------- |
+| 5.2+    | ✅ Supported                                                     |
+| 5.0-5.1 | ⚠️ No `using`. Use `withScope()`, and set `"skipLibCheck": true` |
+| < 5.0   | ❌ Not supported                                                 |
 
 ### tsconfig.json Requirements
 
@@ -46,6 +45,8 @@
   }
 }
 ```
+
+TypeScript 5.0 and 5.1 do not know `ESNext.Disposable`. With these versions, remove it from `lib`.
 
 ## Bundlers
 

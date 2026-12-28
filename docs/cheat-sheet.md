@@ -136,7 +136,7 @@ const m = shape(solid).mesh({ tolerance: 0.1 });
 ```typescript
 import { DisposalScope, withScope } from 'brepjs';
 
-// Option 1: using syntax (TS 5.9+, preferred)
+// Option 1: using syntax (TS 5.2+, preferred)
 {
   using temp = box(10, 10, 10);
 }

@@ -1308,7 +1308,7 @@ const grouped = toGroupedBufferGeometryData(mesh);
 
 OCCT objects are allocated in WASM memory and are **not** garbage-collected by the JavaScript engine. You must explicitly clean them up. Every operation returns a new shape and leaves its inputs alive, so dispose each input and intermediate you own (on occt-wasm a missed `using` on an inner shape, e.g. the `box` in `translate(box(...), v)`, leaks an arena slot). Sub-shapes from `getFaces`/`getEdges`/finders are borrowed from their parent: don't use them after the parent is disposed. brepjs provides these cleanup patterns:
 
-### Pattern 1: `using` keyword (recommended, TS 5.9+)
+### Pattern 1: `using` keyword (recommended, TS 5.2+)
 
 The `using` declaration automatically disposes shapes when they go out of scope via TC39 `Symbol.dispose`:
 
@@ -1331,7 +1331,7 @@ for (let i = 0; i < 100; i++) {
 }
 ```
 
-Requires TypeScript 5.2+ (5.9+ recommended) with `"lib": ["ES2022", "ESNext.Disposable"]` and Node.js 20+ or modern browsers.
+Requires TypeScript 5.2+ with `"lib": ["ES2022", "ESNext.Disposable"]`, and Node.js 24+ or a modern browser. With TypeScript 5.0 or 5.1, use `withScope()` (Pattern 3), set `"skipLibCheck": true`, and remove `ESNext.Disposable` from `lib`. Older versions do not work.
 
 ### Pattern 2: `DisposalScope` (deterministic, multiple temporaries)
 

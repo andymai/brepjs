@@ -17,7 +17,7 @@ What's tested, what works, what to avoid. brepjs targets modern browsers, Node 2
 | 18.x    | ✗ End of life, not tested                          |
 | < 18    | ✗ Unsupported                                      |
 
-CI runs on Node 24. Anything with first-class WASM and ESM support should work; the version floor is dictated by Vitest's requirements rather than brepjs's.
+CI runs on Node 24. The version floor comes from the brepjs `package.json`, which sets `"node": ">=24"` in `engines`. On an older version, npm shows an `EBADENGINE` warning and installs brepjs. Anything with first-class WASM and ESM support should work.
 
 ## Browsers
 
@@ -44,12 +44,13 @@ WASM performance on mobile is slower than desktop; CAD-quality rendering at 60 f
 
 ## TypeScript
 
-| Version | What changes                                                                  |
-| ------- | ----------------------------------------------------------------------------- |
-| 5.9+    | **Recommended.** `using` works, branded types fully strict.                   |
-| 5.2+    | `using` works. Some narrowing in newer brepjs versions may need a workaround. |
-| 5.0+    | No `using`. Use `DisposalScope` instead.                                      |
-| < 5.0   | ✗ Branded type defaults assume features that landed in 5.0.                   |
+| Version  | What changes                                                                                |
+| -------- | ------------------------------------------------------------------------------------------- |
+| 5.2+     | ✓ Supported. `using` works.                                                                 |
+| 5.0, 5.1 | No `using`. Use `withScope()`, and set `skipLibCheck: true`.                                |
+| < 5.0    | ✗ Does not work. The brepjs types use a `const` type parameter, which TypeScript 5.0 added. |
+
+With 5.0 and 5.1, also remove `ESNext.Disposable` from `lib`, because these versions do not know it. From 5.0 to 5.2, the value of a `choice` parameter in `defineParams` has the type `string`. To get the literal types, add `as const` to the argument.
 
 Strict mode (`"strict": true` in `tsconfig.json`) is required. Specifically:
 
@@ -94,11 +95,15 @@ The supported pattern is **client-only rendering**: wrap brepjs-using components
 
 ## Bundle size
 
-| Resource                          | Compressed (gzip) |
-| --------------------------------- | ----------------- |
-| `brepjs` (JS, gzipped)            | ~80 KB            |
-| `occt-wasm` WASM (default kernel) | ~6.9 MB           |
-| `brepkit-wasm` WASM (alt)         | ~5.0 MB           |
+| Resource                                                    | Compressed (gzip) |
+| ----------------------------------------------------------- | ----------------- |
+| `brepjs` JS: `init`, `box`, `cylinder`, `cut`, `unwrap`     | ~99 KB            |
+| `brepjs/quick` JS: `shape`, `box`, `cylinder`, `exportSTEP` | ~166 KB           |
+| `brepjs` JS: all exports                                    | ~309 KB           |
+| `occt-wasm` WASM (default kernel)                           | ~6.9 MB           |
+| `brepkit-wasm` WASM (alt)                                   | ~5.0 MB           |
+
+The JS sizes are for minified esbuild bundles of brepjs 20.33.15. They include the npm dependencies that each import uses, such as `opentype.js`. They do not include the kernel package, which has its own JavaScript.
 
 The WASM is the dominant cost. brepjs is treeshakeable per sub-path: importing only `brepjs/measurement` skips the topology bundle.
 
