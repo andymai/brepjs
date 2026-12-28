@@ -5,6 +5,7 @@ import type { ManifoldModule } from './helpers.js';
 import { notImplemented } from './helpers.js';
 import type { ManifoldShape, ManifoldSolid } from './meshHandle.js';
 import { asManifoldShape, cloneSolid, nodeOf, unwrap, wrap } from './meshHandle.js';
+import { comesFromWireSide } from './curveDesc.js';
 import { makeNode } from './opGraph.js';
 import { orientPositive } from './approximations.js';
 import { withOwnId } from './moduleCompat.js';
@@ -120,15 +121,24 @@ function readWitness(handle: KernelShape): Vec3 | undefined {
   return box === undefined ? undefined : boxCenter(box);
 }
 
-function describeSelection(handles: readonly KernelShape[]): Selection {
-  const count = handles.length;
-  if (count === 0) return { kind: 'all', count };
-  // Only an edge of a wire is a sub-shape with a node, and only without OCCT.
-  if (handles.some((handle) => asManifoldShape(handle) && '__manifoldSub' in handle)) {
+/** Leaves out each edge of a wire. A list of only such edges is an error, and not all edges. */
+function withoutWireSides<T>(items: readonly T[], handleOf: (item: T) => KernelShape): T[] {
+  const kept = items.filter((item) => {
+    const profile = asManifoldShape(handleOf(item));
+    return !profile || !comesFromWireSide(profile.node);
+  });
+  if (kept.length === 0 && items.length > 0) {
     throw new UnsupportedKernelOperationError(
-      'manifold: the edge of a wire selects no part of a solid; no B-rep kernel registered'
+      'manifold: an edge of a wire selects no part of the solid'
     );
   }
+  return kept;
+}
+
+function describeSelection(selected: readonly KernelShape[]): Selection {
+  const handles = withoutWireSides(selected, (handle) => handle);
+  const count = handles.length;
+  if (count === 0) return { kind: 'all', count };
 
   const points: Vec3[] = [];
   for (const handle of handles) {
@@ -343,11 +353,12 @@ function filletBatchEntry(
   }
 ): ManifoldShape {
   const input = asShape(entry.shape);
-  const selection = describeSelection(entry.edges.map((e) => e.edge));
-  const radii = entry.edges.map((e) =>
+  const edges = withoutWireSides(entry.edges, (e) => e.edge);
+  const selection = describeSelection(edges.map((e) => e.edge));
+  const radii = edges.map((e) =>
     e.r2 === undefined ? e.radius : ([e.radius, e.r2] as [number, number])
   );
-  const firstRadius = entry.edges[0]?.radius ?? 0;
+  const firstRadius = edges[0]?.radius ?? 0;
   const manifold = approxFilletMesh(module, unwrap(input), firstRadius);
   return wrap(manifold, makeNode('fillet', { radii, selection }, [nodeOf(input)]));
 }

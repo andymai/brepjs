@@ -13,6 +13,7 @@
 
 import type { KernelShape } from '@/kernel/types.js';
 import { asManifoldShape, resolveOcct } from './meshHandle.js';
+import type { OpNode } from './opGraph.js';
 import type { WireParams } from './profileOps.js';
 
 type Vec3 = [number, number, number];
@@ -74,9 +75,20 @@ export function descOf(shape: KernelShape): CurveDesc | undefined {
 export function sidesWithoutOcct(shape: KernelShape): Array<Extract<CurveDesc, { k: 'line' }>> {
   const node = asManifoldShape(shape)?.node;
   if (node?.op !== 'profileWire' || resolveOcct()) return [];
-  const { ring = [], closed, endsMeet = closed } = node.params as WireParams;
-  const corners = endsMeet ? [...ring, ...ring.slice(0, 1)] : ring;
-  return corners.slice(1).map((p2, i) => ({ k: 'line', p1: corners[i] ?? p2, p2 }));
+  return wireSides(node.params).map(([p1, p2]) => ({ k: 'line', p1, p2 }));
+}
+
+/** The sides of a wire. An open wire goes back to its first corner only when its ends meet. */
+export function wireSides({ ring = [], closed, endsMeet }: WireParams): Array<[Vec3, Vec3]> {
+  const corners = closed !== false || endsMeet ? [...ring, ...ring.slice(0, 1)] : ring;
+  return corners.slice(1).map((p2, i) => [[...(corners[i] ?? p2)], [...p2]]);
+}
+
+/** Says if a profile is a side that `getEdges()` gave without OCCT, or comes from such a side. */
+export function comesFromWireSide({ op, params, inputs }: OpNode): boolean {
+  return (
+    op.startsWith('profile') && (params['wireSide'] === true || inputs.some(comesFromWireSide))
+  );
 }
 
 export function descType(d: CurveDesc): string {
