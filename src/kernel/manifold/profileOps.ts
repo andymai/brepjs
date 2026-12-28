@@ -170,7 +170,8 @@ function ringNormal(ring: Pts): Vec3 {
 }
 
 function coincident(a: Vec3, b: Vec3): boolean {
-  return length3(sub(a, b)) < EPS_JOIN;
+  // The first comparison is only for speed: the search for an order compares each pair of edges.
+  return Math.abs(a[0] - b[0]) < EPS_JOIN && length3(sub(a, b)) < EPS_JOIN;
 }
 
 function hasGap(from: Vec3, to: Vec3): boolean {
@@ -189,6 +190,15 @@ interface Chain {
   path: Pts;
   /** The index in `path` of each point that a gap separates from the point before it. */
   gaps: number[];
+}
+
+/** What a wire node records. The ring does not have its start point again at its end. */
+interface WireParams {
+  ring?: Pts;
+  closed?: boolean;
+  gaps?: number[];
+  /** Says if the ring of a wire with gaps ends at its start point. Without gaps, `closed` says it. */
+  endsMeet?: boolean;
 }
 
 function splitAtGaps(path: Pts, gaps: number[] = []): Pts[] {
@@ -253,21 +263,21 @@ function joinedChain(edgePts: Pts[]): Chain | undefined {
   return order && chainInOrder(order);
 }
 
-/**
- * Chain edge polylines into one path. `ring` is the path without a second start point, `closed` says
- * if each piece between two gaps ends at its start point.
- */
-function chainEdges(edgePts: Pts[]): Chain & { ring: Pts; closed: boolean } {
+/** Says if each piece between two gaps ends at its start point. */
+function hasClosedPieces({ path, gaps }: Chain): boolean {
+  return splitAtGaps(path, gaps).every((p) => p.length > 1 && !hasGap(at3(p, 0), endOf(p)));
+}
+
+/** Chain edge polylines into one path. `ring` is the path without a second start point. */
+function chainEdges(edgePts: Pts[]): Chain & { ring: Pts; endsMeet: boolean; closed: boolean } {
   const pieces = edgePts.filter((pts) => pts.length > 0);
   const given = chainInOrder(pieces);
-  const { path, gaps } = given.gaps.length === 0 ? given : (joinedChain(pieces) ?? given);
+  const inOrder = given.gaps.length === 0 || hasClosedPieces(given);
+  const chain = inOrder ? given : (joinedChain(pieces) ?? given);
+  const { path } = chain;
   const endsMeet = path.length > 1 && coincident(at3(path, 0), endOf(path));
-  return {
-    path,
-    gaps,
-    ring: endsMeet ? path.slice(0, -1) : path,
-    closed: splitAtGaps(path, gaps).every((p) => p.length > 1 && !hasGap(at3(p, 0), endOf(p))),
-  };
+  const ring = endsMeet ? path.slice(0, -1) : path;
+  return { ...chain, ring, endsMeet, closed: hasClosedPieces(chain) };
 }
 
 /** Project a planar 3D ring onto its own plane → 2D outline + world frame. */
@@ -390,14 +400,11 @@ export function makeProfileBuilders(module: ManifoldModule): ProfileBuilders {
   function polylinesOf(shape: KernelShape): Pts[] {
     const ms = asManifoldShape(shape);
     if (ms) {
-      const params = (
-        ms.node as { params?: { ring?: Pts; pts?: Pts; closed?: boolean; gaps?: number[] } }
-      ).params;
+      const params = (ms.node as { params?: WireParams & { pts?: Pts } }).params;
       const ring = params?.ring;
       if (!ring) return [params?.pts ?? []];
-      // A closed wire does not store its start point again.
-      if (params.closed && !params.gaps) return [[...ring, ...ring.slice(0, 1)]];
-      return splitAtGaps(ring, params.gaps);
+      const { closed, gaps, endsMeet = closed } = params;
+      return splitAtGaps(endsMeet ? [...ring, ...ring.slice(0, 1)] : ring, gaps);
     }
     const occt = resolveOcct();
     return occt ? [sampleOcctEdge(occt, shape)] : [];
@@ -413,19 +420,14 @@ export function makeProfileBuilders(module: ManifoldModule): ProfileBuilders {
   }
 
   function wireFrom(items: KernelShape[]): KernelShape {
-    const { path, gaps, ring, closed } = chainEdges(items.flatMap((e) => polylinesOf(e)));
-    const hasGap = gaps.length > 0;
+    const { gaps, ring, endsMeet, closed } = chainEdges(items.flatMap((e) => polylinesOf(e)));
+    const params: WireParams = { ring, closed, ...(gaps.length > 0 && { gaps, endsMeet }) };
     // Record the projected 2D outline + frame on the wire too, so loft/sweep
     // (which read profileCrossSection from a wire, not a face) work directly.
     const frame = ring.length >= 3 ? frameFromRing(ring) : undefined;
     return wrap(
       PLACEHOLDER,
-      makeNode(
-        'profileWire',
-        // Only a closed wire has an edge from its last point back to its first.
-        { ring: hasGap ? path : ring, closed, ...(hasGap && { gaps }), ...frame },
-        inputNodes(items)
-      )
+      makeNode('profileWire', { ...params, ...frame }, inputNodes(items))
     ) as KernelShape;
   }
 

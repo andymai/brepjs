@@ -762,6 +762,10 @@ export const divergences: DivergenceMap = {
     // -----------------------------------------------------------------------
     // svgImport.test.ts
     // -----------------------------------------------------------------------
+    'svgImport.openPart': {
+      kind: 'skip',
+      reason: 'opencascade.js cannot put separate parts in one wire.',
+    },
     'svgImport.separateLoops': {
       kind: 'skip',
       reason: 'opencascade.js cannot put separate loops in one wire.',

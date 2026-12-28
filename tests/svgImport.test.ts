@@ -4,15 +4,18 @@ import { skipIfDiverges } from './helpers/kernelDivergences.js';
 import {
   box,
   cut,
+  drawRectangle,
   extrude,
   face,
   importSVGPathD,
   importSVG,
+  isClosedWire,
   isValid,
   measureVolume,
   translate,
   unwrap,
   type Sketch,
+  Sketches,
 } from '@/index.js';
 import { DisposalScope } from '@/core/disposal.js';
 import { Drawing } from '@/sketching/drawing.js';
@@ -328,6 +331,23 @@ describe('a path with more than one loop', () => {
     using plate = unwrap(face(outline.wire, [loops.wire]));
     using solid = unwrap(extrude(plate, 2));
     expect(unwrap(measureVolume(solid))).toBeCloseTo(2 * (576 - 32), 3);
+  });
+
+  it.for<[string, string]>([
+    ['a hole', 'M0 0H4V4H0 M2 1V3H3V1Z'],
+    ['a second loop', 'M0 0H4V4H0 M6 0H8V2H6Z'],
+    ['a second open part', 'M0 0H4V4H0 M0 6H4V10H0'],
+    ['a closed part before it', 'M0 0H4V4H0Z M0 6H4V10H0'],
+  ])('does not revolve an open part on the axis with %s', ([, path], ctx) => {
+    skipIfDiverges(ctx, 'svgImport.openPart');
+    using scope = new DisposalScope();
+    using other = drawRectangle(2, 2).translate(5, 0);
+    const first = scope.register(other.sketchOnPlane('XY') as Sketch);
+    const batch = new Sketches([first, scope.register(sketchOf(path))]);
+    expect(() => batch.revolve([0, 1, 0])).toThrow('WIRE_NOT_CLOSED');
+    expect(() => sketchOf(path).revolve([0, 1, 0])).toThrow('WIRE_NOT_CLOSED');
+    // The batch looks at each outline before it uses a sketch.
+    expect(isClosedWire(first.wire)).toBe(true);
   });
 
   it.for<[string, string]>([

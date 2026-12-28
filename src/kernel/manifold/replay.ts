@@ -334,7 +334,8 @@ const HANDLERS: Readonly<Record<string, ReplayHandler>> = {
   profileWire: (t, p) => {
     const ring = (p['ring'] as Array<readonly [number, number, number]> | undefined) ?? [];
     const edges: KernelShape[] = [];
-    const count = p['closed'] === false ? ring.length - 1 : ring.length;
+    // An open wire goes back to its first point only when its ends meet.
+    const count = p['closed'] === false && !p['endsMeet'] ? ring.length - 1 : ring.length;
     for (let i = 0; i < count; i++) {
       const a = ring[i] ?? [0, 0, 0];
       const b = ring[(i + 1) % ring.length] ?? a;

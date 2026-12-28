@@ -21,7 +21,7 @@ import { copyShape } from '@/topology/cast.js';
 import { cutAll } from '@/topology/booleanFns.js';
 import { openWireError } from '@/topology/surfaceBuilders.js';
 import { toVec3, type Vec3, type PointInput } from '@/core/types.js';
-import { vecScale, vecNormalize, vecCross, vecLength, vecSub } from '@/core/vecOps.js';
+import { vecScale, vecNormalize, vecCross, vecDistance, vecLength, vecSub } from '@/core/vecOps.js';
 import { DisposalScope } from '@/core/disposal.js';
 import { extrude, revolve } from '@/operations/extrudeFns.js';
 import { sweep, complexExtrude, twistExtrude } from '@/operations/sweepFns.js';
@@ -130,11 +130,12 @@ function revolutionAxisOf(
   return { center, dir };
 }
 
-/** Says if both ends of the outline lie on the axis, but not the whole outline. */
+/** Says if the outline has two ends that both lie on the axis, but not the whole outline. */
 function meetsAxisAtEnds(wire: Wire, center: Vec3, dir: Vec3): boolean {
   const unit = vecNormalize(dir);
   const isOnAxis = (p: Vec3): boolean => vecLength(vecCross(vecSub(p, center), unit)) <= ON_AXIS;
-  if (!isOnAxis(curveStartPoint(wire)) || !isOnAxis(curveEndPoint(wire))) return false;
+  const [start, end] = [curveStartPoint(wire), curveEndPoint(wire)];
+  if (!isOnAxis(start) || !isOnAxis(end) || vecDistance(start, end) <= ON_AXIS) return false;
   return !getEdges(wire).every((edge) =>
     AXIS_SAMPLES.every((t) => isOnAxis(curvePointAt(edge, t)))
   );
@@ -149,10 +150,11 @@ export function requireRevolvable(
   revolutionAxis?: PointInput,
   origin?: PointInput
 ): void {
+  using scope = new DisposalScope();
   for (const sketch of sketches) {
     const { center, dir } = revolutionAxisOf(sketch, revolutionAxis, origin);
     const outlines = sketch instanceof Sketch ? [sketch] : sketch.sketches;
-    requireClosed(outlines.filter((s) => !meetsAxisAtEnds(s.wire, center, dir)));
+    requireClosed(outlines.map((s) => closedAlongAxis(s, center, dir, scope)));
   }
 }
 
@@ -166,6 +168,8 @@ function closedAlongAxis(sketch: Sketch, center: Vec3, dir: Vec3, scope: Disposa
   const closedWire = unwrap(assembleWire([sketch.wire, line])) as ClosedWire & PlanarWire;
   const { defaultOrigin, defaultDirection, baseFace } = sketch;
   const closed = scope.register(new Sketch(closedWire, { defaultOrigin, defaultDirection }));
+  // The kernel leaves out the edges that do not connect, such as a second part of the outline.
+  if (getEdges(closedWire).length !== getEdges(sketch.wire).length + 1) return sketch;
   if (baseFace) closed.baseFace = baseFace;
   return closed;
 }

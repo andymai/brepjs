@@ -14,12 +14,14 @@ import { DisposalScope } from '@/core/disposal.js';
 import { getAtOrThrow } from '@/utils/arrayAccess.js';
 import {
   withKernel,
+  exportSTEP,
   extrude,
   importSVGPathD,
   polygon,
   measureVolume,
   unwrap,
   isErr,
+  isOk,
   type Sketch,
 } from '@/index.js';
 import { Drawing } from '@/sketching/drawing.js';
@@ -293,6 +295,22 @@ it.each<[string, string, number | undefined]>([
     ];
     const areas = wires.map((wire) => boundedArea(wire));
     expect(areas.map((a) => a && Math.round(a * 1e6) / 1e6)).toEqual([area, area, area]);
+  });
+});
+
+it('a wire whose last loop ends at its first point does not repeat this point', () => {
+  if (!haveManifold) return;
+  withKernel('manifold', () => {
+    const k = getKernel();
+    using scope = new DisposalScope();
+    const path = 'M0 0H4V4H0Z M10 10H12V12H10Z M0 0V-4H-4V0Z';
+    using drawing = new Drawing(unwrap(importSVGPathD(path)));
+    const { wrapped } = scope.register(drawing.sketchOnPlane('XY') as Sketch).wire;
+    const wires = [wrapped, k.makeWireFromMixed([wrapped]), k.translate(wrapped, 5, 0, 0)];
+    // 12 sides, and the lines to the second loop and to the third one.
+    expect(wires.map((wire) => k.iterShapes(wire, 'edge').length)).toEqual([14, 14, 14]);
+    using solid = (drawing.sketchOnPlane('XY') as Sketch).extrude(1);
+    expect(isOk(exportSTEP(solid))).toBe(true);
   });
 });
 
