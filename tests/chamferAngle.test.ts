@@ -289,7 +289,10 @@ describe('chamfer() with { distance, angle } per edge', () => {
       'chamferWithHistory',
     ];
     const refuses = (name: string, code: string, value: (n: number) => DistAngle, ns: number[]) => {
-      const run = (distance: ChamferDistance) => chamfer(box(10, 10, 10), distance);
+      const run = (distance: ChamferDistance) => {
+        using b = box(10, 10, 10);
+        return chamfer(b, distance);
+      };
       itRefusesNonFinite(`${name} for all edges`, kernelMethods, code, (n) => run(value(n)), ns);
       const forOneSide = (n: number) => run(bySide(near, value(n)));
       itRefusesNonFinite(`${name} from a callback`, kernelMethods, code, forOneSide, ns);
@@ -307,13 +310,15 @@ describe('chamfer() with { distance, angle } per edge', () => {
       expect(error.code).toBe('CHAMFER_NO_EDGES');
     });
 
-    it.each<[string, number | [number, number], DistAngle]>([
+    it.each<[string, unknown, DistAngle]>([
       ['[1, NaN]', [1, NaN], near],
       ['[1, -Infinity]', [1, -Infinity], near],
+      ['a string', '1', near],
+      ['undefined', undefined, near],
       ['{ distance: NaN }', 1, { distance: NaN, angle: 45 }],
     ])('does not leave an edge out for %s in a mixed callback', (_, plain, distAngle) => {
       using b = box(10, 10, 10);
-      const mixed = bySide<number | [number, number] | DistAngle>(plain, distAngle);
+      const mixed = bySide(plain, distAngle) as ChamferDistance;
       expect(unwrapErr(chamfer(b, verticalEdges(b), mixed)).code).toBe('INVALID_CHAMFER_DISTANCE');
     });
   });

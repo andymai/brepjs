@@ -89,7 +89,7 @@ describe('a pattern value that is not finite', () => {
       'own-grid',
       Object.assign(Object.create(getKernel()), { gridPattern: gridMethod })
     );
-    const cube = box(1, 1, 1);
+    using cube = box(1, 1, 1);
     const result = withKernel('own-grid', () => gridPattern(cube, X, Y, 2, 1, 2, NaN));
     expect(unwrapErr(result).code).toBe('PATTERN_INVALID_SPACING');
   });

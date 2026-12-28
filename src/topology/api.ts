@@ -324,7 +324,7 @@ function isDistAngle(value: ChamferDistance | ChamferEdgeDistance): value is Cha
 // The rule modifierFns.chamfer applies to callback values: a non-positive distance skips the edge,
 // but a pair with a value that is not finite is an error.
 function skipsEdge(value: number | [number, number]): boolean {
-  if (typeof value === 'number') return value <= 0;
+  if (!Array.isArray(value)) return value <= 0;
   return value.every(Number.isFinite) && (value[0] <= 0 || value[1] <= 0);
 }
 
