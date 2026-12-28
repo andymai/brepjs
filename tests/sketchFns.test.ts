@@ -65,21 +65,40 @@ describe('sketchExtrude', () => {
   });
 });
 
-describe('an extrusion distance that is not finite', () => {
+describe('a sketch value that is not finite', () => {
   const profiles = {
     plain: () => drawRectangle(10, 10),
     holed: () => drawRectangle(10, 10).cut(drawCircle(2)),
+    split: () => drawRectangle(10, 10).fuse(drawRectangle(4, 4).translate(20, 0)),
   };
   const configs = [{}, { twistAngle: 45 }, { extrusionProfile: { profile: 'linear' as const } }];
 
-  it.each(Object.entries(profiles))('is refused for a %s sketch', (_, draw) => {
+  it.each(Object.entries(profiles))('is refused as the distance of a %s sketch', (_, draw) => {
     for (const config of configs) {
       const sketch = draw().sketchOnPlane('XY');
       for (const distance of NON_FINITE) {
         withoutKernel(['extrude', 'makeLineEdge'], () => {
-          expect(() => sketch.extrude(distance, config)).toThrow('EXTRUDE_INVALID_VECTOR');
+          expect(() => sketch.extrude(distance, config)).toThrow(
+            new RegExp(`EXTRUDE_INVALID_VECTOR.*got ${distance}$`)
+          );
         });
       }
+    }
+  });
+
+  it.each(Object.entries(profiles))('is refused in the options of a %s sketch', (_, draw) => {
+    const sketch = draw().sketchOnPlane('XY');
+    const extrusion = (config: object) => () => sketch.extrude(10, config);
+    for (const value of NON_FINITE) {
+      const extrusionProfile = { profile: 'linear', endFactor: value };
+      withoutKernel(['extrude', 'makeLineEdge', 'revolveVec'], () => {
+        expect(extrusion({ twistAngle: value })).toThrow('TWIST_INVALID_ANGLE');
+        for (const twist of [{}, { twistAngle: 45 }]) {
+          const tapered = extrusion({ ...twist, extrusionProfile });
+          expect(tapered).toThrow('EXTRUDE_INVALID_END_FACTOR');
+        }
+        expect(() => sketch.revolve([value, 0, 0])).toThrow('REVOLVE_INVALID_AXIS');
+      });
     }
   });
 });

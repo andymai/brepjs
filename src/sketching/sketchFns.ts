@@ -22,7 +22,8 @@ import { vecScale, vecNormalize, vecCross } from '@/core/vecOps.js';
 import { extrude, revolve } from '@/operations/extrudeFns.js';
 import { sweep, complexExtrude, twistExtrude } from '@/operations/sweepFns.js';
 import { firstOrThrow, getAtOrThrow } from '@/utils/arrayAccess.js';
-import { bug } from '@/core/errors.js';
+import { BrepErrorCode, bug } from '@/core/errors.js';
+import { refuseNonFinite } from '@/core/sizeChecks.js';
 import type { ExtrusionProfile, SweepOptions } from '@/operations/extrudeUtils.js';
 import { loft } from '@/operations/loftFns.js';
 import type { LoftOptions } from '@/operations/loftFns.js';
@@ -122,13 +123,23 @@ export function sketchRevolve(
     return solid;
   }
   const { origin } = config;
-  const face = unwrap(makeFace(sketch.wire));
+  using face = unwrap(makeFace(sketch.wire));
   const center: Vec3 = origin ? toVec3(origin) : sketch.defaultOrigin;
   const dir: Vec3 = revolutionAxis ? toVec3(revolutionAxis) : [0, 0, 1];
   const solid = unwrap(revolve(face, center, dir));
-  face[Symbol.dispose](); // `.delete()` is a no-op on arena kernels; dispose the face
   sketch.delete();
   return solid;
+}
+
+/**
+ * Throw for a distance or a twist angle that is not finite. The extrusion functions cannot report
+ * these: the scaled vector turns Infinity into NaN, and a NaN angle is falsy, so it reads as no twist.
+ */
+function assertFiniteExtrusion(distance: number, twistAngle: number | undefined): void {
+  const refusal =
+    refuseNonFinite(distance, BrepErrorCode.EXTRUDE_INVALID_VECTOR, 'The extrusion distance') ??
+    refuseNonFinite(twistAngle ?? 0, BrepErrorCode.TWIST_INVALID_ANGLE, 'Twist angle');
+  if (refusal) unwrap(refusal);
 }
 
 /**
@@ -158,6 +169,7 @@ export function sketchExtrude(
     return solid;
   }
   const { extrusionDirection, extrusionProfile, twistAngle, origin } = config;
+  assertFiniteExtrusion(extrusionDistance, twistAngle);
   const direction: Vec3 = extrusionDirection ? toVec3(extrusionDirection) : sketch.defaultDirection;
   const extrusionVec = vecScale(vecNormalize(direction), extrusionDistance);
   const originVec: Vec3 = origin ? toVec3(origin) : sketch.defaultOrigin;
@@ -178,9 +190,8 @@ export function sketchExtrude(
     return solid;
   }
 
-  const face = unwrap(makeFace(sketch.wire));
+  using face = unwrap(makeFace(sketch.wire));
   const solid = unwrap(extrude(face, [...extrusionVec]));
-  face[Symbol.dispose](); // extrude shares the face's TShape; release the intermediate
   sketch.delete();
   return solid;
 }
@@ -326,6 +337,7 @@ export function compoundSketchExtrude(
     origin?: PointInput;
   } = {}
 ): Shape3D {
+  assertFiniteExtrusion(extrusionDistance, twistAngle);
   const rawVec: Vec3 = extrusionDirection
     ? toVec3(extrusionDirection)
     : sketch.outerSketch.defaultDirection;
@@ -353,10 +365,8 @@ export function compoundSketchExtrude(
       )
     );
   }
-  const face = compoundSketchFace(sketch);
-  const solid = unwrap(extrude(face, extrusionVec));
-  face[Symbol.dispose](); // extrude shares the face's TShape; release the intermediate
-  return solid;
+  using face = compoundSketchFace(sketch);
+  return unwrap(extrude(face, extrusionVec));
 }
 
 /** Revolve a compound sketch (outer + holes) around an axis. */
@@ -367,10 +377,8 @@ export function compoundSketchRevolve(
 ): Shape3D {
   const center = origin ? toVec3(origin) : sketch.outerSketch.defaultOrigin;
   const dir = revolutionAxis ? toVec3(revolutionAxis) : ([0, 0, 1] as Vec3);
-  const face = compoundSketchFace(sketch);
-  const solid = unwrap(revolve(face, center, dir));
-  face[Symbol.dispose](); // `.delete()` no-op on arena kernels; dispose the face
-  return solid;
+  using face = compoundSketchFace(sketch);
+  return unwrap(revolve(face, center, dir));
 }
 
 /** Loft between two compound sketches with matching sub-sketch counts. */
