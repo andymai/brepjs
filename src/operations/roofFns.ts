@@ -109,23 +109,23 @@ export function roof(
       ),
     ]) {
       const face = makePolygon(points);
-      if (!face.ok) {
-        return err(
-          kernelError(BrepErrorCode.ROOF_FAILED, 'Failed to build a roof face', face.error)
-        );
-      }
+      if (!face.ok) throw new Error('Failed to build a roof face', { cause: face.error });
       faces.push(scope.register(face.value).wrapped);
     }
 
     let solid = kernel.sewAndSolidify(faces, 1e-6);
+    // Faces that do not close give a shell or an invalid solid, without an exception.
+    const isClosed = () => kernel.shapeType(solid) === 'solid' && kernel.isValid(solid);
     let valid = false;
     try {
+      valid = isClosed();
+      // On a valid solid, fixShape can remove an edge shorter than 3e-7 and leave an open shell.
+      if (valid) return ok(createSolid(solid) as ValidSolid);
       const fixed = kernel.fixShape(solid);
       // fixShape returns a fresh slot on arena kernels; release the pre-fix solid.
       if (fixed !== solid) kernel.dispose(solid);
       solid = fixed;
-      // Faces that do not close give a shell or an invalid solid, without an exception.
-      valid = kernel.shapeType(solid) === 'solid' && kernel.isValid(solid);
+      valid = isClosed();
     } finally {
       if (!valid) kernel.dispose(solid);
     }

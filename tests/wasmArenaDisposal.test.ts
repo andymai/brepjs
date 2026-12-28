@@ -1540,18 +1540,20 @@ describe.skipIf(!isOcctWasm)('occt-wasm arena disposal', () => {
     });
 
     it.each([
-      ['sewAndSolidify', 'throws'],
-      ['fixShape', 'throws'],
-      ['isValid', 'throws'],
-      ['isValid', false],
-      ['shapeType', 'shell'],
-    ] as const)(
-      'roof leaks nothing and returns an error when the kernel operation %s gives this: %s',
-      (step, result) => {
-        const failing = vi.spyOn(getKernel(), step).mockImplementation(() => {
-          if (result === 'throws') throw new Error('no solid');
-          return result as never;
-        });
+      { sewAndSolidify: 'throws' },
+      { isValid: 'throws' },
+      { isValid: false },
+      { isValid: false, fixShape: 'throws' },
+      { shapeType: 'shell' },
+    ])(
+      'roof leaks nothing and returns an error when the kernel operations have these results: %o',
+      (results) => {
+        const spies = Object.entries(results).map(([step, result]) =>
+          vi.spyOn(getKernel(), step as 'isValid').mockImplementation(() => {
+            if (result === 'throws') throw new Error('no solid');
+            return result as never;
+          })
+        );
         try {
           expect(
             perIterationLeak(() => {
@@ -1570,7 +1572,7 @@ describe.skipIf(!isOcctWasm)('occt-wasm arena disposal', () => {
             })
           ).toBe(0);
         } finally {
-          failing.mockRestore();
+          for (const spy of spies) spy.mockRestore();
         }
       }
     );

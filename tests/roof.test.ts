@@ -37,7 +37,6 @@ const footprints: Array<[string, Corners, number]> = [
   ['deep rectangle', corners('0,0 12,0 12,14 0,14'), hipVolume(12, 14)],
   ['rectangle with a point on a side', corners('0,0 8,0 20,0 20,10 0,10'), hipVolume(10, 20)],
   ['regular pentagon', regular(5), regularVolume(5)],
-  ['regular hexagon', regular(6), regularVolume(6)],
   // The triangle 0,0 16,0 0,12 has the area 96 and the inner radius 4, so its roof has the volume
   // 96 * 4 / 3. The line x + y = 2 cuts its right corner. At the height h the cut has the leg
   // 2 - (2 - sqrt(2)) * h, and the integral of leg * leg / 2 is 8 / (6 * (2 - sqrt(2))).

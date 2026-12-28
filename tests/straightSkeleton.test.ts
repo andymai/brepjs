@@ -24,9 +24,8 @@ describe('computeStraightSkeleton', () => {
   });
 
   it.each(['0,0 10,10 10,0 0,6', '0,0 5,0 10,0'])('returns an error for %s', (text) => {
-    const result = computeStraightSkeleton(points(text));
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.error.code).toBe('STRAIGHT_SKELETON_FAILED');
+    const error = { code: 'STRAIGHT_SKELETON_FAILED' };
+    expect(computeStraightSkeleton(points(text))).toMatchObject({ ok: false, error });
   });
 
   it('gives a correct skeleton far from the origin', () => {

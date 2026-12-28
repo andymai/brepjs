@@ -174,8 +174,7 @@ class Wavefront {
       if (offset) break;
       // The first edge has no length left, so its two neighbors meet.
       const before = cyclic(loop, -1).edge;
-      const gone = cyclic(loop, 0);
-      const next = cyclic(loop, 1);
+      const [gone, next] = [cyclic(loop, 0), cyclic(loop, 1)];
       // The slower corner has the more accurate position.
       const p = Math.hypot(gone.vx, gone.vy) < Math.hypot(next.vx, next.vy) ? gone : next;
       joins.push({ before, gone: gone.edge, next: next.edge, node: this.node(p, h) });
@@ -297,9 +296,9 @@ export function computeStraightSkeleton(polygon: SkPoint2D[]): Result<StraightSk
 function skeletonOf(polygon: SkPoint2D[]): StraightSkeleton {
   const area = signedArea(polygon);
   const size = Math.max(...polygon.map((p) => distance(p, cyclic(polygon, 0))));
-  // The kernel sews a gap of up to 1e-6 and accepts a face that is up to 1e-7 out of its plane. Both
+  // A kernel can refuse an edge shorter than 1e-7, and a face that is 1e-7 out of its plane. Both
   // limits are absolute, so the distance at which nodes join does not increase with the size.
-  const tolerance = Math.max(Math.min(3e-7, 1e-6 * size), 1e-11 * size);
+  const tolerance = Math.max(Math.min(1e-7, 1e-6 * size), 1e-11 * size);
   const poly = (area < 0 ? [...polygon].reverse() : polygon).filter(
     (p, i, all) => distance(p, cyclic(all, i + 1)) > tolerance
   );
