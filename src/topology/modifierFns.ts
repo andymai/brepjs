@@ -37,6 +37,7 @@ import {
   validationError,
   BrepErrorCode,
 } from '@/core/errors.js';
+import { withMetadata } from './booleanFns.js';
 import { getEdges, isSameShape } from './shapeFns.js';
 import { getFaces, subShapeHashes } from './topologyQueryFns.js';
 import {
@@ -193,8 +194,9 @@ function finalizeShape3D(
     disposeResultShape(cast);
     return err(kernelError(not3dCode, not3dMessage));
   }
-  propagateAllMetadata(evolution, inputs, cast);
-  return ok(cast);
+  return withMetadata(ok(cast), (shape) => {
+    propagateAllMetadata(evolution, inputs, shape);
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -1207,12 +1209,12 @@ export function runStretch(
   } else {
     target = at;
   }
-  if (!isPlaneInput(target)) {
-    const foreign = foreignFaceError(shape, target);
-    if (foreign) return foreign;
-  }
 
   try {
+    if (!isPlaneInput(target)) {
+      const foreign = foreignFaceError(shape, target);
+      if (foreign) return foreign;
+    }
     const hashes = trackEveryFace ? allInputFaceHashes([shape]) : collectInputFaceHashes([shape]);
     const run = runStretchKernel(shape, target, distance, hashes);
     if (run === undefined) return err(stretchUnsupportedError());

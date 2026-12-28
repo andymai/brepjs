@@ -809,12 +809,14 @@ describe('a kernel that throws', () => {
     });
   });
 
-  it.each(
+  type Step = { step: string; isNull: () => boolean; release?: () => never };
+  it.each<Step & { op: (typeof PAIR_OPS)[number] }>(
     PAIR_OPS.flatMap((op) => [
       { op, step: 'retry', isNull: (): boolean => true },
       { op, step: 'null check', isNull: stop },
+      { op, step: 'null check, and then the release,', isNull: stop, release: stop },
     ])
-  )('$op disposes a null result when the $step throws', ({ op, isNull }) => {
+  )('$op disposes a null result when the $step throws', ({ op, isNull, release }) => {
     const kernel = getKernel();
     const raw: unknown = kernel.copyShape(a.wrapped);
     const original = kernel.isNull.bind(kernel);
@@ -827,7 +829,12 @@ describe('a kernel that throws', () => {
     });
     vi.spyOn(kernel, op).mockImplementation(stop);
     const dispose = vi.spyOn(kernel, 'dispose');
-    expect(unwrapErr(RUN[op](a, b)).message).toBe(`${op} failed: kernel stopped`);
+    if (release) dispose.mockImplementation(release);
+    const { message, cause } = unwrapErr(RUN[op](a, b));
+    expect(message).toBe(`${op} failed: kernel stopped`);
+    if (release)
+      expect(cause).toMatchObject({ errors: [STOPPED, { name: 'GeometryCleanupError' }] });
+    else expect(cause).toBe(STOPPED);
     expect(dispose.mock.calls.filter(([shape]) => shape === raw)).toHaveLength(1);
   });
 

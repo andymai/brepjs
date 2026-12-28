@@ -22,6 +22,8 @@ import {
   getShapeKind,
   isShape3D,
 } from '@/core/shapeTypes.js';
+import { GeometryCleanupError } from '@/core/cleanupError.js';
+import type { ShapeHandle } from '@/core/disposal.js';
 import { type Result, ok, err, isErr } from '@/core/result.js';
 import {
   validationError,
@@ -70,7 +72,8 @@ export type { BooleanOptions };
 // Internal helpers
 // ---------------------------------------------------------------------------
 
-function castToShape3D(
+/** @internal */
+export function castToShape3D(
   shape: KernelType,
   errorCode: string,
   errorMsg: string,
@@ -131,12 +134,14 @@ const KERNEL_FAILURE_CODES = {
 /**
  * Run the kernel part of a boolean, and turn a throw into an `Err` that holds
  * the kernel message. An aborted `signal` throws its reason instead.
+ *
+ * @internal
  */
-function catchKernelFailure(
+export function catchKernelFailure<T>(
   operation: keyof typeof KERNEL_FAILURE_CODES,
   signal: AbortSignal | undefined,
-  run: () => Result<Shape3D>
-): Result<Shape3D> {
+  run: () => Result<T>
+): Result<T> {
   try {
     return run();
   } catch (e) {
@@ -149,24 +154,50 @@ function catchKernelFailure(
   }
 }
 
+/**
+ * Release a kernel result after `failure` stopped its use, and return the error
+ * to throw. If the release also throws, that error holds both, `failure` first.
+ */
+function releaseAfter(failure: unknown, shape: KernelType, handle?: ShapeHandle): unknown {
+  try {
+    getKernel().dispose(shape);
+    return failure;
+  } catch (cause) {
+    const cleanup = new GeometryCleanupError({
+      message: 'Unreturned result cleanup failed',
+      resourceKind: 'SHAPE',
+      cause,
+    });
+    const message = failure instanceof Error ? failure.message : String(failure);
+    return new AggregateError([failure, cleanup], message, { cause });
+  } finally {
+    handle?.[Symbol.dispose]();
+  }
+}
+
 /** Whether a raw kernel result is null. If the kernel throws, the result is released. */
 function isNullResult(shape: KernelType): boolean {
   try {
     return getKernel().isNull(shape);
   } catch (e) {
-    getKernel().dispose(shape);
-    throw e;
+    throw releaseAfter(e, shape);
   }
 }
 
-/** Copy metadata onto an `Ok` result. If the copy throws, the result is released. */
-function withMetadata(result: Result<Shape3D>, copy: (shape: Shape3D) => void): Result<Shape3D> {
+/**
+ * Copy metadata onto an `Ok` result. If the copy throws, the result is released.
+ *
+ * @internal
+ */
+export function withMetadata<T extends Shape3D>(
+  result: Result<T>,
+  copy: (shape: T) => void
+): Result<T> {
   if (isErr(result)) return result;
   try {
     copy(result.value);
   } catch (e) {
-    disposeResultShape(result.value);
-    throw e;
+    throw releaseAfter(e, result.value.wrapped, result.value);
   }
   return result;
 }
