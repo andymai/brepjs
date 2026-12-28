@@ -2,25 +2,26 @@
  * Roof generation from a wire using straight skeleton extrusion.
  * Produces a solid roof shape where each edge slopes inward at a given angle.
  *
- * ADR-0006: the straight skeleton stays in TypeScript, because it only prepares the
- * corners of the faces. The kernel builds the actual B-Rep faces and solid.
+ * ADR-0006: TypeScript prepares only the corners of the faces. The kernel builds the B-Rep.
  */
 
 import { getKernel } from '@/kernel/index.js';
 import type { KernelShape } from '@/kernel/types.js';
 import type { ClosedWire, Dimension, Wire } from '@/core/shapeTypes.js';
-import { createSolid } from '@/core/shapeTypes.js';
+import { createFace, createSolid, isSolid } from '@/core/shapeTypes.js';
 import { DEG2RAD } from '@/core/constants.js';
 import { DisposalScope } from '@/core/disposal.js';
 import type { Vec3 } from '@/core/types.js';
 import { vecDistance } from '@/core/vecOps.js';
 import type { PlanarWire, ValidSolid } from '@/core/validityTypes.js';
+import { isValidSolid } from '@/core/validityTypes.js';
 import { type Result, ok, err } from '@/core/result.js';
 import { kernelError, BrepErrorCode } from '@/core/errors.js';
-import { getEdges, getFaces } from '@/topology/shapeFns.js';
+import { getEdges } from '@/topology/shapeFns.js';
 import { curveEndPoint, curveStartPoint } from '@/topology/curveFns.js';
 import { makePolygon } from '@/topology/surfaceBuilders.js';
-import { joinedSkeleton } from './straightSkeleton.js';
+import { subShapeCount } from '@/topology/topologyQueryFns.js';
+import { joinedSkeleton, signedArea } from './straightSkeleton.js';
 import type { SkPoint2D } from './straightSkeleton.js';
 
 // ---------------------------------------------------------------------------
@@ -117,7 +118,7 @@ export function roof(
 
     const sewn = kernel.sewAndSolidify(faces, 1e-6);
     let solid = createSolid(sewn);
-    let closed = false;
+    let result: ValidSolid | undefined;
     try {
       const fixed = kernel.fixShape(sewn);
       // fixShape returns a fresh slot on arena kernels; release the pre-fix solid.
@@ -125,15 +126,19 @@ export function roof(
         solid[Symbol.dispose]();
         solid = createSolid(fixed);
       }
-      // isValid also accepts an open shell in a solid. In a closed one, two faces share each edge.
-      const sides = getFaces(solid).flatMap((face) => getEdges(face));
-      const shared = sides.length === 2 * getEdges(solid).length;
-      closed = shared && kernel.shapeType(fixed) === 'solid' && kernel.isValid(fixed);
+      // isValid also accepts an open shell and a face that is inside out. In a correct roof, two
+      // faces share each edge, and the area follows from the footprint and the slope.
+      const parts = kernel.iterShapes(fixed, 'face').map((f) => scope.register(createFace(f)));
+      const sides = parts.reduce((sum, part) => sum + subShapeCount(part, 'edge'), 0);
+      const shared = sides === 2 * subShapeCount(solid, 'edge');
+      const area = Math.abs(signedArea(polygon)) * (1 + Math.hypot(1, tanAngle));
+      const covered = Math.abs(kernel.area(fixed) - area) < 1e-6 * area;
+      if (shared && covered && isSolid(solid) && isValidSolid(solid)) result = solid;
     } finally {
-      if (!closed) solid[Symbol.dispose]();
+      if (!result) solid[Symbol.dispose]();
     }
-    if (closed) return ok(solid as ValidSolid);
-    return err(kernelError(BrepErrorCode.ROOF_FAILED, 'The roof faces do not close'));
+    if (result) return ok(result);
+    return err(kernelError(BrepErrorCode.ROOF_FAILED, 'The roof faces do not form a solid'));
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     return err(kernelError(BrepErrorCode.ROOF_FAILED, `Roof generation failed: ${msg}`, e));

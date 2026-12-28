@@ -1,6 +1,7 @@
 import { describe, expect, it, beforeAll } from 'vitest';
 import { initKernel } from './setup.js';
 import { outerWire, measureVolume, roof, isValid, getFaces, extrude, fuse } from '@/index.js';
+import { measureArea } from '@/measurement/measureFns.js';
 import type { ClosedWire, Dimension } from '@/core/shapeTypes.js';
 import type { PlanarWire } from '@/core/validityTypes.js';
 import { unwrap } from '@/core/result.js';
@@ -27,6 +28,8 @@ const ROUNDED_PLUS =
   '-288.4260706,-82.5251586 -672.9941647,-192.5587033 -590.4690062,-480.9847739 -878.8950768,-563.5099325 -768.861532,-948.0780266 -480.4354614,-865.552868 -397.9103029,-1153.9789387 -13.3422087,-1043.9453939 -95.8673673,-755.5193233 192.5587033,-672.9941647 82.5251586,-288.4260706 -205.900912,-370.9512292';
 const ROUNDED_L =
   '0,0 982.982453,688.291724 753.551879,1015.952541 98.230243,557.091392 -360.630906,1212.413028 -688.291724,982.982453';
+const GEAR =
+  '-30.423787,-499.073535 59.863915,-362.839457 189.129006,-462.850104 211.365664,-300.933075 371.22248,-334.953534 321.003851,-179.423207 479.79079,-140.715309 367.063288,-22.376373 493.330649,81.39331 340.42134,139.102377 409.160323,287.380985 246.35477,273.030195 243.950777,436.449331 103.494616,352.881034 30.423787,499.073535 -59.863915,362.839457 -189.129006,462.850104 -211.365664,300.933075 -371.22248,334.953534 -321.003851,179.423207 -479.79079,140.715309 -367.063288,22.376373 -493.330649,-81.39331 -340.42134,-139.102377 -409.160323,-287.380985 -246.35477,-273.030195 -243.950777,-436.449331 -103.494616,-352.881034';
 
 /** Each footprint with the volume of its roof at 45 degrees. */
 const footprints: Array<[string, Corners, number]> = [
@@ -77,6 +80,12 @@ describe('roof', () => {
     const digits = name.startsWith('rounded') ? 4 : 9;
     expectRoof(roofWire(footprint), volume, digits);
     expectRoof(roofWire([...footprint].reverse()), volume, digits);
+  });
+
+  it('returns an error or the correct area where the kernel turns a face inside out', () => {
+    const result = roof(roofWire(corners(GEAR)));
+    const area = result.ok ? unwrap(measureArea(result.value)).toFixed(3) : result.error.code;
+    expect(['ROOF_FAILED', '1382900.757']).toContain(area);
   });
 
   it('reads the corners of a wire with reversed edges', () => {

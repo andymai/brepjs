@@ -1533,7 +1533,9 @@ describe.skipIf(!isOcctWasm)('occt-wasm arena disposal', () => {
           if (!w) throw new Error('polygon face must have a wire');
           // A cast rather than isPlanarWire, which builds a face: that would add arena work
           // to the measured iteration.
+          const before = arenaCount() + getEdges(w).length;
           const r = roof(unwrap(closedWire(w)) as ClosedWire & PlanarWire);
+          expect(arenaCount() - before).toBe(1);
           if (isOk(r)) unwrap(r)[Symbol.dispose]();
         })
       ).toBe(0);
