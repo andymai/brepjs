@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.33.16](https://github.com/andymai/brepjs/compare/brepjs-v20.33.15...brepjs-v20.33.16) (2026-12-28)
+
+
+### Bug Fixes
+
+* **text:** build a valid solid for a letter whose outlines cross, and keep each hole ([#2979](https://github.com/andymai/brepjs/issues/2979)) ([e6107c9](https://github.com/andymai/brepjs/commit/e6107c99c3619c01e7e83c60279b00c06e050664))
+
 ## [20.33.15](https://github.com/andymai/brepjs/compare/brepjs-v20.33.14...brepjs-v20.33.15) (2026-12-28)
 
 
