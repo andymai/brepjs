@@ -1,0 +1,21 @@
+src/core/validityTypes.ts
+  s_19e0a98654abb2::t_ab035ea80320f6 7
+tests/sketcher2d.test.ts
+  s_19e0a98654abb2::t_ab035ea80320f6 716
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c88dbfdfc18f7822c17badd0fb088b4a26476269",
+  "prompts": {},
+  "sessions": {
+    "s_19e0a98654abb2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3d82c573-9ac1-4dc8-90ba-71489bf811e9",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
