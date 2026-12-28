@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.18.0](https://github.com/andymai/brepjs/compare/brepjs-families-v0.17.1...brepjs-families-v0.18.0) (2026-12-28)
+
+
+### ⚠ BREAKING CHANGES
+
+* **bim,families:** familiesToBim returns an error for a cutter that an IFC wall opening cannot represent: a cutter that is empty, is not a rectangular box, does not go through the full wall, or is turned out of the wall. A fill without its own `opening` uses its solid as the cutter.
+
+### Bug Fixes
+
+* **bim,families:** align exported wall openings with fill opening cutters ([#2849](https://github.com/andymai/brepjs/issues/2849)) ([4bec00c](https://github.com/andymai/brepjs/commit/4bec00ccb518bd3b7e8cb812ebd4a5e409739db1)), refs [#2845](https://github.com/andymai/brepjs/issues/2845)
+
 ## [0.17.1](https://github.com/andymai/brepjs/compare/brepjs-families-v0.17.0...brepjs-families-v0.17.1) (2026-12-27)
 
 
