@@ -80,9 +80,9 @@ describe('a thread with too many sections', () => {
         withoutKernel(['makeLineEdge'], () => {
           const { message, suggestion } = unwrapErr(build(limit));
           expect(message).toBe(
-            `height ${limit / 20} / pitch 1 * sectionsPerTurn 20 gives ${limit} sections. With a ${crest} crest on the ${id} kernel, there must be fewer than ${limit}`
+            `${limit} sections (height / pitch * sectionsPerTurn), and the ${id} kernel needs fewer than ${limit} for a ${crest} crest`
           );
-          expect(suggestion).toMatch(/larger pitch.*millimeters/);
+          expect(suggestion).toMatch(/pitch.*height.*sectionsPerTurn.*millimeters/);
         });
       }
     });

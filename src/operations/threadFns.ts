@@ -9,9 +9,9 @@
  * bore (with `inward: true`) for an internal thread.
  */
 
-import { getKernel } from '@/kernel/index.js';
 import type { Vec3 } from '@/core/types.js';
 import type { Dimension, Wire, Shape3D } from '@/core/shapeTypes.js';
+import { getKernel } from '@/kernel/index.js';
 import { type Err, type Result, err, isOk } from '@/core/result.js';
 import { BrepErrorCode, type BrepError, validationError } from '@/core/errors.js';
 import { refuseNonFinite, refuseNonPositive } from '@/core/sizeChecks.js';
@@ -19,37 +19,27 @@ import { DisposalScope } from '@/core/disposal.js';
 import { line, wire } from '@/topology/primitiveFns.js';
 import { loft } from './loftFns.js';
 
-/**
- * For each kernel, the smallest measured number of loft sections that runs out of memory in a Node
- * process with a 4 GB heap (occt-wasm 5.28.0, occt 0.16.0, manifold-3d 3.5.5, brepkit-wasm
- * 4.12.7). The OCCT kernels fill the WebAssembly memory. manifold and brepkit fill the JavaScript
- * heap, which ends the process.
- */
+/** The smallest measured number of sections that runs out of memory, with a 4 GB heap. */
 const SECTION_LIMITS: Record<string, { sharp: number; flat: number }> = {
   'occt-wasm': { sharp: 19_000, flat: 14_500 },
   occt: { sharp: 19_500, flat: 14_500 },
   manifold: { sharp: 400_000, flat: 325_000 },
 };
 
-/** The numbers of brepkit, which builds the longest threads, for each kernel without its own. */
+/** The limits of brepkit, for each kernel without its own. */
 const DEFAULT_SECTION_LIMITS = { sharp: 500_000, flat: 400_000 };
 
-/** Err when `count` reaches the section limit of the current kernel. */
-function refuseTooManySections(
-  count: number,
-  crest: 'sharp' | 'flat',
-  { pitch, height, sectionsPerTurn }: { pitch: number; height: number; sectionsPerTurn: number }
-): Err<BrepError> | undefined {
+function refuseTooManySections(count: number, crest: 'sharp' | 'flat'): Err<BrepError> | undefined {
   const { kernelId } = getKernel();
   const limit = (SECTION_LIMITS[kernelId] ?? DEFAULT_SECTION_LIMITS)[crest];
   if (count < limit) return undefined;
   return err(
     validationError(
       BrepErrorCode.THREAD_TOO_MANY_SECTIONS,
-      `height ${height} / pitch ${pitch} * sectionsPerTurn ${sectionsPerTurn} gives ${count} sections. With a ${crest} crest on the ${kernelId} kernel, there must be fewer than ${limit}`,
+      `${count} sections (height / pitch * sectionsPerTurn), and the ${kernelId} kernel needs fewer than ${limit} for a ${crest} crest`,
       undefined,
       undefined,
-      'Use a larger pitch, a smaller height or fewer sectionsPerTurn. All sizes are in millimeters: if a size is in meters, multiply it by 1000.'
+      'Use a larger pitch, a smaller height or fewer sectionsPerTurn. Sizes are in millimeters.'
     )
   );
 }
@@ -86,12 +76,8 @@ export interface ThreadOptions {
  *
  * @param options - {@link ThreadOptions}.
  * @returns `Result` with the thread-ridge solid, or an error with a `THREAD_` code when an option
- *   is out of its range or not finite. The code is `THREAD_TOO_MANY_SECTIONS` when the number
- *   of sections (`height / pitch * sectionsPerTurn`) reaches the limit of the kernel: 19,000 on
- *   occt-wasm, 19,500 on occt, 400,000 on manifold and 500,000 on other kernels. With a flat crest,
- *   the limit is 14,500 on occt-wasm and occt, 325,000 on manifold and 400,000 on other kernels.
- *   Just below a limit, a thread can still run out of memory: the limits are measured in steps, and
- *   other shapes use the same memory.
+ *   is out of its range or not finite. The code is `THREAD_TOO_MANY_SECTIONS` when
+ *   `height / pitch * sectionsPerTurn` reaches the limit of the kernel (see docs/errors.md).
  *
  * @example External thread (Ø12 rod, 2.5 mm pitch):
  * ```ts
@@ -135,8 +121,7 @@ export function thread(options: ThreadOptions): Result<Shape3D> {
 
   const turns = height / pitch;
   const nSec = Math.max(2, Math.round(turns * sectionsPerTurn));
-  const crestType = crest > 0 ? 'flat' : 'sharp';
-  const tooMany = refuseTooManySections(nSec, crestType, { pitch, height, sectionsPerTurn });
+  const tooMany = refuseTooManySections(nSec, crest > 0 ? 'flat' : 'sharp');
   if (tooMany) return tooMany;
   const sign = lefthand ? -1 : 1;
   const apexU = inward ? -depth : depth; // tooth tip: outward (external) or inward (internal)

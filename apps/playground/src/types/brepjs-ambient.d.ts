@@ -9288,12 +9288,8 @@ interface ThreadOptions {
  *
  * @param options - {@link ThreadOptions}.
  * @returns `Result` with the thread-ridge solid, or an error with a `THREAD_` code when an option
- *   is out of its range or not finite. The code is `THREAD_TOO_MANY_SECTIONS` when the number
- *   of sections (`height / pitch * sectionsPerTurn`) reaches the limit of the kernel: 19,000 on
- *   occt-wasm, 19,500 on occt, 400,000 on manifold and 500,000 on other kernels. With a flat crest,
- *   the limit is 14,500 on occt-wasm and occt, 325,000 on manifold and 400,000 on other kernels.
- *   Just below a limit, a thread can still run out of memory: the limits are measured in steps, and
- *   other shapes use the same memory.
+ *   is out of its range or not finite. The code is `THREAD_TOO_MANY_SECTIONS` when
+ *   `height / pitch * sectionsPerTurn` reaches the limit of the kernel (see docs/errors.md).
  *
  * @example External thread (Ø12 rod, 2.5 mm pitch):
  * ```ts
