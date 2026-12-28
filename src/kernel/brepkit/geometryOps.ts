@@ -211,7 +211,7 @@ export function curveIsClosed(bk: BrepkitKernel, shape: KernelShape): boolean {
     const unmatched: Array<[number, number, number]> = [];
     for (const pt of endpoints) {
       const matchIdx = unmatched.findIndex(
-        (u) => dist3(u[0], u[1], u[2], pt[0], pt[1], pt[2]) < 1e-7
+        (u) => dist3(u[0], u[1], u[2], pt[0], pt[1], pt[2]) <= 1e-7
       );
       if (matchIdx >= 0) {
         unmatched.splice(matchIdx, 1);

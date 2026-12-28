@@ -6,28 +6,82 @@ import { getKernel } from '@/kernel/index.js';
 import type { NurbsSurfaceInput } from '@/kernel/interfaces/builderOps.js';
 
 import type { Vec3 } from '@/core/types.js';
-import { type Result, ok, err, andThen } from '@/core/result.js';
-import { validationError, kernelError } from '@/core/errors.js';
+import { type Result, ok, err, andThen, unwrap } from '@/core/result.js';
+import { type BrepError, validationError, kernelError } from '@/core/errors.js';
 import { DisposalScope } from '@/core/disposal.js';
-import type { Dimension, ClosedWire, Edge, Face, OrientedFace } from '@/core/shapeTypes.js';
-import { createEdge, createFace, disposeResultShape, isFace } from '@/core/shapeTypes.js';
+import type { Dimension, ClosedWire, Edge, Face, OrientedFace, Wire } from '@/core/shapeTypes.js';
+import {
+  createEdge,
+  createFace,
+  createWire,
+  disposeResultShape,
+  isFace,
+} from '@/core/shapeTypes.js';
 import type { PlanarFace, PlanarWire } from '@/core/validityTypes.js';
-import { isPlanarFace } from '@/core/validityTypes.js';
+import { isClosedWire, isPlanarFace } from '@/core/validityTypes.js';
+import { vecDistance } from '@/core/vecOps.js';
 import { cast } from './cast.js';
 import { outerWire } from './faceFns.js';
+import { getEdges, getVertices } from './topologyQueryFns.js';
 import zip from '@/utils/zip.js';
 import { makeLine, assembleWire } from './curveBuilders.js';
+
+/** The kernels join two ends that are less than this apart. */
+const JOIN_DISTANCE = 1e-7;
+
+/**
+ * Says if a wire that the kernel does not call closed has no loose end, such as an SVG path with
+ * separate loops. A mesh kernel draws a line across each gap, but its own check knows the loops.
+ */
+function hasOnlyLoops<D extends Dimension>(wire: Wire<D>): boolean {
+  const kernel = getKernel();
+  if (!kernel.capabilities.exact) return false;
+  // A closed edge has one vertex. A very short edge has no curve, so the ends come from the vertices.
+  const ends = getEdges(wire)
+    .map((edge) => getVertices(edge))
+    .filter((vertices) => vertices.length > 1)
+    .flat()
+    .map((vertex) => kernel.vertexPosition(vertex.wrapped));
+  const loose: Vec3[] = [];
+  for (const end of ends) {
+    const partner = loose.findIndex((p) => vecDistance(p, end) < JOIN_DISTANCE);
+    if (partner < 0) loose.push(end);
+    else loose.splice(partner, 1);
+  }
+  return loose.length === 0;
+}
+
+/**
+ * The error for an outline that has an open wire, or `undefined` when all wires
+ * are closed. The kernel gives an invalid face for an open wire, not an error.
+ *
+ * @internal
+ */
+export function openWireError<D extends Dimension>(
+  wires: ReadonlyArray<Wire<D>>
+): BrepError | undefined {
+  if (wires.every((w) => isClosedWire(w) || hasOnlyLoops(w))) return undefined;
+  return validationError(
+    'WIRE_NOT_CLOSED',
+    'Cannot build a face from an open wire',
+    undefined,
+    undefined,
+    'Join the end of the outline to its start. A sketch does this with close(), but close() adds no line for a gap of 1e-6 or less.'
+  );
+}
 
 /**
  * Create a planar face from a closed wire, optionally with hole wires.
  *
- * @returns An error if the wire is non-planar or the face cannot be built.
+ * @returns An error if a wire is open or non-planar, or if the face cannot be built.
  */
 export function makeFace<D extends Dimension = '3D'>(
   wire: ClosedWire<D> & PlanarWire<D>,
   holes?: Array<ClosedWire<D> & PlanarWire<D>>
 ): Result<OrientedFace<D> & PlanarFace<D>> {
   try {
+    const openWire = openWireError([wire, ...(holes ?? [])]);
+    if (openWire) return err(openWire);
     const faceShape = getKernel().makeFace(wire.wrapped, true);
     if (holes && holes.length > 0) {
       // Add holes using the existing addHolesInFace helper which handles orientation fixing
@@ -87,9 +141,23 @@ export function fill<D extends Dimension = '3D'>(
  * @param wire - Wire that defines the boundary on that surface.
  */
 export function makeNewFaceWithinFace(originFace: Face, wire: ClosedWire): OrientedFace {
-  return createFace(
-    getKernel().makeFaceOnSurface(originFace.wrapped, wire.wrapped)
-  ) as OrientedFace;
+  const kernel = getKernel();
+  const face = kernel.makeFaceOnSurface(originFace.wrapped, wire.wrapped);
+  if (isPlanarFace(originFace) || kernel.isValid(face)) return createFace(face) as OrientedFace;
+  kernel.dispose(face);
+  // On a curved surface the face has no area until the wire has curves in the
+  // parameters of that surface. The kernel writes them into the edges, so it gets a copy.
+  using scope = new DisposalScope();
+  const copy = scope.register(createWire(kernel.copyShape(wire.wrapped)));
+  const fitted = scope.register(
+    createWire(kernel.fixWireOnFace(copy.wrapped, originFace.wrapped, 1e-9))
+  );
+  const fittedFace = kernel.makeFaceOnSurface(originFace.wrapped, fitted.wrapped);
+  if (kernel.isValid(fittedFace)) return createFace(fittedFace) as OrientedFace;
+  kernel.dispose(fittedFace);
+  return unwrap(
+    err(kernelError('FACE_BUILD_FAILED', 'The outline does not bound a valid face on this surface'))
+  );
 }
 
 /**

@@ -9,21 +9,25 @@ import type { Plane } from '@/core/planeTypes.js';
 import { createPlane } from '@/core/planeOps.js';
 import {
   addHolesInFace,
+  assembleWire,
   makeCompound,
   makeFace,
+  makeLine,
   makeNewFaceWithinFace,
   makeSolid,
 } from '@/topology/shapeHelpers.js';
-import { type Result, unwrap } from '@/core/result.js';
+import { type Result, err, unwrap } from '@/core/result.js';
 import { copyShape } from '@/topology/cast.js';
 import { cutAll } from '@/topology/booleanFns.js';
+import { openWireError } from '@/topology/surfaceBuilders.js';
 import { toVec3, type Vec3, type PointInput } from '@/core/types.js';
-import { vecScale, vecNormalize, vecCross } from '@/core/vecOps.js';
+import { vecScale, vecNormalize, vecCross, vecDistance, vecLength, vecSub } from '@/core/vecOps.js';
+import { DisposalScope } from '@/core/disposal.js';
 import { extrude, revolve } from '@/operations/extrudeFns.js';
 import { sweep, complexExtrude, twistExtrude } from '@/operations/sweepFns.js';
 import { firstOrThrow, getAtOrThrow } from '@/utils/arrayAccess.js';
 import { BrepErrorCode, bug } from '@/core/errors.js';
-import { refuseNonFinite } from '@/core/sizeChecks.js';
+import { refuseNonFinite, refuseNonFiniteAxis } from '@/core/sizeChecks.js';
 import type { ExtrusionProfile, SweepOptions } from '@/operations/extrudeUtils.js';
 import { loft } from '@/operations/loftFns.js';
 import type { LoftOptions } from '@/operations/loftFns.js';
@@ -39,7 +43,13 @@ import type {
 import { createFace, createWire } from '@/core/shapeTypes.js';
 import type { PlanarFace } from '@/core/validityTypes.js';
 import type { SketchData } from '@/2d/blueprints/lib.js';
-import { curveStartPoint, curveTangentAt } from '@/topology/curveFns.js';
+import { getEdges } from '@/topology/topologyQueryFns.js';
+import {
+  curveEndPoint,
+  curvePointAt,
+  curveStartPoint,
+  curveTangentAt,
+} from '@/topology/curveFns.js';
 import Sketch, { type SketchInterface } from './sketch.js';
 import CompoundSketch from './compoundSketch.js';
 
@@ -71,14 +81,18 @@ export function wrapSketchDataArray(dataArr: SketchData[]): CompoundSketch {
  * are single wires.
  */
 export function asSketch(sketchLike: SketchInterface): Sketch {
-  if (sketchLike instanceof Sketch) return sketchLike;
+  const [first, ...rest] = profilePieces(sketchLike);
+  for (const extra of rest) extra.delete();
+  return first;
+}
+
+/** The pieces of a loft or sweep section. The section is the first one. */
+function profilePieces(sketchLike: SketchInterface): [Sketch, ...Array<Sketch | CompoundSketch>] {
+  if (sketchLike instanceof Sketch) return [sketchLike];
   const pieces = (sketchLike as { sketches?: unknown }).sketches;
   if (Array.isArray(pieces)) {
     const [first, ...rest] = pieces as Array<Sketch | CompoundSketch>;
-    if (first instanceof Sketch) {
-      for (const extra of rest) extra.delete();
-      return first;
-    }
+    if (first instanceof Sketch) return [first, ...rest];
   }
   bug('asSketch', 'Expected a single-wire profile to loft or sweep.');
 }
@@ -87,12 +101,86 @@ export function asSketch(sketchLike: SketchInterface): Sketch {
 // Sketch operations (canonical implementations)
 // ---------------------------------------------------------------------------
 
+/** Throw `WIRE_NOT_CLOSED` when an outline is open, before an operation consumes a sketch. */
+export function requireClosed(sketches: ReadonlyArray<Sketch | CompoundSketch>): void {
+  const outlines = sketches.flatMap((s) => (s instanceof Sketch ? [s] : s.sketches));
+  const openWire = openWireError(outlines.map((s) => s.wire));
+  if (openWire) unwrap(err(openWire));
+}
+
+/** A point this close to the axis of a revolution lies on it. */
+const ON_AXIS = 1e-7;
+
+/**
+ * The highest degree of a kernel curve is 25, so a curve that only touches the axis is away from it
+ * at one of these parameters or more.
+ */
+const AXIS_SAMPLES = Array.from({ length: 32 }, (_, i) => (i + 1) / 33);
+
+function revolutionAxisOf(
+  sketch: Sketch | CompoundSketch,
+  revolutionAxis?: PointInput,
+  origin?: PointInput
+): { center: Vec3; dir: Vec3 } {
+  const { defaultOrigin } = sketch instanceof Sketch ? sketch : sketch.outerSketch;
+  const center = origin ? toVec3(origin) : defaultOrigin;
+  const dir: Vec3 = revolutionAxis ? toVec3(revolutionAxis) : [0, 0, 1];
+  const refusal = refuseNonFiniteAxis(center, dir);
+  if (refusal) unwrap(refusal);
+  return { center, dir };
+}
+
+/** Says if the outline has two ends that both lie on the axis, but not the whole outline. */
+function meetsAxisAtEnds(wire: Wire, center: Vec3, dir: Vec3): boolean {
+  const unit = vecNormalize(dir);
+  const isOnAxis = (p: Vec3): boolean => vecLength(vecCross(vecSub(p, center), unit)) <= ON_AXIS;
+  const [start, end] = [curveStartPoint(wire), curveEndPoint(wire)];
+  if (!isOnAxis(start) || !isOnAxis(end) || vecDistance(start, end) <= ON_AXIS) return false;
+  return !getEdges(wire).every((edge) =>
+    AXIS_SAMPLES.every((t) => isOnAxis(curvePointAt(edge, t)))
+  );
+}
+
+/**
+ * Throw `WIRE_NOT_CLOSED` for an outline that a revolution does not close. An open outline with
+ * both ends on the axis is the usual half section of a turned part.
+ */
+export function requireRevolvable(
+  sketches: ReadonlyArray<Sketch | CompoundSketch>,
+  revolutionAxis?: PointInput,
+  origin?: PointInput
+): void {
+  using scope = new DisposalScope();
+  for (const sketch of sketches) {
+    const { center, dir } = revolutionAxisOf(sketch, revolutionAxis, origin);
+    const outlines = sketch instanceof Sketch ? [sketch] : sketch.sketches;
+    requireClosed(outlines.map((s) => closedAlongAxis(s, center, dir, scope)));
+  }
+}
+
+/**
+ * The sketch, or a copy that a line along the axis closes when the outline is open and both of its
+ * ends lie on the axis. `scope` owns the copy.
+ */
+function closedAlongAxis(sketch: Sketch, center: Vec3, dir: Vec3, scope: DisposalScope): Sketch {
+  if (!openWireError([sketch.wire]) || !meetsAxisAtEnds(sketch.wire, center, dir)) return sketch;
+  using line = makeLine(curveEndPoint(sketch.wire), curveStartPoint(sketch.wire));
+  const closedWire = unwrap(assembleWire([sketch.wire, line])) as ClosedWire & PlanarWire;
+  const { defaultOrigin, defaultDirection, baseFace } = sketch;
+  const closed = scope.register(new Sketch(closedWire, { defaultOrigin, defaultDirection }));
+  // The kernel leaves out the edges that do not connect, such as a second part of the outline.
+  if (getEdges(closedWire).length !== getEdges(sketch.wire).length + 1) return sketch;
+  if (baseFace) closed.baseFace = baseFace;
+  return closed;
+}
+
 /** Build a face from a sketch's closed planar wire. */
 export function sketchFace(sketch: Sketch): OrientedFace & PlanarFace {
   let face: Face;
   if (!sketch.baseFace) {
     face = unwrap(makeFace(sketch.wire));
   } else {
+    requireClosed([sketch]);
     face = makeNewFaceWithinFace(sketch.baseFace, sketch.wire);
   }
   return face as OrientedFace & PlanarFace;
@@ -122,10 +210,9 @@ export function sketchRevolve(
     if (sketch instanceof CompoundSketch) sketch.delete();
     return solid;
   }
-  const { origin } = config;
-  using face = unwrap(makeFace(sketch.wire));
-  const center: Vec3 = origin ? toVec3(origin) : sketch.defaultOrigin;
-  const dir: Vec3 = revolutionAxis ? toVec3(revolutionAxis) : [0, 0, 1];
+  using scope = new DisposalScope();
+  const { center, dir } = revolutionAxisOf(sketch, revolutionAxis, config.origin);
+  using face = unwrap(makeFace(closedAlongAxis(sketch, center, dir, scope).wire));
   const solid = unwrap(revolve(face, center, dir));
   sketch.delete();
   return solid;
@@ -248,8 +335,13 @@ export function sketchLoft(
   loftConfig: LoftOptions = {},
   returnShell = false
 ): Shape3D {
-  const others = (Array.isArray(otherSketches) ? otherSketches : [otherSketches]).map(asSketch);
-  const sketchArray = [sketch, ...others];
+  const others = Array.isArray(otherSketches) ? otherSketches : [otherSketches];
+  const sections = [[sketch] as const, ...others.map(profilePieces)];
+  const sketchArray = sections.map(([first]) => first);
+  if (!returnShell) {
+    // The holes of a compound sketch belong to its section. The later pieces of a batch do not.
+    requireClosed([...sketchArray, ...others.filter((other) => other instanceof CompoundSketch)]);
+  }
   const shape = unwrap(
     loft(
       sketchArray.map((s) => s.wire),
@@ -258,9 +350,7 @@ export function sketchLoft(
     )
   );
 
-  sketchArray.forEach((s) => {
-    s.delete();
-  });
+  for (const piece of sections.flat()) piece.delete();
   return shape;
 }
 
@@ -299,6 +389,7 @@ const holedSweptSolid = (
 
 /** Build a face from a compound sketch (outer boundary with holes). */
 export function compoundSketchFace(sketch: CompoundSketch): OrientedFace & PlanarFace {
+  requireClosed([sketch]);
   const baseFace = sketch.outerSketch.face();
   const newFace = addHolesInFace(
     baseFace,
@@ -375,9 +466,10 @@ export function compoundSketchRevolve(
   revolutionAxis?: PointInput,
   { origin }: { origin?: PointInput } = {}
 ): Shape3D {
-  const center = origin ? toVec3(origin) : sketch.outerSketch.defaultOrigin;
-  const dir = revolutionAxis ? toVec3(revolutionAxis) : ([0, 0, 1] as Vec3);
-  using face = compoundSketchFace(sketch);
+  using scope = new DisposalScope();
+  const { center, dir } = revolutionAxisOf(sketch, revolutionAxis, origin);
+  const outlines = sketch.sketches.map((s) => closedAlongAxis(s, center, dir, scope));
+  using face = compoundSketchFace(new CompoundSketch(outlines));
   return unwrap(revolve(face, center, dir));
 }
 
@@ -399,6 +491,7 @@ export function compoundSketchLoft(
       'A compound sketch takes no rails or end conditions; loft each boundary on its own with them'
     );
 
+  requireClosed([sketch, other]);
   const shells: Array<Shell | Face> = sketch.sketches.map((base, cIndex) => {
     const outer = getAtOrThrow(other.sketches, cIndex);
     const loftOpts: LoftOptions = {};

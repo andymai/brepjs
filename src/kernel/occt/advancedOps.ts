@@ -12,6 +12,8 @@ import { UnsupportedKernelOperationError } from '@/kernel/unsupported.js';
 import type { KernelInstance, KernelShape, KernelType, OperationResult } from '@/kernel/types.js';
 import type { KernelAdapter } from '@/kernel/interfaces/index.js';
 import { transformWithEvolution } from './evolutionOps.js';
+import { volume } from './measureOps.js';
+import { shapeType } from './topologyOps.js';
 import { uniqueIOFilename } from '@/utils/ioFilename.js';
 import { wasmIndex } from '@/utils/vec3.js';
 
@@ -284,7 +286,11 @@ export function revolveVec(
   ax1.delete();
   dir.delete();
   origin.delete();
-  return result;
+  // MakeRevol does not look at the side of the profile face, so the solid can be inside out.
+  if (shapeType(oc, result) !== 'solid' || volume(oc, result) >= 0) return result;
+  const outward = result.Reversed();
+  result.delete();
+  return outward;
 }
 
 // ---------------------------------------------------------------------------

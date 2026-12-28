@@ -206,11 +206,7 @@ export function curveTangent(
 
 /** Get the first and last parameter values of a curve (edge or wire). */
 export function curveParameters(oc: KernelInstance, shape: KernelShape): [number, number] {
-  const isWire = shape.ShapeType() === oc.TopAbs_ShapeEnum.TopAbs_WIRE;
-  const adaptor = isWire
-    ? new oc.BRepAdaptor_CompCurve_2(shape, false)
-    : new oc.BRepAdaptor_Curve_2(shape);
-
+  const adaptor = createCurveAdaptor(oc, shape);
   const result: [number, number] = [adaptor.FirstParameter(), adaptor.LastParameter()];
   adaptor.delete();
   return result;
@@ -222,11 +218,7 @@ export function curvePointAtParam(
   shape: KernelShape,
   param: number
 ): [number, number, number] {
-  const isWire = shape.ShapeType() === oc.TopAbs_ShapeEnum.TopAbs_WIRE;
-  const adaptor = isWire
-    ? new oc.BRepAdaptor_CompCurve_2(shape, false)
-    : new oc.BRepAdaptor_Curve_2(shape);
-
+  const adaptor = createCurveAdaptor(oc, shape);
   const pnt = adaptor.Value(param);
   const result: [number, number, number] = [pnt.X(), pnt.Y(), pnt.Z()];
   pnt.delete();
@@ -236,11 +228,11 @@ export function curvePointAtParam(
 
 /** Check if a curve (edge or wire) is closed. */
 export function curveIsClosed(oc: KernelInstance, shape: KernelShape): boolean {
-  const isWire = shape.ShapeType() === oc.TopAbs_ShapeEnum.TopAbs_WIRE;
-  const adaptor = isWire
-    ? new oc.BRepAdaptor_CompCurve_2(shape, false)
-    : new oc.BRepAdaptor_Curve_2(shape);
-
+  // The composite curve of a wire ends early where the outline touches itself.
+  if (shape.ShapeType() === oc.TopAbs_ShapeEnum.TopAbs_WIRE) {
+    return oc.BRep_Tool.IsClosed_1(shape);
+  }
+  const adaptor = new oc.BRepAdaptor_Curve_2(shape);
   const result = adaptor.IsClosed();
   adaptor.delete();
   return result;
@@ -433,7 +425,12 @@ export function getBezierPenultimatePole(
  */
 export function createCurveAdaptor(oc: KernelInstance, shape: KernelShape): KernelType {
   const isWire = shape.ShapeType() === oc.TopAbs_ShapeEnum.TopAbs_WIRE;
-  return isWire ? new oc.BRepAdaptor_CompCurve_2(shape, false) : new oc.BRepAdaptor_Curve_2(shape);
+  if (isWire) return new oc.BRepAdaptor_CompCurve_2(shape, false);
+  // An edge from `iterShapes()` has the general shape type, and the adaptor needs the exact one.
+  const edge = oc.TopoDS_Cast.Edge(shape);
+  const adaptor = new oc.BRepAdaptor_Curve_2(edge);
+  edge.delete();
+  return adaptor;
 }
 
 // ---------------------------------------------------------------------------

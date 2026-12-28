@@ -23,6 +23,8 @@ export interface SketchInterface {
   /**
    * Revolves the drawing on an axis (defined by its direction and an origin
    * (defaults to the sketch origin)
+   *
+   * An open outline must have both of its ends on the axis.
    */
   revolve(revolutionAxis?: PointInput, config?: { origin?: PointInput }): Shape3D;
   /**
@@ -172,7 +174,12 @@ export default class Sketch implements SketchInterface {
     this._defaultDirection = toVec3(newDirection);
   }
 
-  /** Transforms the lines into a face. The lines should be closed. */
+  /**
+   * Transforms the lines into a face. The lines should be closed.
+   *
+   * The face of a sketch on a curved base face follows that surface, although its type
+   * says `PlanarFace`. Use {@link isPlanarFace} before an operation that needs a plane.
+   */
   face(): OrientedFace & PlanarFace {
     return fns.sketchFace(this);
   }
@@ -190,6 +197,9 @@ export default class Sketch implements SketchInterface {
   /**
    * Revolves the drawing on an axis (defined by its direction and an origin
    * (defaults to the sketch origin)
+   *
+   * An open outline must have both of its ends on the axis. A line along the
+   * axis then closes it.
    *
    * @remarks Consumes the sketch — calling this twice throws on the second call.
    */

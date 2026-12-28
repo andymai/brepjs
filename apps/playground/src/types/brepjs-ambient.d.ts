@@ -213,6 +213,12 @@ interface KernelCapabilities {
      * compound of loose faces, for the importer to sew, leave it unset.
      */
     readonly stlImportReturnsBodies?: boolean | undefined;
+    /**
+     * `makeFaceOnSurface` trims the given surface, so a face within a curved face
+     * has the exact area. Kernels that fill the outline with a surface of their
+     * own leave it unset.
+     */
+    readonly trimsCurvedSurfaces?: boolean | undefined;
 }
 
 /** Default for an exact B-rep kernel (OCCT family, brepkit). */
@@ -4355,6 +4361,8 @@ interface SketchInterface {
     /**
      * Revolves the drawing on an axis (defined by its direction and an origin
      * (defaults to the sketch origin)
+     *
+     * An open outline must have both of its ends on the axis.
      */
     revolve(revolutionAxis?: PointInput, config?: {
         origin?: PointInput;
@@ -10786,6 +10794,8 @@ declare class FaceSketcher extends BaseSketcher2d implements GenericSketcher<Ske
      * @ignore
      */
     protected buildWire(): Wire;
+    /** The face that a closed outline bounds, or `undefined` for a ring around the surface. */
+    private _outlineFace;
     /** Finish drawing and return the resulting {@link Sketch} (does not close the path). */
     done(): Sketch;
     /** Close the path with a straight line to the start point and return the Sketch. */
@@ -10907,7 +10917,12 @@ declare class Sketch implements SketchInterface {
     get defaultDirection(): Vec3;
     /** Set the default extrusion/normal direction. */
     set defaultDirection(newDirection: PointInput);
-    /** Transforms the lines into a face. The lines should be closed. */
+    /**
+     * Transforms the lines into a face. The lines should be closed.
+     *
+     * The face of a sketch on a curved base face follows that surface, although its type
+     * says `PlanarFace`. Use {@link isPlanarFace} before an operation that needs a plane.
+     */
     face(): OrientedFace & PlanarFace;
     /** Return a clone of the underlying wire. */
     wires(): Wire;
@@ -10916,6 +10931,9 @@ declare class Sketch implements SketchInterface {
     /**
      * Revolves the drawing on an axis (defined by its direction and an origin
      * (defaults to the sketch origin)
+     *
+     * An open outline must have both of its ends on the axis. A line along the
+     * axis then closes it.
      *
      * @remarks Consumes the sketch — calling this twice throws on the second call.
      */

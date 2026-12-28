@@ -31,6 +31,15 @@ export function refuseNonFiniteVec(vec: readonly number[], code: string, label: 
   return err(validationError(code, `${label} must have finite values, got [${vec.join(', ')}]`));
 }
 
+/** Err `REVOLVE_INVALID_AXIS` when a value of the center or the length of the direction is not finite. */
+export function refuseNonFiniteAxis(center: Vec3, direction: Vec3): Refusal {
+  const { REVOLVE_INVALID_AXIS } = BrepErrorCode;
+  return (
+    refuseNonFinite(vecLength(direction), REVOLVE_INVALID_AXIS, 'The length of the revolve axis') ??
+    refuseNonFiniteVec(center, REVOLVE_INVALID_AXIS, 'The revolve center')
+  );
+}
+
 /** Err `EXTRUDE_INVALID_VECTOR` when the length of an extrusion vector is not finite. */
 export function refuseNonFiniteVector(vec: Vec3, caller: string): Refusal {
   const label = `${caller}: the length of the extrusion vector`;

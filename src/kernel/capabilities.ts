@@ -55,6 +55,12 @@ export interface KernelCapabilities {
    * compound of loose faces, for the importer to sew, leave it unset.
    */
   readonly stlImportReturnsBodies?: boolean | undefined;
+  /**
+   * `makeFaceOnSurface` trims the given surface, so a face within a curved face
+   * has the exact area. Kernels that fill the outline with a surface of their
+   * own leave it unset.
+   */
+  readonly trimsCurvedSurfaces?: boolean | undefined;
 }
 
 /** Default for an exact B-rep kernel (OCCT family, brepkit). */
@@ -74,6 +80,7 @@ export const OCCT_CAPABILITIES: KernelCapabilities = {
   nativeHistory: true,
   sewKeepsOrientation: true,
   placementSharesGeometry: true,
+  trimsCurvedSurfaces: true,
 };
 
 /**

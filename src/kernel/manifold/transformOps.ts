@@ -131,7 +131,7 @@ function affineMatrix(linear: Mat3, translation: Vec3): Mat4 {
  * `solid.transform is not a function`.
  *
  * Transform them by baking the matrix into the recorded points and emitting a
- * node of the same kind. `ringOrPts` reads points off the node and does not
+ * node of the same kind. `polylinesOf` reads points off the node and does not
  * walk inputs, so a transform-shaped node would read as an empty profile;
  * replay rebuilds profile nodes from those same points, so a baked transform
  * applies exactly once.

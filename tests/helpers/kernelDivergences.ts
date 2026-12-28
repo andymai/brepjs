@@ -284,6 +284,13 @@ export const divergences: DivergenceMap = {
     },
   },
   brepkit: {
+    // -----------------------------------------------------------------------
+    // svgImport.test.ts
+    // -----------------------------------------------------------------------
+    'svgImport.separateLoops': {
+      kind: 'skip',
+      reason: 'brepkit cannot make a face from a wire with separate loops.',
+    },
     // curves.test.ts
     'curves.fullCircleStart': {
       kind: 'skip',
@@ -548,6 +555,31 @@ export const divergences: DivergenceMap = {
         'spines expose the orientation bug on the long vs short edges.',
     },
 
+    // sketcher2d.test.ts
+    // -----------------------------------------------------------------------
+    'sketcher2d.faceOnCylinder': {
+      kind: 'skip',
+      reason:
+        'brepkit cannot trim a cylinder, so it fills the outline with a surface of its own: a circle of 12.566 mm2 on a cylinder of radius 5 measures 12.524.',
+    },
+    'sketcher2d.ringOnCone': {
+      kind: 'skip',
+      reason:
+        'The height parameter of a cone has a different scale in brepkit: the ring at 0.4 of a cone with radii 5 and 2 has a length of 19.258, not 23.876.',
+    },
+    // -----------------------------------------------------------------------
+    // sketcher3d.test.ts
+    // -----------------------------------------------------------------------
+    'sketcher3d.openOutlineSheet': {
+      kind: 'skip',
+      reason:
+        'brepkit has no sweep along an auxiliary spine, so a twist or a taper of an open outline is an error.',
+    },
+    'sketcher3d.touchesAxisInTheMiddle': {
+      kind: 'skip',
+      reason:
+        'brepkit cannot revolve a curve that touches the axis at its middle point, also when the outline is closed.',
+    },
     // -----------------------------------------------------------------------
     // sketchFns.test.ts
     // -----------------------------------------------------------------------
@@ -724,6 +756,17 @@ export const divergences: DivergenceMap = {
   },
 
   occt: {
+    // -----------------------------------------------------------------------
+    // svgImport.test.ts
+    // -----------------------------------------------------------------------
+    'svgImport.openPart': {
+      kind: 'skip',
+      reason: 'opencascade.js cannot put separate parts in one wire.',
+    },
+    'svgImport.separateLoops': {
+      kind: 'skip',
+      reason: 'opencascade.js cannot put separate loops in one wire.',
+    },
     'textCrossingOutlines.opposite directions': {
       kind: 'skip',
       reason: 'opencascade.js makes a cut that is not valid if two solids share only an edge.',

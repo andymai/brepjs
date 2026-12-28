@@ -107,6 +107,12 @@ function viaOcct<T>(
   return query(occtShape, occt);
 }
 
+function profileWireIsClosed(shape: KernelShape): boolean | undefined {
+  const node = asManifoldShape(shape)?.node as
+    { op?: string; params?: { closed?: boolean } } | undefined;
+  return node?.op === 'profileWire' ? node.params?.closed : undefined;
+}
+
 // brepjs-patterns-disable: max-function-lines
 export function makeGeometryOps(_module: ManifoldModule): KernelCurveOps & KernelSurfaceOps {
   return {
@@ -142,6 +148,8 @@ export function makeGeometryOps(_module: ManifoldModule): KernelCurveOps & Kerne
         : viaOcct(shape, (s, occt) => occt.curveTangent(s, param));
     },
     curveIsClosed: (shape) => {
+      const closed = profileWireIsClosed(shape);
+      if (closed !== undefined) return closed;
       const d = descOf(shape);
       return d ? descIsClosed(d) : viaOcct(shape, (s, occt) => occt.curveIsClosed(s));
     },

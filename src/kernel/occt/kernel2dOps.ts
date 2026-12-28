@@ -17,6 +17,8 @@ import { splineThroughPoints2d } from '../bspline2dFit.js';
 import { makeBezierEdge } from './extendedConstructorOps.js';
 import { withOwned } from './owned.js';
 import { iterShapes } from './topologyOps.js';
+import { downcast } from './geometryQueryOps.js';
+import { transform } from './transformOps.js';
 import { wasmIndex } from '@/utils/vec3.js';
 
 // ---------------------------------------------------------------------------
@@ -929,11 +931,13 @@ export function fixWireOnFace(
   face: KernelShape,
   tolerance: number
 ): KernelShape {
-  const fixer = new oc.ShapeFix_Wire_2(wire, face, tolerance);
-  fixer.FixEdgeCurves();
-  const result = fixer.Wire();
-  fixer.delete();
-  return result;
+  // ShapeFix writes the new curves into the edges, which other shapes can share.
+  return withOwned((own) => {
+    const copy = own(transform(oc, wire, own(new oc.gp_Trsf_1())));
+    const fixer = own(new oc.ShapeFix_Wire_2(own(downcast(oc, copy, 'wire')), face, tolerance));
+    fixer.FixEdgeCurves();
+    return fixer.Wire();
+  });
 }
 
 // ═══════════════════════════════════════════════════════════════════════

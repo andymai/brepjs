@@ -94,6 +94,7 @@ import {
   loadFont,
   getWires,
   getFaces,
+  faceGeomType,
   getEdges,
   variableFillet,
   getVertices,
@@ -1715,6 +1716,20 @@ describe.skipIf(!isOcctWasm)('occt-wasm arena disposal', () => {
       sketch.delete();
     });
 
+    it('the face of a sketch on a curved face leaks nothing', () => {
+      using rod = cylinder(5, 20);
+      const side = getFaces(rod).find((f) => faceGeomType(f) === 'CYLINDRE');
+      if (!side) throw new Error('cylinder must have a side');
+      using circle = drawCircle(2);
+      const sketch = circle.sketchOnFace(side, 'original') as Sketch;
+      expect(
+        perIterationLeak(() => {
+          sketch.face()[Symbol.dispose]();
+        })
+      ).toBe(0);
+      sketch.delete();
+    });
+
     it('sketchRoundedRectangle (blueprint sketchOnPlane) leaks nothing', () => {
       expect(
         perIterationLeak(() => {
@@ -2321,6 +2336,26 @@ describe.skipIf(!isOcctWasm)('occt-wasm arena disposal', () => {
           if (!ok) throw new Error('not 3d');
         })
       ).toBe(0);
+    });
+
+    it('a revolution or a refusal of an open half section leaks nothing', () => {
+      const open = () => new Sketcher('XZ').hLine(5).vLine(5).hLine(-5).done();
+      const groove = () => sketchCircle(1, { plane: 'XZ', origin: [2.5, 0, 2.5] });
+      expect(
+        perIterationLeak(() => {
+          open().revolve()[Symbol.dispose]();
+          const holed = new CompoundSketch([open(), groove()]);
+          holed.revolve()[Symbol.dispose]();
+          holed.delete();
+        })
+      ).toBe(0);
+      const sketch = open();
+      expect(
+        perIterationLeak(() => {
+          expect(() => sketch.revolve([1, 0, 0])).toThrow('WIRE_NOT_CLOSED');
+        })
+      ).toBe(0);
+      sketch.delete();
     });
 
     it('Sketch.loftWith leaks nothing', () => {

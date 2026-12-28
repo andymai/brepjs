@@ -10,6 +10,7 @@ import { firstOrThrow } from '@/utils/arrayAccess.js';
 
 import type CompoundSketch from './compoundSketch.js';
 import Sketch, { type SketchInterface } from './sketch.js';
+import { requireClosed, requireRevolvable } from './sketchFns.js';
 
 /**
  * Batch wrapper around multiple {@link Sketch} or {@link CompoundSketch} instances.
@@ -93,6 +94,7 @@ export default class Sketches implements SketchInterface {
 
   /** Return all sketch faces combined into a single compound shape. */
   faces(): Compound {
+    requireClosed(this.sketches);
     const faces = this.sketches.map((s) => s.face());
     return makeCompound(faces);
   }
@@ -116,6 +118,9 @@ export default class Sketches implements SketchInterface {
       origin?: PointInput;
     } = {}
   ): Compound {
+    const { extrusionProfile, twistAngle } = extrusionConfig;
+    // A taper or a twist of an open outline gives a sheet.
+    if (!extrusionProfile && !twistAngle) requireClosed(this.sketches);
     const extruded = this.sketches.map((s) => s.extrude(extrusionDistance, extrusionConfig));
     return this.consumeInto(extruded);
   }
@@ -125,6 +130,7 @@ export default class Sketches implements SketchInterface {
    * (defaults to the sketch origin)
    */
   revolve(revolutionAxis?: PointInput, config?: { origin?: PointInput }): Compound {
+    requireRevolvable(this.sketches, revolutionAxis, config?.origin);
     return this.consumeInto(this.sketches.map((s) => s.revolve(revolutionAxis, config)));
   }
 
