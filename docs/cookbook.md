@@ -26,13 +26,23 @@ console.log('Volume:', shape(part).volume(), 'mm³');
 
 ## 2. Import STL and Measure Properties
 
-Load an STL, measure it, re-export as STEP.
+Load an STL, measure it, re-export as STEP. The volume includes only the closed bodies, and the area also includes the open ones.
 
 ```typescript
-import { importSTL, isShape3D, measureVolume, measureArea, exportSTEP, unwrap } from 'brepjs/quick';
+import {
+  importSTL,
+  isShape3D,
+  getSolids,
+  measureVolume,
+  measureArea,
+  exportSTEP,
+  unwrap,
+} from 'brepjs/quick';
 
 const mesh = unwrap(await importSTL(stlBlob));
-if (!isShape3D(mesh)) throw new Error('The STL is not a 3D shape');
+if (!isShape3D(mesh) || getSolids(mesh).length === 0) {
+  throw new Error('The STL has no closed body');
+}
 
 console.log(`Volume: ${unwrap(measureVolume(mesh)).toFixed(2)} mm³`);
 console.log(`Surface area: ${unwrap(measureArea(mesh)).toFixed(2)} mm²`);
