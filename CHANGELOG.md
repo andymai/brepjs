@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.33.9](https://github.com/andymai/brepjs/compare/brepjs-v20.33.8...brepjs-v20.33.9) (2026-12-28)
+
+
+### Bug Fixes
+
+* **playground:** generate the editor types again from the current source ([#2942](https://github.com/andymai/brepjs/issues/2942)) ([c598fdd](https://github.com/andymai/brepjs/commit/c598fdda22e702609e4fa949cac899e99be556c9))
+
 ## [20.33.8](https://github.com/andymai/brepjs/compare/brepjs-v20.33.7...brepjs-v20.33.8) (2026-12-28)
 
 
