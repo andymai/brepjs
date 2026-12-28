@@ -9,6 +9,7 @@
  * bore (with `inward: true`) for an internal thread.
  */
 
+import { getKernel } from '@/kernel/index.js';
 import type { Vec3 } from '@/core/types.js';
 import type { Dimension, Wire, Shape3D } from '@/core/shapeTypes.js';
 import { type Err, type Result, err, isOk } from '@/core/result.js';
@@ -19,25 +20,34 @@ import { line, wire } from '@/topology/primitiveFns.js';
 import { loft } from './loftFns.js';
 
 /**
- * The largest number of loft sections. brepkit builds the longest threads: with a 4 GB heap, Node
- * runs out of memory at these numbers. The OCCT kernels run out of memory sooner.
+ * For each kernel, the smallest measured number of loft sections that runs out of memory in a Node
+ * process with a 4 GB heap (occt-wasm 5.28.0, occt 0.16.0, brepkit-wasm 4.12.7). The OCCT kernels
+ * fill the WebAssembly memory. brepkit fills the JavaScript heap, which ends the process.
  */
-const MAX_SECTIONS = { sharp: 500_000, flat: 400_000 };
+const SECTION_LIMITS: Record<string, { sharp: number; flat: number }> = {
+  'occt-wasm': { sharp: 19_000, flat: 15_000 },
+  occt: { sharp: 20_000, flat: 15_000 },
+};
 
-/** Err when a thread needs more loft sections than {@link MAX_SECTIONS} for its crest. */
+/** The numbers of brepkit, which builds the longest threads, for each kernel without its own. */
+const DEFAULT_SECTION_LIMITS = { sharp: 500_000, flat: 400_000 };
+
+/** Err when the current kernel runs out of memory with `count` sections. */
 function refuseTooManySections(
   count: number,
-  limit: number,
+  crest: 'sharp' | 'flat',
   { pitch, height, sectionsPerTurn }: { pitch: number; height: number; sectionsPerTurn: number }
 ): Err<BrepError> | undefined {
-  if (count <= limit) return undefined;
+  const { kernelId } = getKernel();
+  const limit = (SECTION_LIMITS[kernelId] ?? DEFAULT_SECTION_LIMITS)[crest];
+  if (count < limit) return undefined;
   return err(
     validationError(
       BrepErrorCode.THREAD_TOO_MANY_SECTIONS,
-      `height ${height} / pitch ${pitch} * sectionsPerTurn ${sectionsPerTurn} gives ${count} sections, and the limit is ${limit}`,
+      `height ${height} / pitch ${pitch} * sectionsPerTurn ${sectionsPerTurn} gives ${count} sections. With a ${crest} crest on the ${kernelId} kernel, there must be fewer than ${limit}`,
       undefined,
       undefined,
-      'Use a larger pitch, a smaller height or fewer sectionsPerTurn. All sizes are in millimeters, so a pitch in meters is 1000 times too small.'
+      'Use a larger pitch, a smaller height or fewer sectionsPerTurn. All sizes are in millimeters: if a size is in meters, multiply it by 1000.'
     )
   );
 }
@@ -74,8 +84,10 @@ export interface ThreadOptions {
  *
  * @param options - {@link ThreadOptions}.
  * @returns `Result` with the thread-ridge solid, or an error with a `THREAD_` code when an option
- *   is out of its range or not finite. The code is `THREAD_TOO_MANY_SECTIONS` when
- *   `height / pitch * sectionsPerTurn` is more than 500,000, or 400,000 with a flat crest.
+ *   is out of its range or not finite. The code is `THREAD_TOO_MANY_SECTIONS` when the kernel does
+ *   not have the memory for `height / pitch * sectionsPerTurn` sections: from 19,000 on occt-wasm,
+ *   20,000 on occt and 500,000 on other kernels. With a flat crest, from 15,000 on occt-wasm and
+ *   occt, and 400,000 on other kernels.
  *
  * @example External thread (Ø12 rod, 2.5 mm pitch):
  * ```ts
@@ -119,8 +131,8 @@ export function thread(options: ThreadOptions): Result<Shape3D> {
 
   const turns = height / pitch;
   const nSec = Math.max(2, Math.round(turns * sectionsPerTurn));
-  const limit = crest > 0 ? MAX_SECTIONS.flat : MAX_SECTIONS.sharp;
-  const tooMany = refuseTooManySections(nSec, limit, { pitch, height, sectionsPerTurn });
+  const crestType = crest > 0 ? 'flat' : 'sharp';
+  const tooMany = refuseTooManySections(nSec, crestType, { pitch, height, sectionsPerTurn });
   if (tooMany) return tooMany;
   const sign = lefthand ? -1 : 1;
   const apexU = inward ? -depth : depth; // tooth tip: outward (external) or inward (internal)

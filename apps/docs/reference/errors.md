@@ -171,9 +171,15 @@ The kernel couldn't build a face from the given wire; the wire may not be planar
 
 ### `THREAD_TOO_MANY_SECTIONS`
 
-`thread` lofts `height / pitch * sectionsPerTurn` sections. The limit is 500,000 sections, or 400,000 with a flat `crest`. The message gives the number of sections and the three values. `occt` and `occt-wasm` run out of memory long before the limit: near 19,000 sections, or 15,000 with a flat `crest`. The result is usually `LOFT_FAILED`.
+`thread` lofts `height / pitch * sectionsPerTurn` sections, and the kernel does not have the memory for that many. The number must be lower than the limit of the kernel:
 
-**Fix**: Use a larger `pitch`, a smaller `height` or fewer `sectionsPerTurn`. All sizes are in millimeters, so a pitch in meters is 1,000 times too small.
+| Kernel      | Sharp crest | Flat `crest` |
+| ----------- | ----------- | ------------ |
+| `occt-wasm` | 19,000      | 15,000       |
+| `occt`      | 20,000      | 15,000       |
+| Others      | 500,000     | 400,000      |
+
+**Fix**: Use a larger `pitch`, a smaller `height` or fewer `sectionsPerTurn`. All sizes are in millimeters: if a size is in meters, multiply it by 1,000.
 
 ### `LOFT_EMPTY`
 

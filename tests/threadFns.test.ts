@@ -12,7 +12,11 @@ import {
   isErr,
   unwrap,
   unwrapErr,
+  getKernel,
+  registerKernel,
+  withKernel,
 } from '@/index.js';
+import type { KernelAdapter } from '@/kernel/types.js';
 
 beforeAll(async () => {
   await initKernel();
@@ -50,21 +54,39 @@ describe('a thread with too many sections', () => {
     });
   });
 
-  it.each([
-    ['sharp', 0, 500_000],
-    ['flat', 0.18, 400_000],
-  ])('takes a %s crest up to its limit and refuses one more section', (_name, crest, limit) => {
-    const build = (sections: number) => () =>
-      thread({ radius: 5, pitch: 1, height: sections / 20, crest });
-    expect(() => {
-      withoutKernel(['makeLineEdge'], build(limit));
-    }).toThrow('the call reached kernel.makeLineEdge');
-    withoutKernel(['makeLineEdge'], () => {
-      const { message, suggestion } = unwrapErr(build(limit + 1)());
-      expect(message).toBe(
-        `height ${(limit + 1) / 20} / pitch 1 * sectionsPerTurn 20 gives ${limit + 1} sections, and the limit is ${limit}`
-      );
-      expect(suggestion).toMatch(/larger pitch.*millimeters/);
+  function expectLimits(kernelId: string, sharpLimit: number, flatLimit: number): void {
+    const cases = [
+      ['sharp', 0, sharpLimit],
+      ['flat', 0.18, flatLimit],
+    ] as const;
+    for (const [name, crest, limit] of cases) {
+      const build = (sections: number) =>
+        thread({ radius: 5, pitch: 1, height: sections / 20, crest });
+      expect(() => {
+        withoutKernel(['makeLineEdge'], () => build(limit - 1));
+      }).toThrow('the call reached kernel.makeLineEdge');
+      withoutKernel(['makeLineEdge'], () => {
+        const { message, suggestion } = unwrapErr(build(limit));
+        expect(message).toBe(
+          `height ${limit / 20} / pitch 1 * sectionsPerTurn 20 gives ${limit} sections. With a ${name} crest on the ${kernelId} kernel, there must be fewer than ${limit}`
+        );
+        expect(suggestion).toMatch(/larger pitch.*millimeters/);
+      });
+    }
+  }
+
+  it('takes one section less than the limits of the current kernel, and refuses the limits', () => {
+    const { kernelId } = getKernel();
+    if (kernelId === 'occt-wasm') expectLimits(kernelId, 19_000, 15_000);
+    else if (kernelId === 'occt') expectLimits(kernelId, 20_000, 15_000);
+    else expectLimits(kernelId, 500_000, 400_000);
+  });
+
+  it('gives a kernel with another id the limits of brepkit', () => {
+    const other = Object.create(getKernel(), { kernelId: { value: 'other' } }) as KernelAdapter;
+    registerKernel('other', other);
+    withKernel('other', () => {
+      expectLimits('other', 500_000, 400_000);
     });
   });
 });
