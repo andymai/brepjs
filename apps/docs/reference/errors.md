@@ -169,6 +169,21 @@ The kernel couldn't build a face from the given wire; the wire may not be planar
 
 **Fix**: Check the wire with `isClosedWire(w)` and `isPlanarWire(w)`; if either fails, fix the source edges.
 
+### `THREAD_TOO_MANY_SECTIONS`
+
+`thread` lofts `height / pitch * sectionsPerTurn` sections, and this number reaches the limit of the kernel:
+
+| Kernel      | Sharp crest | Flat `crest` |
+| ----------- | ----------- | ------------ |
+| `occt-wasm` | 19,000      | 14,500       |
+| `occt`      | 19,500      | 14,500       |
+| `manifold`  | 400,000     | 325,000      |
+| Others      | 500,000     | 400,000      |
+
+Just below a limit, a thread can still run out of memory: the limits are measured in steps, and other shapes use the same memory.
+
+**Fix**: Use a larger `pitch`, a smaller `height` or fewer `sectionsPerTurn`. All sizes are in millimeters: if a size is in meters, multiply it by 1,000.
+
 ### `LOFT_EMPTY`
 
 `loft` got no wires and no start or end point.

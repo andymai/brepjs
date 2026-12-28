@@ -1,6 +1,6 @@
 import { describe, expect, it, beforeAll } from 'vitest';
 import { initKernel } from './setup.js';
-import { itRefusesNonFinite } from './helpers/refusedSize.js';
+import { itRefusesNonFinite, withoutKernel } from './helpers/refusedSize.js';
 import {
   thread,
   cylinder,
@@ -11,7 +11,12 @@ import {
   isOk,
   isErr,
   unwrap,
+  unwrapErr,
+  getKernel,
+  registerKernel,
+  withKernel,
 } from '@/index.js';
+import type { KernelAdapter } from '@/kernel/types.js';
 
 beforeAll(async () => {
   await initKernel();
@@ -33,6 +38,59 @@ describe('a thread option that is not finite', () => {
     const build = (value: number) => thread({ radius: 5, pitch: 1, height: 2, [option]: value });
     itRefusesNonFinite(option, ['makeLineEdge'], code, build, values);
   }
+});
+
+describe('a thread with too many sections', () => {
+  it.each([
+    ['a small pitch', { pitch: 0.001, height: 50 }, 1_000_000],
+    ['a large height', { pitch: 1, height: 1e9 }, 20_000_000_000],
+    ['a large sectionsPerTurn', { pitch: 1, height: 50, sectionsPerTurn: 1e6 }, 50_000_000],
+    ['an infinite number of turns', { pitch: 1e-300, height: 1e300 }, Infinity],
+  ])('refuses %s before the kernel runs', (_name, options, count) => {
+    withoutKernel(['makeLineEdge'], () => {
+      const error = unwrapErr(thread({ radius: 5, ...options }));
+      expect(error).toMatchObject({ kind: 'VALIDATION', code: 'THREAD_TOO_MANY_SECTIONS' });
+      expect(error.message).toContain(`${count} sections`);
+    });
+  });
+
+  const LIMITS: Record<string, { sharp: number; flat: number }> = {
+    'occt-wasm': { sharp: 19_000, flat: 14_500 },
+    occt: { sharp: 19_500, flat: 14_500 },
+    manifold: { sharp: 400_000, flat: 325_000 },
+    brepkit: { sharp: 500_000, flat: 400_000 },
+    'another id': { sharp: 500_000, flat: 400_000 },
+  };
+
+  it.each(Object.entries(LIMITS))('takes fewer sections than the limits of %s', (id, limits) => {
+    const kernel = Object.create(getKernel(), { kernelId: { value: id } }) as KernelAdapter;
+    registerKernel(`thread on ${id}`, kernel);
+    withKernel(`thread on ${id}`, () => {
+      for (const [crest, limit] of Object.entries(limits)) {
+        const build = (sections: number) =>
+          thread({
+            radius: 5,
+            pitch: 1,
+            height: sections / 20,
+            crest: crest === 'flat' ? 0.18 : 0,
+          });
+        expect(() => {
+          withoutKernel(['makeLineEdge'], () => build(limit - 1));
+        }).toThrow('the call reached kernel.makeLineEdge');
+        withoutKernel(['makeLineEdge'], () => {
+          const { message, suggestion } = unwrapErr(build(limit));
+          expect(message).toBe(
+            `${limit} sections (height / pitch * sectionsPerTurn), and the ${id} kernel needs fewer than ${limit} for a ${crest} crest`
+          );
+          expect(suggestion).toMatch(/pitch.*height.*sectionsPerTurn.*millimeters/);
+        });
+      }
+    });
+  });
+
+  it('knows the id of the current kernel', () => {
+    expect(Object.keys(LIMITS)).toContain(getKernel().kernelId);
+  });
 });
 
 describe('thread', () => {

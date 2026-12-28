@@ -2026,6 +2026,7 @@ declare const BrepErrorCode: {
     readonly PATTERN_INVALID_ANGLE: "PATTERN_INVALID_ANGLE";
     readonly THREAD_INVALID_TOOTH_WIDTH: "THREAD_INVALID_TOOTH_WIDTH";
     readonly THREAD_INVALID_SECTIONS: "THREAD_INVALID_SECTIONS";
+    readonly THREAD_TOO_MANY_SECTIONS: "THREAD_TOO_MANY_SECTIONS";
     readonly LOFT_EMPTY: "LOFT_EMPTY";
     readonly LOFT_INSUFFICIENT_SECTIONS: "LOFT_INSUFFICIENT_SECTIONS";
     readonly UNSUPPORTED_PROFILE: "UNSUPPORTED_PROFILE";
@@ -9287,7 +9288,8 @@ interface ThreadOptions {
  *
  * @param options - {@link ThreadOptions}.
  * @returns `Result` with the thread-ridge solid, or an error with a `THREAD_` code when an option
- *   is out of its range or not finite.
+ *   is out of its range or not finite. The code is `THREAD_TOO_MANY_SECTIONS` when
+ *   `height / pitch * sectionsPerTurn` reaches the limit of the kernel (see docs/errors.md).
  *
  * @example External thread (Ø12 rod, 2.5 mm pitch):
  * ```ts

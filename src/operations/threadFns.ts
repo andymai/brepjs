@@ -11,12 +11,38 @@
 
 import type { Vec3 } from '@/core/types.js';
 import type { Dimension, Wire, Shape3D } from '@/core/shapeTypes.js';
-import { type Result, err, isOk } from '@/core/result.js';
-import { validationError } from '@/core/errors.js';
+import { getKernel } from '@/kernel/index.js';
+import { type Err, type Result, err, isOk } from '@/core/result.js';
+import { BrepErrorCode, type BrepError, validationError } from '@/core/errors.js';
 import { refuseNonFinite, refuseNonPositive } from '@/core/sizeChecks.js';
 import { DisposalScope } from '@/core/disposal.js';
 import { line, wire } from '@/topology/primitiveFns.js';
 import { loft } from './loftFns.js';
+
+/** The smallest measured number of sections that runs out of memory, with a 4 GB heap. */
+const SECTION_LIMITS: Record<string, { sharp: number; flat: number }> = {
+  'occt-wasm': { sharp: 19_000, flat: 14_500 },
+  occt: { sharp: 19_500, flat: 14_500 },
+  manifold: { sharp: 400_000, flat: 325_000 },
+};
+
+/** The limits of brepkit, for each kernel without its own. */
+const DEFAULT_SECTION_LIMITS = { sharp: 500_000, flat: 400_000 };
+
+function refuseTooManySections(count: number, crest: 'sharp' | 'flat'): Err<BrepError> | undefined {
+  const { kernelId } = getKernel();
+  const limit = (SECTION_LIMITS[kernelId] ?? DEFAULT_SECTION_LIMITS)[crest];
+  if (count < limit) return undefined;
+  return err(
+    validationError(
+      BrepErrorCode.THREAD_TOO_MANY_SECTIONS,
+      `${count} sections (height / pitch * sectionsPerTurn), and the ${kernelId} kernel needs fewer than ${limit} for a ${crest} crest`,
+      undefined,
+      undefined,
+      'Use a larger pitch, a smaller height or fewer sectionsPerTurn. Sizes are in millimeters.'
+    )
+  );
+}
 
 /** Configuration for {@link thread}. Units are mm; angles derive from pitch. */
 export interface ThreadOptions {
@@ -50,7 +76,8 @@ export interface ThreadOptions {
  *
  * @param options - {@link ThreadOptions}.
  * @returns `Result` with the thread-ridge solid, or an error with a `THREAD_` code when an option
- *   is out of its range or not finite.
+ *   is out of its range or not finite. The code is `THREAD_TOO_MANY_SECTIONS` when
+ *   `height / pitch * sectionsPerTurn` reaches the limit of the kernel (see docs/errors.md).
  *
  * @example External thread (Ø12 rod, 2.5 mm pitch):
  * ```ts
@@ -94,6 +121,8 @@ export function thread(options: ThreadOptions): Result<Shape3D> {
 
   const turns = height / pitch;
   const nSec = Math.max(2, Math.round(turns * sectionsPerTurn));
+  const tooMany = refuseTooManySections(nSec, crest > 0 ? 'flat' : 'sharp');
+  if (tooMany) return tooMany;
   const sign = lefthand ? -1 : 1;
   const apexU = inward ? -depth : depth; // tooth tip: outward (external) or inward (internal)
   const baseU = inward ? 0.3 : -0.3; // root: slightly into the mating solid for a clean boolean
