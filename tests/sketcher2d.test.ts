@@ -766,7 +766,9 @@ describe('an outline that ends a small gap from its start', () => {
   const volumeOf = (outline: Drawing, change: (outline: Drawing) => Drawing) => {
     using source = outline;
     using changed = change(source);
-    using solid = (changed.sketchOnPlane('XY') as Sketch).extrude(3);
+    using scope = new DisposalScope();
+    const sketch = scope.register(changed.sketchOnPlane('XY') as Sketch);
+    using solid = sketch.extrude(3);
     expect(isValid(solid)).toBe(true);
     return unwrap(measureVolume(solid));
   };

@@ -342,11 +342,13 @@ describe('a path with more than one loop', () => {
   ])('does not revolve an open part on the axis with %s', ([, path], ctx) => {
     skipIfDiverges(ctx, 'svgImport.openPart');
     using scope = new DisposalScope();
-    using other = drawRectangle(2, 2).translate(5, 0);
+    using square = drawRectangle(2, 2);
+    using other = square.translate(5, 0);
     const first = scope.register(other.sketchOnPlane('XY') as Sketch);
     const batch = new Sketches([first, scope.register(sketchOf(path))]);
+    const single = scope.register(sketchOf(path));
     expect(() => batch.revolve([0, 1, 0])).toThrow('WIRE_NOT_CLOSED');
-    expect(() => sketchOf(path).revolve([0, 1, 0])).toThrow('WIRE_NOT_CLOSED');
+    expect(() => single.revolve([0, 1, 0])).toThrow('WIRE_NOT_CLOSED');
     // The batch looks at each outline before it uses a sketch.
     expect(isClosedWire(first.wire)).toBe(true);
   });

@@ -312,6 +312,7 @@ it('a wire whose last loop ends at its first point does not repeat this point', 
     const wires = [wrapped, k.makeWireFromMixed([wrapped]), k.translate(wrapped, 5, 0, 0)];
     // 12 sides, and the lines to the second loop and to the third one.
     expect(wires.map((wire) => k.iterShapes(wire, 'edge').length)).toEqual([14, 14, 14]);
+    for (const outline of wires.slice(1)) k.dispose(outline);
     using solid = (drawing.sketchOnPlane('XY') as Sketch).extrude(1);
     expect(isOk(exportSTEP(solid))).toBe(true);
   });
@@ -377,7 +378,7 @@ it.each<[string, Pt[], number[][], number[], number]>([
 it.each(['M0 0H4V4H0Z', 'M0 0V4H4V0Z', 'M0 0H4V4H0'])('revolves the SVG path %s', (path) => {
   if (!haveManifold) return;
   withKernel('manifold', () => {
-    const drawing = new Drawing(unwrap(importSVGPathD(path)));
+    using drawing = new Drawing(unwrap(importSVGPathD(path)));
     using solid = (drawing.sketchOnPlane('XY') as Sketch).revolve([0, 1, 0]);
     expect(isValid(solid)).toBe(true);
     expect(unwrap(measureVolume(solid)) / (64 * Math.PI)).toBeCloseTo(1, 3);
