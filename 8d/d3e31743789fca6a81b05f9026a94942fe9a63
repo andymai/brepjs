@@ -1,0 +1,41 @@
+apps/docs/advanced/memory.md
+  s_e8568abb806798::t_f118f0cb6e519c 70,89
+llms.txt
+  s_e8568abb806798::t_f118f0cb6e519c 1320,1343
+llms-full.txt
+  s_e8568abb806798::t_f118f0cb6e519c 1311,1334
+apps/docs/integration/compatibility.md
+  s_e8568abb806798::t_f118f0cb6e519c 20,47-53,98-105
+  s_e8568abb806798::t_46e1bf17834b0c 106
+context7.json
+  s_e8568abb806798::t_f118f0cb6e519c 14
+apps/docs/introduction/stability.md
+  s_e8568abb806798::t_f118f0cb6e519c 42-43,46
+docs/compatibility.md
+  s_e8568abb806798::t_f118f0cb6e519c 29-33,49
+  s_e8568abb806798::t_4cabfff52d07f8 50
+docs/getting-started.md
+  s_e8568abb806798::t_f118f0cb6e519c 8,407
+docs/cheat-sheet.md
+  s_e8568abb806798::t_f118f0cb6e519c 139
+docs/memory-management.md
+  s_e8568abb806798::t_f118f0cb6e519c 28-29,31,110-126
+apps/docs/getting-started/install.md
+  s_e8568abb806798::t_f118f0cb6e519c 13
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8dd3e31743789fca6a81b05f9026a94942fe9a63",
+  "prompts": {},
+  "sessions": {
+    "s_e8568abb806798": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "10700491-1843-49ee-a8d2-ec76190a5ab3",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
