@@ -23,7 +23,7 @@ import {
   isShape3D,
 } from '@/core/shapeTypes.js';
 import { GeometryCleanupError } from '@/core/cleanupError.js';
-import type { ShapeHandle } from '@/core/disposal.js';
+import { createHandle, disposeOrThrow, type ShapeHandle } from '@/core/disposal.js';
 import { type Result, ok, err, isErr } from '@/core/result.js';
 import {
   validationError,
@@ -155,23 +155,18 @@ export function catchKernelFailure<T>(
 }
 
 /**
- * Release a kernel result after `failure` stopped its use, and return the error
- * to throw. If the release also throws, that error holds both, `failure` first.
+ * Release a kernel result one time after `failure` stopped its use, and return the
+ * error to throw. If the release also throws, that error holds both, `failure` first.
  */
-function releaseAfter(failure: unknown, shape: KernelType, handle?: ShapeHandle): unknown {
+function releaseAfter(failure: unknown, result: ShapeHandle): unknown {
   try {
-    getKernel().dispose(shape);
+    disposeOrThrow(result);
     return failure;
   } catch (cause) {
-    const cleanup = new GeometryCleanupError({
-      message: 'Unreturned result cleanup failed',
-      resourceKind: 'SHAPE',
-      cause,
-    });
+    const text = 'Unreturned result cleanup failed';
+    const cleanup = new GeometryCleanupError({ message: text, resourceKind: 'SHAPE', cause });
     const message = failure instanceof Error ? failure.message : String(failure);
     return new AggregateError([failure, cleanup], message, { cause });
-  } finally {
-    handle?.[Symbol.dispose]();
   }
 }
 
@@ -180,7 +175,7 @@ function isNullResult(shape: KernelType): boolean {
   try {
     return getKernel().isNull(shape);
   } catch (e) {
-    throw releaseAfter(e, shape);
+    throw releaseAfter(e, createHandle(shape));
   }
 }
 
@@ -197,7 +192,7 @@ export function withMetadata<T extends Shape3D>(
   try {
     copy(result.value);
   } catch (e) {
-    throw releaseAfter(e, result.value.wrapped, result.value);
+    throw releaseAfter(e, result.value);
   }
   return result;
 }

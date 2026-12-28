@@ -12,9 +12,8 @@ import type { Edge, Face, Shape3D } from '@/core/shapeTypes.js';
 import type { ValidSolid } from '@/core/validityTypes.js';
 import { castResultShape, disposeResultShape, isShape3D } from '@/core/shapeTypes.js';
 import { HASH_CODE_MAX } from '@/core/constants.js';
-import { type Result, ok, err, isErr } from '@/core/result.js';
+import { type Result, ok, err, isErr, tryCatch } from '@/core/result.js';
 import { validationError, kernelError, BrepErrorCode } from '@/core/errors.js';
-import { kernelCallRaw } from '@/core/kernelCall.js';
 import type { BooleanOptions, KernelShape, ShapeEvolution } from '@/kernel/types.js';
 import { castToShape3D, catchKernelFailure, withMetadata } from './booleanFns.js';
 import { getEdges } from './shapeFns.js';
@@ -42,6 +41,8 @@ export interface EvolutionResult<T> {
   readonly shape: T;
   readonly evolution: ShapeEvolution;
 }
+
+type EvolvedShape = Result<EvolutionResult<Shape3D>>;
 
 // ---------------------------------------------------------------------------
 // Pre-validation (inlined from booleanFns.ts to keep change self-contained)
@@ -113,6 +114,15 @@ function resolveEdgeCallback(
   return ok({ edges: filteredEdges, kernelParam });
 }
 
+/** The error of a fillet or a chamfer when the kernel cannot list the edges. */
+function edgeListError(name: 'Fillet' | 'Chamfer', size: Record<string, unknown>) {
+  return (e: unknown) => {
+    const message = `${name} operation failed: ${e instanceof Error ? e.message : String(e)}`;
+    const metadata = { operation: name.toLowerCase(), ...size };
+    return kernelError(`${name.toUpperCase()}_FAILED`, message, e, metadata);
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Boolean evolution variants
 // ---------------------------------------------------------------------------
@@ -152,11 +162,7 @@ export function fuseWithEvolution(
   return catchKernelFailure('fuse', signal, () => fuseOnKernel(a, b, options));
 }
 
-function fuseOnKernel(
-  a: Shape3D,
-  b: Shape3D,
-  options: BooleanOptions
-): Result<EvolutionResult<Shape3D>> {
+function fuseOnKernel(a: Shape3D, b: Shape3D, options: BooleanOptions): EvolvedShape {
   const inputFaceHashes = allInputFaceHashes([a, b]);
   const { shape: resultShape, evolution } = getKernel().fuseWithHistory(
     a.wrapped,
@@ -209,11 +215,7 @@ export function cutWithEvolution(
   return catchKernelFailure('cut', signal, () => cutOnKernel(base, tool, options));
 }
 
-function cutOnKernel(
-  base: Shape3D,
-  tool: Shape3D,
-  options: BooleanOptions
-): Result<EvolutionResult<Shape3D>> {
+function cutOnKernel(base: Shape3D, tool: Shape3D, options: BooleanOptions): EvolvedShape {
   const inputFaceHashes = allInputFaceHashes([base, tool]);
   const { shape: resultShape, evolution } = getKernel().cutWithHistory(
     base.wrapped,
@@ -266,11 +268,7 @@ export function intersectWithEvolution(
   return catchKernelFailure('intersect', signal, () => intersectOnKernel(a, b, options));
 }
 
-function intersectOnKernel(
-  a: Shape3D,
-  b: Shape3D,
-  options: BooleanOptions
-): Result<EvolutionResult<Shape3D>> {
+function intersectOnKernel(a: Shape3D, b: Shape3D, options: BooleanOptions): EvolvedShape {
   const inputFaceHashes = allInputFaceHashes([a, b]);
   const { shape: resultShape, evolution } = getKernel().intersectWithHistory(
     a.wrapped,
@@ -337,11 +335,7 @@ export function filletWithEvolution(
     );
   }
 
-  const listed = kernelCallRaw(
-    () => edges ?? getEdges(shape),
-    'FILLET_FAILED',
-    'Fillet operation failed'
-  );
+  const listed = tryCatch(() => edges ?? getEdges(shape), edgeListError('Fillet', { radius }));
   if (isErr(listed)) return listed;
   const selectedEdges = listed.value;
   if (selectedEdges.length === 0) {
@@ -459,11 +453,7 @@ export function chamferWithEvolution(
     );
   }
 
-  const listed = kernelCallRaw(
-    () => edges ?? getEdges(shape),
-    'CHAMFER_FAILED',
-    'Chamfer operation failed'
-  );
+  const listed = tryCatch(() => edges ?? getEdges(shape), edgeListError('Chamfer', { distance }));
   if (isErr(listed)) return listed;
   const selectedEdges = listed.value;
   if (selectedEdges.length === 0) {

@@ -338,7 +338,8 @@ describe('a kernel that throws', () => {
     stretch: (s) => stretchWithEvolution(s, topFace(s)[0], 2),
   };
   const OPS = Object.keys(RUN) as Op[];
-  const STOPPED = new Error('kernel stopped');
+  // A text that translateKernelError changes: the errors must hold the message of the kernel.
+  const STOPPED = new Error('invalid edge configuration');
   function stop(): never {
     throw STOPPED;
   }
@@ -349,10 +350,12 @@ describe('a kernel that throws', () => {
     return vi.spyOn(getKernel(), method).mockImplementation(stopWith);
   }
 
-  function expectFailure(op: Op, result: Result<unknown>, message = 'kernel stopped') {
+  function expectFailure(op: Op, result: Result<unknown>, message = STOPPED.message) {
     const error = unwrapErr(result);
     expect(error.code).toBe(`${op.replace('F', '_F').toUpperCase()}_FAILED`);
     expect(error.message).toMatch(new RegExp(`^${op}( operation)? failed: ${message}$`, 'i'));
+    const size = { fillet: { radius: 1 }, chamfer: { distance: 1 } }[op as string];
+    expect(error.metadata).toMatchObject({ operation: op, ...size });
     return error.cause;
   }
 
@@ -360,7 +363,7 @@ describe('a kernel that throws', () => {
   let b: ValidSolid;
   beforeEach((ctx) => {
     a = box(10, 10, 10);
-    b = box(10, 10, 10, { at: [5, 5, 5] });
+    b = box(10, 10, 10, { at: [10, 10, 10] });
     // The faces and edges that a function reads stay in the cache of the solid.
     getFaces(a);
     getEdges(a);
@@ -421,16 +424,19 @@ describe('a kernel that throws', () => {
       const origins = getFaceOrigins(a);
       if (!origins) throw new Error('the box has no origins');
       const stuck = new Error('cannot release');
+      const dispose = vi.spyOn(getKernel(), 'dispose');
       // The copy reads the origins of the inputs after the kernel made the result.
       origins[Symbol.iterator] = () => {
+        dispose.mockClear();
         if (when !== 'once')
-          vi.spyOn(getKernel(), 'dispose').mockImplementation(() => {
+          dispose.mockImplementation(() => {
             throw stuck;
           });
         return stop();
       };
       const before = liveHandles();
       const cause = expectFailure(op, RUN[op](a, b));
+      expect(dispose).toHaveBeenCalledTimes(1);
       expect(liveHandles()).toBe(before);
       if (when === 'once') expect(cause).toBe(STOPPED);
       else
