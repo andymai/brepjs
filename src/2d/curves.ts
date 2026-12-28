@@ -133,6 +133,7 @@ export function curvesAsEdgesOnFace(
 ): Result<Edge[]> {
   const kernel = getKernel();
   let geomSurf = kernel.extractSurfaceFromFace(face.wrapped);
+  const faceSurf = geomSurf;
 
   const bounds = uvBounds(face);
 
@@ -176,12 +177,13 @@ export function curvesAsEdgesOnFace(
     }
   }
 
-  const modifiedCurves = transformCurves(curves, transformation);
-  const edges = curvesAsEdgesOnSurface(modifiedCurves, geomSurf);
-
-  if (transformation) transformation.delete();
-
-  return ok(edges);
+  try {
+    const modifiedCurves = transformCurves(curves, transformation);
+    return ok(curvesAsEdgesOnSurface(modifiedCurves, geomSurf));
+  } finally {
+    if (transformation) transformation.delete();
+    if (geomSurf !== faceSurf) kernel.dispose(geomSurf);
+  }
 }
 
 function multiplyByStretch(transformation: KernelType, ratio: number, direction: Point2D): void {

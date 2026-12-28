@@ -144,6 +144,9 @@ export function loft(
         'Common causes: wire profiles with different edge counts, self-intersecting result, or profiles too far apart. Ensure profiles are compatible and ordered.'
       )
     );
+  } finally {
+    if (startVertex) kernel.dispose(startVertex);
+    if (endVertex) kernel.dispose(endVertex);
   }
 }
 

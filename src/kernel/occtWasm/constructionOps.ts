@@ -520,14 +520,7 @@ export function removeHolesFromFace(
   face: KernelShape
 ): KernelShape {
   // C++ facade takes face + hole indices to remove. Pass all inner wire indices.
-  const allWires = k.getSubShapes(unwrap(face), 'wire');
-  const holeCount = (() => {
-    try {
-      return allWires.size() - 1; // exclude outer wire
-    } finally {
-      allWires.delete();
-    }
-  })();
+  const holeCount = k.subShapeCount(unwrap(face), 'wire') - 1; // exclude outer wire
   const indices: number[] = [];
   for (let i = 0; i < holeCount; i++) indices.push(i);
   const vec = makeVecInt(Module, indices);

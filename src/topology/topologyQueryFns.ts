@@ -254,61 +254,65 @@ export function getCompSolids(shape: AnyShape<Dimension>): CompSolid[] {
 // Lazy topology iterators (generators)
 // ---------------------------------------------------------------------------
 
+/** Yield each sub-shape as a branded handle, and free the ones an early exit does not reach. */
+function* iterOwned<T extends AnyShape<Dimension>>(
+  shape: AnyShape<Dimension>,
+  type: ShapeType
+): Generator<T> {
+  const kernel = getKernel();
+  const items = kernel.iterShapes(shape.wrapped, type);
+  let taken = 0;
+  try {
+    for (const item of items) {
+      taken++;
+      yield castResultShapeWithKnownType(item, type) as T;
+    }
+  } finally {
+    for (const item of items.slice(taken)) kernel.dispose(item);
+  }
+}
+
 /** Lazily iterate edges of a shape, yielding branded Edge handles one at a time. */
 export function iterEdges(shape: Shape3D): Generator<Edge>;
 export function iterEdges<D extends Dimension>(shape: AnyShape<D>): Generator<Edge<D>>;
 export function* iterEdges<D extends Dimension>(shape: AnyShape<D>): Generator<Edge<D>> {
-  for (const e of getKernel().iterShapes(shape.wrapped, 'edge')) {
-    yield castResultShapeWithKnownType(e, 'edge') as Edge<D>;
-  }
+  yield* iterOwned<Edge<D>>(shape, 'edge');
 }
 
 /** Lazily iterate faces of a shape, yielding branded Face handles one at a time. */
 export function iterFaces(shape: Shape3D): Generator<Face>;
 export function iterFaces<D extends Dimension>(shape: AnyShape<D>): Generator<Face<D>>;
 export function* iterFaces<D extends Dimension>(shape: AnyShape<D>): Generator<Face<D>> {
-  for (const f of getKernel().iterShapes(shape.wrapped, 'face')) {
-    yield castResultShapeWithKnownType(f, 'face') as Face<D>;
-  }
+  yield* iterOwned<Face<D>>(shape, 'face');
 }
 
 /** Lazily iterate wires of a shape, yielding branded Wire handles one at a time. */
 export function iterWires(shape: Shape3D): Generator<Wire>;
 export function iterWires<D extends Dimension>(shape: AnyShape<D>): Generator<Wire<D>>;
 export function* iterWires<D extends Dimension>(shape: AnyShape<D>): Generator<Wire<D>> {
-  for (const w of getKernel().iterShapes(shape.wrapped, 'wire')) {
-    yield castResultShapeWithKnownType(w, 'wire') as Wire<D>;
-  }
+  yield* iterOwned<Wire<D>>(shape, 'wire');
 }
 
 /** Lazily iterate vertices of a shape, yielding branded Vertex handles one at a time. */
 export function iterVertices(shape: Shape3D): Generator<Vertex>;
 export function iterVertices<D extends Dimension>(shape: AnyShape<D>): Generator<Vertex<D>>;
 export function* iterVertices<D extends Dimension>(shape: AnyShape<D>): Generator<Vertex<D>> {
-  for (const v of getKernel().iterShapes(shape.wrapped, 'vertex')) {
-    yield castResultShapeWithKnownType(v, 'vertex') as Vertex<D>;
-  }
+  yield* iterOwned<Vertex<D>>(shape, 'vertex');
 }
 
 /** Lazily iterate solids of a shape, yielding branded Solid handles one at a time. */
 export function* iterSolids(shape: AnyShape<Dimension>): Generator<Solid> {
-  for (const s of getKernel().iterShapes(shape.wrapped, 'solid')) {
-    yield castResultShapeWithKnownType(s, 'solid') as Solid;
-  }
+  yield* iterOwned<Solid>(shape, 'solid');
 }
 
 /** Lazily iterate shells of a shape, yielding branded Shell handles one at a time. */
 export function* iterShells(shape: AnyShape<Dimension>): Generator<Shell> {
-  for (const s of getKernel().iterShapes(shape.wrapped, 'shell')) {
-    yield castResultShapeWithKnownType(s, 'shell') as Shell;
-  }
+  yield* iterOwned<Shell>(shape, 'shell');
 }
 
 /** Lazily iterate compsolids of a shape, yielding branded CompSolid handles one at a time. */
 export function* iterCompSolids(shape: AnyShape<Dimension>): Generator<CompSolid> {
-  for (const s of getKernel().iterShapes(shape.wrapped, 'compsolid')) {
-    yield castResultShapeWithKnownType(s, 'compsolid') as CompSolid;
-  }
+  yield* iterOwned<CompSolid>(shape, 'compsolid');
 }
 
 // ---------------------------------------------------------------------------

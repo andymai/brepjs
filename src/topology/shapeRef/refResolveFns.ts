@@ -11,6 +11,7 @@
  */
 
 import type { Edge, Face, Shape3D, Vertex } from '@/core/shapeTypes.js';
+import { isFace } from '@/core/shapeTypes.js';
 import { assignRoles, resolveRef } from './shapeRefFns.js';
 import { resolveEdgeRef } from './edgeRefFns.js';
 import { resolveVertexRef } from './vertexRefFns.js';
@@ -96,6 +97,12 @@ export function resolveLineageRef(
   }
   const r = resolveRef(ref, roles, shape);
   return 'face' in r ? { ok: true, entity: r.face } : brokenResolution(r.reason, r.candidates);
+}
+
+/** Free the edges and vertices of a resolution. Its faces belong to the shape's topology cache. */
+export function disposeResolution(resolution: LineageResolution): void {
+  const entities = resolution.ok ? [resolution.entity] : (resolution.candidates ?? []);
+  for (const entity of entities) if (!isFace(entity)) entity[Symbol.dispose]();
 }
 
 /** Role table for a from-scratch rebuild, reusing a per-origin cache. */

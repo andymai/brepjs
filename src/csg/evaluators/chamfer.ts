@@ -1,5 +1,5 @@
 import { chamfer as chamferFn } from '@/topology/modifierFns.js';
-import { resolveRefIn } from '@/topology/shapeRef/refResolveFns.js';
+import { disposeResolution, resolveRefIn } from '@/topology/shapeRef/refResolveFns.js';
 import { err, type Result } from '@/core/result.js';
 import { validationError } from '@/core/errors.js';
 import { isEdge, isSolid, type AnyShape, type Dimension } from '@/core/shapeTypes.js';
@@ -27,13 +27,17 @@ export function evalChamfer(node: ChamferNode, ctx: EvalContext): Result<AnyShap
   const solid = validSolid(t.value);
   if (!solid.ok) return err(validationError('CSG_CHAMFER_TARGET', solid.error));
   const resolved = resolveRefIn(node.ref, t.value);
-  if (!resolved.ok) {
-    return err(
-      validationError('CSG_CHAMFER_REF', `Chamfer.ref did not resolve: ${resolved.reason}`)
-    );
+  try {
+    if (!resolved.ok) {
+      return err(
+        validationError('CSG_CHAMFER_REF', `Chamfer.ref did not resolve: ${resolved.reason}`)
+      );
+    }
+    if (!isEdge(resolved.entity)) {
+      return err(validationError('CSG_CHAMFER_REF', 'Chamfer.ref resolved to a non-edge'));
+    }
+    return chamferFn(solid.value, [resolved.entity], distance.value);
+  } finally {
+    disposeResolution(resolved);
   }
-  if (!isEdge(resolved.entity)) {
-    return err(validationError('CSG_CHAMFER_REF', 'Chamfer.ref resolved to a non-edge'));
-  }
-  return chamferFn(solid.value, [resolved.entity], distance.value);
 }

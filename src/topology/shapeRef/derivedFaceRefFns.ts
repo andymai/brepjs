@@ -15,9 +15,9 @@ import type { Edge, Face, Shape3D } from '@/core/shapeTypes.js';
 import type { Vec3 } from '@/core/types.js';
 import { getFaces } from '@/topology/topologyQueryFns.js';
 import { getHashCode } from '@/topology/shapeFns.js';
-import { adjacentFaceHashes, facesOfEdge, verticesOfEdge } from '@/topology/adjacencyFns.js';
+import { adjacentFaceHashes, facesOfEdge } from '@/topology/adjacencyFns.js';
 import { normalAt, faceCenter } from '@/topology/faceFns.js';
-import { distance, facesForRole, roleOfFace, vertexCentroid } from './roleLookup.js';
+import { distance, endpointCentroid, facesForRole, roleOfFace } from './roleLookup.js';
 import type {
   DerivedFaceRef,
   ResolvedDerivedFaceRef,
@@ -113,7 +113,7 @@ export function createDerivedFaceRef(
       entityType: 'derived-face',
       normalA: normalAt(faceA),
       normalB: normalAt(faceB),
-      edgeMidpoint: vertexCentroid(verticesOfEdge(edge)),
+      edgeMidpoint: endpointCentroid(edge),
     },
   };
 }

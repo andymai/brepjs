@@ -1296,8 +1296,7 @@ export class OcctWasmAdapter implements KernelAdapter {
   ): OperationResult {
     return evolutionOps.applyComposedTransformWithHistory(
       (s, t) => this.transform(s, t),
-      (s, t) => this.iterShapes(s, t),
-      (s, ub) => this.hashCode(s, ub),
+      (s, ub) => this.subShapeHashes(s, 'face', ub),
       shape,
       transformHandle,
       inputFaceHashes,

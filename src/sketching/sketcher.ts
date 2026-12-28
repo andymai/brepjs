@@ -106,7 +106,7 @@ export default class Sketcher extends BaseSketcher2d implements GenericSketcher<
         'Cannot close with a mirror when the sketch is already closed'
       );
 
-    const wire = this.buildWire();
+    using wire = this.buildWire();
 
     const pointer3d = planeToWorld(this.plane, this.pointer);
     const firstPoint3d = planeToWorld(this.plane, this.firstPoint);
@@ -117,7 +117,7 @@ export default class Sketcher extends BaseSketcher2d implements GenericSketcher<
     const clonedWrapped = unwrap(downcast(wire.wrapped));
     const mirroredRaw = getKernel().mirror(clonedWrapped, toVec3(pointer3d), toVec3(normal));
     const mirroredWrapped = unwrap(downcast(mirroredRaw));
-    const mirroredWire = createWire(mirroredWrapped);
+    using mirroredWire = createWire(mirroredWrapped);
 
     const combinedWire = unwrap(assembleWire([wire, mirroredWire]));
 

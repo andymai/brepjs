@@ -3,6 +3,7 @@
  * All functions are immutable: they return new shapes without disposing inputs.
  */
 
+import { DisposalScope } from '@/core/disposal.js';
 import { getKernel } from '@/kernel/index.js';
 import type {
   AnyShape,
@@ -1070,11 +1071,13 @@ export function sectionToFace(
 ): Result<OrientedFace> {
   const sectionResult = section(shape, plane, options);
   if (!sectionResult.ok) return sectionResult;
+  using sectionShape = sectionResult.value;
+  using scope = new DisposalScope();
 
-  const wires = getWires(sectionResult.value);
+  const wires = [...getWires(sectionShape)];
   if (wires.length === 0) {
     // Section may return loose edges — assemble them into wires
-    const edges = getEdges(sectionResult.value);
+    const edges = getEdges(sectionShape);
     if (edges.length === 0) {
       return err(
         kernelError(
@@ -1086,7 +1089,7 @@ export function sectionToFace(
         )
       );
     }
-    wires.push(...assembleWiresFromEdges(edges));
+    wires.push(...assembleWiresFromEdges(edges).map((w) => scope.register(w)));
   }
 
   if (wires.length === 0) {

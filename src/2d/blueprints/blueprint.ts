@@ -325,9 +325,12 @@ export default class Blueprint implements DrawingInterface {
   private subFace(face: Face, origin?: PointInput | null): Face {
     const originPoint = origin || [...faceCenter(face)];
     const originVec3 = toVec3(originPoint);
-    const sketch = this.translate(uvCoordinates(face, originVec3)).sketchOnFace(face, 'original');
+    using wire = this.translate(uvCoordinates(face, originVec3)).sketchOnFace(
+      face,
+      'original'
+    ).wire;
     // Blueprint sketch wires are always closed profiles
-    return unwrap(makeFace(sketch.wire as ClosedWire & PlanarWire));
+    return unwrap(makeFace(wire as ClosedWire & PlanarWire));
   }
 
   /**
@@ -355,7 +358,7 @@ export default class Blueprint implements DrawingInterface {
     } = {}
   ) {
     const foundFace = unwrap(getSingleFace(face, shape));
-    const hole = this.subFace(foundFace, origin);
+    using hole = this.subFace(foundFace, origin);
 
     const result = getKernel().draftPrism(
       shape.wrapped,

@@ -1,5 +1,5 @@
 import { fillet as filletFn } from '@/topology/modifierFns.js';
-import { resolveRefIn } from '@/topology/shapeRef/refResolveFns.js';
+import { disposeResolution, resolveRefIn } from '@/topology/shapeRef/refResolveFns.js';
 import { err, type Result } from '@/core/result.js';
 import { validationError } from '@/core/errors.js';
 import { isEdge, isSolid, type AnyShape, type Dimension } from '@/core/shapeTypes.js';
@@ -24,11 +24,17 @@ export function evalFillet(node: FilletNode, ctx: EvalContext): Result<AnyShape<
   const solid = validSolid(t.value);
   if (!solid.ok) return err(validationError('CSG_FILLET_TARGET', solid.error));
   const resolved = resolveRefIn(node.ref, t.value);
-  if (!resolved.ok) {
-    return err(validationError('CSG_FILLET_REF', `Fillet.ref did not resolve: ${resolved.reason}`));
+  try {
+    if (!resolved.ok) {
+      return err(
+        validationError('CSG_FILLET_REF', `Fillet.ref did not resolve: ${resolved.reason}`)
+      );
+    }
+    if (!isEdge(resolved.entity)) {
+      return err(validationError('CSG_FILLET_REF', 'Fillet.ref resolved to a non-edge'));
+    }
+    return filletFn(solid.value, [resolved.entity], radius.value);
+  } finally {
+    disposeResolution(resolved);
   }
-  if (!isEdge(resolved.entity)) {
-    return err(validationError('CSG_FILLET_REF', 'Fillet.ref resolved to a non-edge'));
-  }
-  return filletFn(solid.value, [resolved.entity], radius.value);
 }
