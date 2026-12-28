@@ -1,0 +1,24 @@
+apps/playground/src/types/brepjs-ambient.d.ts
+  s_1b71db991c3b33::t_e5f0d9604ace1e 6342-6346,6360-6362,6911-6912,8573-8574
+src/topology/modifierFns.ts
+  s_1b71db991c3b33::t_b3278cf7f693ce 492
+tests/errorSuggestions.test.ts
+  s_1b71db991c3b33::t_7d96b2e869cd23 167-184
+  s_1b71db991c3b33::t_be80f685e49592 163-166
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c501460f94cdf71c240bd345b94ab5adbf9b1682",
+  "prompts": {},
+  "sessions": {
+    "s_1b71db991c3b33": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3dd69b34-d29c-4299-940b-20662e76d54c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
