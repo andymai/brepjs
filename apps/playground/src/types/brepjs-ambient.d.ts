@@ -1059,7 +1059,7 @@ interface KernelBuilderOps {
     triangulatedSurface(points: [number, number, number][], rows: number, cols: number): KernelShape;
     /**
      * Build a triangular face from 3 points. Returns null if degenerate.
-     * Used by importers, hull, roof, and surface builders.
+     * Used by importers, hull, and surface builders.
      */
     buildTriFace(a: [number, number, number], b: [number, number, number], c: [number, number, number]): KernelShape | null;
     /** Sew triangular faces into a shell and convert to solid. */
@@ -7232,6 +7232,7 @@ interface StraightSkeleton {
  * Compute the straight skeleton of a simple polygon.
  * The polygon vertices must define a simple (non-self-intersecting) polygon.
  * They will be reordered to CCW if necessary.
+ * Returns an error if the areas of the faces do not add up to the area of the polygon.
  */
 declare function computeStraightSkeleton(polygon: SkPoint2D[]): Result<StraightSkeleton>;
 

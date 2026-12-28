@@ -2,7 +2,35 @@ import { describe, expect, it } from 'vitest';
 import { computeStraightSkeleton } from '@/operations/straightSkeleton.js';
 import { unwrap } from '@/index.js';
 
+const points = (text: string) =>
+  Array.from(text.matchAll(/(\S+),(\S+)/g), ([, x, y]) => ({ x: Number(x), y: Number(y) }));
+
 describe('computeStraightSkeleton', () => {
+  it.each([
+    ['square', '0,0 10,0 10,10 0,10', '5,5,5'],
+    ['rectangle', '0,0 20,0 20,10 0,10', '15,5,5 5,5,5'],
+    ['L shape', '0,0 12,0 12,4 4,4 4,12 0,12', '10,2,2 2,10,2 2,2,2'],
+    ['split', '0,0 16,0 16,10.5 8,4.5 0,10.5', '12.5,3.5,3.5 3.5,3.5,3.5 8,2,2'],
+  ])('puts each node at its correct height: %s', (_name, text, expected) => {
+    for (const polygon of [points(text), points(text).reverse()]) {
+      const { nodes, faces } = unwrap(computeStraightSkeleton(polygon));
+      const found = nodes.map((n) => [n.x, n.y, n.height].map((v) => +v.toFixed(9)).join());
+      expect(found.sort().join(' ')).toBe(expected);
+      expect(faces).toHaveLength(polygon.length);
+    }
+  });
+
+  it.each(['0,0 10,10 10,0 0,6', '0,0 5,0 10,0'])('returns an error for %s', (text) => {
+    const error = { code: 'STRAIGHT_SKELETON_FAILED' };
+    expect(computeStraightSkeleton(points(text))).toMatchObject({ ok: false, error });
+  });
+
+  it('gives a correct skeleton far from the origin', () => {
+    const polygon = points('0,0 4,0 0,3').map(({ x, y }) => ({ x: x + 1e7, y: y - 1e7 }));
+    const [node] = unwrap(computeStraightSkeleton(polygon)).nodes;
+    expect(node?.height).toBeCloseTo(1, 6);
+  });
+
   it('computes skeleton for a square', () => {
     const polygon = [
       { x: 0, y: 0 },

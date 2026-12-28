@@ -2,23 +2,26 @@
  * Roof generation from a wire using straight skeleton extrusion.
  * Produces a solid roof shape where each edge slopes inward at a given angle.
  *
- * ADR-0006: ear-clip triangulation and 2D geometry helpers stay in TypeScript —
- * these are orchestration for assembling kernel faces, not core geometric
- * evaluation. The kernel builds the actual B-Rep faces and solid.
+ * ADR-0006: TypeScript prepares only the corners of the faces. The kernel builds the B-Rep.
  */
 
 import { getKernel } from '@/kernel/index.js';
 import type { KernelShape } from '@/kernel/types.js';
 import type { ClosedWire, Dimension, Wire } from '@/core/shapeTypes.js';
-import { createSolid, disposeResultShape } from '@/core/shapeTypes.js';
+import { createFace, createSolid, isSolid } from '@/core/shapeTypes.js';
 import { DEG2RAD } from '@/core/constants.js';
+import { DisposalScope } from '@/core/disposal.js';
+import type { Vec3 } from '@/core/types.js';
+import { vecDistance } from '@/core/vecOps.js';
 import type { PlanarWire, ValidSolid } from '@/core/validityTypes.js';
 import { isValidSolid } from '@/core/validityTypes.js';
 import { type Result, ok, err } from '@/core/result.js';
 import { kernelError, BrepErrorCode } from '@/core/errors.js';
 import { getEdges } from '@/topology/shapeFns.js';
-import { curveStartPoint } from '@/topology/curveFns.js';
-import { computeStraightSkeleton } from './straightSkeleton.js';
+import { curveEndPoint, curveStartPoint } from '@/topology/curveFns.js';
+import { makePolygon } from '@/topology/surfaceBuilders.js';
+import { subShapeCount } from '@/topology/topologyQueryFns.js';
+import { joinedSkeleton, signedArea } from './straightSkeleton.js';
 import type { SkPoint2D } from './straightSkeleton.js';
 
 // ---------------------------------------------------------------------------
@@ -34,170 +37,28 @@ export interface RoofOptions {
 // Helpers
 // ---------------------------------------------------------------------------
 
+/** The corners of a closed wire. Its edges can have any order and any direction. */
 function extractPolygon(w: Wire<Dimension>): SkPoint2D[] {
-  const edges = getEdges(w);
-  const pts = edges.map((e) => {
-    const pt = curveStartPoint(e);
-    return { x: pt[0], y: pt[1] };
-  });
-  // Strip duplicate closing vertex if present
-  const first = pts[0];
-  const last = pts[pts.length - 1];
-  if (
-    pts.length > 1 &&
-    first &&
-    last &&
-    Math.abs(first.x - last.x) < 1e-10 &&
-    Math.abs(first.y - last.y) < 1e-10
-  ) {
-    pts.pop();
+  const rest = getEdges(w).map((e): [Vec3, Vec3] => [curveStartPoint(e), curveEndPoint(e)]);
+  const length = rest.reduce((sum, [a, b]) => sum + vecDistance(a, b), 0);
+  const corners: SkPoint2D[] = [];
+  const start: Vec3 = rest[0]?.[0] ?? [0, 0, 0];
+  let at = start;
+  let gaps = 0;
+  while (rest.length > 0) {
+    const steps = rest.map(([a, b]) => {
+      const [near, far] = vecDistance(at, a) <= vecDistance(at, b) ? [a, b] : [b, a];
+      return { near, far, gap: vecDistance(at, near) };
+    });
+    const step = steps.reduce((best, other) => (other.gap < best.gap ? other : best));
+    rest.splice(steps.indexOf(step), 1);
+    corners.push({ x: step.near[0], y: step.near[1] });
+    gaps += step.gap;
+    at = step.far;
   }
-  return pts;
-}
-
-/** Fan-triangulate a convex polygon into triangles (index triples). */
-function fanTriangulate(count: number): Array<[number, number, number]> {
-  const tris: Array<[number, number, number]> = [];
-  for (let i = 1; i < count - 1; i++) {
-    tris.push([0, i, i + 1]);
-  }
-  return tris;
-}
-
-/** Signed area cross product for three 2D points (positive = CCW). */
-function cross2d(ax: number, ay: number, bx: number, by: number, cx: number, cy: number): number {
-  return (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
-}
-
-/** Check if point (px,py) is strictly inside triangle (a,b,c). */
-function pointInTriangle(
-  px: number,
-  py: number,
-  ax: number,
-  ay: number,
-  bx: number,
-  by: number,
-  cx: number,
-  cy: number
-): boolean {
-  const d1 = cross2d(ax, ay, bx, by, px, py);
-  const d2 = cross2d(bx, by, cx, cy, px, py);
-  const d3 = cross2d(cx, cy, ax, ay, px, py);
-  const hasNeg = d1 < 0 || d2 < 0 || d3 < 0;
-  const hasPos = d1 > 0 || d2 > 0 || d3 > 0;
-  return !(hasNeg && hasPos);
-}
-
-/**
- * Ear-clip triangulate a simple polygon into index triples.
- * Handles convex and concave polygons correctly, and normalises CW-wound
- * polygons to CCW traversal so the algorithm always finds ears regardless
- * of the input wire's orientation. Output triangles are always CCW-wound.
- * Returns an empty array for degenerate polygons where no ear is found.
- */
-function earClipTriangulate(poly: SkPoint2D[]): Array<[number, number, number]> {
-  const n = poly.length;
-  if (n < 3) return [];
-  if (n === 3) return [[0, 1, 2]];
-
-  // Shoelace signed area: positive → CCW, negative → CW.
-  // If CW, reverse the traversal index order to normalise to CCW so the
-  // cross-product ear test works correctly without modifying poly itself.
-  let area2 = 0;
-  for (let i = 0; i < n; i++) {
-    const a = poly[i];
-    const b = poly[(i + 1) % n];
-    if (a && b) area2 += a.x * b.y - b.x * a.y;
-  }
-  const tris: Array<[number, number, number]> = [];
-  const idx: number[] = Array.from({ length: n }, (_, i) => i);
-  if (area2 < 0) idx.reverse();
-
-  const isEar = (prev: number, curr: number, next: number): boolean => {
-    const a = poly[prev];
-    const b = poly[curr];
-    const c = poly[next];
-    if (!a || !b || !c) return false;
-    if (cross2d(a.x, a.y, b.x, b.y, c.x, c.y) <= 0) return false;
-    for (const vi of idx) {
-      if (vi === prev || vi === curr || vi === next) continue;
-      const p = poly[vi];
-      if (!p) continue;
-      if (pointInTriangle(p.x, p.y, a.x, a.y, b.x, b.y, c.x, c.y)) return false;
-    }
-    return true;
-  };
-
-  while (idx.length > 3) {
-    let clipped = false;
-    for (let i = 0; i < idx.length; i++) {
-      const prev = idx[(i - 1 + idx.length) % idx.length];
-      const curr = idx[i];
-      const next = idx[(i + 1) % idx.length];
-      if (prev === undefined || curr === undefined || next === undefined) continue;
-      if (isEar(prev, curr, next)) {
-        tris.push([prev, curr, next]);
-        idx.splice(i, 1);
-        clipped = true;
-        break;
-      }
-    }
-    if (!clipped) break; // degenerate polygon, bail out
-  }
-  if (idx.length === 3) {
-    const [a, b, c] = idx;
-    if (a !== undefined && b !== undefined && c !== undefined) tris.push([a, b, c]);
-  }
-  return tris;
-}
-
-/**
- * Convert skeleton faces into 3D triangular kernel faces by lifting vertices
- * to the height dictated by the skeleton, scaled by the roof slope tangent.
- */
-function buildSkeletonTriFaces(
-  skeleton: { faces: Array<{ vertices: SkPoint2D[]; heights: number[] }> },
-  tanAngle: number,
-  kernel: ReturnType<typeof getKernel>
-): KernelShape[] {
-  const triFaces: KernelShape[] = [];
-  for (const skFace of skeleton.faces) {
-    const verts3d: Array<[number, number, number]> = skFace.vertices.map(
-      (v: SkPoint2D, i: number): [number, number, number] => [
-        v.x,
-        v.y,
-        (skFace.heights[i] ?? 0) * tanAngle,
-      ]
-    );
-
-    const tris = fanTriangulate(verts3d.length);
-
-    for (const [ai, bi, ci] of tris) {
-      const va = verts3d[ai];
-      const vb = verts3d[bi];
-      const vc = verts3d[ci];
-      if (!va || !vb || !vc) continue;
-
-      // Skip degenerate triangles
-      const abx = vb[0] - va[0];
-      const aby = vb[1] - va[1];
-      const abz = vb[2] - va[2];
-      const acx = vc[0] - va[0];
-      const acy = vc[1] - va[1];
-      const acz = vc[2] - va[2];
-      const nx = aby * acz - abz * acy;
-      const ny = abz * acx - abx * acz;
-      const nz = abx * acy - aby * acx;
-      const areaSq = nx * nx + ny * ny + nz * nz;
-      if (areaSq < 1e-20) continue;
-
-      const triFace = kernel.buildTriFace(va, vb, vc);
-      if (triFace !== null) {
-        triFaces.push(triFace);
-      }
-    }
-  }
-  return triFaces;
+  gaps += vecDistance(at, start);
+  if (gaps > 1e-5 * length) throw new Error('The edges of the wire do not form one closed loop');
+  return corners;
 }
 
 // ---------------------------------------------------------------------------
@@ -230,7 +91,10 @@ export function roof(
       );
     }
 
-    const skeletonResult = computeStraightSkeleton(polygon);
+    const kernel = getKernel();
+    // The OCCT sewing leaves an edge shorter than 3e-7 open. brepkit joins such an edge, but it
+    // refuses a face that is more than 1e-7 out of its plane.
+    const skeletonResult = joinedSkeleton(polygon, kernel.kernelId === 'brepkit' ? 1e-7 : 3e-7);
     if (!skeletonResult.ok) return skeletonResult;
     const skeleton = skeletonResult.value;
     if (skeleton.faces.length === 0) {
@@ -239,56 +103,47 @@ export function roof(
       );
     }
 
-    const kernel = getKernel();
-    const triFaces: KernelShape[] = buildSkeletonTriFaces(skeleton, tanAngle, kernel);
-
-    // Also add the bottom face (the original polygon at z=0).
-    // Use ear-clip triangulation to correctly handle concave footprints.
-    for (const [ai, bi, ci] of earClipTriangulate(polygon)) {
-      const pa = polygon[ai];
-      const pb = polygon[bi];
-      const pc = polygon[ci];
-      if (!pa || !pb || !pc) continue;
-      const va: [number, number, number] = [pa.x, pa.y, 0];
-      const vb: [number, number, number] = [pb.x, pb.y, 0];
-      const vc: [number, number, number] = [pc.x, pc.y, 0];
-      const triFace = kernel.buildTriFace(va, vc, vb); // reversed winding for bottom face
-      if (triFace !== null) {
-        triFaces.push(triFace);
-      }
+    const failed = (message: string, cause?: unknown) =>
+      err(kernelError(BrepErrorCode.ROOF_FAILED, message, cause));
+    using scope = new DisposalScope();
+    const faces: KernelShape[] = [];
+    for (const points of [
+      skeleton.faces.flatMap(({ vertices: [p] }): Vec3[] => (p ? [[p.x, p.y, 0]] : [])).reverse(),
+      ...skeleton.faces.map(({ vertices, heights }) =>
+        vertices.map(({ x, y }, i): Vec3 => [x, y, (heights[i] ?? 0) * tanAngle])
+      ),
+    ]) {
+      const f = makePolygon(points);
+      if (!f.ok) return failed(`Failed to build a roof face: ${f.error.message}`, f.error);
+      faces.push(scope.register(f.value).wrapped);
     }
 
-    if (triFaces.length === 0) {
-      return err(
-        kernelError(BrepErrorCode.ROOF_FAILED, 'No valid triangular faces could be built')
-      );
-    }
-
-    let solid: KernelShape;
+    const sewn = kernel.sewAndSolidify(faces, 1e-6);
+    let solid = createSolid(sewn);
+    let result: ValidSolid | undefined;
     try {
-      solid = kernel.sewAndSolidify(triFaces, 1e-6);
-      const fixed = kernel.fixShape(solid);
+      const fixed = kernel.fixShape(sewn);
       // fixShape returns a fresh slot on arena kernels; release the pre-fix solid.
-      if (fixed !== solid) kernel.dispose(solid);
-      return ok(createSolid(fixed) as ValidSolid);
-    } catch (solidifyErr) {
-      if (solid) kernel.dispose(solid);
-      try {
-        const sewn = createSolid(kernel.sew(triFaces, 1e-6));
-        // sew() doesn't guarantee a valid solid — validate before branding
-        if (isValidSolid(sewn)) return ok(sewn);
-        disposeResultShape(sewn);
-        return err(
-          kernelError(BrepErrorCode.ROOF_FAILED, 'Sew fallback produced invalid solid', solidifyErr)
-        );
-      } catch (sewErr) {
-        return err(kernelError(BrepErrorCode.ROOF_FAILED, 'Failed to sew roof faces', sewErr));
+      if (fixed !== sewn) {
+        solid[Symbol.dispose]();
+        solid = createSolid(fixed);
       }
+      // isValid accepts an open shell and a face that is inside out. In a correct roof, two faces
+      // share each edge, no area is below the noise of fixShape, and the slope gives the total area.
+      const parts = kernel.iterShapes(fixed, 'face').map((f) => scope.register(createFace(f)));
+      const sides = parts.reduce((sum, part) => sum + subShapeCount(part, 'edge'), 0);
+      const shared = sides === 2 * subShapeCount(solid, 'edge');
+      const area = Math.abs(signedArea(polygon)) * (1 + Math.hypot(1, tanAngle));
+      const covered = Math.abs(kernel.area(fixed) - area) < 1e-4 * area;
+      const outward = parts.every((f) => kernel.area(f.wrapped) > -1e-9 * area);
+      if (shared && covered && outward && isSolid(solid) && isValidSolid(solid)) result = solid;
     } finally {
-      // Each buildTriFace is a fresh arena slot consumed into the sewn solid
-      // (shared refcounted TShape); release the triangles once sewing is done.
-      for (const tf of triFaces) kernel.dispose(tf);
+      if (!result) solid[Symbol.dispose]();
     }
+    if (result) return ok(result);
+    return failed(
+      'The roof faces do not form a solid. Remove very short edges, or corners that are nearly at the same point.'
+    );
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     return err(kernelError(BrepErrorCode.ROOF_FAILED, `Roof generation failed: ${msg}`, e));

@@ -175,7 +175,7 @@ export interface KernelBuilderOps {
   // --- Mesh sewing -> solid ---
   /**
    * Build a triangular face from 3 points. Returns null if degenerate.
-   * Used by importers, hull, roof, and surface builders.
+   * Used by importers, hull, and surface builders.
    */
   buildTriFace(
     a: [number, number, number],

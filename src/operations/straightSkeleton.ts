@@ -33,10 +33,34 @@ export interface StraightSkeleton {
 }
 
 // ---------------------------------------------------------------------------
-// Geometry helpers
+// Wavefront
 // ---------------------------------------------------------------------------
 
-const EPS = 1e-10;
+/** Two edges with a smaller sine between them are parallel. This is the noise of the numbers only. */
+const PARALLEL = 1e-12;
+
+/** The start of an edge on the wavefront. It moves by (vx, vy) for each unit of height. */
+interface Corner extends SkPoint2D {
+  readonly edge: number;
+  readonly vx: number;
+  readonly vy: number;
+  readonly reflex: boolean;
+  /** For a new corner of two edges with opposite directions: the sine between them. Else infinite. */
+  readonly spread: number;
+}
+
+/**
+ * `rise` is the height from now to the event. `index` is the edge that ends or, for a split, the
+ * reflex corner. For a split, `offset` tells how many edges after that corner the other edge is.
+ */
+type WavefrontEvent = Readonly<Record<'rise' | 'index' | 'offset', number>>;
+
+/** Array access with a cyclic index. */
+function cyclic<T>(items: readonly T[], i: number): T {
+  const item = items[(i + items.length) % items.length];
+  if (item === undefined) throw new Error(`No item ${i} in a list of ${items.length}`);
+  return item;
+}
 
 function cross2(ax: number, ay: number, bx: number, by: number): number {
   return ax * by - ay * bx;
@@ -46,257 +70,175 @@ function dot2(ax: number, ay: number, bx: number, by: number): number {
   return ax * bx + ay * by;
 }
 
-function len2(x: number, y: number): number {
-  return Math.sqrt(x * x + y * y);
+function distance(a: SkPoint2D, b: SkPoint2D): number {
+  return Math.hypot(b.x - a.x, b.y - a.y);
 }
 
-/** Safe polygon access with modular index. */
-function polyAt(poly: SkPoint2D[], i: number): SkPoint2D {
-  const idx = ((i % poly.length) + poly.length) % poly.length;
-  const p = poly[idx];
-  if (!p) throw new Error(`Invalid polygon index ${i} for length ${poly.length}`);
-  return p;
+/** Measured from the first point, because far from the origin the products lose their precision. */
+export function signedArea(poly: readonly SkPoint2D[]): number {
+  const o = cyclic(poly, 0);
+  return poly.reduce((sum, p, i) => {
+    const q = cyclic(poly, i + 1);
+    return sum + cross2(p.x - o.x, p.y - o.y, q.x - o.x, q.y - o.y) / 2;
+  }, 0);
 }
 
-/** Ensure polygon is in CCW order. Returns a new array if reversed. */
-function ensureCCW(poly: SkPoint2D[]): SkPoint2D[] {
-  let area = 0;
-  for (let i = 0; i < poly.length; i++) {
-    const cur = polyAt(poly, i);
-    const nxt = polyAt(poly, i + 1);
-    area += cur.x * nxt.y - nxt.x * cur.y;
-  }
-  if (area < 0) return [...poly].reverse();
-  return poly;
+/** Steps of the height keep the position of a fast corner accurate. An absolute height does not. */
+function moved(c: Corner, rise: number): SkPoint2D {
+  return { x: c.x + c.vx * rise, y: c.y + c.vy * rise };
 }
 
-/** Compute unit bisector direction pointing inward for vertex at index i. */
-function bisector(poly: SkPoint2D[], i: number): { dx: number; dy: number } {
-  const prev = polyAt(poly, i - 1);
-  const cur = polyAt(poly, i);
-  const next = polyAt(poly, i + 1);
+/** The distance from a to b along the unit direction d. */
+function along(d: SkPoint2D, a: SkPoint2D, b: SkPoint2D): number {
+  return dot2(d.x, d.y, b.x - a.x, b.y - a.y);
+}
 
-  const e1x = cur.x - prev.x;
-  const e1y = cur.y - prev.y;
-  const e1l = len2(e1x, e1y);
-  const e2x = next.x - cur.x;
-  const e2y = next.y - cur.y;
-  const e2l = len2(e2x, e2y);
+/** Moves the edges of a counterclockwise polygon inward and records where they meet. */
+class Wavefront {
+  readonly nodes: SkeletonNode[] = [];
+  /** For each edge: the skeleton nodes above it, from the end of the edge to its start. */
+  private readonly above: number[][] = [];
+  private readonly dirs: SkPoint2D[];
 
-  if (e1l < EPS || e2l < EPS) return { dx: 0, dy: 0 };
-
-  const n1x = -e1y / e1l;
-  const n1y = e1x / e1l;
-  const n2x = -e2y / e2l;
-  const n2y = e2x / e2l;
-
-  let bx = n1x + n2x;
-  let by = n1y + n2y;
-  const bl = len2(bx, by);
-
-  if (bl < EPS) {
-    return { dx: n1x, dy: n1y };
+  constructor(
+    private readonly poly: readonly SkPoint2D[],
+    private readonly tolerance: number
+  ) {
+    this.dirs = poly.map((p, i) => {
+      const q = cyclic(poly, i + 1);
+      const length = distance(p, q);
+      return { x: (q.x - p.x) / length, y: (q.y - p.y) / length };
+    });
   }
 
-  bx /= bl;
-  by /= bl;
+  run(): SkeletonFace[] {
+    const outline = this.poly.map((p, i) => this.corner(i - 1, i, p, 0));
+    this.raise(outline, 0);
+    return this.poly.map((p, i) => {
+      const chain = cyclic(this.above, i).filter((node, k, all) => node !== all[k - 1]);
+      const tops = chain.map((node) => cyclic(this.nodes, node));
+      return {
+        vertices: [p, cyclic(this.poly, i + 1), ...tops.map(({ x, y }) => ({ x, y }))],
+        heights: [0, 0, ...tops.map((node) => node.height)],
+      };
+    });
+  }
 
-  const cosHalf = dot2(bx, by, n1x, n1y);
-  const speed = Math.abs(cosHalf) > EPS ? 1.0 / cosHalf : 1.0;
-
-  return { dx: bx * speed, dy: by * speed };
-}
-
-// ---------------------------------------------------------------------------
-// LAV (List of Active Vertices)
-// ---------------------------------------------------------------------------
-
-interface LavNode {
-  x: number;
-  y: number;
-  bx: number;
-  by: number;
-  origIdx: number;
-  prev: LavNode | null;
-  next: LavNode | null;
-  active: boolean;
-}
-
-/** Is a LAV node reflex based on current LAV positions? */
-function isLavNodeReflex(node: LavNode): boolean {
-  if (!node.prev || !node.next) return false;
-  return (
-    cross2(node.x - node.prev.x, node.y - node.prev.y, node.next.x - node.x, node.next.y - node.y) <
-    -EPS
-  );
-}
-
-function createLav(poly: SkPoint2D[]): LavNode[] {
-  const nodes: LavNode[] = poly.map((p, i) => {
-    const b = bisector(poly, i);
+  private corner(before: number, edge: number, p: SkPoint2D, h: number): Corner {
+    const [a, b] = [cyclic(this.dirs, before), cyclic(this.dirs, edge)];
+    const sin = cross2(a.x, a.y, b.x, b.y);
+    const cos = dot2(a.x, a.y, b.x, b.y);
+    const parallel = Math.abs(sin) < PARALLEL;
+    // Both formulas give the same value. Each branch uses the one that keeps its precision.
+    const slide = cos > 0 ? -sin / (1 + cos) : (cos - 1) / (parallel ? PARALLEL : sin);
     return {
-      x: p.x,
-      y: p.y,
-      bx: b.dx,
-      by: b.dy,
-      origIdx: i,
-      prev: null,
-      next: null,
-      active: true,
+      ...p,
+      edge,
+      vx: slide * a.x - a.y,
+      vy: slide * a.y + a.x,
+      reflex: sin < -PARALLEL,
+      // On the polygon itself, a narrow angle is a real part of the outline.
+      spread: cos < 0 && (h > 0 || parallel) ? Math.abs(sin) : Infinity,
     };
-  });
+  }
 
-  for (let i = 0; i < nodes.length; i++) {
-    const node = nodes[i];
-    const prevNode = nodes[(i - 1 + nodes.length) % nodes.length];
-    const nextNode = nodes[(i + 1) % nodes.length];
-    if (node && prevNode && nextNode) {
-      node.prev = prevNode;
-      node.next = nextNode;
+  /** The index of the node at p. Events at the same place share one node. */
+  private node(p: SkPoint2D, height: number): number {
+    const found = this.nodes.findIndex((n) => distance(n, p) <= this.tolerance);
+    return found < 0 ? this.nodes.push({ x: p.x, y: p.y, height }) - 1 : found;
+  }
+
+  /** Moves a loop up from the height h until nothing is left of it. */
+  private raise(loop: readonly Corner[], h: number): void {
+    // Only a split is recursive. With a level for each edge that ends, a circle fills the memory.
+    const joins: Array<{ before: number; gone: number; next: number; node: number }> = [];
+    while (loop.length > 2) {
+      const { rise, index, offset } = this.nextEvent(loop);
+      loop = [...loop.slice(index), ...loop.slice(0, index)];
+      if (rise > 0) loop = loop.map((c) => ({ ...c, ...moved(c, rise), spread: Infinity }));
+      h += rise;
+      if (offset) this.split(loop, h, offset);
+      if (offset) break;
+      // The first edge has no length left, so its two neighbors meet.
+      const [before, gone, next] = [cyclic(loop, -1).edge, cyclic(loop, 0), cyclic(loop, 1)];
+      // The slower corner has the more accurate position.
+      const p = Math.hypot(gone.vx, gone.vy) < Math.hypot(next.vx, next.vy) ? gone : next;
+      joins.push({ before, gone: gone.edge, next: next.edge, node: this.node(p, h) });
+      loop = [this.corner(before, next.edge, p, h), ...loop.slice(2)];
+    }
+    if (loop.length < 3) this.close(loop, h);
+    for (const { before, gone, next, node } of joins.reverse()) {
+      cyclic(this.above, before).unshift(node);
+      cyclic(this.above, next).push(node);
+      this.above[gone] = [node];
     }
   }
 
-  return nodes;
-}
-
-/** Deactivate a chain of nodes starting from `start`. */
-function deactivateNodes(start: LavNode | null, count: number): void {
-  let cur = start;
-  for (let i = 0; i < count; i++) {
-    if (!cur) break;
-    cur.active = false;
-    cur = cur.next;
-  }
-}
-
-/** Count active nodes reachable from a starting node. */
-function lavSize(start: LavNode): number {
-  let count = 1;
-  // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- circular linked list: prev/next non-null after construction
-  let cur = start.next!;
-  while (cur !== start) {
-    count++;
-    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- circular linked list traversal
-    cur = cur.next!;
-    if (count > 10000) break;
-  }
-  return count;
-}
-
-// ---------------------------------------------------------------------------
-// Event computation
-// ---------------------------------------------------------------------------
-
-interface SkEvent {
-  time: number;
-  x: number;
-  y: number;
-  nodeA: LavNode;
-  nodeB: LavNode;
-  type: 'edge' | 'split';
-}
-
-/** Time at which two moving bisectors from nodeA and nodeB intersect. */
-function bisectorIntersectTime(a: LavNode, b: LavNode): number | null {
-  const ddx = a.bx - b.bx;
-  const ddy = a.by - b.by;
-  const dxp = b.x - a.x;
-  const dyp = b.y - a.y;
-
-  if (Math.abs(ddx) < EPS && Math.abs(ddy) < EPS) return null;
-
-  let t: number;
-  if (Math.abs(ddx) > Math.abs(ddy)) {
-    t = dxp / ddx;
-  } else {
-    t = dyp / ddy;
+  /** Ends a loop that has only two edges left. */
+  private close(loop: readonly Corner[], h: number): void {
+    // Two edges with opposite directions leave a ridge between two new corners. In all other cases
+    // the two corners are one point, and a new corner is more accurate than one that moved.
+    const fresh = loop.filter((c) => c.spread < Infinity);
+    const nodes = loop.map((c) => this.node(fresh.length === 1 ? cyclic(fresh, 0) : c, h));
+    loop.forEach((c, i) => (this.above[c.edge] = [cyclic(nodes, i + 1), cyclic(nodes, i)]));
   }
 
-  if (t < EPS) return null;
-
-  // Verify the other equation
-  const otherDd = Math.abs(ddx) > Math.abs(ddy) ? ddy : ddx;
-  const otherDp = Math.abs(ddx) > Math.abs(ddy) ? dyp : dxp;
-  if (Math.abs(otherDd) > EPS) {
-    const t2 = otherDp / otherDd;
-    if (Math.abs(t - t2) > 1e-4 * Math.max(1, Math.abs(t))) return null;
+  /** The first corner of the loop is reflex and meets an edge, which cuts the loop in two. */
+  private split(loop: readonly Corner[], h: number, offset: number): void {
+    const p = cyclic(loop, 0);
+    const [before, hit] = [cyclic(loop, -1).edge, cyclic(loop, offset).edge];
+    const node = this.node(p, h);
+    this.raise([this.corner(hit, p.edge, p, h), ...loop.slice(1, offset + 1)], h);
+    const first = cyclic(this.above, hit);
+    this.raise([this.corner(before, hit, p, h), ...loop.slice(offset + 1)], h);
+    this.above[hit] = [...cyclic(this.above, hit), node, ...first];
+    cyclic(this.above, p.edge).push(node);
+    cyclic(this.above, before).unshift(node);
   }
 
-  return t;
-}
+  private nextEvent(loop: readonly Corner[]): WavefrontEvent {
+    const lengths = loop.map((c, i) => along(cyclic(this.dirs, c.edge), c, cyclic(loop, i + 1)));
+    // The edges of a spike have no space between them, so the shorter one ends now. Where more than
+    // one edge ends, the shortest is first: only the others can have a spike at both ends.
+    const shorter = (i: number) => Math.min(cyclic(lengths, i - 1), cyclic(lengths, i));
+    const spikes = loop.map((c, i) => c.spread * shorter(i) <= this.tolerance);
+    const ending = lengths.map((length, i) =>
+      length <= this.tolerance ||
+      (spikes[i] && length <= cyclic(lengths, i - 1)) ||
+      (cyclic(spikes, i + 1) && length <= cyclic(lengths, i + 1))
+        ? length
+        : Infinity
+    );
+    const shortest = Math.min(...ending);
+    if (shortest < Infinity) return { rise: 0, index: ending.indexOf(shortest), offset: 0 };
 
-/** Compute ray-segment intersection time for split events. */
-function raySplitTime(node: LavNode, eA: LavNode, eB: LavNode): number | null {
-  const edx = eB.x - eA.x;
-  const edy = eB.y - eA.y;
-  const el = len2(edx, edy);
-  if (el < EPS) return null;
-
-  const enx = -edy / el;
-  const eny = edx / el;
-
-  const d0 = (node.x - eA.x) * enx + (node.y - eA.y) * eny;
-  const relBx = node.bx - (eA.bx + eB.bx) / 2;
-  const relBy = node.by - (eA.by + eB.by) / 2;
-  const dRate = relBx * enx + relBy * eny;
-
-  if (Math.abs(dRate) < EPS) return null;
-
-  const t = -d0 / dRate;
-  if (t < EPS) return null;
-
-  const px = node.x + t * node.bx;
-  const py = node.y + t * node.by;
-  const ax = eA.x + t * eA.bx;
-  const ay = eA.y + t * eA.by;
-  const bxx = eB.x + t * eB.bx;
-  const byy = eB.y + t * eB.by;
-
-  const segDx = bxx - ax;
-  const segDy = byy - ay;
-  const segL = len2(segDx, segDy);
-  if (segL < EPS) return t;
-
-  const s = dot2(px - ax, py - ay, segDx, segDy) / (segL * segL);
-  if (s < -0.01 || s > 1.01) return null;
-
-  return t;
-}
-
-function computeEvents(lavNodes: LavNode[]): SkEvent[] {
-  const events: SkEvent[] = [];
-
-  for (const node of lavNodes) {
-    if (!node.active || !node.next) continue;
-
-    const t = bisectorIntersectTime(node, node.next);
-    if (t !== null && t > EPS) {
-      const x = node.x + t * node.bx;
-      const y = node.y + t * node.by;
-      events.push({ time: t, x, y, nodeA: node, nodeB: node.next, type: 'edge' });
-    }
-
-    if (isLavNodeReflex(node)) {
-      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- circular linked list traversal
-      let cur = node.next.next!;
-      let count = 0;
-      while (cur !== node.prev && cur !== node && count < 1000) {
-        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- circular linked list traversal
-        const st = raySplitTime(node, cur, cur.next!);
-        if (st !== null && st > EPS) {
-          const x = node.x + st * node.bx;
-          const y = node.y + st * node.by;
-          events.push({ time: st, x, y, nodeA: node, nodeB: cur, type: 'split' });
-        }
-        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- circular linked list traversal
-        cur = cur.next!;
-        count++;
+    let event: WavefrontEvent = { rise: Infinity, index: 0, offset: 0 };
+    loop.forEach((c, index) => {
+      const [next, d] = [cyclic(loop, index + 1), cyclic(this.dirs, c.edge)];
+      const shrink = dot2(d.x, d.y, c.vx - next.vx, c.vy - next.vy);
+      const rise = shrink > 0 ? cyclic(lengths, index) / shrink : Infinity;
+      if (rise < event.rise) event = { rise, index, offset: 0 };
+      for (let offset = 2; c.reflex && offset < loop.length - 2; offset++) {
+        const [start, end] = [cyclic(loop, index + offset), cyclic(loop, index + offset + 1)];
+        const splitRise = this.splitRise(c, start, end, event.rise);
+        if (splitRise < event.rise) event = { rise: splitRise, index, offset };
       }
-    }
+    });
+    if (event.rise === Infinity) throw new Error('The wavefront does not close');
+    return event;
   }
 
-  events.sort((a, b) => a.time - b.time);
-  return events;
+  /** The height from now to where a reflex corner meets an edge, or Infinity from the limit on. */
+  private splitRise(c: Corner, start: Corner, end: Corner, limit: number): number {
+    const d = cyclic(this.dirs, start.edge);
+    const gap = along({ x: -d.y, y: d.x }, start, c);
+    const closing = 1 + d.y * c.vx - d.x * c.vy;
+    const rise = Math.max(0, gap / closing);
+    if (gap < -this.tolerance || closing < PARALLEL || rise >= limit) return Infinity;
+    const p = moved(c, rise);
+    const inside = Math.min(along(d, moved(start, rise), p), along(d, p, moved(end, rise)));
+    return inside >= -this.tolerance ? rise : Infinity;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -307,248 +249,42 @@ function computeEvents(lavNodes: LavNode[]): SkEvent[] {
  * Compute the straight skeleton of a simple polygon.
  * The polygon vertices must define a simple (non-self-intersecting) polygon.
  * They will be reordered to CCW if necessary.
+ * Returns an error if the areas of the faces do not add up to the area of the polygon.
  */
 export function computeStraightSkeleton(polygon: SkPoint2D[]): Result<StraightSkeleton> {
+  return joinedSkeleton(polygon, 3e-7);
+}
+
+/** The straight skeleton. Nodes that are nearer to one another than `join` become one node. */
+export function joinedSkeleton(polygon: SkPoint2D[], join: number): Result<StraightSkeleton> {
   if (polygon.length < 3) {
     return ok({ nodes: [], faces: [] });
   }
 
   try {
-    return ok(computeStraightSkeletonImpl(polygon));
+    const area = signedArea(polygon);
+    const size = Math.max(...polygon.map((p) => distance(p, cyclic(polygon, 0))));
+    const tolerance = Math.max(Math.min(join, 1e-6 * size), 1e-11 * size);
+    const turned = area < 0 ? [...polygon].reverse() : polygon;
+    const poly = turned.filter((p, i) => distance(p, cyclic(turned, i + 1)) > tolerance);
+    const wavefront = new Wavefront(poly, tolerance);
+    const faces = wavefront.run();
+    // The signed areas always add up to the area of the polygon. A face that is inside out shows
+    // only in the absolute areas.
+    const covered = faces.reduce((sum, face) => sum + Math.abs(signedArea(face.vertices)), 0);
+    if (!(Math.abs(covered - Math.abs(area)) < 1e-6 * Math.abs(area))) {
+      throw new Error('The areas of the skeleton faces do not add up to the polygon');
+    }
+    return ok({ nodes: wavefront.nodes, faces });
   } catch (e: unknown) {
+    // Each split is one more level of recursion, so a long outline can fill the stack.
+    const tooLong = e instanceof RangeError && 'The polygon has too many corners';
     return err(
       computationError(
         BrepErrorCode.STRAIGHT_SKELETON_FAILED,
-        e instanceof Error ? e.message : String(e),
+        tooLong || (e instanceof Error ? e.message : String(e)),
         e
       )
     );
   }
-}
-
-/** Internal implementation — may throw on degenerate polygon indices. */
-function computeStraightSkeletonImpl(polygon: SkPoint2D[]): StraightSkeleton {
-  const poly = ensureCCW(polygon);
-  const n = poly.length;
-
-  const skeletonNodes: SkeletonNode[] = [];
-  const vertexToSkelNodes: number[][] = Array.from({ length: n }, () => []);
-
-  const lavNodes = createLav(poly);
-  let iterations = 0;
-  const maxIter = n * n * 2;
-
-  while (iterations < maxIter) {
-    iterations++;
-
-    const activeStart = lavNodes.find((nd) => nd.active);
-    if (!activeStart) break;
-
-    const sz = lavSize(activeStart);
-    if (sz <= 3) {
-      if (sz === 3) {
-        const a = activeStart;
-        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- circular linked list: 3-node LAV guaranteed non-null
-        const b = a.next!;
-        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- circular linked list: 3-node LAV guaranteed non-null
-        const c = b.next!;
-
-        const t = bisectorIntersectTime(a, b);
-        const time = t !== null && t > EPS ? t : 0;
-        const mx = (a.x + b.x + c.x) / 3 + (time * (a.bx + b.bx + c.bx)) / 3;
-        const my = (a.y + b.y + c.y) / 3 + (time * (a.by + b.by + c.by)) / 3;
-
-        const nodeIdx = skeletonNodes.length;
-        skeletonNodes.push({ x: mx, y: my, height: time });
-
-        const aNodes = vertexToSkelNodes[a.origIdx];
-        const bNodes = vertexToSkelNodes[b.origIdx];
-        const cNodes = vertexToSkelNodes[c.origIdx];
-        if (aNodes) aNodes.push(nodeIdx);
-        if (bNodes) bNodes.push(nodeIdx);
-        if (cNodes) cNodes.push(nodeIdx);
-
-        a.active = false;
-        b.active = false;
-        c.active = false;
-      } else {
-        deactivateNodes(activeStart, sz);
-      }
-      continue;
-    }
-
-    const activeNodes = lavNodes.filter((nd) => nd.active);
-    const events = computeEvents(activeNodes);
-
-    if (events.length === 0) {
-      for (const nd of activeNodes) {
-        nd.active = false;
-      }
-      break;
-    }
-
-    const ev = events[0];
-    if (!ev) break;
-
-    if (ev.type === 'edge') {
-      const a = ev.nodeA;
-      const b = ev.nodeB;
-
-      if (!a.active || !b.active) continue;
-
-      const nodeIdx = skeletonNodes.length;
-      skeletonNodes.push({ x: ev.x, y: ev.y, height: ev.time });
-
-      const aNodes = vertexToSkelNodes[a.origIdx];
-      const bNodes = vertexToSkelNodes[b.origIdx];
-      if (aNodes) aNodes.push(nodeIdx);
-      if (bNodes) bNodes.push(nodeIdx);
-
-      a.x = ev.x;
-      a.y = ev.y;
-
-      a.next = b.next;
-      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- circular linked list: b.next non-null in active LAV
-      b.next!.prev = a;
-      b.active = false;
-
-      const lavPoly: SkPoint2D[] = [];
-      let cur = a;
-      do {
-        lavPoly.push({ x: cur.x, y: cur.y });
-        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- circular linked list traversal
-        cur = cur.next!;
-      } while (cur !== a);
-
-      const bDir = bisector(lavPoly, 0);
-      a.bx = bDir.dx;
-      a.by = bDir.dy;
-    } else {
-      // Split event: reflex vertex `a` reaches opposite edge (nodeB, nodeB.next)
-      // Must split the LAV into two independent sub-LAVs
-      const a = ev.nodeA;
-      const b = ev.nodeB; // start of the opposite edge
-      if (!a.active || !b.active) continue;
-
-      const nodeIdx = skeletonNodes.length;
-      skeletonNodes.push({ x: ev.x, y: ev.y, height: ev.time });
-      const aNodes = vertexToSkelNodes[a.origIdx];
-      if (aNodes) aNodes.push(nodeIdx);
-      const bNodes = vertexToSkelNodes[b.origIdx];
-      if (bNodes) bNodes.push(nodeIdx);
-
-      // Create a copy of `a` at the split point for the second sub-LAV
-      const aCopy: LavNode = {
-        x: ev.x,
-        y: ev.y,
-        bx: 0,
-        by: 0,
-        origIdx: a.origIdx,
-        prev: null,
-        next: null,
-        active: true,
-      };
-      lavNodes.push(aCopy);
-
-      // Move `a` to the split point
-      a.x = ev.x;
-      a.y = ev.y;
-
-      // Rewire: LAV 1 runs a -> b.next -> ... -> a.prev -> a
-      // Rewire: LAV 2 runs aCopy -> a.next -> ... -> b -> aCopy
-      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- circular linked list: active nodes have non-null prev/next
-      const aNext = a.next!;
-      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- circular linked list: active nodes have non-null prev/next
-      const bNext = b.next!;
-
-      // LAV 1: a connects to b.next on the forward side
-      a.next = bNext;
-      bNext.prev = a;
-
-      // LAV 2: aCopy connects to a's old next on the forward side, b on the back
-      aCopy.next = aNext;
-      aNext.prev = aCopy;
-      aCopy.prev = b;
-      b.next = aCopy;
-
-      // Recompute bisectors for both split-point nodes
-      const buildLavPoly = (start: LavNode): SkPoint2D[] => {
-        const poly: SkPoint2D[] = [];
-        let c = start;
-        do {
-          poly.push({ x: c.x, y: c.y });
-          // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- circular linked list traversal
-          c = c.next!;
-        } while (c !== start);
-        return poly;
-      };
-
-      const lav1Poly = buildLavPoly(a);
-      const bDir1 = bisector(lav1Poly, 0);
-      a.bx = bDir1.dx;
-      a.by = bDir1.dy;
-
-      const lav2Poly = buildLavPoly(aCopy);
-      const bDir2 = bisector(lav2Poly, 0);
-      aCopy.bx = bDir2.dx;
-      aCopy.by = bDir2.dy;
-    }
-  }
-
-  // Build faces: one face per original edge
-  const faces: SkeletonFace[] = [];
-
-  for (let i = 0; i < n; i++) {
-    const j = (i + 1) % n;
-    const pi = polyAt(poly, i);
-    const pj = polyAt(poly, j);
-    const faceVerts: SkPoint2D[] = [pi, pj];
-    const faceHeights: number[] = [0, 0];
-
-    const jNodes = vertexToSkelNodes[j];
-    const iNodes = vertexToSkelNodes[i];
-
-    if (jNodes) {
-      for (const ni of jNodes) {
-        const sn = skeletonNodes[ni];
-        if (sn) {
-          faceVerts.push({ x: sn.x, y: sn.y });
-          faceHeights.push(sn.height);
-        }
-      }
-    }
-
-    if (iNodes) {
-      for (let k = iNodes.length - 1; k >= 0; k--) {
-        const idx = iNodes[k];
-        if (idx === undefined) continue;
-        const sn = skeletonNodes[idx];
-        if (!sn) continue;
-        const lastVert = faceVerts[faceVerts.length - 1];
-        if (!lastVert) continue;
-        const dist = len2(sn.x - lastVert.x, sn.y - lastVert.y);
-        if (dist > EPS) {
-          faceVerts.push({ x: sn.x, y: sn.y });
-          faceHeights.push(sn.height);
-        }
-      }
-    }
-
-    if (faceVerts.length >= 3) {
-      faces.push({ vertices: faceVerts, heights: faceHeights });
-    }
-  }
-
-  // Deduplicate skeleton nodes
-  const uniqueNodes: SkeletonNode[] = [];
-  for (const sn of skeletonNodes) {
-    const exists = uniqueNodes.some(
-      (un) => Math.abs(un.x - sn.x) < 0.01 && Math.abs(un.y - sn.y) < 0.01
-    );
-    if (!exists) {
-      uniqueNodes.push(sn);
-    }
-  }
-
-  return { nodes: uniqueNodes, faces };
 }
