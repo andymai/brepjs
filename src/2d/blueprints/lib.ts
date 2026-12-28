@@ -17,7 +17,7 @@ import CompoundBlueprint from './compoundBlueprint.js';
  * Groups blueprints by bounding box overlap using a spatial index.
  * Uses Flatbush for O(n log n) performance instead of O(n²) pairwise comparison.
  */
-const groupByBoundingBoxOverlap = (blueprints: Blueprint[]): Blueprint[][] => {
+export const groupByBoundingBoxOverlap = (blueprints: Blueprint[]): Blueprint[][] => {
   if (blueprints.length === 0) return [];
   if (blueprints.length === 1) return [[safeIndex(blueprints, 0, 'groupByBoundingBoxOverlap')]];
 
@@ -58,12 +58,20 @@ const groupByBoundingBoxOverlap = (blueprints: Blueprint[]): Blueprint[][] => {
 
     if (indices.length) {
       indices.forEach((idx) => {
+        const other = groupsInOverlaps[idx];
+        if (other && other !== myGroup) {
+          // The two groups meet at this blueprint, so they are one group.
+          myGroup.push(...other.splice(0));
+          groupsInOverlaps.forEach((group, k) => {
+            if (group === other) groupsInOverlaps[k] = myGroup;
+          });
+        }
         groupsInOverlaps[idx] = myGroup;
       });
     }
   });
 
-  return groups;
+  return groups.filter((group) => group.length);
 };
 
 interface ContainedBlueprint {

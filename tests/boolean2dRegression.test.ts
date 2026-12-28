@@ -327,6 +327,16 @@ describe('issue #719: degenerate curves in chained boolean pipeline', () => {
 });
 
 describe('geometric correctness', () => {
+  it('fuses the full area when two Bezier curves cross near a tangent', () => {
+    const a = draw([-4, 0])
+      .lineTo([2.1, -3.5])
+      .cubicBezierCurveTo([2.5, 2.6], [3, -1], [4, 0])
+      .cubicBezierCurveTo([-4, 0], [0, 1.5], [-3.4, 1.7])
+      .close();
+    const b = draw([3, 4]).lineTo([-3, 1.3]).cubicBezierCurveTo([4, -2], [0, -2], [2, -2]).close();
+    expect(totalArea(a.fuse(b))).toBeCloseTo(32.41, 1);
+  });
+
   it('fuseBlueprints produces correct bounding box for overlapping rectangles', () => {
     const r1 = drawRectangle(10, 10);
     const r2 = drawRectangle(10, 10).translate(5, 0);

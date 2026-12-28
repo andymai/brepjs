@@ -1,18 +1,43 @@
-import { outlinesCross, type default as Blueprint } from '@/2d/blueprints/blueprint.js';
+import { crossProduct2d, dotProduct2d, samePoint, type Point2D } from '@/2d/lib/index.js';
 import type Blueprints from '@/2d/blueprints/blueprints.js';
-import { crossProduct2d, samePoint, subtract2d, type Point2D } from '@/2d/lib/index.js';
 import { bug } from '@/core/errors.js';
 import { fillNonzero } from '@/2d/blueprints/fillNonzero.js';
-import { organiseBlueprints } from '@/2d/blueprints/lib.js';
+import { groupByBoundingBoxOverlap, organiseBlueprints } from '@/2d/blueprints/lib.js';
 import { BlueprintSketcher } from '@/2d/blueprints/blueprintSketcher.js';
 import { getFont } from './fontRegistry.js';
 import type { OpenTypePathCommand } from '@/kernel/occt/wasmTypes/externals.js';
+
+type DrawCommand = Exclude<OpenTypePathCommand, { type: 'Z' }>;
+
+/**
+ * One outline without the points where a line goes back over the line before it. Such a line
+ * encloses no area, but the wire would touch itself.
+ */
+function withoutSpikes(outline: OpenTypePathCommand[]): OpenTypePathCommand[] {
+  // The outline as a ring: each command draws the curve that ends at its point.
+  const ring = outline.filter((command): command is DrawCommand => command.type !== 'Z');
+  const step = (from: DrawCommand, to: DrawCommand): Point2D => [to.x - from.x, to.y - from.y];
+  const [start, last] = [ring.shift(), ring.at(-1)];
+  if (!start || !last) return [];
+  if (!samePoint(step(last, start), [0, 0])) ring.push({ ...start, type: 'L' });
+  const isTip = (tip: DrawCommand, i: number) => {
+    const [before, after] = [ring.at(i - 1), ring[(i + 1) % ring.length]];
+    if (tip.type !== 'L' || !before || !after) return false;
+    const [line, back] = [step(before, tip), step(tip, after)];
+    if (samePoint(line, [0, 0])) return true;
+    const turn = dotProduct2d(line, back);
+    return after.type === 'L' && Math.abs(crossProduct2d(line, back)) < -1e-8 * turn;
+  };
+  for (let i = ring.findIndex(isTip); i >= 0; i = ring.findIndex(isTip)) ring.splice(i, 1);
+  const end = ring.at(-1);
+  return end ? [{ ...end, type: 'M' }, ...ring, { type: 'Z' }] : [];
+}
 
 const sketchFontCommands = function* (commands: OpenTypePathCommand[]) {
   let sk: BlueprintSketcher | null = null;
   let lastPoint: Point2D | null = null;
 
-  for (const [i, command] of commands.entries()) {
+  for (const command of commands) {
     if (command.type === 'Z') {
       if (sk) yield sk.close();
       sk = null;
@@ -35,16 +60,6 @@ const sketchFontCommands = function* (commands: OpenTypePathCommand[]) {
       continue;
 
     if (command.type === 'L') {
-      // A line that goes back over the last one encloses no area, but the wire would cross itself.
-      const next = commands[i + 1];
-      if (lastPoint && next?.type === 'L') {
-        const end: Point2D = [-next.x, next.y];
-        const back = subtract2d(end, p);
-        const line = subtract2d(p, lastPoint);
-        const dot = line[0] * back[0] + line[1] * back[1];
-        const reverses = Math.abs(crossProduct2d(line, back)) < -1e-8 * dot;
-        if (reverses && !samePoint(end, lastPoint)) continue;
-      }
       sk?.lineTo(p);
     }
 
@@ -60,36 +75,12 @@ const sketchFontCommands = function* (commands: OpenTypePathCommand[]) {
   }
 };
 
-/** Join the outlines that cross. Each other outline comes back unchanged, at the same position. */
-function joinCrossingOutlines(outlines: Blueprint[]): Blueprint[] {
-  const joined = new Map<Blueprint, Blueprint[]>();
-  const left = new Set(outlines);
-  for (const outline of left) {
-    let crossed = false;
-    const cluster = [outline];
-    left.delete(outline);
-    for (const member of cluster) {
-      for (const other of left) {
-        if (member.boundingBox.isOut(other.boundingBox)) continue;
-        crossed ||= cluster.some((known) => outlinesCross(known, other));
-        cluster.push(other);
-        left.delete(other);
-      }
-    }
-    if (!crossed) continue;
-    for (const member of cluster) joined.set(member, []);
-    joined.set(outline, fillNonzero(cluster));
-  }
-  return outlines.flatMap((outline) => joined.get(outline) ?? [outline]);
-}
-
 /**
  * Convert a text string into 2D Blueprints using a loaded font.
  *
  * Each glyph outline is traced as a series of line/bezier curves, then
  * organised into a {@link Blueprints} collection (outer contours + holes).
- * Outlines that cross, in one letter or in two, are joined by the nonzero rule
- * that fonts use.
+ * Outlines that cross themselves or each other become new outlines by the nonzero rule of fonts.
  *
  * @param text - The string to render.
  * @returns A Blueprints instance representing the text outlines.
@@ -108,6 +99,10 @@ export function textBlueprints(
   // Glyph x is negated while tracing and the final point mirror negates both
   // axes, so x passes through unchanged and only y needs flipping here.
   const writtenText = font.getPath(text, startX, -startY, fontSize);
-  const blueprints = Array.from(sketchFontCommands(writtenText.commands));
-  return organiseBlueprints(joinCrossingOutlines(blueprints)).mirror([0, 0]);
+  const starts = writtenText.commands.flatMap(({ type }, i) => (type === 'M' ? [i] : []));
+  const commands = starts.flatMap((start, i) =>
+    withoutSpikes(writtenText.commands.slice(start, starts[i + 1]))
+  );
+  const outlines = groupByBoundingBoxOverlap(Array.from(sketchFontCommands(commands)));
+  return organiseBlueprints(outlines.flatMap(fillNonzero)).mirror([0, 0]);
 }
