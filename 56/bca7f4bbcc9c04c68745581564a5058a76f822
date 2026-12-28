@@ -1,0 +1,43 @@
+tests/evolutionFns.test.ts
+  s_da0175896fb828::t_e0e192b0adb0cc 328-330,339,412,414,436-439
+  s_da0175896fb828::t_a05aaf4cbcdbca 1,3,7-10,20-22,31-32,323-325,341-345,357-360,362-366,369-377,379-382,384-387,389,391-393,395-399,406,420-425,427-432,434
+  s_da0175896fb828::t_5b5aca0884a732 30,326-327,331-338,340,346-356,361,378,383,388,390,394,400-405,407-411,413,415-419,426,433,435,440-441
+  s_da0175896fb828::t_000c24a1797ec3 367-368
+  s_da0175896fb828::t_30cfd973c7e419 442
+tests/apiCastResolve.test.ts
+  s_da0175896fb828::t_d92c7c0bfd60a2 6,8,28-34
+  s_da0175896fb828::t_d1742a425745f2 35
+src/topology/booleanFns.ts
+  s_da0175896fb828::t_523352a5d57d92 25-26,157-177,183,192-195,200
+  s_da0175896fb828::t_b074a1ee2c2a77 75-76,137-138,140,143-144,187-191
+src/topology/modifierFns.ts
+  s_da0175896fb828::t_b074a1ee2c2a77 199,1214-1217
+  s_da0175896fb828::t_523352a5d57d92 40,197-198
+apps/playground/src/types/brepjs-ambient.d.ts
+  s_da0175896fb828::t_c7459d1ae69bf6 6306-6308,6320-6322,6334-6336,6353,6369,6381-6382,6396,6410
+tests/booleanFns.test.ts
+  s_da0175896fb828::t_e0e192b0adb0cc 817,819,832-834,837
+  s_da0175896fb828::t_2af04355b465a6 812-813
+  s_da0175896fb828::t_d92c7c0bfd60a2 835-836
+src/core/shapeTypes.ts
+  s_da0175896fb828::t_523352a5d57d92 284
+src/topology/evolutionFns.ts
+  s_da0175896fb828::t_b074a1ee2c2a77 16,18-19,70-71,73-76,127-129,184-186,243,307,429,535-536,590,611
+  s_da0175896fb828::t_523352a5d57d92 13,17,67-69,72,151-159,166,174,208-216,223,231,241-242,265-273,280,288,340-346,403,462-468,513,567
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "56bca7f4bbcc9c04c68745581564a5058a76f822",
+  "prompts": {},
+  "sessions": {
+    "s_da0175896fb828": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b7ac56b2-3c3b-4e20-8ea0-a5f5e1bcd91f",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
