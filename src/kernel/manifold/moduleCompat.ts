@@ -5,9 +5,8 @@ import type { ManifoldModule } from './helpers.js';
 import type { ManifoldSolid } from './meshHandle.js';
 import type { ManifoldMesh } from './nativeFaces.js';
 
-// Version 3 gives each new solid an ID of its own and a precision of 1e-12. Version 4 gives
-// the ID 0, which hides the inputs of a boolean, and 1.2e-7, which loses thin parts. In
-// version 4, a precision of 1e-12 makes small fillets wrong.
+// Version 4 gives each new solid the ID 0, which hides the inputs of a boolean. Its precision
+// of 1.2e-7 loses thin parts, and the 1e-12 of version 3 makes small fillets wrong.
 export function withOwnId(solid: ManifoldSolid): ManifoldSolid {
   if (typeof solid.getMesh64 !== 'function') return solid;
   const original = solid.asOriginal();

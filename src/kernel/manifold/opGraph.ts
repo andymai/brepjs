@@ -42,10 +42,9 @@ export interface OpNode {
 export function makeNode(
   op: OpKind,
   params: Readonly<Record<string, unknown>>,
-  inputs: readonly OpNode[],
-  ownTolerance = 0
+  inputs: readonly OpNode[]
 ): OpNode {
   const replayable = opIsReplayable(op) && inputs.every((input) => input.replayable);
-  const meshTolerance = inputs.reduce((max, n) => Math.max(max, n.meshTolerance), ownTolerance);
+  const meshTolerance = inputs.reduce((max, input) => Math.max(max, input.meshTolerance), 0);
   return { op, params, inputs, replayable, meshTolerance };
 }

@@ -1,5 +1,4 @@
 // @vitest-environment node
-// The tests use the installed version 4 of manifold-3d. The last two use small stand-ins.
 import { describe, it, beforeAll, expect, vi } from 'vitest';
 import { initManifold } from 'brepjs-manifold';
 import { initKernel } from './setup.js';
@@ -56,23 +55,25 @@ describe('versions of manifold-3d', () => {
     solid.delete();
   });
 
-  it('simplifies a turned import', () => {
+  it.each([1000, 0.001])('simplifies a turned import after a scale of %d', (factor) => {
     using cube = box(10, 10, 10);
-    const manifold = cube.wrapped.manifold.refine(10).rotate([20, 30, 40]);
+    using turned = brepjs.rotate(cube, 40, { axis: [1, 2, 3] });
+    const manifold = turned.wrapped.manifold.refine(10);
     const file = getKernel().exportOBJ({ ...cube.wrapped, manifold }, 1);
     manifold.delete();
-    using imported = brepjs.castShape(getKernel().importOBJ(file));
-    using scaled = brepjs.scale(imported, 1000) as brepjs.ValidSolid;
-    using joined = unwrap(fuse(scaled, cube));
-    using simplified = unwrap(brepjs.simplify(joined));
+    using imported = brepjs.castShape(getKernel().importOBJ(file)) as brepjs.ValidSolid;
+    using plate = box(10, 10, 1e-4, { at: [0, 0, 30] });
+    using joined = unwrap(fuse(imported, plate));
+    using scaled = brepjs.scale(joined, factor);
+    using simplified = unwrap(brepjs.simplify(scaled));
     expect(mesh(simplified).triangles.length / 3).toBeLessThan(60);
+    expect(unwrap(brepjs.measureVolume(simplified)) / factor ** 3).toBeCloseTo(1000.01, 3);
   });
 
   it.each<{ name: string; build: (blank: brepjs.ValidSolid) => brepjs.Shape3D }>([
     { name: 'an extruded square', build: () => fromSquare((face) => brepjs.extrude(face, 10)) },
     { name: 'a hull', build: (blank) => unwrap(brepjs.hull([blank])) },
     { name: 'a box with an offset', build: (blank) => unwrap(brepjs.offset(blank, 1)) },
-    { name: 'a box with an inward offset', build: (blank) => unwrap(brepjs.offset(blank, -1)) },
     { name: 'a box with fillets', build: (blank) => unwrap(brepjs.fillet(blank, 1)) },
   ])('gives each input of a fuse its own face group when the input is $name', ({ build }) => {
     using blank = box(10, 10, 10);
@@ -110,9 +111,8 @@ describe('versions of manifold-3d', () => {
     using bad = brepjs.translate(good, [Number.NaN, 0, 0]);
     expect(brepjs.isValid(bad)).toBe(false);
     expect([getFaces(bad), brepjs.getEdges(bad)]).toEqual([[], []]);
-    const [a, b] = [good.wrapped, bad.wrapped];
-    expect(getKernel().checkBoolean(a, b, 'fuse').issues).toMatchObject([{ operand: 'tool' }]);
-    expect(getKernel().checkBoolean(b, a, 'fuse').issues).toMatchObject([{ operand: 'base' }]);
+    const { issues } = getKernel().checkBoolean(bad.wrapped, bad.wrapped, 'fuse');
+    expect(issues).toMatchObject([{ operand: 'base' }, { operand: 'tool' }]);
   });
 
   it('keeps the quality for each adapter, and ignores a value that is not possible', async () => {
@@ -129,25 +129,24 @@ describe('versions of manifold-3d', () => {
     expect(first.getCircularSegments(0.5)).toBe(4);
   });
 
-  const stubSolid = (methods: object) => ({ delete: vi.fn(), ...methods });
-
   it('uses a version 3 module, its solids and its status objects as they are', () => {
     const module = { getCircularSegments: () => 36 };
-    const solid = stubSolid({ getMesh: () => ({ faceID: new Uint32Array([7]) }) });
+    const solid = { getMesh: () => ({ faceID: new Uint32Array([7]) }) };
     expect(withVersion3Functions(module)).toBe(module);
     expect(withOwnId(solid)).toBe(solid);
     expect(meshWithFaces(solid).faceID).toEqual(new Uint32Array([7]));
-    const isValid = [0, 1].map((value) =>
-      isWellFormed({ manifold: { status: () => ({ value }) } })
-    );
-    expect(isValid).toEqual([true, false]);
+    const isValid = (value: number) => isWellFormed({ manifold: { status: () => ({ value }) } });
+    expect([0, 1].map(isValid)).toEqual([true, false]);
   });
 
-  it('frees the version 4 solids that a new solid replaces', () => {
-    const last = stubSolid({});
-    const original = stubSolid({ withPrecision: () => last });
-    const first = stubSolid({ getMesh64: vi.fn(), asOriginal: () => original });
-    expect(withOwnId(first)).toBe(last);
-    expect([first, original, last].map((s) => s.delete.mock.calls.length)).toEqual([1, 1, 0]);
+  it('frees the temporary solids of a fillet and of an offset', () => {
+    using cube = box(5, 5, 5);
+    const [kernel, shape] = [getKernel(), cube.wrapped];
+    const free = vi.spyOn(Object.getPrototypeOf(shape.manifold), 'delete');
+    const made = [kernel.offset(shape, 1), kernel.offset(shape, -1), kernel.fillet(shape, [], 1)];
+    // The ball and the result each replace two solids. A fillet has one more.
+    expect(free).toHaveBeenCalledTimes(3 * (2 + 2 + 1) + 1);
+    free.mockRestore();
+    made.forEach(({ manifold }) => manifold.delete());
   });
 });

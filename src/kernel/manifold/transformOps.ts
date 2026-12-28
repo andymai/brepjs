@@ -311,7 +311,8 @@ function applyMatrix(
   }
   const next = solid.transform(matrix);
   const stretch = Math.max(...[0, 4, 8].map((i) => Math.hypot(...matrix.slice(i, i + 3))));
-  return wrap(next, makeNode(op, params, [input], stretch * input.meshTolerance));
+  const meshTolerance = stretch * input.meshTolerance;
+  return wrap(next, { ...makeNode(op, params, [input]), meshTolerance });
 }
 
 export function translate(shape: KernelShape, x: number, y: number, z: number): KernelShape {

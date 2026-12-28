@@ -13,11 +13,8 @@ registered `occt` kernel on demand. Shapes whose history is tainted by a raw
 mesh (imported geometry or a mesh-level boolean) cannot be replayed; for those,
 B-rep export degrades to a **faceted approximation with a `console.warn`**.
 
-## Versions of `manifold-3d`
-
-The adapter supports versions 3 and 4. The operations use the functions of version 3, and
-`moduleCompat.ts` adds them to version 4. Use `withOwnId()` for a solid from a method such as
-`minkowskiSum`. Use `meshWithFaces()` to read faces, because version 4 writes no `faceID`.
+The adapter supports versions 3 and 4. `moduleCompat.ts` adds the functions of version 3 to
+version 4. Use `withOwnId()` for a solid from `minkowskiSum`, and `meshWithFaces()` to read faces.
 
 ## Op-support matrix
 

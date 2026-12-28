@@ -181,7 +181,8 @@ function meshToManifold(module: ManifoldModule, mesh: RawMesh, op = 'importMesh'
     triVerts: mesh.triVerts,
   });
   const solid = new module.Manifold(built);
-  return wrap(solid, makeNode(op, {}, [], 2 ** -23 * largestCoordinate(mesh)));
+  const meshTolerance = 2 ** -23 * largestCoordinate(mesh);
+  return wrap(solid, { ...makeNode(op, {}, []), meshTolerance });
 }
 
 function parseOBJ(module: ManifoldModule, data: ArrayBufferLike): ManifoldShape {

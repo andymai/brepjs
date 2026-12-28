@@ -18,9 +18,8 @@ function pairedEdges(triVerts: Uint32Array): Int32Array {
   return Int32Array.from(triVerts, (start, h) => byEnds.get(end(h) * 2 ** 26 + start) ?? -1);
 }
 
-// Connected triangles of one input solid get the same ID when all their vertices are
-// nearer than `tolerance` to the plane of the largest triangle, and the normals agree.
-// Far from the origin, the tolerance can be larger than the thickness of a thin plate.
+// Connected triangles of one input get one ID when they are in the plane of the largest one.
+// The normals must agree too, because a plate far away can be thinner than `tolerance`.
 function coplanarFaceIds(mesh: ManifoldMesh, tolerance: number): Uint32Array {
   const { triVerts, vertProperties, numProp } = mesh;
   const pairs = pairedEdges(triVerts);

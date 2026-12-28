@@ -27,7 +27,10 @@ function approxFilletMesh(
   ) {
     return cloneSolid(solid);
   }
-  return withOwnId(solid.minkowskiDifference(ball).minkowskiSum(ball));
+  const inner = solid.minkowskiDifference(ball);
+  const rounded = withOwnId(inner.minkowskiSum(ball));
+  [inner, ball].forEach((used) => used.delete());
+  return rounded;
 }
 
 // Offset the surface outward (distance > 0) or inward (distance < 0) via a
@@ -40,14 +43,9 @@ function approxOffsetMesh(
   if (distance === 0) return cloneSolid(solid);
   const ball = roundingBall(module, Math.abs(distance));
   if (ball === undefined) return cloneSolid(solid);
-  if (distance > 0) {
-    return typeof solid?.minkowskiSum === 'function'
-      ? withOwnId(solid.minkowskiSum(ball))
-      : cloneSolid(solid);
-  }
-  return typeof solid?.minkowskiDifference === 'function'
-    ? withOwnId(solid.minkowskiDifference(ball))
-    : cloneSolid(solid);
+  const result = distance > 0 ? solid?.minkowskiSum?.(ball) : solid?.minkowskiDifference?.(ball);
+  ball.delete();
+  return result ? withOwnId(result) : cloneSolid(solid);
 }
 
 // Hollow the solid (subtract an inward offset). `keepSolid` instead grows it
