@@ -443,7 +443,7 @@ Batch: `fuseAll(shapes, options?): Result<Shape3D>`, `cutAll(base, tools, option
 ```typescript
 import { fillet, chamfer, getEdges, edgeFinder, unwrap } from 'brepjs';
 
-// Fillet all edges — returns Result<Shape3D>
+// Fillet all edges: returns Result<ValidSolid>
 const rounded = unwrap(fillet(myBox, getEdges(myBox), 2));
 // brepkit kernel: set a corner back along its rounds, or close it with a G2 patch
 // `edges` are the three edges that meet at `vertex`, and each one needs a set-back
@@ -460,15 +460,15 @@ Additional functional API:
 ```typescript
 import { fillet, chamfer, chamferDistAngleShape } from 'brepjs';
 
-fillet(shape, radius): Result<Shape3D>             // All edges
-fillet(shape, edges, radius): Result<Shape3D>      // Selected edges
+fillet(shape: ValidSolid, radius): Result<ValidSolid>             // All edges
+fillet(shape: ValidSolid, edges, radius): Result<ValidSolid>      // Selected edges
 // edges: Edge[] | FinderFn<Edge> | ShapeFinder<Edge>
 // radius: number | [r1, r2] | (edge => number | [r1, r2] | null)
 // [r1, r2] may be 0 at one end, so the fillet runs out there; occt-wasm builds that only through variableFillet, and some brepkit-wasm versions before 4.12.8 cannot build it.
 // brepkit takes one chamfer distance per call: different distances from a callback return UNSUPPORTED_CAPABILITY there.
 
-chamfer(shape, distance): Result<Shape3D>          // All edges
-chamfer(shape, edges, distance): Result<Shape3D>   // Selected edges
+chamfer(shape: ValidSolid, distance): Result<ValidSolid>          // All edges
+chamfer(shape: ValidSolid, edges, distance): Result<ValidSolid>   // Selected edges
 // distance: number | [d1, d2] | { distance, angle } | (edge => number | [d1, d2] | { distance, angle, face? } | null)
 // A callback's kept edges all get distances or all get { distance, angle } (mixing is INVALID_CHAMFER_DISTANCE).
 // Different { distance, angle } per edge need occt-wasm 5.9.0+; other kernels return UNSUPPORTED_CAPABILITY.
@@ -492,7 +492,7 @@ const topFaces = faceFinder().parallelTo('Z').atDistance(10, [0, 0, 0]).findAll(
 const hollowed = unwrap(shell(b, topFaces, 1));
 ```
 
-`shell(shape, faces, thickness, {tolerance?}?): Result<Shape3D>`
+`shell(shape: ValidSolid, faces, thickness, {tolerance?}?): Result<ValidSolid>`
 
 All modifier operations (`fillet`, `chamfer`, `shell`, `offset`, `thicken`) validate that the input shape is not null before calling OCCT, returning `NULL_SHAPE_INPUT` validation errors. Error messages from OCCT failures include operation name and parameter metadata (edge count, radius, distance).
 

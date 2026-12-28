@@ -167,10 +167,11 @@ When brepjs _does_ throw, it is for unrecoverable programmer errors: calling a f
 A typical pattern: use the wrapper for the easy bits, switch to functional for the parts that need recovery.
 
 ```typescript
-import { shape, box, cylinder, cut, fillet, edgeFinder, isOk } from 'brepjs/quick';
+import { shape, box, cylinder, fillet, edgeFinder, validSolid, isOk, unwrap } from 'brepjs/quick';
 
 // Wrapper for primitives + first cut
-const drilled = shape(box(20, 20, 20)).cut(cylinder(5, 25)).val;
+const cutBox = shape(box(20, 20, 20)).cut(cylinder(5, 25)).val;
+const drilled = unwrap(validSolid(cutBox)); // fillet() takes a ValidSolid
 
 // Functional for the fillet, because we want to fall back if it fails
 const verticals = edgeFinder().inDirection('Z').findAll(drilled);

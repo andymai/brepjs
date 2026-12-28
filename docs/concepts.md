@@ -213,13 +213,15 @@ const part = sketch.extrude(15);
 Find specific features on a shape and modify them:
 
 ```typescript
-// Find vertical edges and fillet them
-const vertEdges = edgeFinder().inDirection('Z').findAll(part);
-const rounded = unwrap(fillet(part, vertEdges, 3));
+const base = box(40, 20, 15); // a ValidSolid, which fillet() and shell() need
 
-// Find the top and bottom faces and shell the part (hollow it out)
-const topFaces = faceFinder().inDirection('Z').findAll(part);
-const shelled = unwrap(shell(part, topFaces, 2));
+// Find vertical edges and fillet them
+const vertEdges = edgeFinder().inDirection('Z').findAll(base);
+const rounded = unwrap(fillet(base, vertEdges, 3));
+
+// Find the top and bottom faces and shell the base (hollow it out)
+const topFaces = faceFinder().inDirection('Z').findAll(base);
+const shelled = unwrap(shell(base, topFaces, 2));
 ```
 
 ## Key differences from mesh libraries

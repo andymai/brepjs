@@ -1,6 +1,6 @@
 # Cookbook
 
-21 recipes for common CAD workflows. All examples use `shape()` and `brepjs/quick`.
+21 recipes for common CAD workflows. All examples use `brepjs/quick`, and most of them use `shape()`.
 
 ```typescript
 import { box, cylinder, sphere, shape /* ... */ } from 'brepjs/quick';
@@ -26,15 +26,26 @@ console.log('Volume:', shape(part).volume(), 'mm³');
 
 ## 2. Import STL and Measure Properties
 
-Load an STL, measure it, re-export as STEP.
+Load an STL, measure it, re-export as STEP. The volume includes only the closed bodies, and the area also includes the open ones.
 
 ```typescript
-import { importSTL, shape, exportSTEP, unwrap } from 'brepjs/quick';
+import {
+  importSTL,
+  isShape3D,
+  getSolids,
+  measureVolume,
+  measureArea,
+  exportSTEP,
+  unwrap,
+} from 'brepjs/quick';
 
 const mesh = unwrap(await importSTL(stlBlob));
+if (!isShape3D(mesh) || getSolids(mesh).length === 0) {
+  throw new Error('The STL has no closed body');
+}
 
-console.log(`Volume: ${shape(mesh).volume().toFixed(2)} mm³`);
-console.log(`Surface area: ${shape(mesh).area().toFixed(2)} mm²`);
+console.log(`Volume: ${unwrap(measureVolume(mesh)).toFixed(2)} mm³`);
+console.log(`Surface area: ${unwrap(measureArea(mesh)).toFixed(2)} mm²`);
 
 const stepBlob = unwrap(exportSTEP(mesh));
 ```
@@ -335,8 +346,8 @@ import { circle, threePointArc, wire, shape, unwrap } from 'brepjs/quick';
 const profile = unwrap(wire([circle(5)])); // sweep needs a closed wire profile
 const path = unwrap(wire([threePointArc([0, 0, 0], [50, 0, 50], [50, 50, 50])]));
 
-const pipe = shape(profile).sweep(path).val;
-console.log('Pipe volume:', shape(pipe).volume());
+const pipe = shape(profile).sweep(path);
+console.log('Pipe volume:', pipe.volume());
 ```
 
 ---
@@ -376,8 +387,8 @@ const posts = [
 ];
 
 const cover = shape(box(80, 80, 3))
-  .translate([10, 10, 25])
-  .fillet(1).val;
+  .fillet(1)
+  .translate([10, 10, 25]).val;
 
 const decoration = shape(sphere(8)).translate([50, 50, 28]).val;
 

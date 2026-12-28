@@ -190,12 +190,12 @@ In practice, hole edges and exterior edges have different positions, lengths, or
 
 ### "Just the rim of this part"
 
-The top _circular_ edge of a cylindrical shell:
+The top _circular_ edge of a cylinder:
 
 ```typescript
-import { sketchCircle, edgeFinder, fillet, getBounds, unwrap } from 'brepjs/quick';
+import { cylinder, edgeFinder, fillet, getBounds, unwrap } from 'brepjs/quick';
 
-const cup = sketchCircle(20).extrude(40);
+const cup = cylinder(20, 40);
 const rim = edgeFinder()
   .ofCurveType('CIRCLE')
   .when((e) => getBounds(e).zMin > 39)

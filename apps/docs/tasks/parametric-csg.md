@@ -65,7 +65,7 @@ graph TD
 Create the parametric tree once, then evaluate it with an env binding:
 
 ```typescript
-import { csg, measureVolume, unwrap } from 'brepjs/quick';
+import { csg, isShape3D, measureVolume, unwrap } from 'brepjs/quick';
 
 const tree = bin(csg.param('L'), csg.param('W'), csg.param('H'), csg.param('wall'));
 
@@ -74,6 +74,7 @@ const tree = bin(csg.param('L'), csg.param('W'), csg.param('H'), csg.param('wall
 
 using ev = new csg.Evaluator();
 const shape = unwrap(ev.evaluate(tree, { L: 42, W: 42, H: 30, wall: 1.2 }));
+if (!isShape3D(shape)) throw new Error('The bin is not a 3D shape');
 const volume = unwrap(measureVolume(shape));
 // outer (42·42·30) − pocket ((42−2.4)·(42−2.4)·(30−1.5)) ≈ 8227 mm³
 ```
@@ -81,7 +82,7 @@ const volume = unwrap(measureVolume(shape));
 A few subtleties worth flagging:
 
 - **`using ev = new csg.Evaluator()`**: `Evaluator` is a `Disposable`. The `using` keyword (TypeScript 5.2+) ensures the evaluator's cached shapes are released when the block exits. If you're targeting an older runtime, call `ev[Symbol.dispose]()` manually in a `finally`.
-- **`ev.evaluate(tree, env)` returns `Result<AnyShape>`**: `unwrap` throws on error. In production code, prefer `isOk(r)` and explicit handling. See [Result\<T,E\> and Errors](/concepts/result).
+- **`ev.evaluate(tree, env)` returns `Result<AnyShape>`**: `unwrap` throws on error. `measureVolume()` takes a `Shape3D`, so `isShape3D()` narrows the type first. In production code, prefer `isOk(r)` and explicit handling. See [Result\<T,E\> and Errors](/concepts/result).
 - **The returned shape is borrowed.** It lives until the evaluator is disposed. Do NOT call `[Symbol.dispose]()` on it directly; that would corrupt the cache for the next call returning the same handle.
 
 ## Step 4: Edit a parameter
@@ -112,27 +113,28 @@ In a live-preview UI, this is the difference between "drag the wall slider → e
 
 ## Step 5: Unrelated env keys are free
 
-The evaluator projects the env to only the keys a node actually depends on, so you can stuff debug tags, UI state, or anything else into the env without invalidating anything:
+The evaluator projects the env to only the keys a node actually depends on. You can keep other numbers or vectors in the env, such as the index of the last slider that the user moved, and they invalidate nothing:
 
 ```typescript
-ev.evaluate(tree, { L: 42, W: 42, H: 30, wall: 1.2, sliderTouched: 'L' });
+ev.evaluate(tree, { L: 42, W: 42, H: 30, wall: 1.2, sliderTouched: 0 });
 ev.resetStats();
-ev.evaluate(tree, { L: 42, W: 42, H: 30, wall: 1.2, sliderTouched: 'wall' });
+ev.evaluate(tree, { L: 42, W: 42, H: 30, wall: 1.2, sliderTouched: 3 });
 ev.cacheStats();
 // { hits: 1, misses: 0, entries: 11 }
 ```
 
-No node has `sliderTouched` in its `freeParams`, so no cache key changes; the root `Cut` hits and its subtree is never revisited. Wire the env directly to your application state; no filtering required.
+No node has `sliderTouched` in its `freeParams`, so no cache key changes; the root `Cut` hits and its subtree is never revisited. Wire the env directly to the numbers and vectors in your application state; no filtering required.
 
 ## When you don't need the cache across calls
 
 If you only want to evaluate a tree once and let everything get disposed when you're done, `withEvaluator` handles the lifecycle:
 
 ```typescript
-import { csg, measureVolume, unwrap } from 'brepjs/quick';
+import { csg, isShape3D, measureVolume, unwrap } from 'brepjs/quick';
 
 const volume = csg.withEvaluator({}, (ev) => {
   const shape = unwrap(ev.evaluate(csg.box(10, 10, 10)));
+  if (!isShape3D(shape)) throw new Error('The box is not a 3D shape');
   return unwrap(measureVolume(shape));
 });
 // Evaluator disposed at function exit; volume is a primitive that escapes safely.
