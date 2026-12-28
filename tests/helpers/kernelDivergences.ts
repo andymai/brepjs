@@ -44,6 +44,13 @@ export const isBrepkit: boolean = currentKernelId === 'brepkit';
 
 export const divergences: DivergenceMap = {
   manifold: {
+    // -----------------------------------------------------------------------
+    // svgImport.test.ts
+    // -----------------------------------------------------------------------
+    'svgImport.revolvedSquare': {
+      kind: 'skip',
+      reason: 'manifold gives an empty solid for a square below the X axis, also with one loop.',
+    },
     // checkBoolean.test.ts
     'checkBoolean.notValid': {
       kind: 'not-implemented',
@@ -280,6 +287,13 @@ export const divergences: DivergenceMap = {
     },
   },
   brepkit: {
+    // -----------------------------------------------------------------------
+    // svgImport.test.ts
+    // -----------------------------------------------------------------------
+    'svgImport.separateLoops': {
+      kind: 'skip',
+      reason: 'brepkit cannot make a face from a wire with separate loops.',
+    },
     // curves.test.ts
     'curves.fullCircleStart': {
       kind: 'skip',
@@ -745,6 +759,13 @@ export const divergences: DivergenceMap = {
   },
 
   occt: {
+    // -----------------------------------------------------------------------
+    // svgImport.test.ts
+    // -----------------------------------------------------------------------
+    'svgImport.separateLoops': {
+      kind: 'skip',
+      reason: 'opencascade.js cannot put separate loops in one wire.',
+    },
     // booleanFns.test.ts
     'booleanFns.kernelFailure': {
       kind: 'skip',

@@ -1,6 +1,21 @@
 import { describe, expect, it, beforeAll } from 'vitest';
-import { initKernel } from './setup.js';
-import { importSVGPathD, importSVG } from '@/index.js';
+import { currentKernel, initKernel } from './setup.js';
+import { skipIfDiverges } from './helpers/kernelDivergences.js';
+import {
+  box,
+  cut,
+  extrude,
+  face,
+  importSVGPathD,
+  importSVG,
+  isValid,
+  measureVolume,
+  translate,
+  unwrap,
+  type Sketch,
+} from '@/index.js';
+import { DisposalScope } from '@/core/disposal.js';
+import { Drawing } from '@/sketching/drawing.js';
 
 beforeAll(async () => {
   await initKernel();
@@ -269,5 +284,62 @@ describe('importSVG', () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.value).toHaveLength(1);
+  });
+});
+
+describe('a path with more than one loop', () => {
+  const RING_ICON =
+    'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z';
+  const sketchOf = (path: string, z = 0) => {
+    using drawing = new Drawing(unwrap(importSVGPathD(path)));
+    return drawing.sketchOnPlane('XY', z) as Sketch;
+  };
+
+  it.for<[string, string, number]>([
+    ['a ring icon', RING_ICON, 113.1946],
+    ['a square ring', 'M0 0H10V10H0Z M2 2V8H8V2Z', 64],
+    ['two squares', 'M2 2H6V6H2Z M12 2H16V6H12Z', 32],
+  ])('%s extrudes, and cuts a plate', ([, path, area], ctx) => {
+    skipIfDiverges(ctx, 'svgImport.separateLoops');
+    using prism = sketchOf(path).extrude(2);
+    using corner = box(24, 24, 1);
+    using plate = translate(corner, [0, -24, 0]);
+    using tool = sketchOf(path, -1).extrude(3);
+    using rest = unwrap(cut(plate, tool));
+    // Manifold has a polygon in place of each curve.
+    const digits = currentKernel === 'manifold' ? 0 : 3;
+    expect(unwrap(measureVolume(prism))).toBeCloseTo(2 * area, digits);
+    expect(isValid(rest)).toBe(true);
+    expect(unwrap(measureVolume(rest))).toBeCloseTo(576 - area, digits);
+  });
+
+  it('revolves two squares that start on the axis', (ctx) => {
+    skipIfDiverges(ctx, 'svgImport.separateLoops');
+    skipIfDiverges(ctx, 'svgImport.revolvedSquare');
+    using solid = sketchOf('M0 0H4V4H0Z M0 6H4V10H0Z').revolve([0, 1, 0]);
+    expect(unwrap(measureVolume(solid))).toBeCloseTo(128 * Math.PI, 3);
+  });
+
+  it('takes a loop whose last edge is too short for a curve', (ctx) => {
+    skipIfDiverges(ctx, 'svgImport.separateLoops');
+    using scope = new DisposalScope();
+    const outline = scope.register(sketchOf('M0 0H24V24H0Z'));
+    const loops = scope.register(sketchOf('M2 2H6V6H2V2.00000005Z M12 2H16V6H12Z'));
+    using plate = unwrap(face(outline.wire, [loops.wire]));
+    using solid = unwrap(extrude(plate, 2));
+    expect(unwrap(measureVolume(solid))).toBeCloseTo(2 * (576 - 32), 3);
+  });
+
+  it.for<[string, string]>([
+    ['the last part', 'M2 2H6V6H2Z M12 2H16V6'],
+    ['the first part', 'M12 2H16V6 M2 2H6V6H2Z'],
+    ['a line from a corner', 'M2 2H6V6H2Z M6 6H10'],
+    ['a line between two corners', 'M2 2H6V6H2Z M2 2L6 6'],
+  ])('is an error when %s is open', ([, path], ctx) => {
+    skipIfDiverges(ctx, 'svgImport.separateLoops');
+    using scope = new DisposalScope();
+    const sketch = scope.register(sketchOf(path));
+    expect(face(sketch.wire)).toMatchObject({ ok: false, error: { code: 'WIRE_NOT_CLOSED' } });
+    expect(() => sketch.extrude(2)).toThrow('WIRE_NOT_CLOSED');
   });
 });

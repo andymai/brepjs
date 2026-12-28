@@ -12,7 +12,17 @@ import { getKernel } from '@/kernel/index.js';
 import type { KernelShape } from '@/kernel/types.js';
 import { DisposalScope } from '@/core/disposal.js';
 import { getAtOrThrow } from '@/utils/arrayAccess.js';
-import { withKernel, extrude, polygon, measureVolume, unwrap, isErr } from '@/index.js';
+import {
+  withKernel,
+  extrude,
+  importSVGPathD,
+  polygon,
+  measureVolume,
+  unwrap,
+  isErr,
+  type Sketch,
+} from '@/index.js';
+import { Drawing } from '@/sketching/drawing.js';
 
 let haveManifold = false;
 beforeAll(async () => {
@@ -262,6 +272,27 @@ it.each([
       return isClosed;
     });
     expect(closed).toEqual([true, false]);
+  });
+});
+
+it.each<[string, string, number | undefined]>([
+  ['the area of a square ring', 'M0 0H10V10H0Z M2 2V8H8V2Z', 64],
+  ['the area of two squares', 'M2 2H6V6H2Z M12 2H16V6H12Z', 32],
+  ['no area for a square and an open part', 'M2 2H6V6H2Z M12 2H16V6', undefined],
+])('an SVG path gives %s', (_name, path, area) => {
+  if (!haveManifold) return;
+  withKernel('manifold', () => {
+    const k = getKernel();
+    using scope = new DisposalScope();
+    using drawing = new Drawing(unwrap(importSVGPathD(path)));
+    const sketch = scope.register(drawing.sketchOnPlane('XY') as Sketch);
+    const wires = [
+      k.copyShape(sketch.wire.wrapped),
+      k.makeWireFromMixed([sketch.wire.wrapped]),
+      k.translate(sketch.wire.wrapped, 5, 0, 0),
+    ];
+    const areas = wires.map((wire) => boundedArea(wire));
+    expect(areas.map((a) => a && Math.round(a * 1e6) / 1e6)).toEqual([area, area, area]);
   });
 });
 

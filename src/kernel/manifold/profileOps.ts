@@ -191,6 +191,10 @@ interface Chain {
   gaps: number[];
 }
 
+function splitAtGaps(path: Pts, gaps: number[] = []): Pts[] {
+  return [0, ...gaps].map((start, i) => path.slice(start, gaps[i]));
+}
+
 /** Chain edge polylines head-to-tail in the given order (flipping as needed). */
 function chainInOrder([first = [], ...rest]: Pts[]): Chain {
   const path = [...first];
@@ -251,7 +255,7 @@ function joinedChain(edgePts: Pts[]): Chain | undefined {
 
 /**
  * Chain edge polylines into one path. `ring` is the path without a second start point, `closed` says
- * if the path has no gap and ends at its start point.
+ * if each piece between two gaps ends at its start point.
  */
 function chainEdges(edgePts: Pts[]): Chain & { ring: Pts; closed: boolean } {
   const pieces = edgePts.filter((pts) => pts.length > 0);
@@ -262,7 +266,7 @@ function chainEdges(edgePts: Pts[]): Chain & { ring: Pts; closed: boolean } {
     path,
     gaps,
     ring: endsMeet ? path.slice(0, -1) : path,
-    closed: path.length > 1 && gaps.length === 0 && !hasGap(at3(path, 0), endOf(path)),
+    closed: splitAtGaps(path, gaps).every((p) => p.length > 1 && !hasGap(at3(p, 0), endOf(p))),
   };
 }
 
@@ -392,9 +396,8 @@ export function makeProfileBuilders(module: ManifoldModule): ProfileBuilders {
       const ring = params?.ring;
       if (!ring) return [params?.pts ?? []];
       // A closed wire does not store its start point again.
-      if (params.closed) return [[...ring, ...ring.slice(0, 1)]];
-      const starts = [0, ...(params.gaps ?? [])];
-      return starts.map((start, i) => ring.slice(start, starts[i + 1]));
+      if (params.closed && !params.gaps) return [[...ring, ...ring.slice(0, 1)]];
+      return splitAtGaps(ring, params.gaps);
     }
     const occt = resolveOcct();
     return occt ? [sampleOcctEdge(occt, shape)] : [];

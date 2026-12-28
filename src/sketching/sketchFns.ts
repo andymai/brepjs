@@ -41,7 +41,7 @@ import type {
   PlanarWire,
 } from '@/core/shapeTypes.js';
 import { createFace, createWire } from '@/core/shapeTypes.js';
-import { isClosedWire, type PlanarFace } from '@/core/validityTypes.js';
+import type { PlanarFace } from '@/core/validityTypes.js';
 import type { SketchData } from '@/2d/blueprints/lib.js';
 import { getEdges } from '@/topology/topologyQueryFns.js';
 import {
@@ -161,7 +161,7 @@ export function requireRevolvable(
  * ends lie on the axis. `scope` owns the copy.
  */
 function closedAlongAxis(sketch: Sketch, center: Vec3, dir: Vec3, scope: DisposalScope): Sketch {
-  if (isClosedWire(sketch.wire) || !meetsAxisAtEnds(sketch.wire, center, dir)) return sketch;
+  if (!openWireError([sketch.wire]) || !meetsAxisAtEnds(sketch.wire, center, dir)) return sketch;
   using line = makeLine(curveEndPoint(sketch.wire), curveStartPoint(sketch.wire));
   const closedWire = unwrap(assembleWire([sketch.wire, line])) as ClosedWire & PlanarWire;
   const { defaultOrigin, defaultDirection, baseFace } = sketch;

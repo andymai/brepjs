@@ -19,10 +19,37 @@ import {
 } from '@/core/shapeTypes.js';
 import type { PlanarFace, PlanarWire } from '@/core/validityTypes.js';
 import { isClosedWire, isPlanarFace } from '@/core/validityTypes.js';
+import { vecDistance } from '@/core/vecOps.js';
 import { cast } from './cast.js';
 import { outerWire } from './faceFns.js';
+import { getEdges, getVertices } from './topologyQueryFns.js';
 import zip from '@/utils/zip.js';
 import { makeLine, assembleWire } from './curveBuilders.js';
+
+/** The kernels join two ends that are less than this apart. */
+const JOIN_DISTANCE = 1e-7;
+
+/**
+ * Says if a wire that the kernel does not call closed has no loose end, such as an SVG path with
+ * separate loops. A mesh kernel draws a line across each gap, but its own check knows the loops.
+ */
+function hasOnlyLoops<D extends Dimension>(wire: Wire<D>): boolean {
+  const kernel = getKernel();
+  if (!kernel.capabilities.exact) return false;
+  // A closed edge has one vertex. A very short edge has no curve, so the ends come from the vertices.
+  const ends = getEdges(wire)
+    .map((edge) => getVertices(edge))
+    .filter((vertices) => vertices.length > 1)
+    .flat()
+    .map((vertex) => kernel.vertexPosition(vertex.wrapped));
+  const loose: Vec3[] = [];
+  for (const end of ends) {
+    const partner = loose.findIndex((p) => vecDistance(p, end) < JOIN_DISTANCE);
+    if (partner < 0) loose.push(end);
+    else loose.splice(partner, 1);
+  }
+  return loose.length === 0;
+}
 
 /**
  * The error for an outline that has an open wire, or `undefined` when all wires
@@ -33,7 +60,7 @@ import { makeLine, assembleWire } from './curveBuilders.js';
 export function openWireError<D extends Dimension>(
   wires: ReadonlyArray<Wire<D>>
 ): BrepError | undefined {
-  if (wires.every((w) => isClosedWire(w))) return undefined;
+  if (wires.every((w) => isClosedWire(w) || hasOnlyLoops(w))) return undefined;
   return validationError(
     'WIRE_NOT_CLOSED',
     'Cannot build a face from an open wire',
