@@ -1,0 +1,38 @@
+tests/manifoldProfileFace.test.ts
+  s_19e0a98654abb2::t_2f6dcd9678e70d 286-288
+  s_19e0a98654abb2::t_faf53bd8274e06 283-285,289-293,296-298
+  s_19e0a98654abb2::t_fa09b8a4cd6b7a 15-25,278-282,294-295
+src/topology/surfaceBuilders.ts
+  s_19e0a98654abb2::t_728d98ae3e1a23 25,37-44,46
+  s_19e0a98654abb2::t_f699a2dce34fce 32-36,51,63
+  s_19e0a98654abb2::t_2c675e6bbb64da 22,29-31,45,47-50,52-53
+tests/helpers/kernelDivergences.ts
+  s_19e0a98654abb2::t_faf53bd8274e06 47-53,290-296,762-768
+tests/svgImport.test.ts
+  s_19e0a98654abb2::t_2f6dcd9678e70d 17,293-296,340-341,343
+  s_19e0a98654abb2::t_992937aa5e1edb 7,321-330
+  s_19e0a98654abb2::t_faf53bd8274e06 2-6,8-16,18,289-292,297-320,331-339,342,344
+  s_19e0a98654abb2::t_46067ff5b9e0a1 345
+docs/kernel-conformance.md
+  s_19e0a98654abb2::t_4a1bfb3979b2a0 3,151-152
+src/kernel/manifold/profileOps.ts
+  s_19e0a98654abb2::t_2c675e6bbb64da 194-197,258,269,399-400
+src/sketching/sketchFns.ts
+  s_19e0a98654abb2::t_2c675e6bbb64da 44,164
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "10f0759cc4877b872b6146d41b714da958856200",
+  "prompts": {},
+  "sessions": {
+    "s_19e0a98654abb2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3d82c573-9ac1-4dc8-90ba-71489bf811e9",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
