@@ -1,0 +1,44 @@
+src/topology/modifierFns.ts
+  s_39d8b230a826f1::t_a5f632b8c90f25 93,320,459-460,516-521,523-524,526-529,537,623-624,1349-1350,1367-1370,1397-1404
+  s_39d8b230a826f1::t_bbd2d2ef7e5413 461-462,608-610
+src/topology/apiTypes.ts
+  s_39d8b230a826f1::t_a5f632b8c90f25 45-46
+apps/playground/src/types/brepjs-ambient.d.ts
+  s_39d8b230a826f1::t_7c485794d748b8 6344-6345,6359-6361
+  s_39d8b230a826f1::t_a5f632b8c90f25 6342-6343,6910-6911,8572-8573
+src/topology/evolutionFns.ts
+  s_39d8b230a826f1::t_bbd2d2ef7e5413 302-303,418-420
+  s_39d8b230a826f1::t_a5f632b8c90f25 300-301,320,437,448
+packages/brepjs-cad/skills/brepjs-verify/SKILL.md
+  s_39d8b230a826f1::t_a5f632b8c90f25 63-66
+docs/errors.md
+  s_39d8b230a826f1::t_a5f632b8c90f25 109-111,146
+  s_39d8b230a826f1::t_bcf84b436b32c4 147
+apps/docs/reference/errors.md
+  s_39d8b230a826f1::t_bbd2d2ef7e5413 80,82
+  s_39d8b230a826f1::t_a5f632b8c90f25 84,114
+llms.txt
+  s_39d8b230a826f1::t_a5f632b8c90f25 467
+llms-full.txt
+  s_39d8b230a826f1::t_a5f632b8c90f25 458
+src/operations/extrudeFns.ts
+  s_39d8b230a826f1::t_a5f632b8c90f25 134-139
+tests/errorSuggestions.test.ts
+  s_39d8b230a826f1::t_a5f632b8c90f25 10-11,18-19,21,28,30,32,91-197
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6d09f501da26603387390fa39fd930fd1ec034ca",
+  "prompts": {},
+  "sessions": {
+    "s_39d8b230a826f1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d3ddcac5-e62f-419f-9e8b-1e065ba734c3",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
