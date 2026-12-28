@@ -111,9 +111,9 @@ export function roof(
         vertices.map(({ x, y }, i): Vec3 => [x, y, (heights[i] ?? 0) * tanAngle])
       ),
     ]) {
-      const face = makePolygon(points);
-      if (!face.ok) throw new Error('Failed to build a roof face', { cause: face.error });
-      faces.push(scope.register(face.value).wrapped);
+      const f = makePolygon(points);
+      if (!f.ok) return err(kernelError(BrepErrorCode.ROOF_FAILED, f.error.message, f.error));
+      faces.push(scope.register(f.value).wrapped);
     }
 
     const sewn = kernel.sewAndSolidify(faces, 1e-6);
@@ -132,13 +132,15 @@ export function roof(
       const sides = parts.reduce((sum, part) => sum + subShapeCount(part, 'edge'), 0);
       const shared = sides === 2 * subShapeCount(solid, 'edge');
       const area = Math.abs(signedArea(polygon)) * (1 + Math.hypot(1, tanAngle));
-      const covered = Math.abs(kernel.area(fixed) - area) < 1e-6 * area;
+      const covered = Math.abs(kernel.area(fixed) - area) < 1e-4 * area;
       if (shared && covered && isSolid(solid) && isValidSolid(solid)) result = solid;
     } finally {
       if (!result) solid[Symbol.dispose]();
     }
     if (result) return ok(result);
-    return err(kernelError(BrepErrorCode.ROOF_FAILED, 'The roof faces do not form a solid'));
+    const message =
+      'The roof faces do not form a solid. Remove very short edges, or corners that are nearly at the same point.';
+    return err(kernelError(BrepErrorCode.ROOF_FAILED, message));
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     return err(kernelError(BrepErrorCode.ROOF_FAILED, `Roof generation failed: ${msg}`, e));

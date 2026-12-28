@@ -1,44 +1,45 @@
-import { describe, expect, it, beforeAll } from 'vitest';
+import { afterEach, describe, expect, it, beforeAll } from 'vitest';
 import { initKernel } from './setup.js';
-import { outerWire, measureVolume, roof, isValid, getFaces, extrude, fuse } from '@/index.js';
-import { measureArea } from '@/measurement/measureFns.js';
+import * as brepjs from '@/index.js';
+import { type Vec3, extrude, face, getFaces, measureArea, measureVolume } from '@/index.js';
 import type { ClosedWire, Dimension } from '@/core/shapeTypes.js';
 import type { PlanarWire } from '@/core/validityTypes.js';
 import { unwrap } from '@/core/result.js';
-import { makeLine } from '@/topology/curveBuilders.js';
-import { box, face, polygon, wire } from '@/topology/primitiveFns.js';
 
 type RoofWire = ClosedWire<Dimension> & PlanarWire<Dimension>;
-type Corners = Array<[number, number]>;
 
-const corners = (text: string): Corners =>
-  text.split(' ').map((pair) => pair.split(',').map(Number) as [number, number]);
+/** Disposes the shapes of a test after it. The functions below register each shape that they make. */
+const scope = new brepjs.DisposalScope();
+afterEach(scope[Symbol.dispose].bind(scope));
+const own = <T extends brepjs.AnyShape<Dimension>>(shape: T): T => scope.register(shape);
+const outerWire = (f: brepjs.Face) => own(brepjs.outerWire(f));
+const polygon = (points: Vec3[]) => brepjs.map(brepjs.polygon(points), own);
+const wire = (edges: brepjs.Edge[]) => brepjs.map(brepjs.wire(edges), own);
+const makeLine = (from: Vec3, to: Vec3) => own(brepjs.line(from, to));
+const roof = (...args: Parameters<typeof brepjs.roof>) => brepjs.map(brepjs.roof(...args), own);
+
+const corners = (text: string) => text.split(' ').map((pair) => JSON.parse(`[${pair},0]`) as Vec3);
 
 /** The volume of a hip roof of 45 degrees on a rectangle, with w <= d. */
 const hipVolume = (w: number, d: number): number => (w * w * (3 * d - w)) / 12;
 
-const PENTAGON = [0, 0.4, 0.8, 1.2, 1.6].map((turn): [number, number] => [
-  10 * Math.cos(turn * Math.PI),
-  10 * Math.sin(turn * Math.PI),
-]);
-const ROUNDED_RECTANGLE = '0,0 19696.16,3472.96 17959.67,13321.04 -1736.48,9848.08';
-const ROUNDED_CROSS =
-  '-0.161,2.996 -0.375,6.99 -3.371,6.829 -3.531,9.825 -7.526,9.611 -7.365,6.615 -10.361,6.454 -10.146,2.46 -7.151,2.621 -6.99,-0.375 -2.996,-0.161 -3.156,2.835';
-const ROUNDED_PLUS =
-  '-288.4260706,-82.5251586 -672.9941647,-192.5587033 -590.4690062,-480.9847739 -878.8950768,-563.5099325 -768.861532,-948.0780266 -480.4354614,-865.552868 -397.9103029,-1153.9789387 -13.3422087,-1043.9453939 -95.8673673,-755.5193233 192.5587033,-672.9941647 82.5251586,-288.4260706 -205.900912,-370.9512292';
-const ROUNDED_L =
-  '0,0 982.982453,688.291724 753.551879,1015.952541 98.230243,557.091392 -360.630906,1212.413028 -688.291724,982.982453';
-const GEAR =
-  '-30.423787,-499.073535 59.863915,-362.839457 189.129006,-462.850104 211.365664,-300.933075 371.22248,-334.953534 321.003851,-179.423207 479.79079,-140.715309 367.063288,-22.376373 493.330649,81.39331 340.42134,139.102377 409.160323,287.380985 246.35477,273.030195 243.950777,436.449331 103.494616,352.881034 30.423787,499.073535 -59.863915,362.839457 -189.129006,462.850104 -211.365664,300.933075 -371.22248,334.953534 -321.003851,179.423207 -479.79079,140.715309 -367.063288,22.376373 -493.330649,-81.39331 -340.42134,-139.102377 -409.160323,-287.380985 -246.35477,-273.030195 -243.950777,-436.449331 -103.494616,-352.881034';
+const [PENTAGON, ROUNDED_RECTANGLE, ROUNDED_CROSS, ROUNDED_PLUS, ROUNDED_L, GEAR] = [
+  '10,0 3.0901699437494745,9.510565162951535 -8.090169943749473,5.877852522924733 -8.090169943749475,-5.87785252292473 3.0901699437494723,-9.510565162951536',
+  '0,0 19696.16,3472.96 17959.67,13321.04 -1736.48,9848.08',
+  '-0.161,2.996 -0.375,6.99 -3.371,6.829 -3.531,9.825 -7.526,9.611 -7.365,6.615 -10.361,6.454 -10.146,2.46 -7.151,2.621 -6.99,-0.375 -2.996,-0.161 -3.156,2.835',
+  '-288.4260706,-82.5251586 -672.9941647,-192.5587033 -590.4690062,-480.9847739 -878.8950768,-563.5099325 -768.861532,-948.0780266 -480.4354614,-865.552868 -397.9103029,-1153.9789387 -13.3422087,-1043.9453939 -95.8673673,-755.5193233 192.5587033,-672.9941647 82.5251586,-288.4260706 -205.900912,-370.9512292',
+  '0,0 982.982453,688.291724 753.551879,1015.952541 98.230243,557.091392 -360.630906,1212.413028 -688.291724,982.982453',
+  '-30.423787,-499.073535 59.863915,-362.839457 189.129006,-462.850104 211.365664,-300.933075 371.22248,-334.953534 321.003851,-179.423207 479.79079,-140.715309 367.063288,-22.376373 493.330649,81.39331 340.42134,139.102377 409.160323,287.380985 246.35477,273.030195 243.950777,436.449331 103.494616,352.881034 30.423787,499.073535 -59.863915,362.839457 -189.129006,462.850104 -211.365664,300.933075 -371.22248,334.953534 -321.003851,179.423207 -479.79079,140.715309 -367.063288,22.376373 -493.330649,-81.39331 -340.42134,-139.102377 -409.160323,-287.380985 -246.35477,-273.030195 -243.950777,-436.449331 -103.494616,-352.881034',
+];
 
 /** Each footprint with the volume of its roof at 45 degrees. */
-const footprints: Array<[string, Corners, number]> = [
+const footprints: Array<[string, Vec3[], number]> = [
   ['square', corners('0,0 10,0 10,10 0,10'), hipVolume(10, 10)],
   ['wide rectangle', corners('0,0 20,0 20,10 0,10'), hipVolume(10, 20)],
   ['deep rectangle', corners('0,0 12,0 12,14 0,14'), hipVolume(12, 14)],
   ['rectangle with a point on a side', corners('0,0 8,0 20,0 20,10 0,10'), hipVolume(10, 20)],
   // A pyramid: a third of the area times the inner radius.
-  ['pentagon', PENTAGON, (2500 / 3) * Math.sin(0.4 * Math.PI) * Math.cos(0.2 * Math.PI)],
+  ['pentagon', corners(PENTAGON), (2500 / 3) * Math.sin(0.4 * Math.PI) * Math.cos(0.2 * Math.PI)],
   // The roof of the triangle 0,0 16,0 0,12 has the volume 96 * 4 / 3. The cut at its right corner
   // has the leg 2 - (2 - sqrt(2)) * h at the height h, so it removes 8 / (6 * (2 - sqrt(2))).
   ['quadrilateral', corners('2,0 16,0 0,12 0,2'), 128 - 8 / (6 * (2 - Math.SQRT2))],
@@ -54,20 +55,19 @@ const footprints: Array<[string, Corners, number]> = [
   ['rounded L shape', corners(ROUNDED_L), 1e6 * (2 * hipVolume(4, 12) - hipVolume(4, 4))],
 ];
 
-const roofWire = (footprint: Corners): RoofWire =>
-  outerWire(unwrap(polygon(footprint.map(([x, y]) => [x, y, 0])))) as RoofWire;
+const roofWire = (footprint: Vec3[]) => outerWire(unwrap(polygon(footprint))) as RoofWire;
 
 /** Compares the roof, alone and on a base, with the volume that a slope of 45 degrees gives. */
 function expectRoof(w: RoofWire, volume: number, digits = 9): void {
-  const base = unwrap(extrude(unwrap(face(w as ClosedWire & PlanarWire)), [0, 0, -1]));
+  const base = own(unwrap(extrude(own(unwrap(face(w as ClosedWire & PlanarWire))), [0, 0, -1])));
   const baseVolume = unwrap(measureVolume(base));
   for (const angle of [30, 45]) {
     const solid = unwrap(roof(w, { angle }));
-    const joined = unwrap(measureVolume(unwrap(fuse(solid, base)))) - baseVolume;
+    const joined = unwrap(measureVolume(own(unwrap(brepjs.fuse(solid, base))))) - baseVolume;
     for (const measured of [unwrap(measureVolume(solid)), joined]) {
       expect(measured / Math.tan((angle * Math.PI) / 180) / volume).toBeCloseTo(1, digits);
     }
-    expect(isValid(solid)).toBe(true);
+    expect(brepjs.isValid(solid)).toBe(true);
   }
 }
 
@@ -89,16 +89,13 @@ describe('roof', () => {
   });
 
   it('reads the corners of a wire with reversed edges', () => {
-    const wires = getFaces(box(20, 10, 20)).map((f) => outerWire(f) as RoofWire);
+    const wires = getFaces(own(brepjs.box(20, 10, 20))).map((f) => outerWire(f) as RoofWire);
     const flat = wires.filter((w) => roof(w).ok);
     expect(flat).toHaveLength(2);
     for (const w of flat) expectRoof(w, hipVolume(10, 20));
-    const sides = [
-      makeLine([0, 0, 0], [10, 0, 0]),
-      makeLine([10, 10, 0], [10, 0, 0]),
-      makeLine([10, 10, 0], [0, 10, 0]),
-      makeLine([0, 10, 0], [0, 0, 0]),
-    ];
+    const sides = ['0,0 10,0', '10,10 10,0', '10,10 0,10', '0,10 0,0'].map((side) =>
+      makeLine(...(corners(side) as [Vec3, Vec3]))
+    );
     expectRoof(unwrap(wire(sides)) as RoofWire, hipVolume(10, 10));
     expect(roof(unwrap(wire(sides.slice(1))) as RoofWire).ok).toBe(false);
   });
