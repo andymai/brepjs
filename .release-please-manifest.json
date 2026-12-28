@@ -7,5 +7,5 @@
   "packages/brepjs-sheetmetal": "0.5.1",
   "packages/brepjs-families": "0.17.1",
   "packages/brepjs-mesh2solid": "0.3.3",
-  "packages/create-brepjs": "0.6.1"
+  "packages/create-brepjs": "0.6.2"
 }
