@@ -1,0 +1,27 @@
+src/measurement/README.md
+  s_f5c4bb110f0b04::t_b525159b33b72a 14-25,63-65,71
+docs/cookbook.md
+  s_f5c4bb110f0b04::t_b525159b33b72a 3
+llms-full.txt
+  s_f5c4bb110f0b04::t_b525159b33b72a 437,454-455,461-462,486
+llms.txt
+  s_f5c4bb110f0b04::t_b525159b33b72a 446,463-464,470-471,495
+apps/docs/tasks/parametric-csg.md
+  s_f5c4bb110f0b04::t_b525159b33b72a 116,119,121,126
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "84775d50d8544cd187fa024a9063057c7fb63aeb",
+  "prompts": {},
+  "sessions": {
+    "s_f5c4bb110f0b04": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0d933a57-834a-4912-8bcc-7b5dfee167f9",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
