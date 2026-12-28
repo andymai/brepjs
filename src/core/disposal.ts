@@ -151,6 +151,15 @@ export interface ShapeHandle {
   onDispose(callback: () => void): void;
 }
 
+/** The errors of kernel releases that handles ignored. */
+const releaseErrors = new WeakMap<ShapeHandle, unknown>();
+
+/** Dispose a handle, and throw when its one kernel release fails. */
+export function disposeOrThrow(handle: ShapeHandle): void {
+  handle[Symbol.dispose]();
+  if (releaseErrors.has(handle)) throw releaseErrors.get(handle);
+}
+
 /** Create a disposable shape handle. */
 export function createHandle(ocShape: KernelShape): ShapeHandle {
   // Capture the owning kernel now: on the occt-wasm arena kernel a shape's own
@@ -186,8 +195,9 @@ export function createHandle(ocShape: KernelShape): ShapeHandle {
       runOnDispose();
       try {
         kernel.dispose(ocShape);
-      } catch {
+      } catch (cause) {
         // Already deleted — ignore
+        releaseErrors.set(handle, cause);
       }
     }
   };

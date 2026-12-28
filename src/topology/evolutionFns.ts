@@ -10,18 +10,12 @@ import { getKernel } from '@/kernel/index.js';
 import { isUnsupportedKernelOperationError } from '@/kernel/unsupported.js';
 import type { Edge, Face, Shape3D } from '@/core/shapeTypes.js';
 import type { ValidSolid } from '@/core/validityTypes.js';
-import {
-  castShape,
-  castResultShape,
-  disposeDowncastSource,
-  disposeResultShape,
-  getShapeKind,
-  isShape3D,
-} from '@/core/shapeTypes.js';
+import { castResultShape, disposeResultShape, isShape3D } from '@/core/shapeTypes.js';
 import { HASH_CODE_MAX } from '@/core/constants.js';
-import { type Result, ok, err, isErr } from '@/core/result.js';
-import { validationError, typeCastError, kernelError, BrepErrorCode } from '@/core/errors.js';
-import type { BooleanOptions, KernelShape, ShapeEvolution, KernelType } from '@/kernel/types.js';
+import { type Result, ok, err, isErr, tryCatch } from '@/core/result.js';
+import { validationError, kernelError, BrepErrorCode } from '@/core/errors.js';
+import type { BooleanOptions, KernelShape, ShapeEvolution } from '@/kernel/types.js';
+import { castToShape3D, catchKernelFailure, withMetadata } from './booleanFns.js';
 import { getEdges } from './shapeFns.js';
 import { allInputFaceHashes, propagateAllMetadata } from './metadata/metadataPropagation.js';
 import {
@@ -48,6 +42,8 @@ export interface EvolutionResult<T> {
   readonly evolution: ShapeEvolution;
 }
 
+type EvolvedShape = Result<EvolutionResult<Shape3D>>;
+
 // ---------------------------------------------------------------------------
 // Pre-validation (inlined from booleanFns.ts to keep change self-contained)
 // ---------------------------------------------------------------------------
@@ -69,29 +65,16 @@ function validateNotNull(
   return ok(undefined);
 }
 
-function castToShape3D(
-  shape: KernelType,
-  errorCode: string,
-  errorMsg: string,
-  suggestion?: string
-): Result<Shape3D> {
-  const wrapped = castShape(shape);
-  if (!isShape3D(wrapped)) {
-    const typeName = getShapeKind(wrapped).toUpperCase();
-    disposeDowncastSource(shape, wrapped);
-    disposeResultShape(wrapped);
-    return err(
-      typeCastError(
-        errorCode,
-        `${errorMsg}. Got ${typeName} instead.`,
-        undefined,
-        undefined,
-        suggestion
-      )
-    );
-  }
-  disposeDowncastSource(shape, wrapped);
-  return ok(wrapped);
+/** Copy the metadata of the inputs onto a result, and pair it with its evolution. */
+function withEvolution<T extends Shape3D>(
+  result: Result<T>,
+  evolution: ShapeEvolution,
+  inputs: Shape3D[]
+): Result<EvolutionResult<T>> {
+  const copied = withMetadata(result, (shape) => {
+    propagateAllMetadata(evolution, inputs, shape);
+  });
+  return isErr(copied) ? copied : ok({ shape: copied.value, evolution });
 }
 
 // ---------------------------------------------------------------------------
@@ -131,6 +114,15 @@ function resolveEdgeCallback(
   return ok({ edges: filteredEdges, kernelParam });
 }
 
+/** The error of a fillet or a chamfer when the kernel cannot list the edges. */
+function edgeListError(name: 'Fillet' | 'Chamfer', size: Record<string, unknown>) {
+  return (e: unknown) => {
+    const message = `${name} operation failed: ${e instanceof Error ? e.message : String(e)}`;
+    const metadata = { operation: name.toLowerCase(), ...size };
+    return kernelError(`${name.toUpperCase()}_FAILED`, message, e, metadata);
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Boolean evolution variants
 // ---------------------------------------------------------------------------
@@ -142,7 +134,9 @@ function resolveEdgeCallback(
  * @param a - The first operand.
  * @param b - The second operand.
  * @param options - Boolean operation options.
- * @returns Ok with the fused shape and evolution, or Err on failure.
+ * @returns Ok with the fused shape and evolution, Err `FUSE_FAILED` with the kernel
+ *   message when the kernel throws, or Err `FUSE_NOT_3D` when the result is not 3D.
+ * @throws The reason of `options.signal`, when it aborts.
  */
 export function fuseWithEvolution(
   a: ValidSolid,
@@ -164,13 +158,18 @@ export function fuseWithEvolution(
   if (isErr(checkA)) return checkA;
   const checkB = validateShape3D(b, 'fuseWithEvolution: second operand');
   if (isErr(checkB)) return checkB;
+  const options = { optimisation, simplify, fuzzyValue };
+  return catchKernelFailure('fuse', signal, () => fuseOnKernel(a, b, options));
+}
+
+function fuseOnKernel(a: Shape3D, b: Shape3D, options: BooleanOptions): EvolvedShape {
   const inputFaceHashes = allInputFaceHashes([a, b]);
   const { shape: resultShape, evolution } = getKernel().fuseWithHistory(
     a.wrapped,
     b.wrapped,
     inputFaceHashes,
     HASH_CODE_MAX,
-    { optimisation, simplify, fuzzyValue }
+    options
   );
   const fuseResult = castToShape3D(
     resultShape,
@@ -178,11 +177,7 @@ export function fuseWithEvolution(
     'Fuse did not produce a 3D shape',
     'Common causes: overlapping coplanar faces, zero-thickness geometry, or non-manifold input. Run isValid() on each operand, and run autoHeal() only on one that returns false.'
   );
-  if (fuseResult.ok) {
-    propagateAllMetadata(evolution, [a, b], fuseResult.value);
-    return ok({ shape: fuseResult.value, evolution });
-  }
-  return fuseResult;
+  return withEvolution(fuseResult, evolution, [a, b]);
 }
 
 /**
@@ -192,7 +187,9 @@ export function fuseWithEvolution(
  * @param base - The shape to cut from.
  * @param tool - The shape to subtract.
  * @param options - Boolean operation options.
- * @returns Ok with the cut shape and evolution, or Err on failure.
+ * @returns Ok with the cut shape and evolution, Err `CUT_FAILED` with the kernel
+ *   message when the kernel throws, or Err `CUT_NOT_3D` when the result is not 3D.
+ * @throws The reason of `options.signal`, when it aborts.
  */
 export function cutWithEvolution(
   base: ValidSolid,
@@ -214,13 +211,18 @@ export function cutWithEvolution(
   if (isErr(checkBase)) return checkBase;
   const checkTool = validateShape3D(tool, 'cutWithEvolution: tool');
   if (isErr(checkTool)) return checkTool;
+  const options = { optimisation, simplify, fuzzyValue };
+  return catchKernelFailure('cut', signal, () => cutOnKernel(base, tool, options));
+}
+
+function cutOnKernel(base: Shape3D, tool: Shape3D, options: BooleanOptions): EvolvedShape {
   const inputFaceHashes = allInputFaceHashes([base, tool]);
   const { shape: resultShape, evolution } = getKernel().cutWithHistory(
     base.wrapped,
     tool.wrapped,
     inputFaceHashes,
     HASH_CODE_MAX,
-    { optimisation, simplify, fuzzyValue }
+    options
   );
   const cutResult = castToShape3D(
     resultShape,
@@ -228,11 +230,7 @@ export function cutWithEvolution(
     'Cut did not produce a 3D shape',
     'Common causes: tool does not fully intersect the base, or produces a zero-thickness sliver. Ensure the tool extends through the shape.'
   );
-  if (cutResult.ok) {
-    propagateAllMetadata(evolution, [base, tool], cutResult.value);
-    return ok({ shape: cutResult.value, evolution });
-  }
-  return cutResult;
+  return withEvolution(cutResult, evolution, [base, tool]);
 }
 
 /**
@@ -242,7 +240,9 @@ export function cutWithEvolution(
  * @param a - The first operand.
  * @param b - The second operand.
  * @param options - Boolean operation options.
- * @returns Ok with the intersection and evolution, or Err on failure.
+ * @returns Ok with the intersection and evolution, Err `INTERSECT_FAILED` with the kernel
+ *   message when the kernel throws, or Err `INTERSECT_NOT_3D` when the result is not 3D.
+ * @throws The reason of `options.signal`, when it aborts.
  */
 export function intersectWithEvolution(
   a: ValidSolid,
@@ -264,13 +264,18 @@ export function intersectWithEvolution(
   if (isErr(checkA)) return checkA;
   const checkB = validateShape3D(b, 'intersectWithEvolution: second operand');
   if (isErr(checkB)) return checkB;
+  const options = { simplify, fuzzyValue };
+  return catchKernelFailure('intersect', signal, () => intersectOnKernel(a, b, options));
+}
+
+function intersectOnKernel(a: Shape3D, b: Shape3D, options: BooleanOptions): EvolvedShape {
   const inputFaceHashes = allInputFaceHashes([a, b]);
   const { shape: resultShape, evolution } = getKernel().intersectWithHistory(
     a.wrapped,
     b.wrapped,
     inputFaceHashes,
     HASH_CODE_MAX,
-    { simplify, fuzzyValue }
+    options
   );
   const intResult = castToShape3D(
     resultShape,
@@ -278,11 +283,7 @@ export function intersectWithEvolution(
     'Intersect did not produce a 3D shape',
     'Shapes may not overlap. Verify they share a common volume before intersecting.'
   );
-  if (intResult.ok) {
-    propagateAllMetadata(evolution, [a, b], intResult.value);
-    return ok({ shape: intResult.value, evolution });
-  }
-  return intResult;
+  return withEvolution(intResult, evolution, [a, b]);
 }
 
 // ---------------------------------------------------------------------------
@@ -301,7 +302,7 @@ export function intersectWithEvolution(
  *   build it. A callback that returns 0 or less leaves that edge out (`FILLET_NO_EDGES` if no edge is
  *   left). One that returns another value that is not finite gives `INVALID_FILLET_RADIUS`. Different
  *   radii give `UNSUPPORTED_CAPABILITY` on occt-wasm before 5.9, and on some brepkit-wasm versions
- *   before 4.6.9.
+ *   before 4.6.9. `FILLET_FAILED` holds the kernel message when the kernel throws.
  */
 // brepjs-patterns-disable: max-function-lines
 export function filletWithEvolution(
@@ -334,7 +335,9 @@ export function filletWithEvolution(
     );
   }
 
-  const selectedEdges = edges ?? getEdges(shape);
+  const listed = tryCatch(() => edges ?? getEdges(shape), edgeListError('Fillet', { radius }));
+  if (isErr(listed)) return listed;
+  const selectedEdges = listed.value;
   if (selectedEdges.length === 0) {
     return err(
       validationError(
@@ -391,8 +394,7 @@ export function filletWithEvolution(
       disposeResultShape(cast);
       return err(kernelError(BrepErrorCode.FILLET_NOT_3D, 'Fillet result is not a 3D shape'));
     }
-    propagateAllMetadata(evolution, [shape], cast);
-    return ok({ shape: cast as ValidSolid, evolution });
+    return withEvolution(ok(cast as ValidSolid), evolution, [shape]);
   } catch (e) {
     if (isUnsupportedKernelOperationError(e)) return err(filletUnsupportedError(e));
     const raw = e instanceof Error ? e.message : String(e);
@@ -418,7 +420,7 @@ export function filletWithEvolution(
  *   finite. A callback that returns 0 or less leaves that edge out (`CHAMFER_NO_EDGES` if no edge is
  *   left). One that returns another value that is not finite gives `INVALID_CHAMFER_DISTANCE`.
  *   Different distances give `UNSUPPORTED_CAPABILITY` before occt-wasm 5.9, and on brepkit when they
- *   are for different edges.
+ *   are for different edges. `CHAMFER_FAILED` holds the kernel message when the kernel throws.
  */
 // brepjs-patterns-disable: max-function-lines
 export function chamferWithEvolution(
@@ -451,7 +453,9 @@ export function chamferWithEvolution(
     );
   }
 
-  const selectedEdges = edges ?? getEdges(shape);
+  const listed = tryCatch(() => edges ?? getEdges(shape), edgeListError('Chamfer', { distance }));
+  if (isErr(listed)) return listed;
+  const selectedEdges = listed.value;
   if (selectedEdges.length === 0) {
     return err(validationError(BrepErrorCode.CHAMFER_NO_EDGES, 'No edges found for chamfer'));
   }
@@ -496,8 +500,7 @@ export function chamferWithEvolution(
       disposeResultShape(cast);
       return err(kernelError(BrepErrorCode.CHAMFER_NOT_3D, 'Chamfer result is not a 3D shape'));
     }
-    propagateAllMetadata(evolution, [shape], cast);
-    return ok({ shape: cast as ValidSolid, evolution });
+    return withEvolution(ok(cast as ValidSolid), evolution, [shape]);
   } catch (e) {
     if (isUnsupportedKernelOperationError(e)) return err(chamferUnsupportedError(e));
     const raw = e instanceof Error ? e.message : String(e);
@@ -519,7 +522,8 @@ export function chamferWithEvolution(
  * @param faces - Faces to remove.
  * @param thickness - Wall thickness.
  * @param tolerance - Shell operation tolerance (default 1e-3).
- * @returns Err `INVALID_THICKNESS` when the thickness is not positive and finite.
+ * @returns Err `INVALID_THICKNESS` when the thickness is not positive and finite, or
+ *   `SHELL_FAILED` with the kernel message when the kernel throws.
  */
 export function shellWithEvolution(
   shape: ValidSolid,
@@ -550,8 +554,7 @@ export function shellWithEvolution(
       disposeResultShape(cast);
       return err(kernelError('SHELL_RESULT_NOT_3D', 'Shell result is not a 3D shape'));
     }
-    propagateAllMetadata(evolution, [shape], cast);
-    return ok({ shape: cast, evolution });
+    return withEvolution(ok(cast), evolution, [shape]);
   } catch (e) {
     const raw = e instanceof Error ? e.message : String(e);
     return err(
@@ -574,6 +577,7 @@ export function shellWithEvolution(
  * @param faces - Faces of `shape` to move.
  * @param distance - One distance, or a per-face callback. Positive moves a
  *   face out of the material.
+ * @returns Err `MOVE_FACES_FAILED` with the kernel message when the kernel throws.
  */
 export function moveFacesWithEvolution(
   shape: ValidSolid,
@@ -594,6 +598,7 @@ export function moveFacesWithEvolution(
  * @param at - A plane, or a planar face of `shape`.
  * @param distance - How far the part past the plane moves. Positive moves it
  *   along the normal of the plane, or out of the material for a face.
+ * @returns Err `STRETCH_FAILED` with the kernel message when the kernel throws.
  */
 export function stretchWithEvolution(
   shape: ValidSolid,

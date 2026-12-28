@@ -1,8 +1,13 @@
-import { describe, expect, it, beforeAll } from 'vitest';
+import { describe, expect, it, afterEach, beforeAll, beforeEach, vi } from 'vitest';
 import { initKernel } from './setup.js';
+import { shouldSkipSuite, skipIfDiverges } from './helpers/kernelDivergences.js';
 import { itRefusesNonFinite } from './helpers/refusedSize.js';
 import {
   box,
+  cut,
+  drawPolysides,
+  ellipsoid,
+  getKernel,
   translate,
   getEdges,
   getFaces,
@@ -12,6 +17,9 @@ import {
   filletWithEvolution,
   chamferWithEvolution,
   shellWithEvolution,
+  moveFacesWithEvolution,
+  stretchWithEvolution,
+  setShapeOrigin,
   sphere,
   isOk,
   isErr,
@@ -19,6 +27,9 @@ import {
   unwrapErr,
   measureVolume,
 } from '@/index.js';
+import type { BooleanOptions, Face, Result, ValidSolid } from '@/index.js';
+import { getDisposalStats } from '@/core/disposal.js';
+import { getFaceOrigins } from '@/topology/metadata/originTrackingFns.js';
 
 beforeAll(async () => {
   await initKernel();
@@ -308,4 +319,130 @@ describe('shellWithEvolution validation errors', () => {
     expect(isErr(result)).toBe(true);
     expect(unwrapErr(result).code).toBe('NO_FACES');
   });
+});
+
+describe('a kernel that throws', () => {
+  type Run = (a: ValidSolid, b: ValidSolid, options?: BooleanOptions) => Result<unknown>;
+  const topFace = (s: ValidSolid) => getFaces(s).slice(0, 1) as [Face];
+  const BOOLEANS = ['fuse', 'cut', 'intersect'] as const;
+  type Modifier = 'fillet' | 'chamfer' | 'shell' | 'moveFaces' | 'stretch';
+  type Op = (typeof BOOLEANS)[number] | Modifier;
+  const RUN: Record<Op, Run> = {
+    fuse: fuseWithEvolution,
+    cut: cutWithEvolution,
+    intersect: intersectWithEvolution,
+    fillet: (s) => filletWithEvolution(s, undefined, 1),
+    chamfer: (s) => chamferWithEvolution(s, undefined, 1),
+    shell: (s) => shellWithEvolution(s, topFace(s), 1),
+    moveFaces: (s) => moveFacesWithEvolution(s, topFace(s), 1),
+    stretch: (s) => stretchWithEvolution(s, topFace(s)[0], 2),
+  };
+  const OPS = Object.keys(RUN) as Op[];
+  // A text that translateKernelError changes: the errors must hold the message of the kernel.
+  const STOPPED = new Error('invalid edge configuration');
+  function stop(): never {
+    throw STOPPED;
+  }
+  const liveHandles = () => getDisposalStats().liveHandles;
+
+  function stopKernel(op: Op, stopWith: () => never = stop) {
+    const method = op === 'stretch' ? 'stretchFaceWithHistory' : (`${op}WithHistory` as const);
+    return vi.spyOn(getKernel(), method).mockImplementation(stopWith);
+  }
+
+  function expectFailure(op: Op, result: Result<unknown>, message = STOPPED.message) {
+    const error = unwrapErr(result);
+    expect(error.code).toBe(`${op.replace('F', '_F').toUpperCase()}_FAILED`);
+    expect(error.message).toMatch(new RegExp(`^${op}( operation)? failed: ${message}$`, 'i'));
+    const size = { fillet: { radius: 1 }, chamfer: { distance: 1 } }[op as string];
+    expect(error.metadata).toMatchObject({ operation: op, ...size });
+    return error.cause;
+  }
+
+  let a: ValidSolid;
+  let b: ValidSolid;
+  beforeEach((ctx) => {
+    a = box(10, 10, 10);
+    b = box(10, 10, 10, { at: [10, 10, 10] });
+    // The faces and edges that a function reads stay in the cache of the solid.
+    getFaces(a);
+    getEdges(a);
+    if (ctx.task.name.startsWith('moveFaces')) skipIfDiverges(ctx, 'moveFaces.occtWasm');
+    if (ctx.task.name.startsWith('stretch')) skipIfDiverges(ctx, 'stretch.occtWasm');
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    a[Symbol.dispose]();
+    b[Symbol.dispose]();
+  });
+
+  it.skipIf(shouldSkipSuite('booleanFns.kernelFailure')).each(BOOLEANS)(
+    '%s of two valid solids returns the kernel message',
+    (op) => {
+      using body = ellipsoid(3.863, 9, 8.266);
+      using tool = drawPolysides(9, 4, 1.861).sketchOnPlane('XY').extrude(17) as ValidSolid;
+      using part = unwrap(cut(body, tool));
+      const before = liveHandles();
+      expectFailure(op, RUN[op](part, body), `${op}WithHistory: operation failed`);
+      expect(liveHandles()).toBe(before);
+    }
+  );
+
+  it.each(BOOLEANS)('%s throws the reason of a signal that aborts', (op) => {
+    const controller = new AbortController();
+    const spy = stopKernel(op, () => {
+      controller.abort(new Error('user cancelled'));
+      return stop();
+    });
+    const aborted = () => RUN[op](a, b, { signal: controller.signal });
+    expect(aborted).toThrow('user cancelled');
+    expect(aborted).toThrow('user cancelled');
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(OPS)('%s returns the message of the operation', (op) => {
+    stopKernel(op);
+    const before = liveHandles();
+    expect(expectFailure(op, RUN[op](a, b))).toBe(STOPPED);
+    expect(liveHandles()).toBe(before);
+  });
+
+  it.each([
+    ['fillet', 'iterShapes'],
+    ['chamfer', 'iterShapes'],
+    ['stretch', 'hashCode'],
+  ] as const)('%s returns the message of kernel.%s on its input', (op, method) => {
+    getFaces(b);
+    vi.spyOn(getKernel(), method).mockImplementation(stop);
+    expect(expectFailure(op, RUN[op](b, a))).toBe(STOPPED);
+  });
+
+  it.each(OPS.flatMap((op) => [[op, 'once'] as const, [op, 'and the release too'] as const]))(
+    '%s releases the result when the metadata copy throws (%s)',
+    (op, when) => {
+      setShapeOrigin(a, 7);
+      const origins = getFaceOrigins(a);
+      if (!origins) throw new Error('the box has no origins');
+      const stuck = new Error('cannot release');
+      const dispose = vi.spyOn(getKernel(), 'dispose');
+      // The copy reads the origins of the inputs after the kernel made the result.
+      origins[Symbol.iterator] = () => {
+        dispose.mockClear();
+        if (when !== 'once')
+          dispose.mockImplementation(() => {
+            throw stuck;
+          });
+        return stop();
+      };
+      const before = liveHandles();
+      const cause = expectFailure(op, RUN[op](a, b));
+      expect(dispose).toHaveBeenCalledTimes(1);
+      expect(liveHandles()).toBe(before);
+      if (when === 'once') expect(cause).toBe(STOPPED);
+      else
+        expect(cause).toMatchObject({
+          errors: [STOPPED, { name: 'GeometryCleanupError', cause: stuck }],
+        });
+    }
+  );
 });
