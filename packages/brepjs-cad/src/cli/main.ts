@@ -455,7 +455,7 @@ program
         try {
           ({ export3dm: run } = await import('../export3dm/export3dm.js'));
         } catch {
-          process.stderr.write('.3dm export needs rhino3dm — run: npm i rhino3dm\n');
+          process.stderr.write('.3dm export needs rhino3dm — run: npm i rhino3dm@9\n');
           process.exitCode = 1;
           return;
         }

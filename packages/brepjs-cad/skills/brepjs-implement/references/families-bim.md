@@ -116,7 +116,7 @@ evaluation — never put top-level kernel work in the model module.
   `--json`/`--glb` for CI.
 - `npm run export:ifc`: `resolve()` → `familiesToBim` → `toIfc` → `dist/model.ifc`. Projection errors identify unsupported declarations by key path.
 - `brep export src/main.tsx --3dm`: Rhino export, one named mesh object per element (name = key
-  path), layered by archetype/key-path prefix. Needs the optional `rhino3dm` install.
+  path), layered by archetype/key-path prefix. Needs the optional `rhino3dm@9` install.
 - The `brep` CLI transpiles TS/TSX itself (tsconfig-driven JSX) and maps `./x.js` specifiers onto
   `.ts`/`.tsx` sources — multi-file TSX projects run without a bundler, in ONE kernel realm.
 

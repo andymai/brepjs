@@ -41,10 +41,10 @@ function identityByKeyPath(tree: PreviewTreeNode): Map<string, ElementIdentity> 
 /** Layer name: the element's archetype when declared, else the key path's first
  *  segment (the containing family/group), else the element type. */
 // rhino3dm objects are Emscripten-bound wasm allocations; the typings do not declare
-// the embind delete(), so release through a guarded probe. File3dm.objects().add copies
+// the embind delete(), so release through a guarded probe. File3dm.objects.add copies
 // into the document, which makes the staging objects safe to free immediately.
 function release(obj: unknown): void {
-  const d = (obj as { delete?: () => void }).delete;
+  const d = (obj as { delete?: () => void } | undefined)?.delete;
   if (typeof d === 'function') d.call(obj);
 }
 
@@ -154,7 +154,6 @@ function addElementMesh(
     }
     attrs.name = keyPath;
     attrs.layerIndex = layerIndex;
-    // addMesh(mesh) has no attributes overload — the generic add carries them.
     doc.objects.add(mesh, attrs);
   } finally {
     // The doc copied what it needs; the staging wasm objects are freed on every

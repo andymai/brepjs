@@ -127,6 +127,26 @@ describe('brep export --3dm', () => {
     );
   });
 
+  it.each([
+    ['MeshVertexList', 'add'],
+    ['MeshVertexNormalList', 'add'],
+    ['MeshVertexNormalList', 'unitizeNormals'],
+  ] as const)('keeps the text of a failure in %s.%s and frees the mesh', async (list, method) => {
+    stubTriangle([0, 0, 1, 0, 0, 1, 0, 0, 1]);
+    const rh = await rhino3dm();
+    Object.assign(rh[list].prototype, {
+      [method]: () => new rh.File3dm().layers.delete(99),
+    });
+    const freed = [rh.Mesh, rh.ObjectAttributes].map(({ prototype }) =>
+      vi.spyOn(prototype as unknown as { delete: () => void }, 'delete')
+    );
+    vi.mocked(rhino3dm).mockResolvedValueOnce(rh);
+    await expect(export3dm('part.ts', join(tmpdir(), 'unused.3dm'))).rejects.toThrow(
+      'Index was outside the bounds of the array.'
+    );
+    for (const spy of freed) expect(spy).toHaveBeenCalledTimes(1);
+  });
+
   it('rejects with the text of a rhino3dm failure', async () => {
     stubTriangle([0, 0, 1, 0, 0, 1, 0, 0, 1]);
     const rh = await rhino3dm();
