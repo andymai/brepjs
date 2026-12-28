@@ -4,6 +4,7 @@
 import { type Vec3, cross, dot, length3, sub } from './approximations.js';
 import type { ManifoldSolid } from './meshHandle.js';
 import { type ManifoldMesh, originOfTri } from './nativeFaces.js';
+import { isWellFormed } from './repairOps.js';
 
 const nextInTriangle = (h: number): number => (h % 3 === 2 ? h - 2 : h + 1);
 
@@ -16,7 +17,8 @@ function pairedEdges(triVerts: Uint32Array): Int32Array {
 }
 
 // Connected triangles of one input solid get the same ID when all their vertices are
-// nearer than `tolerance` to the plane of the largest triangle.
+// nearer than `tolerance` to the plane of the largest triangle, and the normals agree.
+// Far from the origin, the tolerance can be larger than the thickness of a thin plate.
 function coplanarFaceIds(mesh: ManifoldMesh, tolerance: number): Uint32Array {
   const { triVerts, vertProperties, numProp } = mesh;
   const pairs = pairedEdges(triVerts);
@@ -41,7 +43,9 @@ function coplanarFaceIds(mesh: ManifoldMesh, tolerance: number): Uint32Array {
     for (let edge = open.pop(); edge !== undefined; edge = open.pop()) {
       const pair = pairs[edge] ?? -1;
       const triangle = Math.floor(pair / 3);
-      if (ids[triangle] !== 0 || triangles[triangle]?.origin !== origin) continue;
+      const adjacent = triangles[triangle];
+      if (ids[triangle] !== 0 || adjacent?.origin !== origin) continue;
+      if (dot(adjacent.normal, normal) < 0.5 * adjacent.size * size) continue;
       const second = nextInTriangle(pair);
       const third = nextInTriangle(second);
       if (Math.abs(dot(sub(point(third), base), normal)) >= tolerance * size) continue;
@@ -54,6 +58,9 @@ function coplanarFaceIds(mesh: ManifoldMesh, tolerance: number): Uint32Array {
 
 export function meshWithFaces(solid: ManifoldSolid): ManifoldMesh {
   if (typeof solid.getMesh64 !== 'function') return solid.getMesh();
+  if (!isWellFormed({ manifold: solid })) {
+    return { numProp: 3, vertProperties: new Float32Array(), triVerts: new Uint32Array() };
+  }
   const mesh: ManifoldMesh = solid.getMesh64();
   const { min, max } = solid.boundingBox() as { min: number[]; max: number[] };
   const scale = Math.max(...[...min, ...max].map(Math.abs));

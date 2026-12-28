@@ -22,9 +22,8 @@ version 3. For a version 4 module, [`moduleCompat.ts`](./moduleCompat.ts) and
 
 - **Circular quality.** Version 4 has no quality setting for the full module. The
   adapter keeps the setting and gives it to each `cylinder`, `sphere` and `revolve`.
-- **IDs.** In version 4, a new solid has the ID 0, so the mesh of a boolean cannot
-  tell its inputs apart. Each new solid gets an ID of its own. Use `withOwnId()` for
-  the result of a method that makes a new solid, such as `minkowskiSum`.
+- **IDs.** In version 4, a new solid has the ID 0, so a boolean cannot tell its inputs
+  apart. Each new solid gets its own ID. Use `withOwnId()` for a result of `minkowskiSum`.
 - **Mesh input.** Version 4 keeps triangles without an area. The adapter removes them.
 - **Face IDs.** Version 4 does not write the `faceID` of coplanar triangles. Read a
   mesh for faces, edges or vertices with `meshWithFaces()`.

@@ -11,6 +11,7 @@ import {
   cylinder,
   fillet,
   fuse,
+  getEdges,
   getFaces,
   getKernel,
   isValid,
@@ -32,39 +33,47 @@ describe('manifold-3d 4', () => {
     await initKernel('manifold');
   }, 60_000);
 
-  const faceCount = (build: () => Shape3D): number =>
-    withKernel('manifold', () => {
-      using shape = build();
-      return getFaces(shape).length;
-    });
-
   it.each([
-    { name: 'a pocket', at: [10, 10, 5], faces: 11 },
-    { name: 'a slot that divides the top', at: [10, -5, 5], faces: 10 },
-  ] as const)('finds each planar face of a box with $name', ({ at, faces }) => {
-    expect(
-      faceCount(() => {
-        using blank = box(40, 30, 10);
-        using tool = box(20, at[1] < 0 ? 40 : 10, 10);
-        using placed = translate(tool, at);
-        return unwrap(cut(blank, placed));
-      })
-    ).toBe(faces);
+    { name: 'a pocket', op: cut, size: [20, 10, 10], at: [10, 10, 5], faces: 11 },
+    {
+      name: 'a slot that divides the top',
+      op: cut,
+      size: [20, 40, 10],
+      at: [10, -5, 5],
+      faces: 10,
+    },
+    {
+      name: 'a second box that does not touch',
+      op: fuse,
+      size: [9, 9, 9],
+      at: [50, 0, 0],
+      faces: 12,
+    },
+    {
+      name: 'a second box with flush sides',
+      op: fuse,
+      size: [40, 30, 10],
+      at: [40, 0, 0],
+      faces: 10,
+    },
+  ] as const)('finds each planar face of a box with $name', ({ op, size, at, faces }) => {
+    withKernel('manifold', () => {
+      using blank = box(40, 30, 10);
+      using tool = box(size[0], size[1], size[2]);
+      using placed = translate(tool, at);
+      using result = unwrap(op(blank, placed));
+      expect(getFaces(result)).toHaveLength(faces);
+    });
   });
 
-  it.each([
-    { name: 'apart', x: 20, faces: 12 },
-    { name: 'with flush sides', x: 10, faces: 10 },
-  ])('keeps the faces of two fused boxes $name separate', ({ x, faces }) => {
-    expect(
-      faceCount(() => {
-        using a = box(10, 10, 10);
-        using b = translate(a, [x, 0, 0]);
-        using c = box(10, 10, 10);
-        using d = translate(c, [0, 0, 0]);
-        return unwrap(fuse(d, b));
-      })
-    ).toBe(faces);
+  it('finds the flat faces of a cylinder, and of a thin plate far from the origin', () => {
+    withKernel('manifold', () => {
+      using round = cylinder(5, 10);
+      expect(getFaces(round)).toHaveLength(512 + 2);
+      using plate = box(100, 100, 0.05);
+      using moved = translate(plate, [1e6, 0, 0]);
+      expect(getFaces(moved)).toHaveLength(6);
+    });
   });
 
   it.each<{ name: string; build: (blank: ValidSolid) => Shape3D }>([
@@ -117,6 +126,8 @@ describe('manifold-3d 4', () => {
       using good = box(1, 1, 1);
       using bad = translate(good, [Number.NaN, 0, 0]);
       expect(isValid(bad)).toBe(false);
+      expect(getFaces(bad)).toEqual([]);
+      expect(getEdges(bad)).toEqual([]);
       const report = getKernel().checkBoolean(good.wrapped, bad.wrapped, 'fuse');
       expect(report.issues.map((issue) => issue.operand)).toEqual(['tool']);
     });
@@ -127,9 +138,8 @@ describe('differences between manifold-3d 3 and 4', () => {
   const stubSolid = (methods: object = {}) => ({ delete: vi.fn(), ...methods });
 
   function version4Module() {
-    const sphere = vi.fn((_radius: number, _quality: unknown) => {
-      return stubSolid({ getMesh64: vi.fn(), asOriginal: () => stubSolid() });
-    });
+    const solid = stubSolid({ getMesh64: vi.fn(), asOriginal: () => stubSolid() });
+    const sphere = vi.fn((_radius: number, _quality: unknown) => solid);
     const segmentsFor = (_radius: number, quality: { minAngle?: number }) =>
       360 / (quality.minAngle ?? 10);
     return { segmentsFor, Manifold: Object.assign(vi.fn(), { sphere }) };
@@ -148,21 +158,15 @@ describe('differences between manifold-3d 3 and 4', () => {
     const module = version4Module();
     const first = withVersion3Functions(module);
     const second = withVersion3Functions(version4Module());
+    expect(withVersion3Functions(first)).toBe(first);
     first.setMinCircularAngle(30);
     expect(first.getCircularSegments(5)).toBe(12);
     expect(second.getCircularSegments(5)).toBe(36);
 
     first.Manifold.sphere(5, 0);
     first.Manifold.sphere(5, 16);
-    expect(module.Manifold.sphere.mock.calls).toEqual([
-      [5, { minAngle: 30 }],
-      [5, 16],
-    ]);
-  });
-
-  it('does not wrap a module two times', () => {
-    const wrapped = withVersion3Functions(version4Module());
-    expect(withVersion3Functions(wrapped)).toBe(wrapped);
+    const qualities = module.Manifold.sphere.mock.calls.map(([, quality]) => quality);
+    expect(qualities).toEqual([{ minAngle: 30 }, 16]);
   });
 
   it('cleans up a version 4 mesh import, and frees the solids in between', () => {
@@ -182,7 +186,7 @@ describe('differences between manifold-3d 3 and 4', () => {
 
   it.each([
     { name: 'an enum object without an error', status: { value: 0 }, empty: false, valid: true },
-    { name: 'an enum object with an error', status: { value: 1 }, empty: true, valid: false },
+    { name: 'an enum object with an error', status: { value: 1 }, empty: false, valid: false },
     { name: 'a name without an error', status: 'NoError', empty: false, valid: true },
     { name: 'a name with an error', status: 'NotManifold', empty: true, valid: false },
   ])('reads $name as the status of a version 3 solid', ({ status, empty, valid }) => {

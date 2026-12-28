@@ -83,7 +83,11 @@ export class ManifoldAdapter {
     tessellationModel: 'build-time',
   };
 
-  /** Map a quality level to the smallest angle between two segments of a circle. */
+  /**
+   * Map a quality level to Manifold's global tessellation. Clearing the segment
+   * count and driving by an angle bound makes it radius-adaptive (a small sphere
+   * still gets enough facets).
+   */
   setQuality(level: QualityLevel): void {
     const m = this.oc as {
       setCircularSegments?: (n: number) => void;
