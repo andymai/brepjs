@@ -6339,9 +6339,10 @@ declare function intersectWithEvolution(a: Shape3D, b: Shape3D, options?: Boolea
  * @param edges - Edges to fillet. Pass `undefined` to fillet all edges.
  * @param radius - Constant radius, variable radius `[r1, r2]`, or per-edge callback.
  * @returns Err `INVALID_FILLET_RADIUS` when a number or a pair is not positive and finite. A pair
- *   can have one 0. A callback that returns 0 or less leaves that edge out (`FILLET_NO_EDGES` if no
- *   edge is left), and one that returns another value that is not finite gives
- *   `INVALID_FILLET_RADIUS`.
+ *   with one 0 passes this check, but occt-wasm and some brepkit-wasm versions before 4.12.8 cannot
+ *   build it. A callback that returns 0 or less leaves that edge out (`FILLET_NO_EDGES` if no edge is
+ *   left). One that returns another value that is not finite gives `INVALID_FILLET_RADIUS`. Different
+ *   radii give `UNSUPPORTED_CAPABILITY` before occt-wasm 5.9, and on brepkit-wasm 2.102.0 to 4.6.8.
  */
 declare function filletWithEvolution(shape: ValidSolid, edges: ReadonlyArray<Edge> | undefined, radius: number | [number, number] | ((edge: Edge) => number | [number, number] | null)): Result<EvolutionResult<ValidSolid>>;
 
@@ -6355,7 +6356,9 @@ declare function filletWithEvolution(shape: ValidSolid, edges: ReadonlyArray<Edg
  * @returns Err `UNSUPPORTED_CAPABILITY` when the kernel cannot build the
  *   distances asked for, `INVALID_CHAMFER_DISTANCE` when a number or a pair is not positive and
  *   finite. A callback that returns 0 or less leaves that edge out (`CHAMFER_NO_EDGES` if no edge is
- *   left), and one that returns another value that is not finite gives `INVALID_CHAMFER_DISTANCE`.
+ *   left). One that returns another value that is not finite gives `INVALID_CHAMFER_DISTANCE`.
+ *   Different distances give `UNSUPPORTED_CAPABILITY` before occt-wasm 5.9, and on brepkit when they
+ *   are for different edges.
  */
 declare function chamferWithEvolution(shape: ValidSolid, edges: ReadonlyArray<Edge> | undefined, distance: number | [number, number] | ((edge: Edge) => number | [number, number] | null)): Result<EvolutionResult<ValidSolid>>;
 
@@ -6904,7 +6907,8 @@ interface VariableFilletRadius {
  *
  * **Cross-kernel note:** occt-wasm, brepkit and opencascade.js build a constant
  * radius, or a linear one between a point at 0 and a point at 1, and return
- * `UNSUPPORTED_CAPABILITY` for another profile.
+ * `UNSUPPORTED_CAPABILITY` for another profile. On brepkit, a linear radius needs
+ * brepkit-wasm 4.6.9 or later, and some versions before 4.12.8 cannot run it to 0.
  */
 declare function variableFillet(shape: ValidSolid, edge: Edge, radii: ReadonlyArray<VariableFilletRadius>): Result<ValidSolid>;
 
@@ -8565,7 +8569,8 @@ interface DrawingLike {
  *
  * - `number` — constant radius on all selected edges
  * - `[number, number]` — variable radius (start, end); one end may be 0, so the
- *   fillet runs out there (occt-wasm builds that only through `variableFillet`)
+ *   fillet runs out there (occt-wasm builds that only through `variableFillet`, and
+ *   some brepkit-wasm versions before 4.12.8 cannot build it)
  * - callback — per-edge radius; return `null` to skip an edge
  */
 type FilletRadius = number | [number, number] | ((edge: Edge) => number | [number, number] | null);
