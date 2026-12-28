@@ -47,6 +47,12 @@ import {
   propagateUnchangedFaceMetadata,
 } from './metadata/metadataPropagation.js';
 import { checkThickResult, kernelRefusal, type ThickResultSpec } from './thickResultCheck.js';
+import {
+  isPositiveSize,
+  refuseNonFinite,
+  refuseNonFiniteVec,
+  refuseNonPositive,
+} from '@/core/sizeChecks.js';
 import type { Vec3 } from '@/core/types.js';
 import type { Plane, PlaneInput } from '@/core/planeTypes.js';
 import { resolvePlane } from '@/core/planeOps.js';
@@ -81,13 +87,14 @@ export function isFilletRadiusPair([start, end]: ValuePair): boolean {
   return start >= 0 && end >= 0 && (start > 0 || end > 0);
 }
 
-export const FILLET_PAIR_MESSAGE = 'Fillet radii must not be negative, and one must be positive';
+export const FILLET_PAIR_MESSAGE =
+  'Fillet radii must be finite and not negative, and one must be positive';
 export const FILLET_PAIR_HINT =
-  'A radius may run to 0 at one end of the edge, but the other must be greater than 0';
+  'Give two finite radii. No radius can be negative, and one must be greater than 0. For a radius that runs to 0 at one end, use variableFillet() on occt-wasm, and brepkit-wasm 4.12.8 or later on brepkit.';
 
 /**
  * Validate that a scalar is positive and that an `[a, b]` pair passes
- * `isValidPair` (both positive by default).
+ * `isValidPair` (both positive by default). Each value must be finite.
  * Returns an Err Result on failure, `undefined` on success.
  *
  * Function-type values (per-edge callbacks) are intentionally skipped here --
@@ -104,10 +111,10 @@ function validatePositiveParam(
   },
   isValidPair: (pair: ValuePair) => boolean = isPositivePair
 ): Err<BrepError> | undefined {
-  if (typeof value === 'number' && value <= 0) {
+  if (typeof value === 'number' && !isPositiveSize(value)) {
     return err(validationError(msgs.code, msgs.scalar, undefined, undefined, msgs.scalarHint));
   }
-  if (Array.isArray(value) && !isValidPair(value)) {
+  if (Array.isArray(value) && !(value.every(Number.isFinite) && isValidPair(value))) {
     return err(validationError(msgs.code, msgs.pair, undefined, undefined, msgs.pairHint));
   }
   return undefined;
@@ -117,29 +124,44 @@ function validatePositiveParam(
 // Edge callback resolution (shared by fillet / chamfer)
 // ---------------------------------------------------------------------------
 
+/** Err with `code` when the value of a per-edge callback, or a part of it, is not finite. */
+export function refuseNonFiniteEdgeValue(value: number | [number, number], code: string) {
+  const label = 'The callback result for an edge';
+  return Array.isArray(value)
+    ? refuseNonFiniteVec(value, code, label)
+    : refuseNonFinite(value, code, label);
+}
+
 /** Kernel-compatible callback type: looks up value by raw kernel shape hash. */
 type KernelHashCallback<V> = (ocShape: KernelShape) => V;
 
 /**
  * When the user supplies a per-edge callback, pre-filter edges and build a
- * hash-indexed lookup for the kernel. Returns `null` if no edges survive.
+ * hash-indexed lookup for the kernel. Returns `null` if no edges survive, and
+ * an Err with `code` for a value that is not finite.
  */
 function resolveEdgeCallback(
   selectedEdges: ReadonlyArray<Edge>,
   callbackFn: (edge: Edge) => number | [number, number] | null,
+  code: string,
   isValidPair: (pair: ValuePair) => boolean = isPositivePair
-): { edges: Edge[]; kernelParam: KernelHashCallback<number | [number, number]> } | null {
+): Result<{
+  edges: Edge[];
+  kernelParam: KernelHashCallback<number | [number, number]>;
+} | null> {
   const filteredEdges: Edge[] = [];
   const hashToValue = new Map<number, number | [number, number]>();
 
   for (const edge of selectedEdges) {
     const val = callbackFn(edge) ?? 0;
     if (typeof val === 'number' && val <= 0) continue;
+    const valueErr = refuseNonFiniteEdgeValue(val, code);
+    if (valueErr) return valueErr;
     if (Array.isArray(val) && !isValidPair(val)) continue;
     filteredEdges.push(edge);
     hashToValue.set(getKernel().hashCode(edge.wrapped, HASH_CODE_MAX), val);
   }
-  if (filteredEdges.length === 0) return null;
+  if (filteredEdges.length === 0) return ok(null);
 
   const kernelParam: KernelHashCallback<number | [number, number]> = (ocEdge) => {
     const v = hashToValue.get(getKernel().hashCode(ocEdge, HASH_CODE_MAX));
@@ -148,11 +170,11 @@ function resolveEdgeCallback(
     }
     return v;
   };
-  return { edges: filteredEdges, kernelParam };
+  return ok({ edges: filteredEdges, kernelParam });
 }
 
 // ---------------------------------------------------------------------------
-// Post-kernel finalization (shared by fillet / chamfer / draft + others)
+// Post-kernel finalization (shared by fillet / chamfer + others)
 // ---------------------------------------------------------------------------
 
 /**
@@ -243,10 +265,14 @@ function resolveDraftCallback(
  * Takes a planar or non-planar surface shape and creates a solid
  * by offsetting it by the given thickness. Positive thickness offsets
  * along the surface normal; negative thickness offsets against it.
+ *
+ * @returns Err `THICKEN_INVALID_THICKNESS` when the thickness is not finite.
  */
 export function thicken(shape: Face | Shell, thickness: number): Result<Solid> {
   const check = validateNotNull(shape, 'thicken: shape');
   if (isErr(check)) return check;
+  const sizeErr = refuseNonFinite(thickness, BrepErrorCode.THICKEN_INVALID_THICKNESS, 'Thickness');
+  if (sizeErr) return sizeErr;
 
   try {
     const inputFaceHashes = collectInputFaceHashes([shape]);
@@ -289,9 +315,9 @@ function normalizeFilletInputs(
     radius,
     {
       code: 'INVALID_FILLET_RADIUS',
-      scalar: 'Fillet radius must be positive',
+      scalar: 'Fillet radius must be positive and finite',
       pair: FILLET_PAIR_MESSAGE,
-      scalarHint: 'Provide a positive radius value greater than 0',
+      scalarHint: 'Provide a positive, finite radius greater than 0',
       pairHint: FILLET_PAIR_HINT,
     },
     isFilletRadiusPair
@@ -312,7 +338,14 @@ function normalizeFilletInputs(
   }
 
   if (typeof radius === 'function') {
-    const resolved = resolveEdgeCallback(selectedEdges, radius, isFilletRadiusPair);
+    const resolution = resolveEdgeCallback(
+      selectedEdges,
+      radius,
+      BrepErrorCode.INVALID_FILLET_RADIUS,
+      isFilletRadiusPair
+    );
+    if (isErr(resolution)) return resolution;
+    const resolved = resolution.value;
     if (!resolved) {
       return err(
         validationError(
@@ -422,6 +455,12 @@ function filletWithCorners(
  * @param edges - Edges to fillet. Pass `undefined` to fillet all edges.
  * @param radius - Constant radius, variable radius `[r1, r2]`, or per-edge callback.
  * @param options - Evolution tracking, and how chosen corners are closed.
+ * @returns Err `INVALID_FILLET_RADIUS` when a number or a pair is not positive and finite. A pair
+ *   with one 0 passes this check, but occt-wasm and some brepkit-wasm versions before 4.12.8 cannot
+ *   build it. A callback that returns 0 or less leaves that edge out (`FILLET_NO_EDGES` if no edge is
+ *   left). One that returns another value that is not finite gives `INVALID_FILLET_RADIUS`. Different
+ *   radii give `UNSUPPORTED_CAPABILITY` on occt-wasm before 5.9, and on some brepkit-wasm versions
+ *   before 4.6.9.
  */
 export function fillet(
   shape: ValidSolid,
@@ -475,11 +514,20 @@ export function fillet(
   }
 }
 
+const BREPKIT_RADIUS_LAW_HINT =
+  'On brepkit, two different radii need brepkit-wasm 4.6.9 or later. If one of them is 0, use 4.12.8 or later.';
+const FILLET_UNSUPPORTED_HINT = `Use one finite radius for all edges. On occt-wasm, two different radii need occt-wasm 5.9.0 or later, and both radii of a fillet() pair must be above 0: for a radius that runs to 0, use variableFillet() on one edge. ${BREPKIT_RADIUS_LAW_HINT}`;
+const VARIABLE_FILLET_PROFILE_HINT = `Give variableFillet() two radius points, one at param 0 and one at param 1, or one point for the same radius on the full edge. ${BREPKIT_RADIUS_LAW_HINT}`;
+const VARIABLE_FILLET_LINEAR_HINT = `Give variableFillet() one radius point, for the same radius on the full edge. ${BREPKIT_RADIUS_LAW_HINT}`;
+
 /**
- * `UNSUPPORTED_CAPABILITY` for a fillet the kernel cannot build as asked (a
- * multi-point variable radius), from its `UnsupportedKernelOperationError`.
+ * `UNSUPPORTED_CAPABILITY` for a fillet the kernel cannot build as asked, from
+ * its `UnsupportedKernelOperationError`.
  */
-export function filletUnsupportedError(e: unknown): BrepError {
+export function filletUnsupportedError(
+  e: unknown,
+  suggestion = FILLET_UNSUPPORTED_HINT
+): BrepError {
   const kernelId = getKernel().kernelId;
   const raw = e instanceof Error ? e.message : String(e);
   return unsupportedError(
@@ -487,7 +535,7 @@ export function filletUnsupportedError(e: unknown): BrepError {
     `fillet: the ${kernelId} kernel cannot build this fillet (${raw})`,
     e,
     { kernel: kernelId, operation: 'fillet' },
-    'Use a constant or linear (start, end) radius per edge'
+    suggestion
   );
 }
 
@@ -556,7 +604,11 @@ export function chamferUnsupportedError(e: unknown): BrepError {
  * @param edges - Edges to chamfer. Pass `undefined` to chamfer all edges.
  * @param distance - Symmetric distance, asymmetric `[d1, d2]`, or per-edge callback.
  * @returns Err `UNSUPPORTED_CAPABILITY` when the kernel cannot build the
- *   distances asked for.
+ *   distances asked for, `INVALID_CHAMFER_DISTANCE` when a number or a pair is not positive and
+ *   finite. A callback that returns 0 or less leaves that edge out (`CHAMFER_NO_EDGES` if no edge is
+ *   left). One that returns another value that is not finite gives `INVALID_CHAMFER_DISTANCE`.
+ *   Different distances give `UNSUPPORTED_CAPABILITY` before occt-wasm 5.9, and on brepkit when they
+ *   are for different edges.
  */
 export function chamfer(
   shape: ValidSolid,
@@ -567,10 +619,10 @@ export function chamfer(
   if (isErr(check)) return check;
   const paramErr = validatePositiveParam(distance, {
     code: 'INVALID_CHAMFER_DISTANCE',
-    scalar: 'Chamfer distance must be positive',
-    pair: 'Chamfer distances must both be positive',
-    scalarHint: 'Provide a positive distance value greater than 0',
-    pairHint: 'Both distance values must be greater than 0',
+    scalar: 'Chamfer distance must be positive and finite',
+    pair: 'Chamfer distances must both be positive and finite',
+    scalarHint: 'Provide a positive, finite distance greater than 0',
+    pairHint: 'Both distance values must be finite and greater than 0',
   });
   if (paramErr) return paramErr;
 
@@ -584,7 +636,13 @@ export function chamfer(
     let kernelDistance: number | [number, number] | KernelHashCallback<number | [number, number]>;
 
     if (typeof distance === 'function') {
-      const resolved = resolveEdgeCallback(selectedEdges, distance);
+      const resolution = resolveEdgeCallback(
+        selectedEdges,
+        distance,
+        BrepErrorCode.INVALID_CHAMFER_DISTANCE
+      );
+      if (isErr(resolution)) return resolution;
+      const resolved = resolution.value;
       if (!resolved) {
         return err(
           validationError(
@@ -669,7 +727,8 @@ function acceptThickResult(
  * @param tolerance - Shell operation tolerance (default 1e-3).
  * @returns Err `SHELL_NO_EFFECT` when the wall is too thick and the kernel
  *   hands back the input, `SHELL_INVALID_RESULT` when the result is not a
- *   usable hollow body.
+ *   usable hollow body, `INVALID_THICKNESS` when the thickness is not positive
+ *   and finite.
  */
 export function shell(
   shape: ValidSolid,
@@ -680,9 +739,8 @@ export function shell(
 ): Result<ValidSolid> {
   const check = validateNotNull(shape, 'shell: shape');
   if (isErr(check)) return check;
-  if (thickness <= 0) {
-    return err(validationError('INVALID_THICKNESS', 'Shell thickness must be positive'));
-  }
+  const sizeErr = refuseNonPositive(thickness, 'INVALID_THICKNESS', 'Shell thickness');
+  if (sizeErr) return sizeErr;
   if (faces.length === 0) {
     return err(validationError('NO_FACES', 'At least one face must be specified for shell'));
   }
@@ -741,7 +799,8 @@ export function shell(
  * @param distance - Offset distance (positive = outward, negative = inward).
  * @param tolerance - Offset tolerance (default 1e-6).
  * @returns Err `OFFSET_INVALID_RESULT` when the offset consumes the body or
- *   gives no usable solid.
+ *   gives no usable solid, `OFFSET_INVALID_DISTANCE` when the distance is not
+ *   finite.
  */
 export function offset(shape: ValidSolid, distance: number, tolerance = 1e-6): Result<ValidSolid> {
   const check = validateNotNull(shape, 'offset: shape');
@@ -749,6 +808,8 @@ export function offset(shape: ValidSolid, distance: number, tolerance = 1e-6): R
   if (Math.abs(distance) < 1e-10) {
     return err(validationError('ZERO_OFFSET', 'Offset distance cannot be zero'));
   }
+  const sizeErr = refuseNonFinite(distance, 'OFFSET_INVALID_DISTANCE', 'Offset distance');
+  if (sizeErr) return sizeErr;
 
   const spec: ThickResultSpec = { operation: 'offset', distance, tolerance };
   try {
@@ -805,6 +866,55 @@ function validateDraftInputs(
 }
 
 /**
+ * Take the one valid solid out of a draft result, or release the result.
+ * Metadata moves to that solid and not to `resultShape`, which can be a
+ * compound around it.
+ */
+function acceptDraftResult(
+  evolution: ShapeEvolution,
+  resultShape: KernelShape,
+  input: ValidSolid,
+  metadata: Record<string, unknown>
+): Result<ValidSolid> {
+  const cast = castResultShape(resultShape);
+  if (!isShape3D(cast)) {
+    disposeResultShape(cast);
+    return err(kernelError(BrepErrorCode.DRAFT_NOT_3D, 'Draft result is not a 3D shape'));
+  }
+  const solid = soleSolid(cast);
+  if (solid === undefined) {
+    return err(
+      kernelError(
+        BrepErrorCode.DRAFT_FAILED,
+        'draft: the result is not one solid',
+        undefined,
+        metadata
+      )
+    );
+  }
+  let valid: boolean;
+  try {
+    valid = getKernel().isValid(solid.wrapped);
+  } catch (e) {
+    disposeResultShape(solid);
+    throw e;
+  }
+  if (!valid) {
+    disposeResultShape(solid);
+    return err(
+      kernelError(
+        BrepErrorCode.DRAFT_FAILED,
+        'draft: the result is not a valid solid. Use a smaller angle or a larger corner radius',
+        undefined,
+        metadata
+      )
+    );
+  }
+  propagateAllMetadata(evolution, [input], solid);
+  return ok(solid as ValidSolid);
+}
+
+/**
  * Apply a draft (taper) to selected faces of a 3D shape.
  *
  * Draft tilts faces by a specified angle relative to a pull direction,
@@ -816,6 +926,9 @@ function validateDraftInputs(
  * @param pullDirection - Mold opening direction vector.
  * @param neutralPlane - A point on the plane where faces are not displaced.
  * @param angle - Constant angle in degrees, or per-face callback returning degrees (null or 0 to skip).
+ * @returns Err `DRAFT_FAILED` when the kernel fails or the result is not one
+ *   valid solid, for example when the tilt is wider than the radius of a
+ *   rounded corner, and `DRAFT_NOT_3D` when the result is not a 3D shape.
  */
 export function draft(
   shape: ValidSolid,
@@ -853,13 +966,11 @@ export function draft(
       inputFaceHashes,
       HASH_CODE_MAX
     );
-    return finalizeShape3D(
-      evolution,
-      resultShape,
-      [shape],
-      BrepErrorCode.DRAFT_NOT_3D,
-      'Draft result is not a 3D shape'
-    ) as Result<ValidSolid>;
+    return acceptDraftResult(evolution, resultShape, shape, {
+      operation: 'draft',
+      faceCount: faces.length,
+      angle,
+    });
   } catch (e) {
     const raw = e instanceof Error ? e.message : String(e);
     return err(
@@ -1236,7 +1347,8 @@ function buildVariableFillet(
  *
  * **Cross-kernel note:** occt-wasm, brepkit and opencascade.js build a constant
  * radius, or a linear one between a point at 0 and a point at 1, and return
- * `UNSUPPORTED_CAPABILITY` for another profile.
+ * `UNSUPPORTED_CAPABILITY` for another profile. On brepkit, a linear radius needs
+ * brepkit-wasm 4.6.9 or later, and some versions before 4.12.8 cannot run it to 0.
  */
 export function variableFillet(
   shape: ValidSolid,
@@ -1253,7 +1365,10 @@ export function variableFillet(
     (first?.param !== 0 || second?.param !== 1)
   ) {
     return err(
-      filletUnsupportedError(new Error('its two radius points are not at the ends of the edge'))
+      filletUnsupportedError(
+        new Error('its two radius points are not at the ends of the edge'),
+        VARIABLE_FILLET_PROFILE_HINT
+      )
     );
   }
 
@@ -1280,7 +1395,14 @@ export function variableFillet(
     else propagateUnchangedFaceMetadata(shape, wrapped);
     return ok(wrapped as ValidSolid);
   } catch (e) {
-    if (isUnsupportedKernelOperationError(e)) return err(filletUnsupportedError(e));
+    if (isUnsupportedKernelOperationError(e)) {
+      return err(
+        filletUnsupportedError(
+          e,
+          points.length > 2 ? VARIABLE_FILLET_PROFILE_HINT : VARIABLE_FILLET_LINEAR_HINT
+        )
+      );
+    }
     return err(
       kernelError(BrepErrorCode.VARIABLE_FILLET_FAILED, 'Variable-radius fillet failed', e)
     );

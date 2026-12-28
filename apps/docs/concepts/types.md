@@ -1,9 +1,9 @@
 ---
-title: Types That Prove Geometry Is Valid
-description: 'Branded types, phantom dimensions, and validity brands prove your geometry compiles only when it is structurally valid.'
+title: Types That Stop the Wrong Shape
+description: 'Branded types, phantom dimensions, and validity brands stop the wrong kind of shape at compile time.'
 ---
 
-# Types That Prove Geometry Is Valid
+# Types That Stop the Wrong Shape
 
 This is the chapter that explains what makes brepjs different. Most code-CAD libraries treat shapes as a single "thing" (`Shape`, `Geometry`, `Solid`) and let runtime errors find your bugs. brepjs uses TypeScript's type system to encode topological invariants at compile time. A wire that hasn't been proven closed cannot be passed to `face()`. A face whose normal hasn't been determined cannot be passed to `extrude()`. The compiler refuses, and you find the bug while typing.
 
@@ -169,10 +169,10 @@ Reading this signature you know:
 - `profile` is a wire (kind brand)
 - The wire is 2D (dimension brand)
 - The wire is closed (validity brand)
-- The result is a solid that has passed BRepCheck (validity brand)
+- The function promises a valid solid (validity brand). The brand does not prove that a check ran: see [What `ValidSolid` means](./tolerance#what-validsolid-means)
 - The operation is fallible (`Result`)
 
-All four facts are checked by the compiler.
+The compiler checks these types at each call.
 
 ## When brands get in the way
 
@@ -195,7 +195,7 @@ if (isWire(healed) && isClosedWire(healed)) {
 }
 ```
 
-`autoHeal` runs OpenCascade's `ShapeFix` to close gaps and stitch faces. See [Healing & Sewing](../advanced/healing).
+`autoHeal` runs OpenCascade's `ShapeFix` to close gaps. It stitches faces only if you set `sewTolerance`. See [Healing & Sewing](../advanced/healing).
 
 ## Cost: zero
 

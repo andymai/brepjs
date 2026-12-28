@@ -221,7 +221,7 @@ void geo;
 ## Next steps
 
 - [B-Rep vs Mesh](../concepts/brep-vs-mesh): what makes B-Rep precise
-- [Types That Prove Geometry Is Valid](../concepts/types): the type system that catches bugs at compile time
+- [Types That Stop the Wrong Shape](../concepts/types): the type system that catches bugs at compile time
 - Pick a task: [Booleans](../tasks/booleans) · [Sketching](../tasks/sketching) · [Three.js](../integration/threejs)
 
 ## Families (declarative models)

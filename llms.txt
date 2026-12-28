@@ -100,7 +100,7 @@ registerKernel('occt-wasm', OcctWasmAdapter.fromKernel(kernel));
 const b = box(10, 10, 10);
 ```
 
-`brepkit-wasm` is an experimental alternative kernel; `init()` falls back to it when occt-wasm is not installed. See `docs/kernel-swap.md` for registering and switching kernels.
+`brepkit-wasm` is an experimental alternative kernel; `init()` falls back to it when neither occt-wasm nor the deprecated brepjs-opencascade loads. See `docs/kernel-swap.md` for registering and switching kernels.
 
 ### Quick reference
 
@@ -148,7 +148,7 @@ Layered on top of base types to encode topological invariants at compile time:
 - `PlanarWire<D>`, `PlanarFace<D>`: wire/face proven planar. `face()` requires `ClosedWire & PlanarWire` and returns `OrientedFace & PlanarFace`.
 - `OrientedFace<D>`: face with consistent normal. `extrude()` and `revolve()` require `OrientedFace & PlanarFace`. Both also take an open `Wire` and return a shell.
 - `ManifoldShell` — shell proven to be watertight.
-- `ValidSolid`: solid passing BRepCheck validation. Returned by `box()`, `cylinder()`, etc. Required by `fillet()`, `chamfer()`, `shell()`, `offset()`; `Sketch.extrude()` returns plain `Shape3D`, which they reject at type check.
+- `ValidSolid`: the solid type that `box()`, `cylinder()`, etc. return. They run no check; `validSolid(s)` runs the validity check of the kernel (BRepCheck on the OCCT kernels). Required by `fillet()`, `chamfer()`, `shell()`, `offset()`; `Sketch.extrude()` returns plain `Shape3D`, which they reject at type check.
 
 Smart constructors prove validity at runtime: `closedWire(w)`, `planarWire(w)`, `orientedFace(f)`, `planarFace(f)`, `manifoldShell(s)`, `validSolid(s)` → `Result<T, string>` (check with `isOk`, extract with `unwrap` — there is no `.valid`/`.value` field).
 Type guards narrow in-place: `isClosedWire(w)`, `isPlanarWire(w)`, `isOrientedFace(f)`, `isPlanarFace(f)`, `isManifoldShell(s)`, `isValidSolid(s)`.
@@ -464,7 +464,7 @@ fillet(shape, radius): Result<Shape3D>             // All edges
 fillet(shape, edges, radius): Result<Shape3D>      // Selected edges
 // edges: Edge[] | FinderFn<Edge> | ShapeFinder<Edge>
 // radius: number | [r1, r2] | (edge => number | [r1, r2] | null)
-// [r1, r2] may be 0 at one end, so the fillet runs out there; occt-wasm builds that only through variableFillet.
+// [r1, r2] may be 0 at one end, so the fillet runs out there; occt-wasm builds that only through variableFillet, and some brepkit-wasm versions before 4.12.8 cannot build it.
 // brepkit takes one chamfer distance per call: different distances from a callback return UNSUPPORTED_CAPABILITY there.
 
 chamfer(shape, distance): Result<Shape3D>          // All edges
@@ -985,7 +985,7 @@ face(wire: ClosedWire & PlanarWire, holes?: (ClosedWire & PlanarWire)[]): Result
 filledFace(wire: ClosedWire): Result<OrientedFace>
 subFace(originFace, wire: ClosedWire): OrientedFace
 addHoles(face, holes: ClosedWire[]): OrientedFace
-polygon(points): Result<OrientedFace>
+polygon(points): Result<OrientedFace & PlanarFace>
 
 // 3D solids (return ValidSolid)
 box(width, depth, height, { at?, centered? }?): ValidSolid
@@ -1545,13 +1545,13 @@ Low-level helpers for interop with raw kernel objects. The objects are kernel-sp
 ```typescript
 import { toKernelVec, fromKernelVec, fromKernelPnt, fromKernelDir, withKernelVec, withKernelPnt, withKernelDir } from 'brepjs';
 
-toKernelVec(v): KernelType                  // Caller must delete()
+toKernelVec(v): KernelType                  // On occt, the caller must delete(); throws on manifold
 fromKernelVec(v): Vec3                      // reads { x, y, z } or .X()/.Y()/.Z()
 fromKernelPnt(v): Vec3
 fromKernelDir(v): Vec3
 
-// Scoped (auto-cleanup)
-withKernelVec(v, fn): T                     // fn receives the kernel vector, deleted after
+// Scoped
+withKernelVec(v, fn): T                     // Calls fn, then delete(); throws on brepkit and manifold
 withKernelPnt(v, fn): T
 withKernelDir(v, fn): T
 ```

@@ -8,10 +8,10 @@ Registry: `tests/helpers/kernelRegistry.ts` — four kernels, `occt-wasm` is the
 | ----------- | ------------------------------------------------------- |
 | `occt-wasm` | Default. No raw `oc` handle exposed. CI gate.           |
 | `occt`      | opencascade.js WASM (`initFromOC`).                     |
-| `brepkit`   | External `brepkit-wasm`. Local-only.                    |
+| `brepkit`   | External `brepkit-wasm`. CI gate (known-failure list).  |
 | `manifold`  | Mesh/CSG preview kernel. Local-only, several ops gated. |
 
-Commands (root `package.json`): `npm run test` / `test:ci` / `test:full` run the `occt-wasm` project only; `npm run test:occt` and `npm run test:brepkit` run those projects. Each vitest project sets `env: { TEST_KERNEL: k.id }` (`vitest.config.ts`). **CI runs only `occt-wasm`** (`.github/workflows/ci.yml:254-258`, sharded 4-way) — reproduce brepkit/manifold divergences locally.
+Commands (root `package.json`): `npm run test` / `test:ci` / `test:full` run the `occt-wasm` project only; `npm run test:occt` and `npm run test:brepkit` run those projects. Each vitest project sets `env: { TEST_KERNEL: k.id }` (`vitest.config.ts`). **CI runs only `occt-wasm`** (`test` job in `.github/workflows/ci.yml`, sharded 4-way) **and `brepkit`** (`test-brepkit` job, gated by `tests/knownFailures/brepkit.json`) — reproduce occt/manifold divergences locally.
 
 Kernel capability flags (`kernelRegistry.ts`): `projection`, `constraintSketch`, `kernel2D`, `variableFillet`, `offsetSolidV2`, `gridPattern`. `excludeTests` lists files a kernel can't run (occt-wasm excludes brepkit-only + gltfRoundTrip files).
 
@@ -26,7 +26,7 @@ Kernel capability flags (`kernelRegistry.ts`): `projection`, `constraintSketch`,
 | `tolerance`        | numeric result differs beyond default epsilon |
 | `topology-differs` | valid but structurally different result       |
 
-Tests gate with `skipIfDiverges(ctx, key)` (`:548-556`). Cross-kernel assertions use `expectClose` / `expectKernelsAgree` (`:566-589`). Register every confirmed divergence here with an upstream issue link, then gate the affected test.
+Tests gate with `skipIfDiverges(ctx, key)`. Cross-kernel assertions use `expectClose` / `expectKernelsAgree`. All three functions are in `tests/helpers/kernelDivergences.ts`. Register every confirmed divergence here with an upstream issue link, then gate the affected test.
 
 ## Localizing a divergence (the in-repo technique)
 
@@ -35,14 +35,14 @@ Tests gate with `skipIfDiverges(ctx, key)` (`:548-556`). Cross-kernel assertions
 1. Analytic reference (closed-form volume/area).
 2. An alternate representation of the same shape.
 
-Worked example (#968): a torus **primitive** matches its analytic volume exactly, but a **revolve** sweep of the same profile undershoots by ~2% (inscribed-polygon surface). Two references isolate the loss to the _sweep_, not the primitive (`kernelDivergenceCoverage.test.ts`).
+Worked example (#968): a torus **primitive** matched its analytic volume exactly on brepkit, but a **revolve** sweep of the same profile undershot by ~2% (inscribed-polygon surface). Two references isolated the loss to the _sweep_, not the primitive (`kernelDivergenceCoverage.test.ts`).
 
 ## Known brepkit inscribed-polygon family (#965–968)
 
-Status as of brepkit-wasm 2.116.1:
+The registry has no brepkit entry for #967 or #968, so both tests run on brepkit. Only **manifold** stays gated:
 
-- **#967** (fillet-on-cylinder-rim collapse) — **FIXED** on brepkit; the test now runs green there as a regression tripwire. Only **manifold** stays gated (`kernelDivergenceCoverage.test.ts`; registry `manifold.modifierFns.filletCylindricalEdge`).
-- **#968** (`extrudeFns.revolveCircularProfile`) — **still divergent** on brepkit (~2% torus-volume undershoot).
+- **#967** (fillet-on-cylinder-rim collapse): `modifierFns.filletCylindricalEdge`, in `kernelDivergenceCoverage.test.ts`.
+- **#968** (torus-volume undershoot of a revolve): `extrudeFns.revolveCircularProfile`, in the same file.
 - #965 (sweep) / #966 (extrude) — same inscribed-polygon family. Tests cite upstream andymai/brepkit issues.
 
 ## occt-wasm has no raw `oc`

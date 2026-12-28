@@ -82,10 +82,10 @@ graph TB
 
 Imports nothing above Layer 0. `kernel/` may import `utils/`; `utils/` imports nothing internal.
 
-| Module    | Purpose                                                                                                                                                   |
-| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `kernel/` | Kernel adapter interface + adapters for occt-wasm (`occt-wasm`, the default), brepkit (`brepkit-wasm`), and the deprecated opencascade.js build (`occt/`) |
-| `utils/`  | Pure utilities (no dependencies)                                                                                                                          |
+| Module    | Purpose                                                                                                                                                                                            |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `kernel/` | Kernel adapter interface + adapters for occt-wasm (`occt-wasm`, the default), brepkit (`brepkit-wasm`), Manifold (`manifold-3d`, mesh previews), and the deprecated opencascade.js build (`occt/`) |
+| `utils/`  | Pure utilities (no dependencies)                                                                                                                                                                   |
 
 ### Layer 1: Core
 
@@ -203,7 +203,7 @@ const temp = scope.register(someKernelHelper());
 
 ### 5. Kernel Abstraction
 
-All geometry operations go through `KernelAdapter` (defined in `kernel/types.ts`). Layer 2+ code treats shapes as opaque handles - it never calls methods on them directly.
+All geometry operations go through `KernelAdapter` (defined in `kernel/interfaces/index.ts`). Layer 2+ code treats shapes as opaque handles - it never calls methods on them directly.
 
 ```typescript
 // ✅ Correct - pass handle to kernel method

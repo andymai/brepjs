@@ -14,6 +14,7 @@
 import { describe, expect, it, beforeAll, vi } from 'vitest';
 import { readFile, access } from 'node:fs/promises';
 import { initKernel } from './setup.js';
+import { withoutKernel } from './helpers/refusedSize.js';
 import {
   box,
   castResultShape,
@@ -933,6 +934,64 @@ describe.skipIf(!isOcctWasm)('occt-wasm arena disposal', () => {
           unwrap(draft(b, sides, options))[Symbol.dispose]();
         })
       ).toBe(0);
+    });
+
+    it.each([
+      ['a shell', 'shell'],
+      ['two solids', 'solids'],
+      ['one solid in a compound', 'solid'],
+    ])('draft leaks nothing when the kernel gives %s', (_name, kind) => {
+      const kernel = getKernel();
+      using a = box(10, 10, 10);
+      using b = box(10, 10, 10, { at: [50, 0, 0] });
+      const side = getFaces(a)[0];
+      const [aShell] = getShells(a);
+      if (!side || !aShell) throw new Error('box must have faces and a shell');
+      const spy = vi.spyOn(kernel, 'draftWithHistory').mockImplementation(() => ({
+        shape:
+          kind === 'shell'
+            ? kernel.copyShape(aShell.wrapped)
+            : kernel.makeCompound(kind === 'solid' ? [a.wrapped] : [a.wrapped, b.wrapped]),
+        evolution: { modified: new Map(), generated: new Map(), deleted: new Set() },
+      }));
+      try {
+        expect(
+          perIterationLeak(() => {
+            const options = {
+              pullDirection: [0, 0, 1],
+              neutralPlane: [0, 0, 0],
+              angle: 5,
+            } as const;
+            const r = draft(a, [side], options);
+            expect(isOk(r)).toBe(kind === 'solid');
+            if (isOk(r)) unwrap(r)[Symbol.dispose]();
+          })
+        ).toBe(0);
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
+    it('draft leaks nothing when the validity check throws', () => {
+      const isValidSpy = vi.spyOn(getKernel(), 'isValid').mockImplementation(() => {
+        throw new Error('check stopped');
+      });
+      try {
+        expect(
+          perIterationLeak(() => {
+            using b = box(10, 10, 10);
+            const sides = getFaces(b).filter((f) => getBounds(f).zMax - getBounds(f).zMin > 5);
+            const options = {
+              pullDirection: [0, 0, 1],
+              neutralPlane: [0, 0, 0],
+              angle: 5,
+            } as const;
+            expect(isErr(draft(b, sides, options))).toBe(true);
+          })
+        ).toBe(0);
+      } finally {
+        isValidSpy.mockRestore();
+      }
     });
 
     it.each([3, 0])('variableFillet to a radius of %s leaks nothing', (radius) => {
@@ -2236,6 +2295,21 @@ describe.skipIf(!isOcctWasm)('occt-wasm arena disposal', () => {
           if (!ok) throw new Error('not 3d');
         })
       ).toBe(0);
+    });
+
+    it.each([
+      ['Sketch', () => drawRectangle(10, 20)],
+      ['CompoundSketch', () => drawRectangle(10, 20).cut(drawRectangle(2, 2))],
+    ])('a refused %s.extrude or .revolve releases its face', (_, draw) => {
+      const sketch = draw().sketchOnPlane('XY');
+      const zero = { extrusionDirection: [0, 0, 0] as [number, number, number] };
+      withoutKernel(['revolveVec'], () => {
+        const refused = () => {
+          expect(() => sketch.extrude(5, zero)).toThrow('EXTRUDE_ZERO_VECTOR');
+          expect(() => sketch.revolve([NaN, 0, 0])).toThrow('REVOLVE_INVALID_AXIS');
+        };
+        expect(perIterationLeak(refused)).toBe(0);
+      });
     });
 
     it('Sketch.revolve leaks nothing', () => {

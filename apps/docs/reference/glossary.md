@@ -9,9 +9,9 @@ Terms used throughout brepjs documentation, in alphabetical order. Where a term 
 
 ## A
 
-**`autoHeal`**: operation that runs OpenCascade's `ShapeFix_Shape` to repair gaps, sew faces, fix orientations, and propagate tolerances. Always call on imported shapes before further operations. See [Healing & Sewing](../advanced/healing).
+**`autoHeal`**: operation that runs OpenCascade's `ShapeFix` solid, face, and wire fixers to repair gaps, fix orientations, and propagate tolerances. It sews faces only if you set `sewTolerance`. Always call on imported shapes before further operations. See [Healing & Sewing](../advanced/healing).
 
-**Adapter** (kernel adapter): a class implementing `KernelAdapter` that bridges brepjs to a specific geometry kernel. Two ship: occt-wasm (the default) and brepkit. See [Writing a Custom Kernel](../extending/custom-kernel).
+**Adapter** (kernel adapter): a class implementing `KernelAdapter` that bridges brepjs to a specific geometry kernel. Four ship, for three kernels: OpenCascade has two (occt-wasm, the default, and the deprecated opencascade.js adapter), and brepkit and Manifold have one each. See [Writing a Custom Kernel](../extending/custom-kernel).
 
 **Archetype**: `archetype: 'wall'` on a family. The domain-neutral kind a BIM export routes on, so a copied registry family keeps its IFC mapping after being renamed. Undeclared families fall back to matching their display name. See [IFC Export](../families/ifc-export).
 
@@ -23,9 +23,9 @@ Terms used throughout brepjs documentation, in alphabetical order. Where a term 
 
 **Boolean operation**: `fuse` (union), `cut` (subtraction), `intersect` (intersection). The primary composition tool. See [Boolean Operations](../tasks/booleans).
 
-**Branded type**: a TypeScript phantom property attached to a base type to enforce nominal typing. `Edge`, `Wire`, `Face` are all the same JavaScript object shape but cannot be substituted for each other. See [Types That Prove Geometry Is Valid](../concepts/types).
+**Branded type**: a TypeScript phantom property attached to a base type to enforce nominal typing. `Edge`, `Wire`, `Face` are all the same JavaScript object shape but cannot be substituted for each other. See [Types That Stop the Wrong Shape](../concepts/types).
 
-**`BRepCheck`**: OpenCascade's validity checker. A solid passing `BRepCheck` is a `ValidSolid`. See [Tolerance and Validity](../concepts/tolerance).
+**`BRepCheck`**: OpenCascade's validity checker. `isValid` and `validSolid` run it on the OCCT kernels. See [Tolerance and Validity](../concepts/tolerance).
 
 **`BrepError`**: the error type carried by `Result.error`. Has `code` (stable string), `message` (human-readable), `suggestion` (optional recovery hint), `cause` (optional underlying error).
 
@@ -103,7 +103,7 @@ Terms used throughout brepjs documentation, in alphabetical order. Where a term 
 
 ## K
 
-**Kernel**: the WASM-based geometry library underlying brepjs. Two ship: OpenCascade (production) and brepkit (development). See [Kernels](../concepts/kernels).
+**Kernel**: the WASM-based geometry library underlying brepjs. brepjs supports three, through four adapters: OpenCascade (production, two adapters), brepkit (development), and Manifold (mesh previews). See [Kernels](../concepts/kernels).
 
 **`KernelAdapter`**: the abstract interface every kernel adapter implements. Defined under `src/kernel/interfaces/` and re-exported from `src/kernel/types.ts`.
 
@@ -193,7 +193,7 @@ Terms used throughout brepjs documentation, in alphabetical order. Where a term 
 
 ## V
 
-**`ValidSolid`**: validity-branded solid that has passed `BRepCheck`. Returned by primitive constructors (`box`, `cylinder`, `sphere`).
+**`ValidSolid`**: validity-branded solid. `validSolid` runs the validity check before it sets the brand. The primitive constructors (`box`, `cylinder`, `sphere`) only set the brand. See [What `ValidSolid` means](../concepts/tolerance#what-validsolid-means).
 
 **Validity brand**: phantom property encoding a topological invariant (`ClosedWire`, `OrientedFace`, `ManifoldShell`, `ValidSolid`).
 

@@ -50,7 +50,8 @@ const KERNEL_TO_PUBLIC_SURFACE_TYPE: Record<KernelSurfaceType, SurfaceType> = {
 /**
  * Get the geometric surface type of a face.
  *
- * @returns Ok with the surface type, or Err for unrecognized kernel surface types.
+ * @returns Always Ok. A surface that the kernel reports as `other` gives
+ *   `'OTHER_SURFACE'`. The function throws if the kernel query throws.
  */
 export function getSurfaceType(face: Face): Result<SurfaceType> {
   const kernelType = getCachedSurfaceType(face);

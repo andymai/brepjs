@@ -63,7 +63,7 @@ describe('hints', () => {
       'STEP_EXPORT_CRASHED',
       'LOFT_FAILED',
       'EXTRUDE_VECTOR_IN_PLANE',
-      'BOOLEAN_HAS_ERRORS',
+      'INTERSECT_FAILED',
       VALIDITY_FAILURE_CODE,
     ];
     for (const code of codes) {
@@ -103,6 +103,76 @@ describe('hints', () => {
     });
     expect(hint?.fix).not.toMatch(/No specific fix available/);
     expect(hint?.fix).toMatch(/coincident|dedupe|duplicate/i);
+  });
+
+  it.each(['INVALID_FILLET_RADIUS', 'INVALID_CHAMFER_DISTANCE', 'INVALID_THICKNESS'])(
+    'asks for a positive value, not a smaller one, for %s',
+    (code) => {
+      const hint = hintFor({ message: 'x', code });
+      expect(hint?.nextStep).toMatch(/> 0/);
+      expect(hint?.fix).toMatch(/not a finite/);
+      expect(`${hint?.fix} ${hint?.nextStep}`).not.toMatch(/reduce|lower|small|less than/i);
+    }
+  );
+
+  it('gives the pair rule of the validator and the stricter one of the kernels', () => {
+    const hint = hintFor({ message: 'x', code: 'INVALID_FILLET_RADIUS' });
+    expect(hint?.nextStep).toMatch(/In a pair, no value can be negative and one must be > 0\./);
+    expect(hint?.nextStep).toMatch(/On occt-wasm and brepkit, both must be > 0/);
+  });
+
+  it('names a value that is not finite for a shell wall and for sheet metal', () => {
+    const hint = hintFor({ message: 'x', code: 'INVALID_THICKNESS' });
+    expect(hint?.fix).toMatch(/`shell` wall or of the sheet-metal part is .*not a finite/);
+  });
+
+  it('has one hint for a value that an operation refuses, and not for a bad result', () => {
+    for (const code of ['EXTRUDE_INVALID_VECTOR', 'PATTERN_INVALID_AXIS']) {
+      expect(hintFor({ message: 'x', code })?.nextStep).toMatch(/`NaN`.*division by zero/);
+    }
+    const result = hintFor({ message: 'x', code: 'OFFSET_INVALID_RESULT' });
+    expect(result?.nextStep).not.toMatch(/NaN/);
+  });
+
+  it('covers a callback that mixes the two chamfer distance forms', () => {
+    const hint = hintFor({ message: 'x', code: 'INVALID_CHAMFER_DISTANCE' });
+    expect(hint?.nextStep).toMatch(/mixed callback.*separate calls/);
+  });
+
+  it.each(['FILLET_NO_EDGES', 'CHAMFER_NO_EDGES'])(
+    'covers a callback that keeps no edge for %s',
+    (code) => {
+      expect(hintFor({ message: 'x', code })?.nextStep).toMatch(/callback/);
+    }
+  );
+
+  it.each(['FUSE_FAILED', 'CUT_FAILED', 'INTERSECT_FAILED'])(
+    'asks for a validity check and does not blame a missing overlap for %s',
+    (code) => {
+      const hint = hintFor({ message: 'x', code });
+      expect(hint?.fix).toMatch(/not the usual reason/);
+      expect(hint?.nextStep).toMatch(/isValid returns false/);
+    }
+  );
+
+  it.each([
+    ['SHELL_RESULT_NOT_3D', /kernel gave a shell result/, /isValid on the solid.*thickness/],
+    ['OFFSET_RESULT_NOT_3D', /kernel gave an offset result/, /isValid on the solid.*distance/],
+    ['OFFSET_NOT_3D', /kernel gave an offsetFace result/, /isValid on the face.*distance/],
+  ])('gives %s the hint of the function that returns it', (code, fix, nextStep) => {
+    const hint = hintFor({ message: 'x', code });
+    expect(hint?.fix).toMatch(fix);
+    expect(hint?.nextStep).toMatch(nextStep);
+    expect(`${hint?.fix} ${hint?.nextStep}`).not.toMatch(/input must be|build the solid|reorder/i);
+  });
+
+  it('covers an operation that refuses its input with VALIDATION_FAILED', () => {
+    const hint = hintFor({ message: 'part returned Err: resize: x', code: 'VALIDATION_FAILED' });
+    expect(hint?.fix).toMatch(/an operation refused its input/);
+    expect(hint?.nextStep).toMatch(/refused input, correct the input that the message describes/);
+    expect(hint?.nextStep).toMatch(
+      /resize, set one dimension and use auto: true, or .*same factor/
+    );
   });
 
   it('falls back to the public BrepError.suggestion for unknown codes', () => {

@@ -42,7 +42,8 @@ export type FinderFn<T extends AnyShape<Dimension>> = (finder: FinderFor<T>) => 
  *
  * - `number` — constant radius on all selected edges
  * - `[number, number]` — variable radius (start, end); one end may be 0, so the
- *   fillet runs out there (occt-wasm builds that only through `variableFillet`)
+ *   fillet runs out there (occt-wasm builds that only through `variableFillet`, and
+ *   some brepkit-wasm versions before 4.12.8 cannot build it)
  * - callback — per-edge radius; return `null` to skip an edge
  */
 export type FilletRadius =
@@ -144,7 +145,7 @@ export interface DrillOptions {
   at: Vec2 | Vec3;
   /** Hole radius. */
   radius: number;
-  /** Hole depth. Omit for through-all (computed from bounds). */
+  /** Hole depth. Omit for through-all (computed from bounds). `Infinity` cuts from `at` onwards. */
   depth?: number;
   /** Drill axis direction. Default: [0, 0, 1] (Z). */
   axis?: Vec3;

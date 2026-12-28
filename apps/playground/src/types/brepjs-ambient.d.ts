@@ -5,19 +5,874 @@
  * Ambient type declarations for brepjs available in the playground editor.
  */
 
-/** @internal */ declare abstract class Finder<Type, FilterType> {}
-/** @internal */ declare abstract class Finder3d<Type> extends Finder<Type, AnyShape> {}
-/** @internal */ interface BlueprintLike {}
-/** @internal */ declare abstract class PhysicalProperties {}
+type ManifoldModule = any;
+
+/** Initialise and register the manifold kernel from a loaded manifold-3d module. */
+declare function initFromManifold(module: ManifoldModule): void;
+
+declare function registerKernel(id: string, adapter: KernelAdapter): void;
+
+/**
+ * Return a kernel adapter by id, or the default kernel if no id is given.
+ *
+ * @throws If no kernel has been registered via {@link registerKernel} or {@link initFromOC}.
+ */
+declare function getKernel(id?: string): KernelAdapter;
+
+/**
+ * Run a **synchronous** function with a specific kernel as the default,
+ * then restore the previous default.
+ *
+ * **Warning**: Do NOT pass an async function — the kernel override is
+ * restored synchronously in `finally`, so any `getKernel()` call after
+ * the first `await` inside `fn` would observe the wrong kernel.
+ */
+declare function withKernel<T extends Exclude<unknown, Promise<unknown>>>(id: string, fn: () => T): T;
+
+/** Capabilities of a kernel (defaults to the active kernel). */
+declare function getKernelCapabilities(id?: string): KernelCapabilities;
+
+/**
+ * Run `fn` at a tessellation quality level. For `build-time` kernels (Manifold)
+ * the level is pushed to the kernel's global setting on enter and restored on
+ * exit; for `extract-time` kernels (OCCT) it becomes the default deflection at
+ * `mesh()`/export inside `fn`. Synchronous only (mirrors {@link withKernel}).
+ */
+declare function withQuality<T extends Exclude<unknown, Promise<unknown>>>(level: QualityLevel, fn: () => T): T;
+
+interface KernelTier {
+    readonly kernel: string;
+    readonly quality: QualityLevel;
+}
+
+/**
+ * Bind a named tier to a (kernel, quality) pair — e.g. a `'preview'` tier on a
+ * fast mesh kernel at `'draft'` quality, and an `'exact'` tier on an OCCT
+ * kernel at `'fine'`. Lets call sites express intent (`withTier('preview', …)`)
+ * instead of hard-coding a kernel id + quality knob.
+ */
+declare function registerKernelTier(name: string, tier: KernelTier): void;
+
+/** The (kernel, quality) a tier resolves to, or undefined if unregistered. */
+declare function getKernelTier(name: string): KernelTier | undefined;
+
+/**
+ * Run `fn` under a registered tier: switches to the tier's kernel and applies
+ * its quality (both restored on exit). Composes {@link withKernel} and
+ * {@link withQuality}. Throws if the tier is unregistered.
+ */
+declare function withTier<T extends Exclude<unknown, Promise<unknown>>>(name: string, fn: () => T): T;
+
+/** Initialise the brepjs kernel from a loaded WASM instance. */
+declare function initFromOC(oc: KernelInstance): void;
+
+/**
+ * Trigger OCCT's deferred internal initialization by performing a trivial
+ * geometry operation. The first OCCT call in a WASM session incurs a ~400-900ms
+ * JIT penalty; calling `prewarm()` during idle time (e.g., after `init()` resolves
+ * but before user interaction) moves this cost off the critical path.
+ *
+ * Safe to call multiple times — only the first call does work.
+ *
+ * @example
+ * ```ts
+ * await init();
+ * prewarm(); // fire-and-forget during idle time
+ * ```
+ */
+declare function prewarm(): void;
+
+/**
+ * Auto-detect and initialise the best available kernel.
+ *
+ * Tries `occt-wasm` (the default kernel) first, then falls back to
+ * `brepjs-opencascade`, then `brepkit-wasm`. `occt-wasm` loads via its
+ * browser-safe `OcctKernel.init()` (auto-locates the `.wasm` via
+ * `import.meta.url`), so no manual registration is required.
+ *
+ * Idempotent: if a kernel is registered and no load is in progress, a call loads
+ * nothing and returns the ID of the default kernel. Calls that overlap share one
+ * load. If the app registers a kernel during that load, a new call returns
+ * immediately when the default kernel is exact or an OCCT kernel is registered.
+ * Otherwise it waits for the load. A call after a failed load tries again.
+ *
+ * @returns The ID of the default kernel: `'occt-wasm'`, `'occt'`, `'brepkit'`, or
+ *   the ID of a kernel that the app registered (for example `'manifold'`).
+ * @throws If no kernel package loads and no kernel is registered.
+ *
+ * @example
+ * ```ts
+ * import { init, box } from 'brepjs';
+ *
+ * await init();
+ * const myBox = box(10, 10, 10);
+ * ```
+ */
+declare function init(): Promise<string>;
+
+/**
+ * brepkit-only extensions that live outside `KernelAdapter` and
+ * {@link ConstraintSketchCapability}. Currently just `validationDetails`,
+ * which surfaces the kernel's diagnostic JSON for callers that need the
+ * fine-grained "why is this shape invalid?" trace.
+ */
+interface BrepkitExtensions {
+    validationDetails(shape: KernelShape): string | null;
+}
+
+/**
+ * Minimal view of occt-wasm's `OcctKernel` wrapper — anything exposing the raw
+ * Embind module and kernel. Accepted by {@link OcctWasmAdapter.fromKernel}.
+ *
+ * Accessors are typed `unknown` on purpose: occt-wasm's published `OcctKernel`
+ * exposes a *curated* raw surface (`OcctRawKernel` and a trimmed module type)
+ * that is narrower than the full Embind API this adapter drives — the runtime
+ * objects have every method, but the package `.d.ts` under-declares them. So the
+ * wrapper is accepted structurally and bridged to the rich internal types once
+ * inside {@link OcctWasmAdapter.fromKernel} (a WASM type gap, not a real one).
+ */
+interface OcctKernelOwner {
+    getRawModule(): unknown;
+    getRawKernel(): unknown;
+}
+
+/**
+ * Tessellation quality levels — a kernel-agnostic fidelity/speed dial.
+ *
+ * Callers pick an intent (`'draft' | 'standard' | 'fine'`) instead of
+ * kernel-specific knobs (Manifold circular segments vs. OCCT deflection). Each
+ * level maps to:
+ * - a **deflection** pair, used as the default at `mesh()`/export for
+ *   `extract-time` kernels (OCCT), and
+ * - a per-kernel `setQuality()` for `build-time` kernels (Manifold), which
+ *   translate the level to their native global setting before a solid is built.
+ *
+ * The current level is process-global state, scoped by `withQuality()` /
+ * `withTier()` in `./index.js`. This module is pure data + state so it has no
+ * dependency on the kernel registry.
+ * @module
+ */
+type QualityLevel = 'draft' | 'standard' | 'fine';
+
+/** The active quality level (defaults to `'standard'`). */
+declare function currentQuality(): QualityLevel;
+
+/**
+ * Kernel capability flags — let callers route work by what a kernel *is*, not by
+ * its id. The headline need: send export/measurement to an exact B-rep kernel
+ * and fast previews to a mesh kernel without hard-coding `'manifold'` vs
+ * `'occt-wasm'` at every call site.
+ *
+ * `tessellationModel` also tells the quality layer (see {@link ./quality.js})
+ * *how* a kernel's mesh resolution is controlled:
+ * - `'build-time'`  — the mesh is fixed when the solid is built (e.g. Manifold's
+ *   global circular-segment setting); quality must be applied *before* building.
+ * - `'extract-time'`— the shape is exact and tessellated on demand with a
+ *   per-call deflection (e.g. OCCT); quality is the default deflection at
+ *   `mesh()`/export time.
+ * - `'none'`        — no tessellation control (or not a meshing kernel).
+ * @module
+ */
+type TessellationModel = 'build-time' | 'extract-time' | 'none';
+
+interface KernelCapabilities {
+    /** Exact B-rep geometry (vs. a mesh approximation). */
+    readonly exact: boolean;
+    /** Can serialize to B-rep exchange formats (BREP/STEP). */
+    readonly brepExport: boolean;
+    /** Volume/area/length match the analytic value (vs. mesh-approximate). */
+    readonly exactMeasurement: boolean;
+    /** How tessellation resolution is controlled — see module docs. */
+    readonly tessellationModel: TessellationModel;
+    /**
+     * `*WithHistory` maps come from the kernel's own operation history, so a
+     * face listed as generated from a source face is that face's offset, sweep,
+     * or fillet. Kernels that rebuild the maps by geometric matching leave it unset.
+     */
+    readonly nativeHistory?: boolean | undefined;
+    /**
+     * `sew` keeps every face's orientation, so faces wound consistently sew into a
+     * consistently oriented shell, and `solidFromShell` bounds the solid by that
+     * shell as it is (after `reverseShape`, by its inside-out twin). Mesh import
+     * relies on it to build solids without an orientation repair pass. Kernels
+     * that reorient while sewing leave it unset.
+     */
+    readonly sewKeepsOrientation?: boolean | undefined;
+    /**
+     * A rigid move (`locate`) gives a shape that shares the geometry of its
+     * source and has a new location, and the kernel's operations take such a
+     * shape as they take a copy. `translate` and `rotate` then move by location:
+     * constant time, and one mesh for all moved copies of a shape. Kernels that
+     * copy the geometry on each move leave it unset.
+     */
+    readonly placementSharesGeometry?: boolean | undefined;
+    /**
+     * `importSTL` returns the bodies of the mesh: a solid per closed body, a
+     * shell per open one, and a face per triangle that joins no other. The STL
+     * importer uses that result as it is. Kernels that return the facets as a
+     * compound of loose faces, for the importer to sew, leave it unset.
+     */
+    readonly stlImportReturnsBodies?: boolean | undefined;
+}
+
+/** Default for an exact B-rep kernel (OCCT family, brepkit). */
+declare const EXACT_BREP_CAPABILITIES: KernelCapabilities;
+
+/**
+ * Conservative fallback for a kernel that doesn't declare capabilities: assume
+ * exact B-rep so export/measurement aren't wrongly blocked, but claim no
+ * tessellation control.
+ */
+declare const DEFAULT_CAPABILITIES: KernelCapabilities;
+
 type KernelAdapter = KernelCore & KernelBooleanOps & KernelPrimitiveOps & KernelBuilderOps & KernelSweepOps & KernelModifierOps & KernelTransformOps & KernelEvolutionOps & KernelMeshOps & KernelIOOps & KernelMeasureOps & KernelTopologyOps & KernelCurveOps & KernelSurfaceOps & KernelRepairOps & Kernel2DCapability;
+
+/**
+ * Typed wrapper around a brepkit u32 arena handle.
+ *
+ * brepjs passes these around as opaque `KernelShape`. The adapter extracts
+ * the `.id` and `.type` when calling back into brepkit WASM.
+ */
+interface BrepkitHandle {
+    readonly __brepkit: true;
+    readonly type: ShapeType;
+    /** Raw u32 arena index. */
+    readonly id: number;
+    /** No-op -- arena-based allocation doesn't free individual handles.
+     *  Present for compatibility with OCCT's wasm-bindgen `.delete()` convention. */
+    delete(): void;
+    /** OCCT-compatible hash code derived from the arena handle id. */
+    HashCode(upperBound: number): number;
+    /** OCCT-compatible null check -- brepkit handles are never null. */
+    IsNull(): boolean;
+}
+
+/**
+ * Typed wrapper around an occt-wasm u32 arena handle.
+ *
+ * brepjs passes these around as opaque `KernelShape`. The adapter extracts
+ * the `.id` when calling back into the WASM kernel.
+ */
+interface OcctWasmHandle {
+    readonly __occtWasm: true;
+    readonly type: ShapeType;
+    /** Raw u32 arena index. */
+    readonly id: number;
+    /** No-op -- arena-based allocation doesn't free individual handles. */
+    delete(): void;
+    /** OCCT-compatible hash code. */
+    HashCode(upperBound: number): number;
+    /** OCCT-compatible null check. */
+    IsNull(): boolean;
+}
+
+/** MeshData struct returned from tessellate/meshShape. Heap pointers. */
+interface EmMeshData {
+    positionCount: number;
+    normalCount: number;
+    uvCount: number;
+    indexCount: number;
+    getPositionsPtr(): number;
+    getNormalsPtr(): number;
+    getUvsPtr(): number;
+    getIndicesPtr(): number;
+    getFaceGroupsPtr(): number;
+    faceGroupCount: number;
+    delete(): void;
+}
+
+/** BBoxData struct returned from getBoundingBox. */
+interface EmBBoxData {
+    xmin: number;
+    ymin: number;
+    zmin: number;
+    xmax: number;
+    ymax: number;
+    zmax: number;
+}
+
+/** EdgeData struct returned from wireframe. Heap pointers. */
+interface EmEdgeData {
+    pointCount: number;
+    edgeGroupCount: number;
+    getPointsPtr(): number;
+    getEdgeGroupsPtr(): number;
+    delete(): void;
+}
+
+/** EvolutionData struct returned from *WithHistory methods. */
+interface EmEvolutionData {
+    resultId: number;
+    modified: EmVectorInt;
+    generated: EmVectorInt;
+    deleted: EmVectorInt;
+    delete(): void;
+}
+
+/** ProjectionData struct returned from projectEdges (HLR). */
+interface EmProjectionData {
+    visibleOutline: number;
+    visibleSmooth: number;
+    visibleSharp: number;
+    hiddenOutline: number;
+    hiddenSmooth: number;
+    hiddenSharp: number;
+}
+
+/** NurbsCurveData struct returned from getNurbsCurveData. */
+interface EmNurbsCurveData {
+    degree: number;
+    rational: boolean;
+    periodic: boolean;
+    knots: EmVectorDouble;
+    multiplicities: EmVectorInt;
+    poles: EmVectorDouble;
+    weights: EmVectorDouble;
+    delete(): void;
+}
+
+/** The B-spline part of {@link EmSurfaceData}. Poles and weights run along v first. */
+interface EmNurbsSurfaceData {
+    degreeU: number;
+    degreeV: number;
+    nbPolesU: number;
+    nbPolesV: number;
+    periodicU: boolean;
+    periodicV: boolean;
+    knotsU: EmVectorDouble;
+    knotsV: EmVectorDouble;
+    multiplicitiesU: EmVectorInt;
+    multiplicitiesV: EmVectorInt;
+    poles: EmVectorDouble;
+    /** Empty on a surface that is not rational. */
+    weights: EmVectorDouble;
+    delete(): void;
+}
+
+/** SurfaceData struct returned from surfaceData. */
+interface EmSurfaceData {
+    kind: string;
+    bspline: EmNurbsSurfaceData;
+    delete(): void;
+}
+
+/** Embind std::vector<std::string> wrapper. */
+interface EmVectorString {
+    size(): number;
+    get(index: number): string;
+    push_back(value: string): void;
+    delete(): void;
+}
+
+/** Embind std::vector<uint32_t> wrapper. */
+interface EmVectorUint32 {
+    size(): number;
+    get(index: number): number;
+    push_back(value: number): void;
+    delete(): void;
+}
+
+/** Embind std::vector<int> wrapper. */
+interface EmVectorInt {
+    size(): number;
+    get(index: number): number;
+    push_back(value: number): void;
+    delete(): void;
+}
+
+/** Embind std::vector<double> wrapper. */
+interface EmVectorDouble {
+    size(): number;
+    get(index: number): number;
+    push_back(value: number): void;
+    delete(): void;
+}
+
+/**
+ * Type-safe view of occt-wasm's Embind `OcctKernel` class.
+ *
+ * All handle parameters and return values are `number` (u32 arena indices).
+ */
+interface OcctKernelWasm {
+    release(id: number): void;
+    releaseAll(): void;
+    getShapeCount(): number;
+    /** Mark the current arena high-water point (occt-wasm >= 3.7.0). */
+    checkpoint(): number;
+    /** Free every handle allocated at or after `mark` in one call (occt-wasm >= 3.7.0). */
+    releaseSince(mark: number): void;
+    /** Count sub-shapes of a type without allocating a handle each (occt-wasm >= 3.7.0). */
+    subShapeCount(id: number, shapeType: string): number;
+    /** Deduplicated sub-shape hashes, no per-sub-shape handle allocation (occt-wasm >= 3.7.0). */
+    subShapeHashes(id: number, shapeType: string, hashUpperBound: number): EmVectorInt;
+    makeBox(dx: number, dy: number, dz: number): number;
+    makeBoxFromCorners(x1: number, y1: number, z1: number, x2: number, y2: number, z2: number): number;
+    makeCylinder(radius: number, height: number): number;
+    makeSphere(radius: number): number;
+    makeCone(r1: number, r2: number, height: number): number;
+    makeTorus(majorRadius: number, minorRadius: number): number;
+    makeEllipsoid(rx: number, ry: number, rz: number): number;
+    makeRectangle(width: number, height: number): number;
+    fuse(a: number, b: number): number;
+    cut(a: number, b: number): number;
+    common(a: number, b: number): number;
+    intersect(a: number, b: number): number;
+    section(a: number, b: number): number;
+    fuseAll(shapeIds: EmVectorUint32): number;
+    cutAll(shapeId: number, toolIds: EmVectorUint32): number;
+    /** General boolean with glue, fuzzy, simplify and n-way history (occt-wasm 5.6+). */
+    booleanOp?(opCode: number, argIds: EmVectorUint32, toolIds: EmVectorUint32, glue: number, fuzzyValue: number, simplifyAngularTolerance: number, inputFaceHashes: EmVectorInt, hashUpperBound: number): EmEvolutionData;
+    split(shapeId: number, toolIds: EmVectorUint32): number;
+    extrude(shapeId: number, dx: number, dy: number, dz: number): number;
+    revolve(shapeId: number, px: number, py: number, pz: number, dx: number, dy: number, dz: number, angleRad: number): number;
+    fillet(solidId: number, edgeIds: EmVectorUint32, radius: number): number;
+    chamfer(solidId: number, edgeIds: EmVectorUint32, distance: number): number;
+    chamferDistAngle(solidId: number, edgeIds: EmVectorUint32, distance: number, angleDeg: number): number;
+    /**
+     * occt-wasm >= 5.9.0: one radius pair per edge, constant where start equals
+     * end, else a linear taper from the edge's first vertex to its last.
+     */
+    filletRadii?(solidId: number, edgeIds: EmVectorUint32, startRadii: EmVectorDouble, endRadii: EmVectorDouble): number;
+    /**
+     * occt-wasm >= 5.9.0: one distance pair per edge, `distances1` set back on the
+     * reference face. `referenceFaceIds` is empty or one per edge; 0 (or empty)
+     * picks the edge's first adjacent face.
+     */
+    chamferDistances?(solidId: number, edgeIds: EmVectorUint32, distances1: EmVectorDouble, distances2: EmVectorDouble, referenceFaceIds: EmVectorUint32): number;
+    /** occt-wasm >= 5.9.0: per-edge distance-angle chamfer; reference faces as in `chamferDistances`. */
+    chamferDistAngles?(solidId: number, edgeIds: EmVectorUint32, distances: EmVectorDouble, anglesDeg: EmVectorDouble, referenceFaceIds: EmVectorUint32): number;
+    shell(solidId: number, faceIds: EmVectorUint32, thickness: number, tolerance: number): number;
+    offset(solidId: number, distance: number, tolerance: number): number;
+    /** Drafts about the XY plane through the origin, whatever the caller's neutral plane. */
+    draft(shapeId: number, faceId: number, angleRad: number, dx: number, dy: number, dz: number): number;
+    /**
+     * occt-wasm >= 5.9.0: draft every face in one operation, face i by
+     * `anglesRad[i]`, pulling along (dx, dy, dz) about the plane through
+     * (px, py, pz) with normal (nx, ny, nz).
+     */
+    draftFaces?(shapeId: number, faceIds: EmVectorUint32, anglesRad: EmVectorDouble, dx: number, dy: number, dz: number, px: number, py: number, pz: number, nx: number, ny: number, nz: number): number;
+    pipe(profileId: number, spineId: number): number;
+    simplePipe(profileId: number, spineId: number): number;
+    loft(wireIds: EmVectorUint32, isSolid: boolean, ruled: boolean): number;
+    loftWithVertices(wireIds: EmVectorUint32, isSolid: boolean, ruled: boolean, startVertexId: number, endVertexId: number): number;
+    sweep(wireId: number, spineId: number, transitionMode: number): number;
+    sweepPipeShell(profileId: number, spineId: number, freenet: boolean, smooth: boolean): number;
+    /** occt-wasm >= 4.2.0. Supersedes sweepAdvanced; adds law, support and the approximation budget. */
+    sweepFull?(profileId: number, spineId: number, mode: number, upX: number, upY: number, upZ: number, auxSpineId: number, curvilinearEquivalence: boolean, guideContact: number, transitionMode: number, withContact: boolean, withCorrection: boolean, tol3d: number, boundTol: number, tolAngular: number, supportId: number, maxDegree: number, maxSegments: number, lawKind: number, lawLength: number, lawEndFactor: number): number;
+    /** occt-wasm >= 4.1.0. Absent on the 3.8.x / 4.0.x peers the range still allows. */
+    sweepAdvanced?(profileId: number, spineId: number, mode: number, upX: number, upY: number, upZ: number, auxSpineId: number, curvilinearEquivalence: boolean, guideContact: number, transitionMode: number, withContact: boolean, withCorrection: boolean, tol3d: number, boundTol: number, tolAngular: number): number;
+    draftPrism(shapeId: number, dx: number, dy: number, dz: number, angleDeg: number): number;
+    revolveVec(shapeId: number, cx: number, cy: number, cz: number, dx: number, dy: number, dz: number, angle: number): number;
+    makeVertex(x: number, y: number, z: number): number;
+    makeEdge(v1: number, v2: number): number;
+    makeLineEdge(x1: number, y1: number, z1: number, x2: number, y2: number, z2: number): number;
+    makeCircleEdge(cx: number, cy: number, cz: number, nx: number, ny: number, nz: number, radius: number): number;
+    makeCircleArc(cx: number, cy: number, cz: number, nx: number, ny: number, nz: number, radius: number, startAngle: number, endAngle: number): number;
+    makeArcEdge(x1: number, y1: number, z1: number, x2: number, y2: number, z2: number, x3: number, y3: number, z3: number): number;
+    makeEllipseEdge(cx: number, cy: number, cz: number, nx: number, ny: number, nz: number, majorRadius: number, minorRadius: number): number;
+    makeEllipseArc(cx: number, cy: number, cz: number, nx: number, ny: number, nz: number, majorRadius: number, minorRadius: number, startAngle: number, endAngle: number): number;
+    /** occt-wasm 5.8+: like makeEllipseArc with the major axis along (xx, xy, xz). */
+    makeEllipseArcOriented?(cx: number, cy: number, cz: number, nx: number, ny: number, nz: number, xx: number, xy: number, xz: number, majorRadius: number, minorRadius: number, startAngle: number, endAngle: number): number;
+    makeBezierEdge(flatPoints: EmVectorDouble): number;
+    /** occt-wasm 5.8+: non-rational when `weights` is empty; poles are flat xyz triples. */
+    makeBSplineEdge?(poles: EmVectorDouble, weights: EmVectorDouble, knots: EmVectorDouble, multiplicities: EmVectorInt, degree: number, periodic: boolean): number;
+    makeTangentArc(x1: number, y1: number, z1: number, tx: number, ty: number, tz: number, x2: number, y2: number, z2: number): number;
+    makeHelixWire(px: number, py: number, pz: number, dx: number, dy: number, dz: number, pitch: number, height: number, radius: number): number;
+    /**
+     * {@link makeHelixWire} with an explicit winding. Optional: absent on WASM
+     * builds older than occt-wasm 4.3.0, so callers must feature-detect it.
+     */
+    makeHelixWireHanded?(px: number, py: number, pz: number, dx: number, dy: number, dz: number, pitch: number, height: number, radius: number, leftHanded: boolean): number;
+    makeWire(edgeIds: EmVectorUint32): number;
+    makeFace(wireId: number): number;
+    makeNonPlanarFace(wireId: number): number;
+    /** occt-wasm 5.12.0 and later. */
+    fillSurface?(freeEdgeIds: EmVectorUint32, supportedEdgeIds: EmVectorUint32, supportFaceIds: EmVectorUint32, supportOrders: EmVectorInt, guideEdgeIds: EmVectorUint32, flatPoints: EmVectorDouble, initFaceId: number, params: EmVectorDouble): number;
+    /** occt-wasm 5.15.0 and later. */
+    nurbsSurface?(flatPoles: EmVectorDouble, weights: EmVectorDouble, knotsU: EmVectorDouble, knotsV: EmVectorDouble, multsU: EmVectorInt, multsV: EmVectorInt, layout: EmVectorInt): number;
+    /** occt-wasm 5.12.0 and later. */
+    edgeOnSurface?(faceId: number, flatPoints: EmVectorDouble, tolerance: number, closed: boolean): number;
+    addHolesInFace(faceId: number, holeWireIds: EmVectorUint32): number;
+    removeHolesFromFace(faceId: number, holeIndices: EmVectorInt): number;
+    solidFromShell(shellId: number): number;
+    makeSolid(shellId: number): number;
+    sew(shapeIds: EmVectorUint32, tolerance: number): number;
+    sewAndSolidify(faceIds: EmVectorUint32, tolerance: number): number;
+    buildSolidFromFaces(faceIds: EmVectorUint32, tolerance: number): number;
+    makeCompound(shapeIds: EmVectorUint32): number;
+    buildTriFace(ax: number, ay: number, az: number, bx: number, by: number, bz: number, cx: number, cy: number, cz: number): number;
+    translate(id: number, dx: number, dy: number, dz: number): number;
+    rotate(id: number, px: number, py: number, pz: number, dx: number, dy: number, dz: number, angleRad: number): number;
+    scale(id: number, px: number, py: number, pz: number, factor: number): number;
+    mirror(id: number, px: number, py: number, pz: number, nx: number, ny: number, nz: number): number;
+    copy(id: number): number;
+    transform(id: number, matrix: EmVectorDouble): number;
+    /**
+     * Cheap location-only move (a `TopLoc_Location` re-tag sharing the source
+     * `TShape`). Optional: absent on WASM builds published before this method
+     * landed, so callers must feature-detect (`typeof k.located === 'function'`)
+     * and fall back to {@link transform}.
+     */
+    located?(id: number, matrix: EmVectorDouble): number;
+    generalTransform(id: number, matrix: EmVectorDouble): number;
+    linearPattern(id: number, dx: number, dy: number, dz: number, spacing: number, count: number): number;
+    circularPattern(id: number, cx: number, cy: number, cz: number, ax: number, ay: number, az: number, angle: number, count: number): number;
+    composeTransform(m1: EmVectorDouble, m2: EmVectorDouble): EmVectorDouble;
+    getShapeType(id: number): string;
+    getSubShapes(id: number, shapeType: string): EmVectorUint32;
+    downcast(id: number, targetType: string): number;
+    distanceBetween(a: number, b: number): number;
+    isSame(a: number, b: number): boolean;
+    isEqual(a: number, b: number): boolean;
+    isNull(id: number): boolean;
+    hashCode(id: number, upperBound: number): number;
+    shapeOrientation(id: number): string;
+    sharedEdges(faceA: number, faceB: number): EmVectorUint32;
+    adjacentFaces(shapeId: number, faceId: number): EmVectorUint32;
+    iterShapes(id: number): EmVectorUint32;
+    edgeToFaceMap(id: number, hashUpperBound: number): EmVectorInt;
+    tessellate(id: number, linearDeflection: number, angularDeflection: number): EmMeshData;
+    /** `source`: 0 samples each edge's curve, 1 reads the polygon the last mesh stored on it. */
+    wireframe(id: number, deflection: number, source: number): EmEdgeData;
+    hasTriangulation(id: number): boolean;
+    meshShape(id: number, linearDeflection: number, angularDeflection: number): EmMeshData;
+    importStep(data: string): number;
+    exportStep(id: number): string;
+    /**
+     * occt-wasm >= 5.9.0: STEP with lengths written in `unit` (mm, cm, m, km,
+     * inch, ft, mi, mil, um, uin). Geometry is read as millimeters.
+     */
+    exportStepWithUnit?(id: number, unit: string): string;
+    /** occt-wasm >= 5.10.0: `schema` is 'AP203', 'AP214', or 'AP242'; '' keeps AP214. */
+    exportStepWithOptions?(id: number, unit: string, schema: string): string;
+    importStl(data: string): number;
+    /** Absent from published occt-wasm builds (no IGES translator), so callers feature-detect. */
+    importIges?(data: string): number;
+    /** Absent from published occt-wasm builds (no IGES translator), so callers feature-detect. */
+    exportIges?(id: number): string;
+    exportStl(id: number, linearDeflection: number, ascii: boolean): string;
+    toBREP(id: number): string;
+    fromBREP(data: string): number;
+    getBoundingBox(id: number, useTriangulation: boolean): EmBBoxData;
+    getVolume(id: number): number;
+    getSurfaceArea(id: number): number;
+    getLength(id: number): number;
+    getCenterOfMass(id: number): EmVectorDouble;
+    /** Row-major 3x3 volume matrix of inertia about the center of mass (occt-wasm >= 3.3.0). */
+    getInertia(id: number): EmVectorDouble;
+    getSurfaceCenterOfMass(faceId: number): EmVectorDouble;
+    getLinearCenterOfMass(id: number): EmVectorDouble;
+    surfaceCurvature(faceId: number, u: number, v: number): EmVectorDouble;
+    vertexPosition(vertexId: number): EmVectorDouble;
+    surfaceType(faceId: number): string;
+    surfaceNormal(faceId: number, u: number, v: number): EmVectorDouble;
+    pointOnSurface(faceId: number, u: number, v: number): EmVectorDouble;
+    outerWire(faceId: number): number;
+    reverseSurfaceU(faceId: number): number;
+    uvBounds(faceId: number): EmVectorDouble;
+    getFaceCylinderData(faceId: number): EmVectorDouble;
+    uvFromPoint(faceId: number, x: number, y: number, z: number): EmVectorDouble;
+    projectPointOnFace(faceId: number, x: number, y: number, z: number): EmVectorDouble;
+    classifyPointOnFace(faceId: number, u: number, v: number): string;
+    curveType(edgeId: number): string;
+    curvePointAtParam(edgeId: number, param: number): EmVectorDouble;
+    curveTangent(edgeId: number, param: number): EmVectorDouble;
+    curveParameters(edgeId: number): EmVectorDouble;
+    curveIsClosed(edgeId: number): boolean;
+    curveIsPeriodic(edgeId: number): boolean;
+    curveLength(edgeId: number): number;
+    interpolatePoints(flatPoints: EmVectorDouble, periodic: boolean): number;
+    approximatePoints(flatPoints: EmVectorDouble, tolerance: number): number;
+    projectEdges(shapeId: number, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, xx: number, xy: number, xz: number, hasXAxis: boolean): EmProjectionData;
+    getNurbsCurveData(edgeId: number): EmNurbsCurveData;
+    /** occt-wasm >= 5.16.0: the kind of a face's surface with its exact parameters. */
+    surfaceData?(faceId: number): EmSurfaceData;
+    curveDegreeElevate(edgeId: number, elevateBy: number): number;
+    curveKnotInsert(edgeId: number, knot: number, times: number): number;
+    curveKnotRemove(edgeId: number, knot: number, tolerance: number): number;
+    curveSplit(edgeId: number, param: number): EmVectorUint32;
+    liftCurve2dToPlane(flatPoints2d: EmVectorDouble, planeOx: number, planeOy: number, planeOz: number, planeZx: number, planeZy: number, planeZz: number, planeXx: number, planeXy: number, planeXz: number): number;
+    xcafNewDocument(): number;
+    xcafClose(docId: number): void;
+    xcafAddShape(docId: number, shapeId: number): number;
+    xcafSetColor(docId: number, labelId: number, r: number, g: number, b: number): void;
+    xcafSetName(docId: number, labelId: number, name: string): void;
+    xcafGetRootLabels(docId: number): EmVectorInt;
+    xcafExportSTEP(docId: number): string;
+    /** occt-wasm >= 5.9.0: units as in {@link exportStepWithUnit}. */
+    xcafExportSTEPWithUnit?(docId: number, unit: string): string;
+    /** occt-wasm >= 5.10.0: unit and schema as in {@link exportStepWithOptions}. */
+    xcafExportSTEPWithOptions?(docId: number, unit: string, schema: string): string;
+    bsplineSurface(flatPoints: EmVectorDouble, rows: number, cols: number): number;
+    makeFaceOnSurface(faceId: number, wireId: number): number;
+    makeNullShape(): number;
+    thicken(shapeId: number, thickness: number, tolerance: number): number;
+    defeature(shapeId: number, faceIds: EmVectorUint32, tolerance: number): number;
+    reverseShape(id: number): number;
+    simplify(id: number): number;
+    filletVariable(solidId: number, edgeId: number, startRadius: number, endRadius: number): number;
+    offsetWire2D(wireId: number, offset: number, joinType: number): number;
+    translateWithHistory(id: number, dx: number, dy: number, dz: number, inputFaceHashes: EmVectorInt, hashUpperBound: number): EmEvolutionData;
+    fuseWithHistory(a: number, b: number, inputFaceHashes: EmVectorInt, hashUpperBound: number): EmEvolutionData;
+    cutWithHistory(a: number, b: number, inputFaceHashes: EmVectorInt, hashUpperBound: number): EmEvolutionData;
+    filletWithHistory(solidId: number, edgeIds: EmVectorUint32, radius: number, inputFaceHashes: EmVectorInt, hashUpperBound: number): EmEvolutionData;
+    rotateWithHistory(id: number, px: number, py: number, pz: number, dx: number, dy: number, dz: number, angle: number, inputFaceHashes: EmVectorInt, hashUpperBound: number): EmEvolutionData;
+    mirrorWithHistory(id: number, px: number, py: number, pz: number, nx: number, ny: number, nz: number, inputFaceHashes: EmVectorInt, hashUpperBound: number): EmEvolutionData;
+    scaleWithHistory(id: number, cx: number, cy: number, cz: number, factor: number, inputFaceHashes: EmVectorInt, hashUpperBound: number): EmEvolutionData;
+    intersectWithHistory(a: number, b: number, inputFaceHashes: EmVectorInt, hashUpperBound: number): EmEvolutionData;
+    chamferWithHistory(solidId: number, edgeIds: EmVectorUint32, distance: number, inputFaceHashes: EmVectorInt, hashUpperBound: number): EmEvolutionData;
+    /** occt-wasm >= 5.9.0: {@link filletRadii} with face evolution. */
+    filletRadiiWithHistory?(solidId: number, edgeIds: EmVectorUint32, startRadii: EmVectorDouble, endRadii: EmVectorDouble, inputFaceHashes: EmVectorInt, hashUpperBound: number): EmEvolutionData;
+    /** occt-wasm >= 5.9.0: {@link chamferDistances} with face evolution. */
+    chamferDistancesWithHistory?(solidId: number, edgeIds: EmVectorUint32, distances1: EmVectorDouble, distances2: EmVectorDouble, referenceFaceIds: EmVectorUint32, inputFaceHashes: EmVectorInt, hashUpperBound: number): EmEvolutionData;
+    /** occt-wasm >= 5.11.0: {@link chamferDistAngles} with face evolution. */
+    chamferDistAnglesWithHistory?(solidId: number, edgeIds: EmVectorUint32, distances: EmVectorDouble, anglesDeg: EmVectorDouble, referenceFaceIds: EmVectorUint32, inputFaceHashes: EmVectorInt, hashUpperBound: number): EmEvolutionData;
+    /** occt-wasm >= 5.9.0 (npm build): {@link draftFaces} with face evolution. */
+    draftFacesWithHistory?(shapeId: number, faceIds: EmVectorUint32, anglesRad: EmVectorDouble, dx: number, dy: number, dz: number, px: number, py: number, pz: number, nx: number, ny: number, nz: number, inputFaceHashes: EmVectorInt, hashUpperBound: number): EmEvolutionData;
+    shellWithHistory(solidId: number, faceIds: EmVectorUint32, thickness: number, tolerance: number, inputFaceHashes: EmVectorInt, hashUpperBound: number): EmEvolutionData;
+    /**
+     * occt-wasm >= 5.26.0: move face i along its normal by `distances[i]` and
+     * every other face by `others`, with face evolution. The faces around them
+     * extend or trim to meet them (Intersection join).
+     */
+    offsetFacesWithHistory?(solidId: number, faceIds: EmVectorUint32, distances: EmVectorDouble, others: number, tolerance: number, inputFaceHashes: EmVectorInt, hashUpperBound: number): EmEvolutionData;
+    /**
+     * occt-wasm >= 5.27.0: move the part of a shape on the normal side of the
+     * plane through (ox, oy, oz) by `distance` along the normal, with face
+     * evolution. The faces that cross the plane get longer or shorter.
+     */
+    stretchWithHistory?(shapeId: number, ox: number, oy: number, oz: number, nx: number, ny: number, nz: number, distance: number, inputFaceHashes: EmVectorInt, hashUpperBound: number): EmEvolutionData;
+    /**
+     * occt-wasm >= 5.27.0: move a planar face along its outward normal, with
+     * everything between it and the nearest prism section behind it.
+     */
+    stretchFaceWithHistory?(shapeId: number, faceId: number, distance: number, inputFaceHashes: EmVectorInt, hashUpperBound: number): EmEvolutionData;
+    offsetWithHistory(solidId: number, distance: number, tolerance: number, inputFaceHashes: EmVectorInt, hashUpperBound: number): EmEvolutionData;
+    thickenWithHistory(shapeId: number, thickness: number, tolerance: number, inputFaceHashes: EmVectorInt, hashUpperBound: number): EmEvolutionData;
+    buildCurves3d(wireId: number): void;
+    fixWireOnFace(wireId: number, faceId: number, tolerance: number): number;
+    fixShape(id: number): number;
+    unifySameDomain(id: number): number;
+    isValid(id: number): boolean;
+    healSolid(id: number, tolerance: number): number;
+    healFace(id: number, tolerance: number): number;
+    healWire(id: number, tolerance: number): number;
+    fixFaceOrientations(id: number): number;
+    removeDegenerateEdges(id: number): number;
+}
+
+/**
+ * Emscripten Module interface for occt-wasm.
+ *
+ * Provides access to heap views (for reading mesh data from pointers)
+ * and Embind vector constructors.
+ */
+interface OcctWasmModule {
+    /** Float32 view of WASM linear memory. */
+    HEAPF32: Float32Array;
+    /** Uint32 view of WASM linear memory. */
+    HEAPU32: Uint32Array;
+    HEAP32: Int32Array;
+    /** Embind std::vector<uint32_t> constructor. */
+    VectorUint32: new () => EmVectorUint32;
+    /** Embind std::vector<int> constructor. */
+    VectorInt: new () => EmVectorInt;
+    /** Embind std::vector<double> constructor. */
+    VectorDouble: new () => EmVectorDouble;
+    /** Embind std::vector<std::string> constructor. */
+    VectorString: new () => EmVectorString;
+    /** OcctKernel constructor (Embind class). */
+    OcctKernel: new () => OcctKernelWasm;
+    /** Extract error message from a C++ exception (requires -sEXPORT_EXCEPTION_HANDLING_HELPERS). */
+    getExceptionMessage(ex: unknown): [string, string];
+}
+
+type KernelInstance = any;
+
+/**
+ * Opaque shape handle — the kernel-level shape representation.
+ * For OCCT: TopoDS_Shape. For Rust: your shape type.
+ */
+type KernelShape = any;
+
+/**
+ * Opaque kernel type — covers non-shape kernel objects (geometry primitives,
+ * curve handles, transform objects, etc.).
+ */
+type KernelType = any;
+
+/** Options shared by all boolean and compound operations. */
+interface BooleanOptions {
+    /**
+     * OCCT glue mode, for operands whose faces coincide but never cross:
+     * 'commonFace' for partly shared faces, 'sameFace' for fully shared ones.
+     * Glue skips face/face intersection, so operands whose faces do cross come
+     * back unfused or uncut.
+     */
+    optimisation?: 'none' | 'commonFace' | 'sameFace';
+    /** Merge same-domain faces/edges after the boolean. */
+    simplify?: boolean;
+    /** Algorithm selection: 'native' uses N-way BRepAlgoAPI_BuilderAlgo; 'pairwise' uses recursive divide-and-conquer. */
+    strategy?: 'native' | 'pairwise';
+    /** Abort signal to cancel long-running operations between steps. */
+    signal?: AbortSignal;
+    /**
+     * Fuzzy tolerance for boolean operations. When set to a small positive value
+     * (e.g., 1e-5), OCCT merges nearly-coincident vertices and edges early,
+     * reducing intersection computation. Useful for 3D printing workflows where
+     * sub-micron precision is not needed. Default: 0 (exact geometry).
+     */
+    fuzzyValue?: number | undefined;
+    /**
+     * When true, accepts any Shape3D (shells, compounds) without requiring
+     * ValidSolid branding. This is a type-level escape hatch only — no runtime
+     * effect.
+     */
+    unsafe?: boolean;
+    /**
+     * When false, skips face evolution tracking (hash collection, Modified/Generated/Deleted
+     * queries, metadata propagation). This is a performance optimization for intermediate
+     * boolean operations where face tags/colors are not needed. Defaults to `true`.
+     */
+    trackEvolution?: boolean | undefined;
+}
 
 type ShapeType = 'vertex' | 'edge' | 'wire' | 'face' | 'shell' | 'solid' | 'compsolid' | 'compound';
 
 /** Surface type discriminant returned by surfaceType(). */
-type SurfaceType = 'plane' | 'cylinder' | 'cone' | 'sphere' | 'torus' | 'bezier' | 'bspline' | 'revolution' | 'extrusion' | 'offset' | 'other';
+type KernelSurfaceType = 'plane' | 'cylinder' | 'cone' | 'sphere' | 'torus' | 'bezier' | 'bspline' | 'revolution' | 'extrusion' | 'offset' | 'other';
 
 /** Shape orientation. */
 type ShapeOrientation = 'forward' | 'reversed' | 'internal' | 'external';
+
+interface MeshOptions_1 {
+    /** Linear deflection tolerance for tessellation. */
+    tolerance: number;
+    /**
+     * Angular deflection tolerance for tessellation. Honoured by both the OCCT
+     * and brepkit kernels; a non-positive value falls back to the kernel default.
+     */
+    angularTolerance: number;
+    skipNormals?: boolean;
+    includeUVs?: boolean;
+    /** Abort signal to cancel mesh generation between face iterations. */
+    signal?: AbortSignal;
+}
+
+interface KernelMeshResult {
+    vertices: Float32Array;
+    normals: Float32Array;
+    triangles: Uint32Array;
+    uvs: Float32Array;
+    faceGroups: Array<{
+        start: number;
+        count: number;
+        faceHash: number;
+    }>;
+}
+
+interface KernelEdgeMeshResult {
+    lines: Float32Array;
+    edgeGroups: Array<{
+        start: number;
+        count: number;
+        edgeHash: number;
+    }>;
+}
+
+interface DistanceResult {
+    value: number;
+    point1: [number, number, number];
+    point2: [number, number, number];
+}
+
+/**
+ * Shape evolution record — tracks how input faces map to result faces
+ * through a kernel operation (boolean, transform, fillet, etc.).
+ *
+ * For each input face hash, `modified` contains the result face hashes it evolved into.
+ * `generated` contains hashes of newly created faces (e.g., fillet rounds).
+ * `deleted` lists hashes of faces that were removed entirely.
+ */
+interface ShapeEvolution {
+    /** Map from input face hash → result face hashes it was modified into. */
+    readonly modified: ReadonlyMap<number, readonly number[]>;
+    /** Map from input face hash → newly generated face hashes (e.g., fillet surfaces). */
+    readonly generated: ReadonlyMap<number, readonly number[]>;
+    /** Set of input face hashes that were deleted by the operation. */
+    readonly deleted: ReadonlySet<number>;
+}
+
+/** Result of an operation that tracks shape history. */
+interface OperationResult {
+    readonly shape: KernelShape;
+    readonly evolution: ShapeEvolution;
+}
+
+/** Diagnostic information from a boolean operation. */
+interface BooleanDiagnostics {
+    /** Whether the OCCT algorithm reported internal errors. */
+    readonly hasErrors: boolean;
+    /** Whether the OCCT algorithm reported warnings. */
+    readonly hasWarnings: boolean;
+    /**
+     * Human-readable messages. Currently always empty — OCCT's message
+     * reporting via Standard_OStream is not accessible in WASM builds.
+     * Reserved for future use.
+     */
+    readonly messages: readonly string[];
+}
+
+/** Issue detected during boolean pre-validation. */
+interface BooleanIssue {
+    readonly operand: 'base' | 'tool';
+    readonly issue: 'null-shape' | 'not-valid';
+    readonly message: string;
+}
+
+/** Result of boolean pre-validation. */
+interface CheckBooleanResult {
+    readonly valid: boolean;
+    readonly issues: readonly BooleanIssue[];
+}
+
+/** Boolean operation type for checkBoolean. */
+type BooleanOpType = 'fuse' | 'cut' | 'intersect';
+
+/** Options for STEP assembly export with named/colored parts. */
+interface StepAssemblyPart {
+    shape: KernelShape;
+    name: string;
+    color?: [number, number, number, number];
+}
+
+/** Read-only NURBS curve data. */
+interface NurbsCurveData {
+    readonly degree: number;
+    readonly poles: ReadonlyArray<readonly [number, number, number]>;
+    readonly weights: ReadonlyArray<number>;
+    readonly knots: ReadonlyArray<number>;
+    readonly multiplicities: ReadonlyArray<number>;
+    readonly isPeriodic: boolean;
+    readonly isRational: boolean;
+}
+
+/** Read-only NURBS surface data. */
+interface NurbsSurfaceData {
+    readonly degreeU: number;
+    readonly degreeV: number;
+    readonly nbPolesU: number;
+    readonly nbPolesV: number;
+    readonly poles: ReadonlyArray<ReadonlyArray<readonly [number, number, number]>>;
+    readonly weights: ReadonlyArray<ReadonlyArray<number>>;
+    readonly knotsU: ReadonlyArray<number>;
+    readonly knotsV: ReadonlyArray<number>;
+    readonly multiplicitiesU: ReadonlyArray<number>;
+    readonly multiplicitiesV: ReadonlyArray<number>;
+    readonly isPeriodicU: boolean;
+    readonly isPeriodicV: boolean;
+    readonly isRational: boolean;
+}
 
 /** Capability for 2D constraint sketch solving. */
 interface ConstraintSketchCapability {
@@ -92,6 +947,63 @@ interface KernelBooleanOps {
     }): KernelShape | null;
 }
 
+/**
+ * One boundary edge of an N-sided filling: met in position only, or, with a
+ * `support` face, met tangentially (`G1`, the default) or with matching
+ * curvature (`G2`).
+ */
+interface FillBoundaryEdge {
+    readonly edge: KernelShape;
+    readonly support?: KernelShape | undefined;
+    readonly continuity?: 'G1' | 'G2' | undefined;
+}
+
+/** Interior constraints and solver controls for an N-sided filling; omitted controls take OCCT's defaults. */
+interface FillSurfaceOptions {
+    /** Points the face must pass through. */
+    readonly points?: readonly (readonly [number, number, number])[] | undefined;
+    /** Edges the face must pass through that are not part of its boundary. */
+    readonly guides?: readonly KernelShape[] | undefined;
+    /** A face whose surface seeds the solver. */
+    readonly initSurface?: KernelShape | undefined;
+    /** Degree of the energy-minimizing surface (default 3). */
+    readonly degree?: number | undefined;
+    /** Points sampled on each constraint curve (default 15). */
+    readonly pointsOnCurve?: number | undefined;
+    /** Solver iterations (default 2). */
+    readonly iterations?: number | undefined;
+    /** 3D tolerance (default 1e-4). */
+    readonly tolerance?: number | undefined;
+    /** Angular tolerance in radians for tangent constraints (default 1e-2). */
+    readonly angularTolerance?: number | undefined;
+    /** Highest degree of the approximating B-spline (default 8). */
+    readonly maxDegree?: number | undefined;
+    /** Most segments of the approximating B-spline (default 9). */
+    readonly maxSegments?: number | undefined;
+}
+
+/**
+ * A B-spline surface given exactly, for {@link KernelBuilderOps.nurbsSurface}:
+ * the same fields `getNurbsSurfaceData` reads back. Knots strictly
+ * increase; multiplicities follow OCCT's rules (ends at most `degree + 1` on a
+ * non-periodic surface, interior knots at most `degree`) and account for
+ * exactly the poles in their direction.
+ */
+interface NurbsSurfaceInput {
+    readonly degreeU: number;
+    readonly degreeV: number;
+    /** `poles[i][j]`: the `i`-th pole along u, the `j`-th along v. */
+    readonly poles: ReadonlyArray<ReadonlyArray<readonly [number, number, number]>>;
+    /** One positive weight per pole, in the same layout; omit for a non-rational surface. */
+    readonly weights?: ReadonlyArray<ReadonlyArray<number>> | undefined;
+    readonly knotsU: ReadonlyArray<number>;
+    readonly knotsV: ReadonlyArray<number>;
+    readonly multiplicitiesU: ReadonlyArray<number>;
+    readonly multiplicitiesV: ReadonlyArray<number>;
+    readonly isPeriodicU?: boolean | undefined;
+    readonly isPeriodicV?: boolean | undefined;
+}
+
 interface KernelBuilderOps {
     makeVertex(x: number, y: number, z: number): KernelShape;
     makeEdge(curve: KernelType, start?: number, end?: number): KernelShape;
@@ -123,6 +1035,16 @@ interface KernelBuilderOps {
     }>, faces: Array<readonly [number, number, number]>, tolerance: number): KernelShape;
     /** Build a non-planar face by filling a wire's boundary. */
     makeNonPlanarFace(wire: KernelShape): KernelShape;
+    /**
+     * Fill a closed boundary with a smooth face (N-sided filling), meeting
+     * support faces tangentially where given and passing through `options.points`.
+     */
+    fillNSided(boundary: readonly FillBoundaryEdge[], options?: FillSurfaceOptions): KernelShape;
+    /**
+     * An edge lying on `face`'s surface through `points`, approximated within
+     * `tolerance`; points off the surface are projected onto it.
+     */
+    edgeOnSurface(face: KernelShape, points: readonly (readonly [number, number, number])[], tolerance: number, closed: boolean): KernelShape;
     /** Add hole wires to an existing face. */
     addHolesInFace(face: KernelShape, holeWires: KernelShape[]): KernelShape;
     /** Remove all inner wires (holes) from a face. Returns a new face with only the outer boundary. */
@@ -131,6 +1053,8 @@ interface KernelBuilderOps {
     makeFaceOnSurface(surface: KernelType, wire: KernelShape): KernelShape;
     /** Fit a B-spline surface through a grid of Z-heights. */
     bsplineSurface(points: [number, number, number][], rows: number, cols: number): KernelShape;
+    /** A face over a whole B-spline surface given exactly by its poles and knots. */
+    nurbsSurface(data: NurbsSurfaceInput): KernelShape;
     /** Build a triangulated surface from a height grid. */
     triangulatedSurface(points: [number, number, number][], rows: number, cols: number): KernelShape;
     /**
@@ -262,6 +1186,29 @@ interface KernelEvolutionOps {
     thickenWithHistory(shape: KernelShape, thickness: number, inputFaceHashes: number[], hashUpperBound: number): OperationResult;
     offsetWithHistory(shape: KernelShape, distance: number, inputFaceHashes: number[], hashUpperBound: number, tolerance?: number): OperationResult;
     draftWithHistory(shape: KernelShape, faces: KernelShape[], pullDirection: [number, number, number], neutralPlane: [number, number, number], angleDeg: number | ((face: KernelShape) => number), inputFaceHashes: number[], hashUpperBound: number): OperationResult;
+    /**
+     * Move faces of a solid along their normals, face i by `distances[i]` and
+     * every other face by `others`, with face history. The faces around them
+     * extend or trim to meet them, and a face's distance also moves the faces
+     * tangent to it. Positive moves a face out of the material.
+     * Optional: only occt-wasm >= 5.26.0 has it.
+     */
+    moveFacesWithHistory?(shape: KernelShape, faces: KernelShape[], distances: number[], others: number, inputFaceHashes: number[], hashUpperBound: number, tolerance?: number): OperationResult;
+    /**
+     * Move the part of a shape on the `normal` side of the plane through
+     * `origin` by `distance` along `normal`, with face history. The faces that
+     * cross the plane get longer or shorter. A negative distance takes out a
+     * slab of that thickness behind the plane. The shape between the plane and
+     * its moved copy must be a prism along the normal.
+     * Optional: only occt-wasm >= 5.27.0 has it.
+     */
+    stretchWithHistory?(shape: KernelShape, origin: [number, number, number], normal: [number, number, number], distance: number, inputFaceHashes: number[], hashUpperBound: number): OperationResult;
+    /**
+     * Move a planar face of a shape along its outward normal, with everything
+     * between it and the nearest prism section behind it, with face history.
+     * Optional: only occt-wasm >= 5.27.0 has it.
+     */
+    stretchFaceWithHistory?(shape: KernelShape, face: KernelShape, distance: number, inputFaceHashes: number[], hashUpperBound: number): OperationResult;
     /** Apply a composed transform to a shape with history tracking. */
     applyComposedTransformWithHistory(shape: KernelShape, transformHandle: KernelType, inputFaceHashes: number[], hashUpperBound: number): OperationResult;
 }
@@ -284,11 +1231,14 @@ interface KernelIOOps {
     exportOBJ(shape: KernelShape, tolerance: number): ArrayBuffer;
     /** Export shape to PLY format (binary). Returns binary data. */
     exportPLY(shape: KernelShape, tolerance: number): ArrayBuffer;
-    /** Import from 3MF format. Returns solid shapes. */
+    /** Import from 3MF format. Returns a shape per object, as `importOBJ` returns the bodies of a mesh. */
     import3MF(data: ArrayBuffer): KernelShape[];
-    /** Import from OBJ format. Returns a solid shape. */
+    /**
+     * Import from OBJ format. Returns one body on its own and several as a compound:
+     * a solid per closed body, a shell per open one, a face per loose triangle.
+     */
     importOBJ(data: ArrayBuffer): KernelShape;
-    /** Import from GLB format. Returns a solid shape. */
+    /** Import from GLB format. Returns the bodies of the mesh, as `importOBJ` does. */
     importGLB(data: ArrayBuffer): KernelShape;
     /**
      * Serialize a shape to a string format for persistence.
@@ -321,6 +1271,31 @@ interface KernelIOOps {
         modelUnit?: string | undefined;
         schema?: number | undefined;
     }): string;
+}
+
+/** A 3x3 matrix as nine row-major entries. */
+type Matrix3 = readonly [
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number
+];
+
+/** All scalar measurements for a shape, computed in bulk. */
+interface BulkMeasurement {
+    volume: number;
+    area: number;
+    length: number;
+    centerOfMass: [number, number, number];
+    boundingBox: {
+        min: [number, number, number];
+        max: [number, number, number];
+    };
 }
 
 interface KernelMeasureOps {
@@ -367,7 +1342,7 @@ interface KernelMeasureOps {
 }
 
 interface KernelMeshOps {
-    mesh(shape: KernelShape, options: MeshOptions): KernelMeshResult;
+    mesh(shape: KernelShape, options: MeshOptions_1): KernelMeshResult;
     /**
      * Tessellate edges for wireframe display. Both linear `tolerance`
      * (deflection) and `angularTolerance` are honored across kernels.
@@ -398,6 +1373,17 @@ interface ChamferDistAngleEdge {
     readonly face?: KernelShape | undefined;
 }
 
+/** How the corner where three rounds meet at a vertex is closed. */
+interface KernelFilletCorner {
+    readonly vertex: KernelShape;
+    /** How far back from the vertex the round along each edge stops. */
+    readonly setbacks?: ReadonlyArray<{
+        edge: KernelShape;
+        distance: number;
+    }> | undefined;
+    readonly corner?: 'rolling' | 'g2' | undefined;
+}
+
 interface KernelModifierOps {
     fillet(shape: KernelShape, edges: KernelShape[], radius: number | [number, number] | ((edge: KernelShape) => number | [number, number])): KernelShape;
     chamfer(shape: KernelShape, edges: KernelShape[], distance: number | [number, number] | ((edge: KernelShape) => number | [number, number])): KernelShape;
@@ -413,6 +1399,8 @@ interface KernelModifierOps {
     shell(shape: KernelShape, faces: KernelShape[], thickness: number, tolerance?: number): KernelShape;
     thicken(shape: KernelShape, thickness: number): KernelShape;
     offset(shape: KernelShape, distance: number, tolerance?: number): KernelShape;
+    /** Constant-radius fillet with chosen corners set back or closed by a G2 patch. */
+    filletCorners?(shape: KernelShape, edges: KernelShape[], radius: number, corners: readonly KernelFilletCorner[]): KernelShape;
     /** Variable-radius fillet. Each entry specifies edges and radii per edge. */
     filletVariable(shape: KernelShape, spec: string): KernelShape;
     /**
@@ -499,7 +1487,7 @@ interface KernelRepairOps {
 
 interface KernelSurfaceOps {
     vertexPosition(vertex: KernelShape): [number, number, number];
-    surfaceType(face: KernelShape): SurfaceType;
+    surfaceType(face: KernelShape): KernelSurfaceType;
     uvBounds(face: KernelShape): {
         uMin: number;
         uMax: number;
@@ -520,6 +1508,25 @@ interface KernelSurfaceOps {
     approximateSurfaceLspia(coords: number[], rows: number, cols: number, degreeU: number, degreeV: number, numCpsU: number, numCpsV: number, tolerance: number, maxIterations: number): KernelShape;
     /** Untrim a NURBS face to its full surface domain. */
     untrimFace(face: KernelShape, samplesPerCurve: number, interiorSamples: number): KernelShape;
+    /**
+     * A face bridging two edge chains, G1 or G2 to the face beside each. Each
+     * chain lists the edges of its face in running order.
+     */
+    blendSurface?(chainA: KernelShape[], faceA: KernelShape, chainB: KernelShape[], faceB: KernelShape, options: {
+        continuity: 'g1' | 'g2';
+        weights?: [number, number] | undefined;
+    }): KernelShape;
+    /**
+     * A copy of a face with one boundary edge moved on to another surface's
+     * edge at G0, G1 or G2. `targetFace` names the face a solid's edge is
+     * matched to, since it bounds two.
+     */
+    matchSurface?(face: KernelShape, edge: KernelShape, targetEdge: KernelShape, options: {
+        continuity: 'g0' | 'g1' | 'g2';
+        targetFace?: KernelShape | undefined;
+    }): KernelShape;
+    /** A smoothed copy of a face, within `tolerance` of it, with its boundary held. */
+    fairSurface?(face: KernelShape, tolerance: number): KernelShape;
     /** Extract cylinder data from a surface handle. Returns null if not a cylinder. */
     getSurfaceCylinderData(surface: KernelType): {
         radius: number;
@@ -553,9 +1560,22 @@ interface KernelSurfaceOps {
             sharp: KernelShape;
         };
     };
-    /** Extract NURBS data from a BSpline face. Returns null for non-BSpline surfaces. */
+    /**
+     * Extract NURBS data from a BSpline face. Returns null for non-BSpline
+     * surfaces, and for a kernel build that cannot read one.
+     */
     getNurbsSurfaceData?(face: KernelShape): NurbsSurfaceData | null;
 }
+
+/** How a guided loft leaves its first or last profile. */
+type KernelLoftEnd = {
+    kind: 'normal';
+    weight?: number | undefined;
+} | {
+    kind: 'tangent';
+    face: KernelShape;
+    weight?: number | undefined;
+};
 
 interface KernelSweepOps {
     extrude(face: KernelShape, direction: [number, number, number], length: number): KernelShape;
@@ -597,6 +1617,17 @@ interface KernelSweepOps {
         startVertex?: KernelShape;
         endVertex?: KernelShape;
     }): KernelShape;
+    /**
+     * Loft through closed wires along guide rails (edges or wires, each through
+     * one vertex of every profile) and under end conditions.
+     */
+    loftGuided?(wires: KernelShape[], options: {
+        solid?: boolean | undefined;
+        tolerance?: number | undefined;
+        rails?: KernelShape[] | undefined;
+        start?: KernelLoftEnd | undefined;
+        end?: KernelLoftEnd | undefined;
+    }): KernelShape;
     /** Build an extrusion scaling law (s-curve or linear). */
     buildExtrusionLaw(profile: 'linear' | 's-curve', length: number, endFactor: number): KernelType;
     /** Revolve a shape around an axis defined by center+direction (Vec3s, not KernelType axis). */
@@ -631,7 +1662,7 @@ interface KernelTopologyOps {
     isSame(a: KernelShape, b: KernelShape): boolean;
     /** Test if two shapes are geometrically equal (same location + orientation). */
     isEqual(a: KernelShape, b: KernelShape): boolean;
-    /** Downcast a shape to a more specific type (e.g., any → TopoDS_Edge). */
+    /** Downcast a shape to a more specific type (e.g., TopoDS_Shape → TopoDS_Edge). */
     downcast(shape: KernelShape, type?: ShapeType): KernelShape;
     /**
      * Return an independently-disposable duplicate of a shape.
@@ -640,9 +1671,11 @@ interface KernelTopologyOps {
      * same-type downcast returns the very same handle id, so disposing the
      * "copy" would free the source. `copyShape` guarantees a handle that can be
      * disposed without affecting the source — a real geometric copy where a
-     * primitive exists (occt-wasm `k.copy`), or the safe existing duplicate on
-     * kernels that never free handles individually (brepkit/manifold) or share
-     * refcounted geometry (occt Embind).
+     * primitive exists (occt-wasm `k.copy`, brepkit `copySolid` for solids), a
+     * new wrapper over the same id where nothing changes that shape in place
+     * (other brepkit shapes), or the safe existing duplicate on kernels that
+     * never free handles individually (manifold) or share refcounted geometry
+     * (occt Embind).
      */
     copyShape(shape: KernelShape): KernelShape;
     /** Compute a hash code for a shape (used for face tracking). */
@@ -673,6 +1706,32 @@ interface KernelTopologyOps {
     /** Sew shapes together at shared edges. */
     sew(shapes: KernelShape[], tolerance?: number): KernelShape;
 }
+
+/** A single entry in a batch transform operation. */
+type TransformEntry = {
+    readonly type: 'translate';
+    readonly shape: KernelShape;
+    readonly x: number;
+    readonly y: number;
+    readonly z: number;
+} | {
+    readonly type: 'rotate';
+    readonly shape: KernelShape;
+    /** Degrees, unlike {@link KernelTransformOps.rotate}, which takes radians. */
+    readonly angle: number;
+    readonly axis: readonly [number, number, number];
+    readonly center: readonly [number, number, number];
+} | {
+    readonly type: 'scale';
+    readonly shape: KernelShape;
+    readonly center: readonly [number, number, number];
+    readonly factor: number;
+} | {
+    readonly type: 'mirror';
+    readonly shape: KernelShape;
+    readonly origin: readonly [number, number, number];
+    readonly normal: readonly [number, number, number];
+};
 
 interface KernelTransformOps {
     /**
@@ -725,485 +1784,30 @@ interface KernelTransformOps {
 }
 
 /**
- * Typed wrapper around a brepkit u32 arena handle.
+ * Operation-level performance instrumentation.
  *
- * brepjs passes these around as opaque `KernelShape`. The adapter extracts
- * the `.id` and `.type` when calling back into brepkit WASM.
+ * Lightweight timing module with zero allocation on the hot path.
+ * Each operation category has a cumulative duration counter.
+ *
+ * Used by kernel adapters to record timing for boolean, loft,
+ * extrude, shell, fillet, mesh, edge mesh, and transform operations.
  */
-interface BrepkitHandle {
-    readonly __brepkit: true;
-    readonly type: ShapeType;
-    /** Raw u32 arena index. */
-    readonly id: number;
-    /** No-op -- arena-based allocation doesn't free individual handles.
-     *  Present for compatibility with OCCT's wasm-bindgen `.delete()` convention. */
-    delete(): void;
-    /** OCCT-compatible hash code derived from the arena handle id. */
-    HashCode(upperBound: number): number;
-    /** OCCT-compatible null check -- brepkit handles are never null. */
-    IsNull(): boolean;
+declare const CATEGORIES: readonly ["boolean", "loft", "extrude", "shell", "fillet", "mesh", "edgeMesh", "transform"];
+
+type PerfCategory = (typeof CATEGORIES)[number];
+
+interface CategoryStats {
+    totalMs: number;
+    count: number;
 }
 
-/**
- * Typed wrapper around an occt-wasm u32 arena handle.
- *
- * brepjs passes these around as opaque `KernelShape`. The adapter extracts
- * the `.id` when calling back into the WASM kernel.
- */
-interface OcctWasmHandle {
-    readonly __occtWasm: true;
-    readonly type: ShapeType;
-    /** Raw u32 arena index. */
-    readonly id: number;
-    /** No-op -- arena-based allocation doesn't free individual handles. */
-    delete(): void;
-    /** OCCT-compatible hash code. */
-    HashCode(upperBound: number): number;
-    /** OCCT-compatible null check. */
-    IsNull(): boolean;
-}
-
-/**
- * Type-safe view of occt-wasm's Embind `OcctKernel` class.
- *
- * All handle parameters and return values are `number` (u32 arena indices).
- */
-interface OcctKernelWasm {
-    release(id: number): void;
-    releaseAll(): void;
-    getShapeCount(): number;
-    /** Mark the current arena high-water point (occt-wasm >= 3.7.0). */
-    checkpoint(): number;
-    /** Free every handle allocated at or after `mark` in one call (occt-wasm >= 3.7.0). */
-    releaseSince(mark: number): void;
-    /** Count sub-shapes of a type without allocating a handle each (occt-wasm >= 3.7.0). */
-    subShapeCount(id: number, shapeType: string): number;
-    /** Deduplicated sub-shape hashes, no per-sub-shape handle allocation (occt-wasm >= 3.7.0). */
-    subShapeHashes(id: number, shapeType: string, hashUpperBound: number): EmVectorInt;
-    makeBox(dx: number, dy: number, dz: number): number;
-    makeBoxFromCorners(x1: number, y1: number, z1: number, x2: number, y2: number, z2: number): number;
-    makeCylinder(radius: number, height: number): number;
-    makeSphere(radius: number): number;
-    makeCone(r1: number, r2: number, height: number): number;
-    makeTorus(majorRadius: number, minorRadius: number): number;
-    makeEllipsoid(rx: number, ry: number, rz: number): number;
-    makeRectangle(width: number, height: number): number;
-    fuse(a: number, b: number): number;
-    cut(a: number, b: number): number;
-    common(a: number, b: number): number;
-    intersect(a: number, b: number): number;
-    section(a: number, b: number): number;
-    fuseAll(shapeIds: EmVectorUint32): number;
-    cutAll(shapeId: number, toolIds: EmVectorUint32): number;
-    /** General boolean with glue, fuzzy, simplify and n-way history (occt-wasm 5.6+). */
-    booleanOp?(opCode: number, argIds: EmVectorUint32, toolIds: EmVectorUint32, glue: number, fuzzyValue: number, simplifyAngularTolerance: number, inputFaceHashes: EmVectorInt, hashUpperBound: number): EmEvolutionData;
-    split(shapeId: number, toolIds: EmVectorUint32): number;
-    extrude(shapeId: number, dx: number, dy: number, dz: number): number;
-    revolve(shapeId: number, px: number, py: number, pz: number, dx: number, dy: number, dz: number, angleRad: number): number;
-    fillet(solidId: number, edgeIds: EmVectorUint32, radius: number): number;
-    chamfer(solidId: number, edgeIds: EmVectorUint32, distance: number): number;
-    chamferDistAngle(solidId: number, edgeIds: EmVectorUint32, distance: number, angleDeg: number): number;
-    /**
-     * occt-wasm >= 5.9.0: one radius pair per edge, constant where start equals
-     * end, else a linear taper from the edge's first vertex to its last.
-     */
-    filletRadii?(solidId: number, edgeIds: EmVectorUint32, startRadii: EmVectorDouble, endRadii: EmVectorDouble): number;
-    /**
-     * occt-wasm >= 5.9.0: one distance pair per edge, `distances1` set back on the
-     * reference face. `referenceFaceIds` is empty or one per edge; 0 (or empty)
-     * picks the edge's first adjacent face.
-     */
-    chamferDistances?(solidId: number, edgeIds: EmVectorUint32, distances1: EmVectorDouble, distances2: EmVectorDouble, referenceFaceIds: EmVectorUint32): number;
-    /** occt-wasm >= 5.9.0: per-edge distance-angle chamfer; reference faces as in `chamferDistances`. */
-    chamferDistAngles?(solidId: number, edgeIds: EmVectorUint32, distances: EmVectorDouble, anglesDeg: EmVectorDouble, referenceFaceIds: EmVectorUint32): number;
-    shell(solidId: number, faceIds: EmVectorUint32, thickness: number, tolerance: number): number;
-    offset(solidId: number, distance: number, tolerance: number): number;
-    /** Drafts about the XY plane through the origin, whatever the caller's neutral plane. */
-    draft(shapeId: number, faceId: number, angleRad: number, dx: number, dy: number, dz: number): number;
-    /**
-     * occt-wasm >= 5.9.0: draft every face in one operation, face i by
-     * `anglesRad[i]`, pulling along (dx, dy, dz) about the plane through
-     * (px, py, pz) with normal (nx, ny, nz).
-     */
-    draftFaces?(shapeId: number, faceIds: EmVectorUint32, anglesRad: EmVectorDouble, dx: number, dy: number, dz: number, px: number, py: number, pz: number, nx: number, ny: number, nz: number): number;
-    pipe(profileId: number, spineId: number): number;
-    simplePipe(profileId: number, spineId: number): number;
-    loft(wireIds: EmVectorUint32, isSolid: boolean, ruled: boolean): number;
-    loftWithVertices(wireIds: EmVectorUint32, isSolid: boolean, ruled: boolean, startVertexId: number, endVertexId: number): number;
-    sweep(wireId: number, spineId: number, transitionMode: number): number;
-    sweepPipeShell(profileId: number, spineId: number, freenet: boolean, smooth: boolean): number;
-    /** occt-wasm >= 4.2.0. Supersedes sweepAdvanced; adds law, support and the approximation budget. */
-    sweepFull?(profileId: number, spineId: number, mode: number, upX: number, upY: number, upZ: number, auxSpineId: number, curvilinearEquivalence: boolean, guideContact: number, transitionMode: number, withContact: boolean, withCorrection: boolean, tol3d: number, boundTol: number, tolAngular: number, supportId: number, maxDegree: number, maxSegments: number, lawKind: number, lawLength: number, lawEndFactor: number): number;
-    /** occt-wasm >= 4.1.0. Absent on the 3.8.x / 4.0.x peers the range still allows. */
-    sweepAdvanced?(profileId: number, spineId: number, mode: number, upX: number, upY: number, upZ: number, auxSpineId: number, curvilinearEquivalence: boolean, guideContact: number, transitionMode: number, withContact: boolean, withCorrection: boolean, tol3d: number, boundTol: number, tolAngular: number): number;
-    draftPrism(shapeId: number, dx: number, dy: number, dz: number, angleDeg: number): number;
-    revolveVec(shapeId: number, cx: number, cy: number, cz: number, dx: number, dy: number, dz: number, angle: number): number;
-    makeVertex(x: number, y: number, z: number): number;
-    makeEdge(v1: number, v2: number): number;
-    makeLineEdge(x1: number, y1: number, z1: number, x2: number, y2: number, z2: number): number;
-    makeCircleEdge(cx: number, cy: number, cz: number, nx: number, ny: number, nz: number, radius: number): number;
-    makeCircleArc(cx: number, cy: number, cz: number, nx: number, ny: number, nz: number, radius: number, startAngle: number, endAngle: number): number;
-    makeArcEdge(x1: number, y1: number, z1: number, x2: number, y2: number, z2: number, x3: number, y3: number, z3: number): number;
-    makeEllipseEdge(cx: number, cy: number, cz: number, nx: number, ny: number, nz: number, majorRadius: number, minorRadius: number): number;
-    makeEllipseArc(cx: number, cy: number, cz: number, nx: number, ny: number, nz: number, majorRadius: number, minorRadius: number, startAngle: number, endAngle: number): number;
-    /** occt-wasm 5.8+: like makeEllipseArc with the major axis along (xx, xy, xz). */
-    makeEllipseArcOriented?(cx: number, cy: number, cz: number, nx: number, ny: number, nz: number, xx: number, xy: number, xz: number, majorRadius: number, minorRadius: number, startAngle: number, endAngle: number): number;
-    makeBezierEdge(flatPoints: EmVectorDouble): number;
-    /** occt-wasm 5.8+: non-rational when `weights` is empty; poles are flat xyz triples. */
-    makeBSplineEdge?(poles: EmVectorDouble, weights: EmVectorDouble, knots: EmVectorDouble, multiplicities: EmVectorInt, degree: number, periodic: boolean): number;
-    makeTangentArc(x1: number, y1: number, z1: number, tx: number, ty: number, tz: number, x2: number, y2: number, z2: number): number;
-    makeHelixWire(px: number, py: number, pz: number, dx: number, dy: number, dz: number, pitch: number, height: number, radius: number): number;
-    /**
-     * {@link makeHelixWire} with an explicit winding. Optional: absent on WASM
-     * builds older than occt-wasm 4.3.0, so callers must feature-detect it.
-     */
-    makeHelixWireHanded?(px: number, py: number, pz: number, dx: number, dy: number, dz: number, pitch: number, height: number, radius: number, leftHanded: boolean): number;
-    makeWire(edgeIds: EmVectorUint32): number;
-    makeFace(wireId: number): number;
-    makeNonPlanarFace(wireId: number): number;
-    addHolesInFace(faceId: number, holeWireIds: EmVectorUint32): number;
-    removeHolesFromFace(faceId: number, holeIndices: EmVectorInt): number;
-    solidFromShell(shellId: number): number;
-    makeSolid(shellId: number): number;
-    sew(shapeIds: EmVectorUint32, tolerance: number): number;
-    sewAndSolidify(faceIds: EmVectorUint32, tolerance: number): number;
-    buildSolidFromFaces(faceIds: EmVectorUint32, tolerance: number): number;
-    makeCompound(shapeIds: EmVectorUint32): number;
-    buildTriFace(ax: number, ay: number, az: number, bx: number, by: number, bz: number, cx: number, cy: number, cz: number): number;
-    translate(id: number, dx: number, dy: number, dz: number): number;
-    rotate(id: number, px: number, py: number, pz: number, dx: number, dy: number, dz: number, angleRad: number): number;
-    scale(id: number, px: number, py: number, pz: number, factor: number): number;
-    mirror(id: number, px: number, py: number, pz: number, nx: number, ny: number, nz: number): number;
-    copy(id: number): number;
-    transform(id: number, matrix: EmVectorDouble): number;
-    /**
-     * Cheap location-only move (a `TopLoc_Location` re-tag sharing the source
-     * `TShape`). Optional: absent on WASM builds published before this method
-     * landed, so callers must feature-detect (`typeof k.located === 'function'`)
-     * and fall back to {@link transform}.
-     */
-    located?(id: number, matrix: EmVectorDouble): number;
-    generalTransform(id: number, matrix: EmVectorDouble): number;
-    linearPattern(id: number, dx: number, dy: number, dz: number, spacing: number, count: number): number;
-    circularPattern(id: number, cx: number, cy: number, cz: number, ax: number, ay: number, az: number, angle: number, count: number): number;
-    composeTransform(m1: EmVectorDouble, m2: EmVectorDouble): EmVectorDouble;
-    getShapeType(id: number): string;
-    getSubShapes(id: number, shapeType: string): EmVectorUint32;
-    downcast(id: number, targetType: string): number;
-    distanceBetween(a: number, b: number): number;
-    isSame(a: number, b: number): boolean;
-    isEqual(a: number, b: number): boolean;
-    isNull(id: number): boolean;
-    hashCode(id: number, upperBound: number): number;
-    shapeOrientation(id: number): string;
-    sharedEdges(faceA: number, faceB: number): EmVectorUint32;
-    adjacentFaces(shapeId: number, faceId: number): EmVectorUint32;
-    iterShapes(id: number): EmVectorUint32;
-    edgeToFaceMap(id: number, hashUpperBound: number): EmVectorInt;
-    tessellate(id: number, linearDeflection: number, angularDeflection: number): EmMeshData;
-    /** `source`: 0 samples each edge's curve, 1 reads the polygon the last mesh stored on it. */
-    wireframe(id: number, deflection: number, source: number): EmEdgeData;
-    hasTriangulation(id: number): boolean;
-    meshShape(id: number, linearDeflection: number, angularDeflection: number): EmMeshData;
-    importStep(data: string): number;
-    exportStep(id: number): string;
-    /**
-     * occt-wasm >= 5.9.0: STEP with lengths written in `unit` (mm, cm, m, km,
-     * inch, ft, mi, mil, um, uin). Geometry is read as millimeters.
-     */
-    exportStepWithUnit?(id: number, unit: string): string;
-    /** occt-wasm >= 5.10.0: `schema` is 'AP203', 'AP214', or 'AP242'; '' keeps AP214. */
-    exportStepWithOptions?(id: number, unit: string, schema: string): string;
-    importStl(data: string): number;
-    /** Absent from published occt-wasm builds (no IGES translator), so callers feature-detect. */
-    importIges?(data: string): number;
-    /** Absent from published occt-wasm builds (no IGES translator), so callers feature-detect. */
-    exportIges?(id: number): string;
-    exportStl(id: number, linearDeflection: number, ascii: boolean): string;
-    toBREP(id: number): string;
-    fromBREP(data: string): number;
-    getBoundingBox(id: number, useTriangulation: boolean): EmBBoxData;
-    getVolume(id: number): number;
-    getSurfaceArea(id: number): number;
-    getLength(id: number): number;
-    getCenterOfMass(id: number): EmVectorDouble;
-    /** Row-major 3x3 volume matrix of inertia about the center of mass (occt-wasm >= 3.3.0). */
-    getInertia(id: number): EmVectorDouble;
-    getSurfaceCenterOfMass(faceId: number): EmVectorDouble;
-    getLinearCenterOfMass(id: number): EmVectorDouble;
-    surfaceCurvature(faceId: number, u: number, v: number): EmVectorDouble;
-    vertexPosition(vertexId: number): EmVectorDouble;
-    surfaceType(faceId: number): string;
-    surfaceNormal(faceId: number, u: number, v: number): EmVectorDouble;
-    pointOnSurface(faceId: number, u: number, v: number): EmVectorDouble;
-    outerWire(faceId: number): number;
-    reverseSurfaceU(faceId: number): number;
-    uvBounds(faceId: number): EmVectorDouble;
-    getFaceCylinderData(faceId: number): EmVectorDouble;
-    uvFromPoint(faceId: number, x: number, y: number, z: number): EmVectorDouble;
-    projectPointOnFace(faceId: number, x: number, y: number, z: number): EmVectorDouble;
-    classifyPointOnFace(faceId: number, u: number, v: number): string;
-    curveType(edgeId: number): string;
-    curvePointAtParam(edgeId: number, param: number): EmVectorDouble;
-    curveTangent(edgeId: number, param: number): EmVectorDouble;
-    curveParameters(edgeId: number): EmVectorDouble;
-    curveIsClosed(edgeId: number): boolean;
-    curveIsPeriodic(edgeId: number): boolean;
-    curveLength(edgeId: number): number;
-    interpolatePoints(flatPoints: EmVectorDouble, periodic: boolean): number;
-    approximatePoints(flatPoints: EmVectorDouble, tolerance: number): number;
-    projectEdges(shapeId: number, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, xx: number, xy: number, xz: number, hasXAxis: boolean): EmProjectionData;
-    getNurbsCurveData(edgeId: number): EmNurbsCurveData;
-    curveDegreeElevate(edgeId: number, elevateBy: number): number;
-    curveKnotInsert(edgeId: number, knot: number, times: number): number;
-    curveKnotRemove(edgeId: number, knot: number, tolerance: number): number;
-    curveSplit(edgeId: number, param: number): EmVectorUint32;
-    liftCurve2dToPlane(flatPoints2d: EmVectorDouble, planeOx: number, planeOy: number, planeOz: number, planeZx: number, planeZy: number, planeZz: number, planeXx: number, planeXy: number, planeXz: number): number;
-    xcafNewDocument(): number;
-    xcafClose(docId: number): void;
-    xcafAddShape(docId: number, shapeId: number): number;
-    xcafSetColor(docId: number, labelId: number, r: number, g: number, b: number): void;
-    xcafSetName(docId: number, labelId: number, name: string): void;
-    xcafGetRootLabels(docId: number): EmVectorInt;
-    xcafExportSTEP(docId: number): string;
-    /** occt-wasm >= 5.9.0: units as in {@link exportStepWithUnit}. */
-    xcafExportSTEPWithUnit?(docId: number, unit: string): string;
-    /** occt-wasm >= 5.10.0: unit and schema as in {@link exportStepWithOptions}. */
-    xcafExportSTEPWithOptions?(docId: number, unit: string, schema: string): string;
-    bsplineSurface(flatPoints: EmVectorDouble, rows: number, cols: number): number;
-    makeFaceOnSurface(faceId: number, wireId: number): number;
-    makeNullShape(): number;
-    thicken(shapeId: number, thickness: number, tolerance: number): number;
-    defeature(shapeId: number, faceIds: EmVectorUint32, tolerance: number): number;
-    reverseShape(id: number): number;
-    simplify(id: number): number;
-    filletVariable(solidId: number, edgeId: number, startRadius: number, endRadius: number): number;
-    offsetWire2D(wireId: number, offset: number, joinType: number): number;
-    translateWithHistory(id: number, dx: number, dy: number, dz: number, inputFaceHashes: EmVectorInt, hashUpperBound: number): EmEvolutionData;
-    fuseWithHistory(a: number, b: number, inputFaceHashes: EmVectorInt, hashUpperBound: number): EmEvolutionData;
-    cutWithHistory(a: number, b: number, inputFaceHashes: EmVectorInt, hashUpperBound: number): EmEvolutionData;
-    filletWithHistory(solidId: number, edgeIds: EmVectorUint32, radius: number, inputFaceHashes: EmVectorInt, hashUpperBound: number): EmEvolutionData;
-    rotateWithHistory(id: number, px: number, py: number, pz: number, dx: number, dy: number, dz: number, angle: number, inputFaceHashes: EmVectorInt, hashUpperBound: number): EmEvolutionData;
-    mirrorWithHistory(id: number, px: number, py: number, pz: number, nx: number, ny: number, nz: number, inputFaceHashes: EmVectorInt, hashUpperBound: number): EmEvolutionData;
-    scaleWithHistory(id: number, cx: number, cy: number, cz: number, factor: number, inputFaceHashes: EmVectorInt, hashUpperBound: number): EmEvolutionData;
-    intersectWithHistory(a: number, b: number, inputFaceHashes: EmVectorInt, hashUpperBound: number): EmEvolutionData;
-    chamferWithHistory(solidId: number, edgeIds: EmVectorUint32, distance: number, inputFaceHashes: EmVectorInt, hashUpperBound: number): EmEvolutionData;
-    /** occt-wasm >= 5.9.0: {@link filletRadii} with face evolution. */
-    filletRadiiWithHistory?(solidId: number, edgeIds: EmVectorUint32, startRadii: EmVectorDouble, endRadii: EmVectorDouble, inputFaceHashes: EmVectorInt, hashUpperBound: number): EmEvolutionData;
-    /** occt-wasm >= 5.9.0: {@link chamferDistances} with face evolution. */
-    chamferDistancesWithHistory?(solidId: number, edgeIds: EmVectorUint32, distances1: EmVectorDouble, distances2: EmVectorDouble, referenceFaceIds: EmVectorUint32, inputFaceHashes: EmVectorInt, hashUpperBound: number): EmEvolutionData;
-    /** occt-wasm >= 5.11.0: {@link chamferDistAngles} with face evolution. */
-    chamferDistAnglesWithHistory?(solidId: number, edgeIds: EmVectorUint32, distances: EmVectorDouble, anglesDeg: EmVectorDouble, referenceFaceIds: EmVectorUint32, inputFaceHashes: EmVectorInt, hashUpperBound: number): EmEvolutionData;
-    /** occt-wasm >= 5.9.0 (npm build): {@link draftFaces} with face evolution. */
-    draftFacesWithHistory?(shapeId: number, faceIds: EmVectorUint32, anglesRad: EmVectorDouble, dx: number, dy: number, dz: number, px: number, py: number, pz: number, nx: number, ny: number, nz: number, inputFaceHashes: EmVectorInt, hashUpperBound: number): EmEvolutionData;
-    shellWithHistory(solidId: number, faceIds: EmVectorUint32, thickness: number, tolerance: number, inputFaceHashes: EmVectorInt, hashUpperBound: number): EmEvolutionData;
-    offsetWithHistory(solidId: number, distance: number, tolerance: number, inputFaceHashes: EmVectorInt, hashUpperBound: number): EmEvolutionData;
-    thickenWithHistory(shapeId: number, thickness: number, tolerance: number, inputFaceHashes: EmVectorInt, hashUpperBound: number): EmEvolutionData;
-    buildCurves3d(wireId: number): void;
-    fixWireOnFace(wireId: number, faceId: number, tolerance: number): number;
-    fixShape(id: number): number;
-    unifySameDomain(id: number): number;
-    isValid(id: number): boolean;
-    healSolid(id: number, tolerance: number): number;
-    healFace(id: number, tolerance: number): number;
-    healWire(id: number, tolerance: number): number;
-    fixFaceOrientations(id: number): number;
-    removeDegenerateEdges(id: number): number;
-}
-
-/**
- * Emscripten Module interface for occt-wasm.
- *
- * Provides access to heap views (for reading mesh data from pointers)
- * and Embind vector constructors.
- */
-interface OcctWasmModule {
-    /** Float32 view of WASM linear memory. */
-    HEAPF32: Float32Array;
-    /** Uint32 view of WASM linear memory. */
-    HEAPU32: Uint32Array;
-    HEAP32: Int32Array;
-    /** Embind std::vector<uint32_t> constructor. */
-    VectorUint32: new () => EmVectorUint32;
-    /** Embind std::vector<int> constructor. */
-    VectorInt: new () => EmVectorInt;
-    /** Embind std::vector<double> constructor. */
-    VectorDouble: new () => EmVectorDouble;
-    /** Embind std::vector<std::string> constructor. */
-    VectorString: new () => EmVectorString;
-    /** OcctKernel constructor (Embind class). */
-    OcctKernel: new () => OcctKernelWasm;
-    /** Extract error message from a C++ exception (requires -sEXPORT_EXCEPTION_HANDLING_HELPERS). */
-    getExceptionMessage(ex: unknown): [string, string];
-}
+type PerformanceStats = Record<PerfCategory, CategoryStats>;
 
 /** Read accumulated stats (non-destructive). */
 declare function getPerformanceStats(): PerformanceStats;
 
 /** Reset all counters to zero. */
 declare function resetPerformanceStats(): void;
-
-/** Initialise and register the manifold kernel from a loaded manifold-3d module. */
-declare function initFromManifold(module: ManifoldModule): void;
-
-declare function registerKernel(id: string, adapter: KernelAdapter): void;
-
-/**
- * Return a kernel adapter by id, or the default kernel if no id is given.
- *
- * @throws If no kernel has been registered via {@link registerKernel} or {@link initFromOC}.
- */
-declare function getKernel(id?: string): KernelAdapter;
-
-declare function withKernel<T extends Exclude<unknown, Promise<unknown>>>(id: string, fn: () => T): T;
-
-/** Capabilities of a kernel (defaults to the active kernel). */
-declare function getKernelCapabilities(id?: string): KernelCapabilities;
-
-/**
- * Run `fn` at a tessellation quality level. For `build-time` kernels (Manifold)
- * the level is pushed to the kernel's global setting on enter and restored on
- * exit; for `extract-time` kernels (OCCT) it becomes the default deflection at
- * `mesh()`/export inside `fn`. Synchronous only (mirrors {@link withKernel}).
- */
-declare function withQuality<T extends Exclude<unknown, Promise<unknown>>>(level: QualityLevel, fn: () => T): T;
-
-/**
- * Bind a named tier to a (kernel, quality) pair — e.g. a `'preview'` tier on a
- * fast mesh kernel at `'draft'` quality, and an `'exact'` tier on an OCCT
- * kernel at `'fine'`. Lets call sites express intent (`withTier('preview', …)`)
- * instead of hard-coding a kernel id + quality knob.
- */
-declare function registerKernelTier(name: string, tier: KernelTier): void;
-
-/** The (kernel, quality) a tier resolves to, or undefined if unregistered. */
-declare function getKernelTier(name: string): KernelTier | undefined;
-
-/**
- * Run `fn` under a registered tier: switches to the tier's kernel and applies
- * its quality (both restored on exit). Composes {@link withKernel} and
- * {@link withQuality}. Throws if the tier is unregistered.
- */
-declare function withTier<T extends Exclude<unknown, Promise<unknown>>>(name: string, fn: () => T): T;
-
-/** Initialise the brepjs kernel from a loaded WASM instance. */
-declare function initFromOC(oc: KernelInstance): void;
-
-/**
- * Trigger OCCT's deferred internal initialization by performing a trivial
- * geometry operation. The first OCCT call in a WASM session incurs a ~400-900ms
- * JIT penalty; calling `prewarm()` during idle time (e.g., after `init()` resolves
- * but before user interaction) moves this cost off the critical path.
- *
- * Safe to call multiple times — only the first call does work.
- *
- * @example
- * ```ts
- * await init();
- * prewarm(); // fire-and-forget during idle time
- * ```
- */
-declare function prewarm(): void;
-
-/**
- * Auto-detect and initialise the best available kernel.
- *
- * Tries `occt-wasm` (the default kernel) first, then falls back to
- * `brepjs-opencascade`, then `brepkit-wasm`. `occt-wasm` loads via its
- * browser-safe `OcctKernel.init()` (auto-locates the `.wasm` via
- * `import.meta.url`), so no manual registration is required.
- *
- * Idempotent — calling it again after a kernel is registered is a no-op that
- * returns the current kernel ID immediately.
- *
- * @returns The kernel ID that was initialised (`'occt-wasm'`, `'occt'`, or `'brepkit'`).
- * @throws If no kernel package can be imported.
- *
- * @example
- * ```ts
- * import { init, box } from 'brepjs';
- *
- * await init();
- * const myBox = box(10, 10, 10);
- * ```
- */
-declare function init(): Promise<string>;
-
-/**
- * Tessellation quality levels — a kernel-agnostic fidelity/speed dial.
- *
- * Callers pick an intent (`'draft' | 'standard' | 'fine'`) instead of
- * kernel-specific knobs (Manifold circular segments vs. OCCT deflection). Each
- * level maps to:
- * - a **deflection** pair, used as the default at `mesh()`/export for
- *   `extract-time` kernels (OCCT), and
- * - a per-kernel `setQuality()` for `build-time` kernels (Manifold), which
- *   translate the level to their native global setting before a solid is built.
- *
- * The current level is process-global state, scoped by `withQuality()` /
- * `withTier()` in `./index.js`. This module is pure data + state so it has no
- * dependency on the kernel registry.
- * @module
- */
-type QualityLevel = 'draft' | 'standard' | 'fine';
-
-/** The active quality level (defaults to `'standard'`). */
-declare function currentQuality(): QualityLevel;
-
-/**
- * Kernel capability flags — let callers route work by what a kernel *is*, not by
- * its id. The headline need: send export/measurement to an exact B-rep kernel
- * and fast previews to a mesh kernel without hard-coding `'manifold'` vs
- * `'occt-wasm'` at every call site.
- *
- * `tessellationModel` also tells the quality layer (see {@link ./quality.js})
- * *how* a kernel's mesh resolution is controlled:
- * - `'build-time'`  — the mesh is fixed when the solid is built (e.g. Manifold's
- *   global circular-segment setting); quality must be applied *before* building.
- * - `'extract-time'`— the shape is exact and tessellated on demand with a
- *   per-call deflection (e.g. OCCT); quality is the default deflection at
- *   `mesh()`/export time.
- * - `'none'`        — no tessellation control (or not a meshing kernel).
- * @module
- */
-type TessellationModel = 'build-time' | 'extract-time' | 'none';
-
-interface KernelCapabilities {
-    /** Exact B-rep geometry (vs. a mesh approximation). */
-    readonly exact: boolean;
-    /** Can serialize to B-rep exchange formats (BREP/STEP). */
-    readonly brepExport: boolean;
-    /** Volume/area/length match the analytic value (vs. mesh-approximate). */
-    readonly exactMeasurement: boolean;
-    /** How tessellation resolution is controlled — see module docs. */
-    readonly tessellationModel: TessellationModel;
-    /**
-     * `*WithHistory` maps come from the kernel's own operation history, so a
-     * face listed as generated from a source face is that face's offset, sweep,
-     * or fillet. Kernels that rebuild the maps by geometric matching leave it unset.
-     */
-    readonly nativeHistory?: boolean | undefined;
-    /**
-     * `sew` keeps every face's orientation, so faces wound consistently sew into a
-     * consistently oriented shell, and `solidFromShell` bounds the solid by that
-     * shell as it is (after `reverseShape`, by its inside-out twin). Mesh import
-     * relies on it to build solids without an orientation repair pass. Kernels
-     * that reorient while sewing leave it unset.
-     */
-    readonly sewKeepsOrientation?: boolean | undefined;
-}
-
-/** Default for an exact B-rep kernel (OCCT family, brepkit). */
-declare const EXACT_BREP_CAPABILITIES: KernelCapabilities;
-
-/**
- * Conservative fallback for a kernel that doesn't declare capabilities: assume
- * exact B-rep so export/measurement aren't wrongly blocked, but claim no
- * tessellation control.
- */
-declare const DEFAULT_CAPABILITIES: KernelCapabilities;
-
-type PerformanceStats = Record<PerfCategory, CategoryStats>;
 
 interface Ok<T> {
     readonly ok: true;
@@ -1245,7 +1849,7 @@ declare function or<T, E, F>(a: Result<T, E>, b: Result<T, F>): Result<T, F>;
 declare function orElse<T, E, F>(result: Result<T, E>, fn: (error: E) => Result<T, F>): Result<T, F>;
 
 /** Combine two independent Results into a Result of a tuple. */
-declare function zip<A, B, E>(a: Result<A, E>, b: Result<B, E>): Result<[A, B], E>;
+declare function zipResults<A, B, E>(a: Result<A, E>, b: Result<B, E>): Result<[A, B], E>;
 
 /** Collect an array of Results into a Result of an array. Alias for {@link collect}. */
 declare const all: typeof collect;
@@ -1365,22 +1969,6 @@ declare class GeometryCleanupError extends Error {
     });
 }
 
-/**
- * Bug / panic helper — these throw and should never be caught in normal code.
- * Lives in utils (Layer 0) so it can be used by all layers including kernel.
- */
-/** Error thrown for invariant violations / programmer bugs (should never be caught). */
-declare class BrepBugError extends Error {
-    readonly location: string;
-    constructor(location: string, message: string);
-}
-
-/**
- * Throws a BrepBugError for invariant violations / programmer errors.
- * Equivalent to Rust's panic!() — should never be caught in normal code.
- */
-declare function bug(location: string, message: string): never;
-
 /** High-level category for a brepjs error. */
 type BrepErrorKind = 'KERNEL_OPERATION' | 'VALIDATION' | 'TYPE_CAST' | 'SKETCHER_STATE' | 'MODULE_INIT' | 'COMPUTATION' | 'IO' | 'QUERY' | 'UNSUPPORTED';
 
@@ -1392,10 +1980,12 @@ type BrepErrorKind = 'KERNEL_OPERATION' | 'VALIDATION' | 'TYPE_CAST' | 'SKETCHER
 declare const BrepErrorCode: {
     readonly BSPLINE_FAILED: "BSPLINE_FAILED";
     readonly FACE_BUILD_FAILED: "FACE_BUILD_FAILED";
+    readonly EDGE_ON_FACE_FAILED: "EDGE_ON_FACE_FAILED";
     readonly SWEEP_FAILED: "SWEEP_FAILED";
     readonly LOFT_FAILED: "LOFT_FAILED";
     readonly FUSE_FAILED: "FUSE_FAILED";
     readonly CUT_FAILED: "CUT_FAILED";
+    readonly INTERSECT_FAILED: "INTERSECT_FAILED";
     readonly HEAL_NO_EFFECT: "HEAL_NO_EFFECT";
     readonly BOOLEAN_HAS_ERRORS: "BOOLEAN_HAS_ERRORS";
     readonly VARIABLE_FILLET_FAILED: "VARIABLE_FILLET_FAILED";
@@ -1413,17 +2003,41 @@ declare const BrepErrorCode: {
     readonly CHAMFER_ANGLE_BAD_DISTANCE: "CHAMFER_ANGLE_BAD_DISTANCE";
     readonly CHAMFER_ANGLE_BAD_ANGLE: "CHAMFER_ANGLE_BAD_ANGLE";
     readonly BEZIER_MIN_POINTS: "BEZIER_MIN_POINTS";
+    readonly FILL_EMPTY_BOUNDARY: "FILL_EMPTY_BOUNDARY";
+    readonly EDGE_ON_FACE_MIN_POINTS: "EDGE_ON_FACE_MIN_POINTS";
+    readonly EDGE_ON_FACE_BAD_TOLERANCE: "EDGE_ON_FACE_BAD_TOLERANCE";
+    readonly NURBS_BAD_DEGREE: "NURBS_BAD_DEGREE";
+    readonly NURBS_BAD_POLES: "NURBS_BAD_POLES";
+    readonly NURBS_BAD_WEIGHTS: "NURBS_BAD_WEIGHTS";
+    readonly NURBS_BAD_KNOTS: "NURBS_BAD_KNOTS";
     readonly POLYGON_MIN_POINTS: "POLYGON_MIN_POINTS";
     readonly ZERO_LENGTH_EXTRUSION: "ZERO_LENGTH_EXTRUSION";
+    readonly EXTRUDE_INVALID_VECTOR: "EXTRUDE_INVALID_VECTOR";
+    readonly EXTRUDE_INVALID_END_FACTOR: "EXTRUDE_INVALID_END_FACTOR";
     readonly ZERO_TWIST_ANGLE: "ZERO_TWIST_ANGLE";
+    readonly TWIST_INVALID_ANGLE: "TWIST_INVALID_ANGLE";
+    readonly REVOLVE_INVALID_ANGLE: "REVOLVE_INVALID_ANGLE";
+    readonly REVOLVE_INVALID_AXIS: "REVOLVE_INVALID_AXIS";
+    readonly DRILL_INVALID_DEPTH: "DRILL_INVALID_DEPTH";
+    readonly DRILL_INVALID_AXIS: "DRILL_INVALID_AXIS";
+    readonly PATTERN_INVALID_DIRECTION: "PATTERN_INVALID_DIRECTION";
+    readonly PATTERN_INVALID_SPACING: "PATTERN_INVALID_SPACING";
+    readonly PATTERN_INVALID_AXIS: "PATTERN_INVALID_AXIS";
+    readonly PATTERN_INVALID_ANGLE: "PATTERN_INVALID_ANGLE";
+    readonly THREAD_INVALID_TOOTH_WIDTH: "THREAD_INVALID_TOOTH_WIDTH";
+    readonly THREAD_INVALID_SECTIONS: "THREAD_INVALID_SECTIONS";
+    readonly THREAD_TOO_MANY_SECTIONS: "THREAD_TOO_MANY_SECTIONS";
     readonly LOFT_EMPTY: "LOFT_EMPTY";
+    readonly LOFT_INSUFFICIENT_SECTIONS: "LOFT_INSUFFICIENT_SECTIONS";
     readonly UNSUPPORTED_PROFILE: "UNSUPPORTED_PROFILE";
     readonly UNKNOWN_PLANE: "UNKNOWN_PLANE";
     readonly NULL_SHAPE_INPUT: "NULL_SHAPE_INPUT";
     readonly INVALID_FILLET_RADIUS: "INVALID_FILLET_RADIUS";
     readonly INVALID_CHAMFER_DISTANCE: "INVALID_CHAMFER_DISTANCE";
     readonly INVALID_THICKNESS: "INVALID_THICKNESS";
+    readonly THICKEN_INVALID_THICKNESS: "THICKEN_INVALID_THICKNESS";
     readonly ZERO_OFFSET: "ZERO_OFFSET";
+    readonly OFFSET_INVALID_DISTANCE: "OFFSET_INVALID_DISTANCE";
     readonly NO_EDGES: "NO_EDGES";
     readonly INVALID_EDGE_SELECTION: "INVALID_EDGE_SELECTION";
     readonly NO_FACES: "NO_FACES";
@@ -1432,6 +2046,12 @@ declare const BrepErrorCode: {
     readonly DRAFT_INVALID_ANGLE: "DRAFT_INVALID_ANGLE";
     readonly DRAFT_NOT_3D: "DRAFT_NOT_3D";
     readonly DRAFT_FAILED: "DRAFT_FAILED";
+    readonly MOVE_FACES_INVALID_DISTANCE: "MOVE_FACES_INVALID_DISTANCE";
+    readonly MOVE_FACES_NOT_3D: "MOVE_FACES_NOT_3D";
+    readonly MOVE_FACES_FAILED: "MOVE_FACES_FAILED";
+    readonly STRETCH_INVALID_DISTANCE: "STRETCH_INVALID_DISTANCE";
+    readonly STRETCH_NOT_3D: "STRETCH_NOT_3D";
+    readonly STRETCH_FAILED: "STRETCH_FAILED";
     readonly CSG_EXTENSION_UNKNOWN: "CSG_EXTENSION_UNKNOWN";
     readonly NOT_A_SOLID: "NOT_A_SOLID";
     readonly ZERO_VOLUME: "ZERO_VOLUME";
@@ -1526,6 +2146,9 @@ declare const BrepErrorCode: {
     readonly SIMPLIFY_FAILED: "SIMPLIFY_FAILED";
     readonly TO_BREP_FAILED: "TO_BREP_FAILED";
     readonly UNSUPPORTED_CAPABILITY: "UNSUPPORTED_CAPABILITY";
+    readonly PARAM_UNKNOWN: "PARAM_UNKNOWN";
+    readonly PARAM_INVALID_VALUE: "PARAM_INVALID_VALUE";
+    readonly PARAM_OUT_OF_RANGE: "PARAM_OUT_OF_RANGE";
 };
 /** Union of all known error code string literals. */
 type BrepErrorCode = (typeof BrepErrorCode)[keyof typeof BrepErrorCode];
@@ -1575,6 +2198,22 @@ declare function queryError(code: string, message: string, cause?: unknown, meta
 /** Create an error for a capability not supported by the current kernel (ADR-0006 Phase 4). */
 declare function unsupportedError(code: string, message: string, cause?: unknown, metadata?: Record<string, unknown>, suggestion?: string): BrepError;
 
+/**
+ * Bug / panic helper — these throw and should never be caught in normal code.
+ * Lives in utils (Layer 0) so it can be used by all layers including kernel.
+ */
+/** Error thrown for invariant violations / programmer bugs (should never be caught). */
+declare class BrepBugError extends Error {
+    readonly location: string;
+    constructor(location: string, message: string);
+}
+
+/**
+ * Throws a BrepBugError for invariant violations / programmer errors.
+ * Equivalent to Rust's panic!() — should never be caught in normal code.
+ */
+declare function bug(location: string, message: string): never;
+
 /** Maximum hash code value for kernel shape hashing (2^31 - 1). */
 declare const HASH_CODE_MAX = 2147483647;
 
@@ -1583,6 +2222,26 @@ declare const DEG2RAD: number;
 
 /** Multiply radians by this constant to convert to degrees. */
 declare const RAD2DEG: number;
+
+interface ParamDefBase {
+    /** Display name. Tools fall back to the parameter key. */
+    readonly label?: string;
+    readonly description?: string;
+    /** Tools show parameters with the same group together. */
+    readonly group?: string;
+}
+
+/** One declared parameter. */
+type ParamDef = NumberParamDef | BooleanParamDef | StringParamDef | ChoiceParamDef;
+
+/** A set of declared parameters, keyed by parameter name. */
+type ParamDefs = Readonly<Record<string, ParamDef>>;
+
+/** A value that a parameter can hold. */
+type ParamValue = number | boolean | string;
+
+/** True when `value` is a declaration made by `defineParams`, in this realm or another one. */
+declare function isParams(value: unknown): value is Params;
 
 /** Any object that can be cleaned up by calling `delete()` (kernel WASM objects). */
 interface Deletable {
@@ -1597,9 +2256,9 @@ interface DisposalStats {
     peakHandles: number;
     /** Number of handles reclaimed by FinalizationRegistry (GC safety net). */
     gcCollected: number;
-    /** Number of DisposalScope.enter() calls. */
+    /** Number of DisposalScope objects created. */
     scopeEnters: number;
-    /** Number of DisposalScope.dispose() calls. */
+    /** Number of DisposalScope `[Symbol.dispose]()` calls. */
     scopeExits: number;
 }
 
@@ -1690,6 +2349,8 @@ declare function createNamedPlane(name: PlaneName, sourceOrigin?: PointInput | n
 /**
  * Resolve a {@link PlaneInput} to a concrete {@link Plane}.
  *
+ * @param input - A plane name or a `Plane` object.
+ * @param origin - A number moves the plane along its normal; a point replaces its origin.
  * @returns `Ok<Plane>` on success, or `Err` if the named plane cannot be resolved.
  */
 declare function resolvePlane(input: PlaneInput, origin?: PointInput | number): Result<Plane>;
@@ -1697,16 +2358,11 @@ declare function resolvePlane(input: PlaneInput, origin?: PointInput | number): 
 /**
  * Create or copy a {@link Plane}.
  *
- * When called with a `Plane` object, returns a shallow copy.
- * When called with a `PlaneName` string (or no arguments), resolves the named
- * plane with an optional origin offset.
- *
  * @param plane - A `Plane` object to copy, or a `PlaneName` string to resolve.
- * @param origin - Origin point or scalar offset along the plane normal.
+ * @param origin - A number moves the plane along its normal; a point replaces its origin.
  * @default plane `'XY'`
  */
-declare function makePlane(plane: Plane): Plane;
-declare function makePlane(plane?: PlaneName, origin?: PointInput | number): Plane;
+declare function makePlane(plane?: PlaneInput, origin?: PointInput | number): Plane;
 
 /** Translate a plane by a vector. */
 declare function translatePlane(plane: Plane, offset: Vec3): Plane;
@@ -1721,6 +2377,9 @@ declare function pivotPlane(plane: Plane, angleDeg: number, axis?: Vec3): Plane;
 
 /** Discriminant for the geometric type of a 3D curve. */
 type CurveType = 'LINE' | 'CIRCLE' | 'ELLIPSE' | 'HYPERBOLA' | 'PARABOLA' | 'BEZIER_CURVE' | 'BSPLINE_CURVE' | 'OFFSET_CURVE' | 'OTHER_CURVE';
+
+/** Query the kernel for the topological type of a shape. */
+declare function getShapeKind(shape: AnyShape<Dimension>): ShapeKind;
 
 /** String literal identifying a topological entity type for TopExp_Explorer iteration. */
 type TopoEntity = 'vertex' | 'edge' | 'wire' | 'face' | 'shell' | 'solid' | 'solidCompound' | 'compound' | 'shape';
@@ -1765,7 +2424,7 @@ declare function isCompSolid(shape: AnyShape<Dimension>): shape is CompSolid;
  * @param data - BREP string produced by toBREP().
  * @returns Ok with the deserialized shape, or Err if parsing fails.
  */
-declare function fromBREP(data: string): Result<AnyShape<Dimension>>;
+declare function deserializeShape(data: string): Result<AnyShape<Dimension>>;
 
 /**
  * Applies glue optimization to a boolean operation.
@@ -1793,6 +2452,8 @@ type ChamferRadius = number | {
     selectedFace: (f: FaceFinderFn) => FaceFinderFn;
 };
 
+type FilletRadius_1 = number | [number, number];
+
 /**
  * A generic way to define radii for fillet or chamfer operations.
  */
@@ -1806,10 +2467,22 @@ declare function isNumber(r: unknown): r is number;
 
 declare function isChamferRadius(r: unknown): r is ChamferRadius;
 
-declare function isFilletRadius(r: unknown): r is FilletRadius;
+declare function isFilletRadius(r: unknown): r is FilletRadius_1;
 
 /** Disposable handle wrapping an XCAF document for STEP assembly export. */
 type AssemblyExporter = KernelHandle<KernelType>;
+
+/** Configuration for a single shape within an assembly export. */
+type ShapeOptions_1 = {
+    /** The shape to include in the assembly. */
+    shape: AnyShape<Dimension>;
+    /** Hex color string (e.g. `'#ff0000'`). Defaults to red. */
+    color?: string;
+    /** Opacity from 0 (transparent) to 1 (opaque). Defaults to 1. */
+    alpha?: number;
+    /** Display name for the shape node. Auto-generated UUID if omitted. */
+    name?: string;
+};
 
 /**
  * Create an XCAF assembly document from a list of shape configurations.
@@ -1822,7 +2495,7 @@ type AssemblyExporter = KernelHandle<KernelType>;
  *
  * @see {@link exportSTEP} which calls this internally to produce a STEP blob.
  */
-declare function createAssembly(shapes?: ShapeOptions[]): AssemblyExporter;
+declare function createAssembly(shapes?: ShapeOptions_1[]): AssemblyExporter;
 
 /**
  * Pure 2D vector/point math — Layer 0 (no internal imports).
@@ -2573,67 +3246,26 @@ interface StepExportOptions {
  */
 declare function exportSTEPConfigured(parts: ReadonlyArray<StepExportPart>, options?: StepExportOptions): Result<string>;
 
-/**
- * The wasm surface the voxel domain depends on — structurally satisfied by the
- * loaded `brepjs-voxel-wasm` module. Kept snake_case to match the wasm-bindgen
- * exports exactly, so the raw module is a zero-adapter `VoxelEngine`.
- *
- * All buffers are flat (no zero-copy across the wasm boundary, per ADR-0013):
- * `verts` is xyz·V, `tris` is index·T, `queries` is xyz·Q.
- */
-interface VoxelEngine {
-    /** Generalized winding number per query point (~1 inside, ~0 outside). */
-    winding_numbers(verts: Float32Array, tris: Uint32Array, queries: Float32Array): Float32Array;
-    /** Inside/outside classification per query point (1 = inside, 0 = outside). */
-    points_inside(verts: Float32Array, tris: Uint32Array, queries: Float32Array): Uint8Array;
-    /** Voxelize-and-contour a mesh into a closed surface (FWN sign keystone). */
-    repair_mesh(verts: Float32Array, tris: Uint32Array, resolution: number, padding: number): VoxelRepairResult;
-    /** Fill an FWN-signed solid with a TPMS lattice infill, contoured to a mesh. */
-    lattice_infill(verts: Float32Array, tris: Uint32Array, resolution: number, padding: number, lattice_type: number, period: number, thickness: number): VoxelRepairResult;
-    /** Contour the infinite TPMS lattice clipped to an axis-aligned box. */
-    tpms_box(min_x: number, min_y: number, min_z: number, max_x: number, max_y: number, max_z: number, resolution: number, padding: number, lattice_type: number, period: number, thickness: number): VoxelRepairResult;
-    /** Offset a mesh by a true-SDF iso-level shift (>0 outward, <0 inward). */
-    offset_mesh(verts: Float32Array, tris: Uint32Array, distance: number, resolution: number, padding: number): VoxelRepairResult;
-    /** Hollow a solid mesh into an inward shell of the given thickness (>0). */
-    shell_mesh(verts: Float32Array, tris: Uint32Array, thickness: number, resolution: number, padding: number): VoxelRepairResult;
-    /** Voxel CSG of two meshes (op: 0=union, 1=intersection, 2=difference A−B). */
-    voxel_boolean(verts_a: Float32Array, tris_a: Uint32Array, verts_b: Float32Array, tris_b: Uint32Array, op: number, resolution: number, padding: number): VoxelRepairResult;
-    /**
-     * Persistent dense voxel-field class, for same-grid op chains: voxelize a mesh
-     * once, then boolean/offset/shell/reinit in place, contour once. Structurally
-     * satisfied by the generated `VoxelField` wasm-bindgen class.
-     */
-    VoxelField: WasmVoxelFieldConstructor;
-    /**
-     * Field-first analytic SDF builder (ADR-0013). Static primitive constructors
-     * and combinator methods compose an opaque expression tree that rasterizes
-     * directly into a {@link WasmVoxelField} with no input mesh. Structurally
-     * satisfied by the generated `Sdf` wasm-bindgen class.
-     */
-    Sdf: WasmSdfConstructor;
-    /**
-     * Position-varying scalar fields (brepjs-implicit Phase 2b). Static constructors
-     * compose an opaque field that the `Sdf` modulated operators sample per voxel.
-     * Structurally satisfied by the generated `ScalarField` wasm-bindgen class.
-     */
-    ScalarField: WasmScalarFieldConstructor;
-    /** Engine artifact version, for loader/artifact compatibility checks. */
-    version(): string;
-}
+declare function registerVoxel(id: string, engine: VoxelEngine): void;
 
 /**
- * The repaired-mesh handle the wasm `repair_mesh` returns. Flat xyz
- * `positions`/`normals` (length 3·V) and a triangle-list `indices` (3 per tri),
- * in world space. Structurally satisfied by the generated `RepairResult` class.
+ * Return a voxel engine by id, or the default engine if no id is given.
+ *
+ * @throws If no engine has been registered via {@link initVoxel} or
+ * {@link registerVoxel}.
  */
-interface VoxelRepairResult {
-    readonly positions: Float32Array;
-    readonly normals: Float32Array;
-    readonly indices: Uint32Array;
-    /** Release the backing WASM allocation (wasm-bindgen lifecycle). */
-    free(): void;
-    [Symbol.dispose](): void;
-}
+declare function getVoxel(id?: string): VoxelEngine;
+
+/** Return the id of the active default engine, or `null` if none is registered. */
+declare function getActiveVoxelId(): string | null;
+
+/**
+ * Register a loaded voxel engine and make it the default.
+ *
+ * Mirrors {@link initFromOC} for the kernel: the loader package
+ * (`brepjs-voxel`) instantiates the wasm, then hands the engine here.
+ */
+declare function initVoxel(engine: VoxelEngine, id?: string): void;
 
 /**
  * Minimal triangle-soup input for sign queries. Structurally satisfied by a
@@ -2773,7 +3405,11 @@ interface VoxelFieldHandle {
     shell(thickness: number): VoxelFieldHandle;
     /** Reinitialize φ to a true SDF while preserving the zero set. */
     reinit(): VoxelFieldHandle;
-    /** Surface-Nets contour the current field to a mesh (the field stays alive). */
+    /**
+     * Surface-Nets contour the current field to a mesh (the field stays alive).
+     *
+     * @throws BrepWrapperError when the field has no surface left.
+     */
     contour(): KernelMeshResult;
 }
 
@@ -2859,27 +3495,6 @@ declare function voxelFieldFromShape(shape: AnyShape<Dimension>, opts?: VoxelFie
  */
 declare function voxelBooleanFieldShapes(a: AnyShape<Dimension>, b: AnyShape<Dimension>, op: VoxelBooleanOp, opts?: VoxelFieldOptions, id?: string): Result<VoxelFieldHandle>;
 
-declare function registerVoxel(id: string, engine: VoxelEngine): void;
-
-/**
- * Return a voxel engine by id, or the default engine if no id is given.
- *
- * @throws If no engine has been registered via {@link initVoxel} or
- * {@link registerVoxel}.
- */
-declare function getVoxel(id?: string): VoxelEngine;
-
-/** Return the id of the active default engine, or `null` if none is registered. */
-declare function getActiveVoxelId(): string | null;
-
-/**
- * Register a loaded voxel engine and make it the default.
- *
- * Mirrors {@link initFromOC} for the kernel: the loader package
- * (`brepjs-voxel`) instantiates the wasm, then hands the engine here.
- */
-declare function initVoxel(engine: VoxelEngine, id?: string): void;
-
 /**
  * Mesh a B-rep shape into the flat triangle-soup {@link VoxelMeshInput} the voxel
  * ops consume. Tessellates via the topology mesh API at `deflection` linear
@@ -2887,6 +3502,356 @@ declare function initVoxel(engine: VoxelEngine, id?: string): void;
  * Uint32Array). Meshing failures surface as an `err(...)` rather than a throw.
  */
 declare function shapeToMeshInput(shape: AnyShape<Dimension>, deflection?: number): Result<VoxelMeshInput>;
+
+/**
+ * The wasm surface the voxel domain depends on — structurally satisfied by the
+ * loaded `brepjs-voxel-wasm` module. Kept snake_case to match the wasm-bindgen
+ * exports exactly, so the raw module is a zero-adapter `VoxelEngine`.
+ *
+ * All buffers are flat (no zero-copy across the wasm boundary, per ADR-0013):
+ * `verts` is xyz·V, `tris` is index·T, `queries` is xyz·Q.
+ */
+interface VoxelEngine {
+    /** Generalized winding number per query point (~1 inside, ~0 outside). */
+    winding_numbers(verts: Float32Array, tris: Uint32Array, queries: Float32Array): Float32Array;
+    /** Inside/outside classification per query point (1 = inside, 0 = outside). */
+    points_inside(verts: Float32Array, tris: Uint32Array, queries: Float32Array): Uint8Array;
+    /** Voxelize-and-contour a mesh into a closed surface (FWN sign keystone). */
+    repair_mesh(verts: Float32Array, tris: Uint32Array, resolution: number, padding: number): VoxelRepairResult;
+    /** Fill an FWN-signed solid with a TPMS lattice infill, contoured to a mesh. */
+    lattice_infill(verts: Float32Array, tris: Uint32Array, resolution: number, padding: number, lattice_type: number, period: number, thickness: number): VoxelRepairResult;
+    /** Contour the infinite TPMS lattice clipped to an axis-aligned box. */
+    tpms_box(min_x: number, min_y: number, min_z: number, max_x: number, max_y: number, max_z: number, resolution: number, padding: number, lattice_type: number, period: number, thickness: number): VoxelRepairResult;
+    /** Offset a mesh by a true-SDF iso-level shift (>0 outward, <0 inward). */
+    offset_mesh(verts: Float32Array, tris: Uint32Array, distance: number, resolution: number, padding: number): VoxelRepairResult;
+    /** Hollow a solid mesh into an inward shell of the given thickness (>0). */
+    shell_mesh(verts: Float32Array, tris: Uint32Array, thickness: number, resolution: number, padding: number): VoxelRepairResult;
+    /** Voxel CSG of two meshes (op: 0=union, 1=intersection, 2=difference A−B). */
+    voxel_boolean(verts_a: Float32Array, tris_a: Uint32Array, verts_b: Float32Array, tris_b: Uint32Array, op: number, resolution: number, padding: number): VoxelRepairResult;
+    /**
+     * Persistent dense voxel-field class, for same-grid op chains: voxelize a mesh
+     * once, then boolean/offset/shell/reinit in place, contour once. Structurally
+     * satisfied by the generated `VoxelField` wasm-bindgen class.
+     */
+    VoxelField: WasmVoxelFieldConstructor;
+    /**
+     * Field-first analytic SDF builder (ADR-0013). Static primitive constructors
+     * and combinator methods compose an opaque expression tree that rasterizes
+     * directly into a {@link WasmVoxelField} with no input mesh. Structurally
+     * satisfied by the generated `Sdf` wasm-bindgen class.
+     */
+    Sdf: WasmSdfConstructor;
+    /**
+     * Position-varying scalar fields (brepjs-implicit Phase 2b). Static constructors
+     * compose an opaque field that the `Sdf` modulated operators sample per voxel.
+     * Structurally satisfied by the generated `ScalarField` wasm-bindgen class.
+     */
+    ScalarField: WasmScalarFieldConstructor;
+    /** Engine artifact version, for loader/artifact compatibility checks. */
+    version(): string;
+}
+
+/**
+ * Static surface of the wasm `ScalarField` class: the constructors that seed a
+ * position-varying field. Each returns a fresh {@link WasmScalarField}; the ramp
+ * constructors throw (as a JS exception) on an out-of-range axis. Structurally
+ * satisfied by the generated `ScalarField` class.
+ */
+interface WasmScalarFieldConstructor {
+    constant(c: number): WasmScalarField;
+    axial_ramp(axis: number, a: number, b: number, lo: number, hi: number): WasmScalarField;
+    radial_ramp(cx: number, cy: number, cz: number, axis: number, r0: number, r1: number, lo: number, hi: number): WasmScalarField;
+    from_sdf(sdf: WasmSdf, scale: number, offset: number): WasmScalarField;
+    clamp(field: WasmScalarField, min: number, max: number): WasmScalarField;
+}
+
+/**
+ * An opaque position-varying scalar field. A value, not a builder (each constructor
+ * returns a fresh field). Fed to the `Sdf` modulated operators
+ * ({@link WasmSdf.offset_field} et al.) to vary an operator parameter per voxel.
+ * `free()` releases the backing WASM allocation. Structurally satisfied by the
+ * generated `ScalarField` wasm-bindgen class.
+ */
+interface WasmScalarField {
+    /** Release the backing WASM allocation (wasm-bindgen lifecycle). */
+    free(): void;
+    [Symbol.dispose](): void;
+}
+
+/**
+ * Static surface of the wasm `Sdf` class: the primitive constructors that seed an
+ * expression tree (centered at the origin unless noted). Each returns a fresh
+ * {@link WasmSdf}. Structurally satisfied by the generated `Sdf` class.
+ */
+interface WasmSdfConstructor {
+    sphere(r: number): WasmSdf;
+    box_(hx: number, hy: number, hz: number): WasmSdf;
+    rounded_box(hx: number, hy: number, hz: number, r: number): WasmSdf;
+    cylinder(r: number, h: number): WasmSdf;
+    cone(r: number, h: number): WasmSdf;
+    capsule(ax: number, ay: number, az: number, bx: number, by: number, bz: number, r: number): WasmSdf;
+    torus(major: number, minor: number): WasmSdf;
+    plane(nx: number, ny: number, nz: number, h: number): WasmSdf;
+    /**
+     * Sweep an in-plane `profile` along `spine` (flat xyz, length 3·N, N >= 2)
+     * using rotation-minimizing frames. `closed` skips the end caps. Throws (as a
+     * JS exception) on fewer than two stations or a degenerate spine.
+     */
+    sweep(spine: Float64Array, profile: WasmSdf, closed: boolean): WasmSdf;
+    /**
+     * A graded/conformal TPMS lattice node (`kind_tag`: 0=Gyroid, 1=SchwarzP,
+     * 2=Diamond) with per-position `period`/`thickness`. Periodic/infinite — clip via
+     * `intersection` before rasterize. Throws (as a JS exception) on a bad `kind_tag`.
+     */
+    lattice(kind_tag: number, period: WasmScalarField, thickness: WasmScalarField): WasmSdf;
+    /**
+     * A cubic beam/strut lattice node with per-position `radius`. Periodic/infinite —
+     * clip via `intersection` before rasterize. Throws (as a JS exception) on a
+     * non-positive `period`.
+     */
+    strut_lattice(period: number, radius: WasmScalarField): WasmSdf;
+}
+
+/**
+ * An opaque analytic SDF expression. Every combinator CLONES into a new node and
+ * returns a fresh `WasmSdf` (wasm-bindgen has no shared borrow across calls), so an
+ * `Sdf` is a value, not a mutable builder. `rasterize` builds a banded-SDF
+ * {@link WasmVoxelField}; `free()` releases the backing WASM expression tree.
+ * Structurally satisfied by the generated `Sdf` wasm-bindgen class.
+ */
+interface WasmSdf {
+    union(other: WasmSdf): WasmSdf;
+    intersection(other: WasmSdf): WasmSdf;
+    difference(other: WasmSdf): WasmSdf;
+    smooth_union(other: WasmSdf, k: number): WasmSdf;
+    smooth_intersection(other: WasmSdf, k: number): WasmSdf;
+    smooth_difference(other: WasmSdf, k: number): WasmSdf;
+    offset(d: number): WasmSdf;
+    round(r: number): WasmSdf;
+    shell(t: number): WasmSdf;
+    onion(t: number): WasmSdf;
+    offset_field(f: WasmScalarField): WasmSdf;
+    round_field(f: WasmScalarField): WasmSdf;
+    shell_field(f: WasmScalarField): WasmSdf;
+    smooth_union_field(other: WasmSdf, k: WasmScalarField): WasmSdf;
+    translate(x: number, y: number, z: number): WasmSdf;
+    rotate(ax: number, ay: number, az: number, angle: number): WasmSdf;
+    scale(s: number): WasmSdf;
+    /** Rasterize into a banded-SDF dense field over the expression's analytic bounds. */
+    rasterize(resolution: number, padding: number): WasmVoxelField;
+    /** Rasterize over explicit `[min..max]` bounds (clips unbounded primitives). */
+    rasterize_in(min_x: number, min_y: number, min_z: number, max_x: number, max_y: number, max_z: number, resolution: number, padding: number): WasmVoxelField;
+    /** Release the backing WASM expression-tree allocation (wasm-bindgen lifecycle). */
+    free(): void;
+    [Symbol.dispose](): void;
+}
+
+/**
+ * Constructor of the wasm `VoxelField` class. `new VoxelField(verts, tris, res,
+ * padding)` voxelizes a mesh into a persistent dense field. Throws (as a JS
+ * exception) on a non-dense grid or a grid over the voxel cap.
+ */
+interface WasmVoxelFieldConstructor {
+    new (verts: Float32Array, tris: Uint32Array, resolution: number, padding: number): WasmVoxelField;
+    /**
+     * Boolean two meshes onto ONE co-registered dense field (union bbox → voxelize
+     * both onto a shared grid → combine), ready to chain. The correct path for
+     * "boolean then offset/shell" two independently-described meshes, where
+     * {@link WasmVoxelField.boolean} requires the operands to already share grid
+     * geometry. `op`: 0=union, 1=intersection, 2=difference A−B.
+     */
+    boolean_of(verts_a: Float32Array, tris_a: Uint32Array, verts_b: Float32Array, tris_b: Uint32Array, op: number, resolution: number, padding: number): WasmVoxelField;
+}
+
+/**
+ * A persistent dense voxel field. All ops MUTATE IN PLACE (return void), so the
+ * same grid persists across a chain. `contour()` reads the zero set into a fresh
+ * {@link VoxelRepairResult}; `free()` releases the backing WASM grid (mandatory).
+ * Structurally satisfied by the generated `VoxelField` wasm-bindgen class.
+ */
+interface WasmVoxelField {
+    /** CSG-combine in place (op: 0=union, 1=intersection, 2=difference self−B). */
+    boolean(other: WasmVoxelField, op: number): void;
+    /** Offset the surface in place (>0 outward, <0 inward); auto-reinits if dirty. */
+    offset(distance: number): void;
+    /** Hollow into an inward shell in place (thickness > 0); auto-reinits if dirty. */
+    shell(thickness: number): void;
+    /** Reinitialize φ to a true SDF (|∇φ|=1) while preserving the zero set. */
+    reinit(): void;
+    /** Surface-Nets contour the current field to a triangle mesh. */
+    contour(): VoxelRepairResult;
+    /** Release the backing WASM grid allocation (wasm-bindgen lifecycle). */
+    free(): void;
+    [Symbol.dispose](): void;
+}
+
+/**
+ * The repaired-mesh handle the wasm `repair_mesh` returns. Flat xyz
+ * `positions`/`normals` (length 3·V) and a triangle-list `indices` (3 per tri),
+ * in world space. Structurally satisfied by the generated `RepairResult` class.
+ */
+interface VoxelRepairResult {
+    readonly positions: Float32Array;
+    readonly normals: Float32Array;
+    readonly indices: Uint32Array;
+    /** Release the backing WASM allocation (wasm-bindgen lifecycle). */
+    free(): void;
+    [Symbol.dispose](): void;
+}
+
+/** Explicit world bounds `[min..max]` for {@link SdfHandle.rasterizeIn}. */
+interface SdfBounds {
+    min: [number, number, number];
+    max: [number, number, number];
+}
+
+/**
+ * A disposable handle around an analytic SDF expression. Every combinator clones
+ * into a NEW wasm node and returns a NEW handle (the wasm `Sdf` is a value, not a
+ * mutable builder), so an `SdfHandle` is immutable — the receiver stays valid and
+ * must be disposed independently. `rasterize` produces a banded-SDF
+ * {@link VoxelFieldHandle} you can boolean / offset / shell / contour.
+ *
+ * Dispose is mandatory: use `using`, or call `[Symbol.dispose]()`, to free the
+ * WASM expression tree. Intermediate handles in a chain (`a.union(b).shell(t)`)
+ * each own a wasm allocation; bind them to `using` or dispose them explicitly.
+ */
+interface SdfHandle {
+    /** The wrapped WASM expression. Throws if the handle has been disposed. */
+    readonly value: WasmSdf;
+    /** Whether the backing WASM expression has been freed. */
+    readonly disposed: boolean;
+    [Symbol.dispose](): void;
+    union(other: SdfHandle): SdfHandle;
+    intersection(other: SdfHandle): SdfHandle;
+    difference(other: SdfHandle): SdfHandle;
+    smoothUnion(other: SdfHandle, k: number): SdfHandle;
+    smoothIntersection(other: SdfHandle, k: number): SdfHandle;
+    smoothDifference(other: SdfHandle, k: number): SdfHandle;
+    offset(distance: number): SdfHandle;
+    round(radius: number): SdfHandle;
+    shell(thickness: number): SdfHandle;
+    onion(thickness: number): SdfHandle;
+    offsetField(field: ScalarFieldHandle): SdfHandle;
+    roundField(field: ScalarFieldHandle): SdfHandle;
+    shellField(field: ScalarFieldHandle): SdfHandle;
+    smoothUnionField(other: SdfHandle, field: ScalarFieldHandle): SdfHandle;
+    translate(x: number, y: number, z: number): SdfHandle;
+    rotate(ax: number, ay: number, az: number, angle: number): SdfHandle;
+    scale(s: number): SdfHandle;
+    /** Rasterize into a banded-SDF field over the expression's analytic bounds. */
+    rasterize(opts?: VoxelFieldOptions): Result<VoxelFieldHandle>;
+    /** Rasterize over explicit world bounds (clips unbounded primitives). */
+    rasterizeIn(bounds: SdfBounds, opts?: VoxelFieldOptions): Result<VoxelFieldHandle>;
+}
+
+/** A sphere of radius `r`, centered at the origin. */
+declare function sdfSphere(r: number, id?: string): Result<SdfHandle>;
+
+/** An axis-aligned box of half-extents `(hx, hy, hz)`, centered at the origin. */
+declare function sdfBox(hx: number, hy: number, hz: number, id?: string): Result<SdfHandle>;
+
+/** A box with rounded edges of radius `r`. */
+declare function sdfRoundedBox(hx: number, hy: number, hz: number, r: number, id?: string): Result<SdfHandle>;
+
+/** A capped cylinder, axis +Z, radius `r`, total height `h`, centered at origin. */
+declare function sdfCylinder(r: number, h: number, id?: string): Result<SdfHandle>;
+
+/** A capped cone centered at the origin: base radius `r` at z = −h/2 tapering to an apex at z = +h/2. */
+declare function sdfCone(r: number, h: number, id?: string): Result<SdfHandle>;
+
+/** A capsule: a line segment `a`→`b` of radius `r`. */
+declare function sdfCapsule(a: [number, number, number], b: [number, number, number], r: number, id?: string): Result<SdfHandle>;
+
+/** A torus in the XY plane (axis +Z): a `minor`-radius tube on a `major` circle. */
+declare function sdfTorus(major: number, minor: number, id?: string): Result<SdfHandle>;
+
+/** A half-space: the plane through `h·n` with outward normal `n` (normalized). */
+declare function sdfPlane(n: [number, number, number], h: number, id?: string): Result<SdfHandle>;
+
+/** Options for {@link sweep}. */
+interface SdfSweepOptions {
+    /** Close the spine into a loop, skipping the open-end caps. Default `false`. */
+    closed?: boolean;
+}
+
+/**
+ * Sweep an in-plane `profile` along a `spine` polyline using rotation-minimizing
+ * frames (no 180° flip at inflections). The profile is sampled in its own
+ * `(normal, binormal)` plane at every station; `opts.closed` loops the spine and
+ * skips the open-end caps. The result is a pseudo-SDF (exact distance only near
+ * the swept wall), which contours cleanly. `spine` needs at least 2 finite points.
+ */
+declare function sdfSweep(spine: [number, number, number][], profile: SdfHandle, opts?: SdfSweepOptions, id?: string): Result<SdfHandle>;
+
+/** TPMS family selector for {@link lattice}. */
+type SdfLatticeKind = 'gyroid' | 'schwarzP' | 'diamond';
+
+/**
+ * A graded/conformal TPMS lattice: `|f(p)| − ½·thickness(p)` for the chosen `kind`
+ * (negative = strut material), with `period` and `thickness` GRADED per-position via
+ * {@link ScalarFieldHandle}. A {@link fieldConst} period/thickness reproduces a
+ * uniform lattice. The field is Lipschitz and APPROXIMATE (not a true SDF).
+ *
+ * The lattice is INFINITE/periodic, so it must be clipped to a bounded region
+ * (`lattice.intersection(region)`) before rasterizing — that conformal clip is what
+ * frames a finite grid. NOTE: grading the PERIOD is an approximation (a
+ * spatially-varying period isn't strictly periodic); grading THICKNESS is the
+ * well-behaved primary knob.
+ */
+declare function sdfLattice(kind: SdfLatticeKind, period: ScalarFieldHandle, thickness: ScalarFieldHandle, id?: string): Result<SdfHandle>;
+
+/**
+ * A cubic beam/strut lattice: axis-aligned cylindrical struts on a `period`-spaced
+ * cubic grid, with the strut `radius` GRADED per-position via
+ * {@link ScalarFieldHandle}. Periodic/infinite — clip to a bounded region
+ * (`strut.intersection(region)`) before rasterizing.
+ */
+declare function sdfStrutLattice(period: number, radius: ScalarFieldHandle, id?: string): Result<SdfHandle>;
+
+/**
+ * A disposable handle around a position-varying scalar field (brepjs-implicit Phase
+ * 2b). Fed to the {@link SdfHandle} modulated operators (`offsetField`, `shellField`,
+ * …) to vary an operator parameter per voxel. Like {@link SdfHandle} it is a value —
+ * the constructors return fresh fields — and dispose is mandatory (`using`, or
+ * `[Symbol.dispose]()`) to free the WASM allocation.
+ */
+interface ScalarFieldHandle {
+    /** The wrapped WASM field. Throws if the handle has been disposed. */
+    readonly value: WasmScalarField;
+    /** Whether the backing WASM field has been freed. */
+    readonly disposed: boolean;
+    [Symbol.dispose](): void;
+}
+
+/** A spatially constant field — reproduces a constant operator parameter exactly. */
+declare function sdfFieldConst(c: number, id?: string): Result<ScalarFieldHandle>;
+
+/**
+ * A field that ramps `lo → hi` as `coord[axis]` goes `a → b`, clamped to the
+ * endpoint band outside `[a, b]`. `axis` is 0 (x), 1 (y), or 2 (z).
+ */
+declare function sdfFieldAxialRamp(axis: number, a: number, b: number, lo: number, hi: number, id?: string): Result<ScalarFieldHandle>;
+
+/**
+ * A field by radial distance from the line through `center` along `axis`: `lo → hi`
+ * as that distance goes `r0 → r1`, clamped. `axis` is 0 (x), 1 (y), or 2 (z).
+ */
+declare function sdfFieldRadialRamp(center: [number, number, number], axis: number, r0: number, r1: number, lo: number, hi: number, id?: string): Result<ScalarFieldHandle>;
+
+/**
+ * A field from an {@link SdfHandle}'s signed distance, affinely remapped to
+ * `sdf.eval(p) * scale + offset`. UNBOUNDED — drive a bounds-affecting op
+ * (`offsetField`/`shellField`) with it only via `rasterizeIn` or wrapped in
+ * {@link fieldClamp}.
+ */
+declare function sdfFieldFromSdf(sdf: SdfHandle, scale: number, offset: number, id?: string): Result<ScalarFieldHandle>;
+
+/**
+ * Clamp another field's value to `[min, max]` — bounds an otherwise unbounded
+ * {@link fieldFromSdf} so it can safely drive offset/shell.
+ */
+declare function sdfFieldClamp(field: ScalarFieldHandle, min: number, max: number, id?: string): Result<ScalarFieldHandle>;
 
 /** TPMS lattice families. Maps to the wasm tag (0=Gyroid, 1=SchwarzP, 2=Diamond). */
 type LatticeType = 'gyroid' | 'schwarzP' | 'diamond';
@@ -2936,6 +3901,13 @@ interface LatticeBounds {
  * the zero level without distance normalization (ADR-0013).
  */
 declare function tpmsLattice(bounds: LatticeBounds, opts: LatticeOptions, id?: string): Result<KernelMeshResult>;
+
+type UVBounds_1 = {
+    readonly uMin: number;
+    readonly uMax: number;
+    readonly vMin: number;
+    readonly vMax: number;
+};
 
 /**
  * Base class for 2D sketchers that accumulate {@link Curve2D} segments.
@@ -3039,6 +4011,11 @@ declare class BaseSketcher2d {
     protected _closeSketch(): void;
     protected _closeWithMirror(): void;
 }
+
+type StartSplineTangent = number | Point2D;
+
+/** Tangent specification for smooth spline endpoints: an angle (degrees), a 2D direction, or `'symmetric'`. */
+type SplineTangent = StartSplineTangent | 'symmetric';
 
 /**
  * Configuration for {@link GenericSketcher.smoothSplineTo}.
@@ -3409,12 +4386,17 @@ interface SketchInterface {
      *
      * Note that all sketches will be deleted by this operation
      */
-    loftWith(otherSketches: SketchInterface | SketchInterface[], loftConfig?: LoftOptions, returnShell?: boolean): Shape3D;
+    loftWith(otherSketches: SketchInterface | SketchInterface[], loftConfig?: CleanLoftOptions, returnShell?: boolean): Shape3D;
     /**
      * Sweep a profile sketch (built by the `sketchOnPlane` callback) along this
      * sketch's wire path.
      */
     sweepSketch(sketchOnPlane: (plane: Plane, origin: Vec3) => SketchInterface, sweepConfig?: SweepOptions): Shape3D;
+}
+
+interface PlaneConfig {
+    plane?: PlaneName | Plane;
+    origin?: PointInput | number;
 }
 
 /**
@@ -3659,10 +4641,13 @@ declare class Drawing {
      * @category Drawing Modifications
      */
     chamfer(radius: number, filter?: (c: CornerFinderFn) => CornerFinderFn): Drawing;
-    /** Project this drawing onto a 3D plane, producing a Sketch or Sketches. */
-    sketchOnPlane(inputPlane: Plane): SketchInterface | Sketches;
-    /** Project this drawing onto a named plane at an optional origin. */
-    sketchOnPlane(inputPlane?: PlaneName, origin?: PointInput | number): SketchInterface | Sketches;
+    /**
+     * Project this drawing onto a 3D plane, producing a Sketch or Sketches.
+     *
+     * @param inputPlane - Named plane or Plane object (defaults to XY).
+     * @param origin - A number moves the plane along its normal; a point replaces its origin.
+     */
+    sketchOnPlane(inputPlane?: PlaneName | Plane, origin?: PointInput | number): SketchInterface | Sketches;
     /** Project this drawing onto a 3D face surface with the given scale mode. */
     sketchOnFace(face: Face, scaleMode: ScaleMode): SketchInterface | Sketches;
     /** Punch the drawing's profile as a hole through a 3D shape on the given face. */
@@ -3701,7 +4686,7 @@ interface BlueprintContourOptions {
  * IR node. One-way and lossy: bsplines are approximated per curve (SVG-
  * compatible pass) and kernel handles never enter the result.
  */
-declare function blueprintToContour(bp: Blueprint, options?: BlueprintContourOptions): Result<Contour>;
+declare function blueprintToContour(bp: Blueprint, options?: BlueprintContourOptions): Result<csg.Contour>;
 
 /**
  * Creates a drawing pen to programatically draw in 2D.
@@ -3878,7 +4863,7 @@ declare function sketchSweep(sketch: Sketch, sketchOnPlane: (plane: Plane, origi
  *
  * @remarks Consumes all input sketches — calling twice throws on the second call.
  */
-declare function sketchLoft(sketch: Sketch, otherSketches: SketchInterface | SketchInterface[], loftConfig?: LoftOptions, returnShell?: boolean): Shape3D;
+declare function sketchLoft(sketch: Sketch, otherSketches: SketchInterface | SketchInterface[], loftConfig?: CleanLoftOptions, returnShell?: boolean): Shape3D;
 
 /** Build a face from a compound sketch (outer boundary with holes). */
 declare function compoundSketchFace(sketch: CompoundSketch): OrientedFace & PlanarFace;
@@ -3902,14 +4887,14 @@ declare function compoundSketchRevolve(sketch: CompoundSketch, revolutionAxis?: 
 }): Shape3D;
 
 /** Loft between two compound sketches with matching sub-sketch counts. */
-declare function compoundSketchLoft(sketch: CompoundSketch, other: CompoundSketch, loftConfig?: LoftOptions): Shape3D;
+declare function compoundSketchLoft(sketch: CompoundSketch, other: CompoundSketch, loftConfig?: CleanLoftOptions): Shape3D;
 
 /**
  * Sketch a drawing onto a 3D plane, producing a Sketch or Sketches.
  *
  * @param drawing - The 2D drawing to project.
  * @param inputPlane - Named plane or Plane object.
- * @param origin - Origin offset on the plane.
+ * @param origin - A number moves the plane along its normal; a point replaces its origin.
  * @returns A Sketch (single profile) or Sketches (multiple profiles).
  *
  * @see {@link Drawing.sketchOnPlane} for the OOP equivalent.
@@ -4158,9 +5143,8 @@ declare function isProjectionPlane(plane: unknown): plane is ProjectionPlane;
 /**
  * Project a 3D shape onto a 2D plane using hidden-line removal (HLR).
  *
- * @param camera - Camera defining the projection plane.
- * @param withHiddenLines - If `true`, also returns hidden (occluded) edges.
- * @returns Separate arrays of visible and hidden projected edges.
+ * @deprecated Use {@link projectEdges}, which takes the same arguments and
+ * gives the same result.
  */
 declare function makeProjectedEdges(shape: AnyShape, camera: Camera, withHiddenLines?: boolean): {
     visible: Edge[];
@@ -4191,14 +5175,17 @@ declare function toVec3(p: PointInput): Vec3;
 declare function toVec2(p: PointInput): Vec2;
 
 /** Direction shorthand — a named axis (`'X'`, `'Y'`, `'Z'`) or an explicit {@link Vec3}. */
-type Direction = Vec3 | 'X' | 'Y' | 'Z';
+type DirectionInput = Vec3 | 'X' | 'Y' | 'Z';
 
 /**
  * Resolve a {@link Direction} shorthand to a unit {@link Vec3}.
  *
  * @throws If the string is not a recognised axis name.
  */
-declare function resolveDirection(d: Direction): Vec3;
+declare function resolveDirection(d: DirectionInput): Vec3;
+
+/** A row of a 4x4 matrix. */
+type Row4 = [number, number, number, number];
 
 /** 4x4 affine transformation matrix in row-major order. Bottom row must be [0,0,0,1]. */
 type Matrix4x4 = [Row4, Row4, Row4, Row4];
@@ -4286,7 +5273,7 @@ declare function vecRotate(v: Vec3, axis: Vec3, angleRad: number): Vec3;
 /** Format a Vec3 as a human-readable string rounded to 3 decimal places. */
 declare function vecRepr(v: Vec3): string;
 
-/** Convert Vec3 to a kernel 3D vector. Caller must call .delete() when done. */
+/** Convert Vec3 to a kernel 3D vector. On occt, the caller must delete it. */
 declare function toKernelVec(v: Vec3): KernelType;
 
 /** Extract Vec3 from a kernel 3D vector */
@@ -4298,17 +5285,14 @@ declare function fromKernelPnt(ocPnt: KernelType): Vec3;
 /** Extract Vec3 from a kernel 3D direction */
 declare function fromKernelDir(ocDir: KernelType): Vec3;
 
-/** Execute fn with a temporary kernel 3D vector, auto-deleted after. */
+/** Execute fn with a kernel 3D vector, then delete it. Throws on brepkit and manifold. */
 declare function withKernelVec<T>(v: Vec3, fn: (ocVec: KernelType) => T): T;
 
-/** Execute fn with a temporary kernel 3D point, auto-deleted after. */
+/** Execute fn with a kernel 3D point, then delete it. Throws on brepkit and manifold. */
 declare function withKernelPnt<T>(v: Vec3, fn: (ocPnt: KernelType) => T): T;
 
-/** Execute fn with a temporary kernel 3D direction, auto-deleted after. */
+/** Execute fn with a kernel 3D direction, then delete it. Throws on brepkit and manifold. */
 declare function withKernelDir<T>(v: Vec3, fn: (ocDir: KernelType) => T): T;
-
-/** Query the kernel for the topological type of a shape. */
-declare function getShapeKind(shape: AnyShape<Dimension>): ShapeKind;
 
 /** The geometric dimension a shape is embedded in. */
 type Dimension = '2D' | '3D';
@@ -4345,47 +5329,16 @@ declare function as3D(s: AnyShape<Dimension>): AnyShape<'3D'>;
 declare function as2D(s: AnyShape<Dimension>): AnyShape<'2D'>;
 
 /**
- * A shell proven to be manifold (watertight, no dangling faces).
- * Obtained via `manifoldShell()` or `isManifoldShell()`.
- * Assignable to `Shell`.
- */
-type ManifoldShell = Shell & {
-    readonly [__manifold]: true;
-};
-
-/**
- * A solid proven to pass BRepCheck validation.
- * Obtained via `validSolid()` or `isValidSolid()`.
- * Assignable to `Solid`.
- */
-type ValidSolid = Solid & {
-    readonly [__valid]: true;
-};
-
-/**
- * Type guard — check if a shell is manifold (watertight, no dangling faces).
- * Checks kernel validity, then attempts `solidFromShell` — if the shell
- * can form a valid solid, it is manifold by definition.
+ * Compile-time error message for dimension mismatches.
+ * Resolves to a string literal type that appears in IDE diagnostics.
  *
- * The temporary solid created for the proof is disposed immediately to avoid
- * WASM memory leaks.
+ * @example
+ * ```ts
+ * // Consumer sees:
+ * // Type '"❌ fuse: expected 3D, got 2D"' is not assignable to type 'Shape3D'.
+ * ```
  */
-declare function isManifoldShell(shell: Shell): shell is ManifoldShell;
-
-/**
- * Type guard — check if a solid passes BRepCheck validation.
- */
-declare function isValidSolid(solid: Solid): solid is ValidSolid;
-
-/**
- * Prove that a shell is manifold, returning a branded `ManifoldShell` on success.
- */
-declare function manifoldShell(shell: Shell): Result<ManifoldShell, string>;
-
-/**
- * Prove that a solid is valid, returning a branded `ValidSolid` on success.
- */
-declare function validSolid(solid: Solid): Result<ValidSolid, string>;
+type DimensionError<Op extends string, Expected extends string, Got extends string> = `❌ ${Op}: expected ${Expected}, got ${Got}`;
 
 /** Interface for kernel curve adaptors (BRepAdaptor_Curve / CompCurve). */
 interface CurveLike {
@@ -4450,17 +5403,69 @@ declare function isShape3D(s: AnyShape<Dimension>): s is Shape3D;
  */
 declare function castShape3D(ocShape: KernelShape): AnyShape;
 
+/** Phantom brand: wire forms a closed loop. */
+declare const __closed: unique symbol;
+
+/** Phantom brand: face has consistent normal orientation. */
+declare const __oriented: unique symbol;
+
+/** Phantom brand: shell is manifold (watertight, no dangling faces). */
+declare const __manifold: unique symbol;
+
+/** Phantom brand: solid passes the validity check of the kernel. */
+declare const __valid: unique symbol;
+
 /**
- * Compile-time error message for dimension mismatches.
- * Resolves to a string literal type that appears in IDE diagnostics.
- *
- * @example
- * ```ts
- * // Consumer sees:
- * // Type '"❌ fuse: expected 3D, got 2D"' is not assignable to type 'Shape3D'.
- * ```
+ * A shell proven to be manifold (watertight, no dangling faces).
+ * Obtained via `manifoldShell()` or `isManifoldShell()`.
+ * Assignable to `Shell`.
  */
-type DimensionError<Op extends string, Expected extends string, Got extends string> = `❌ ${Op}: expected ${Expected}, got ${Got}`;
+type ManifoldShell = Shell & {
+    readonly [__manifold]: true;
+};
+
+/**
+ * A solid that passes the validity check of the kernel.
+ * `validSolid()` and `isValidSolid()` run the check, and so do some operations,
+ * such as `healSolid()`. Others, such as the primitives and the booleans, only
+ * set the type. If you are not sure about a solid, run the check.
+ * Assignable to `Solid`.
+ */
+type ValidSolid = Solid & {
+    readonly [__valid]: true;
+};
+
+/**
+ * Type guard — check if a shell is manifold (watertight, no dangling faces).
+ * Checks kernel validity, then attempts `solidFromShell` — if the shell
+ * can form a valid solid, it is manifold by definition.
+ *
+ * The temporary solid created for the proof is disposed immediately to avoid
+ * WASM memory leaks.
+ */
+declare function isManifoldShell(shell: Shell): shell is ManifoldShell;
+
+/**
+ * Type guard: check if a solid passes the validity check of the kernel. The OCCT
+ * kernels run `BRepCheck_Analyzer`, brepkit runs `validateSolidRelaxed`, and
+ * manifold makes sure that the mesh is not empty and has no error status.
+ */
+declare function isValidSolid(solid: Solid): solid is ValidSolid;
+
+/**
+ * Prove that a shell is manifold, returning a branded `ManifoldShell` on success.
+ */
+declare function manifoldShell(shell: Shell): Result<ManifoldShell, string>;
+
+/**
+ * Prove that a solid is valid, returning a branded `ValidSolid` on success.
+ */
+declare function validSolid(solid: Solid): Result<ValidSolid, string>;
+
+/** Phantom brand: underlying surface / edges lie in a geometric plane. */
+declare const __planar: unique symbol;
+
+declare const __curve2d: unique symbol;
 
 /**
  * A disposable handle to a 2D curve (Geom2d_Curve or similar).
@@ -4497,6 +5502,15 @@ type PlaneName = 'XY' | 'YZ' | 'ZX' | 'XZ' | 'YX' | 'ZY' | 'front' | 'back' | 'l
 
 /** Accept either an explicit {@link Plane} object or a {@link PlaneName} string. */
 type PlaneInput = Plane | PlaneName;
+
+/** Get the topology hash code of a shape. */
+declare function getHashCode(shape: AnyShape<Dimension>): number;
+
+/** Check if two shapes are the same topological entity. */
+declare function isSameShape(a: AnyShape<Dimension>, b: AnyShape<Dimension>): boolean;
+
+/** Check if two shapes are geometrically equal. */
+declare function isEqualShape(a: AnyShape<Dimension>, b: AnyShape<Dimension>): boolean;
 
 /**
  * Invalidate cached topology data for a shape, releasing its cached sub-shape
@@ -4568,14 +5582,29 @@ declare function setShapeOrigin(shape: AnyShape<Dimension>, origin: number): voi
  */
 declare function getFaceOrigins(shape: AnyShape<Dimension>): Map<number, number> | undefined;
 
-/** Get the topology hash code of a shape. */
-declare function getHashCode(shape: AnyShape<Dimension>): number;
+/** A single transform operation: translate or rotate. */
+type TransformOp = {
+    readonly type: 'translate';
+    readonly v: Vec3;
+} | {
+    readonly type: 'rotate';
+    readonly angle: number;
+    readonly axis?: Vec3;
+    readonly center?: Vec3;
+};
 
-/** Check if two shapes are the same topological entity. */
-declare function isSameShape(a: AnyShape<Dimension>, b: AnyShape<Dimension>): boolean;
+/** A kernel transform with a cleanup function. Call `cleanup()` when done. */
+interface ComposedTransform {
+    readonly trsf: any;
+    readonly cleanup: () => void;
+}
 
-/** Check if two shapes are geometrically equal. */
-declare function isEqualShape(a: AnyShape<Dimension>, b: AnyShape<Dimension>): boolean;
+/**
+ * Compose multiple translate/rotate operations into a single kernel transform.
+ * Operations are applied in order (first element applied first).
+ * Call `.cleanup()` on the result when done to free the kernel object.
+ */
+declare function composeTransforms(ops: readonly TransformOp[]): ComposedTransform;
 
 /**
  * Tag selected faces with a string name.
@@ -4634,7 +5663,7 @@ declare function getFaceColor(shape: AnyShape<Dimension>, face: Face<Dimension>)
  *
  * @param shape   - The 3D shape to chamfer.
  * @param edges   - Edges to chamfer (must not be empty).
- * @param distance - Chamfer distance along the face (must be positive).
+ * @param distance - Chamfer distance along the face (must be positive and finite).
  * @param angleDeg - Chamfer angle in degrees (must be in range (0, 90)).
  * @returns Ok with the chamfered shape, or Err on invalid input or kernel
  *   failure. A kernel without a distance-angle chamfer returns
@@ -4642,7 +5671,7 @@ declare function getFaceColor(shape: AnyShape<Dimension>, face: Face<Dimension>)
  *
  * @remarks Uses `BRepFilletAPI_MakeChamfer.AddDA(dist, angle, edge, face)` internally.
  */
-declare function chamferDistAngle(shape: Shape3D, edges: Edge[], distance: number, angleDeg: number): Result<Shape3D>;
+declare function chamferDistAngleShape(shape: Shape3D, edges: Edge[], distance: number, angleDeg: number): Result<Shape3D>;
 
 /**
  * Get the geometric curve type of an edge or wire (LINE, CIRCLE, BSPLINE, etc.).
@@ -4747,89 +5776,19 @@ declare function offsetWire2D(wire: Wire<Dimension>, offset: number, kind?: 'arc
 
 /**
  * Extract NURBS data from a BSpline or Bezier edge.
- * Returns null if the edge is not a NURBS curve (e.g., line, circle).
+ * Returns null if the edge is not a NURBS curve (e.g., line, circle). The
+ * brepkit kernel gives the exact NURBS form of a line or a circle instead.
  */
 declare function getNurbsCurveData(edge: Edge): NurbsCurveData | null;
 
-/**
- * Shape evolution record — tracks how input faces map to result faces
- * through a kernel operation (boolean, transform, fillet, etc.).
- *
- * For each input face hash, `modified` contains the result face hashes it evolved into.
- * `generated` contains hashes of newly created faces (e.g., fillet rounds).
- * `deleted` lists hashes of faces that were removed entirely.
- */
-interface ShapeEvolution {
-    /** Map from input face hash → result face hashes it was modified into. */
-    readonly modified: ReadonlyMap<number, readonly number[]>;
-    /** Map from input face hash → newly generated face hashes (e.g., fillet surfaces). */
-    readonly generated: ReadonlyMap<number, readonly number[]>;
-    /** Set of input face hashes that were deleted by the operation. */
-    readonly deleted: ReadonlySet<number>;
-}
-
-/** Diagnostic information from a boolean operation. */
-interface BooleanDiagnostics {
-    /** Whether the OCCT algorithm reported internal errors. */
-    readonly hasErrors: boolean;
-    /** Whether the OCCT algorithm reported warnings. */
-    readonly hasWarnings: boolean;
-    /**
-     * Human-readable messages. Currently always empty — OCCT's message
-     * reporting via Standard_OStream is not accessible in WASM builds.
-     * Reserved for future use.
-     */
-    readonly messages: readonly string[];
-}
-
-/** Issue detected during boolean pre-validation. */
-interface BooleanIssue {
-    readonly operand: 'base' | 'tool';
-    readonly issue: 'null-shape' | 'not-valid';
-    readonly message: string;
-}
-
-/** Result of boolean pre-validation. */
-interface CheckBooleanResult {
-    readonly valid: boolean;
-    readonly issues: readonly BooleanIssue[];
-}
-
-/** Boolean operation type for checkBoolean. */
-type BooleanOpType = 'fuse' | 'cut' | 'intersect';
-
-/** Read-only NURBS curve data. */
-interface NurbsCurveData {
-    readonly degree: number;
-    readonly poles: ReadonlyArray<readonly [number, number, number]>;
-    readonly weights: ReadonlyArray<number>;
-    readonly knots: ReadonlyArray<number>;
-    readonly multiplicities: ReadonlyArray<number>;
-    readonly isPeriodic: boolean;
-    readonly isRational: boolean;
-}
-
-/** Read-only NURBS surface data. */
-interface NurbsSurfaceData {
-    readonly degreeU: number;
-    readonly degreeV: number;
-    readonly nbPolesU: number;
-    readonly nbPolesV: number;
-    readonly poles: ReadonlyArray<ReadonlyArray<readonly [number, number, number]>>;
-    readonly weights: ReadonlyArray<ReadonlyArray<number>>;
-    readonly knotsU: ReadonlyArray<number>;
-    readonly knotsV: ReadonlyArray<number>;
-    readonly multiplicitiesU: ReadonlyArray<number>;
-    readonly multiplicitiesV: ReadonlyArray<number>;
-    readonly isPeriodicU: boolean;
-    readonly isPeriodicV: boolean;
-    readonly isRational: boolean;
-}
+/** String literal identifying the geometric type of a face's underlying surface. */
+type SurfaceType = 'PLANE' | 'CYLINDRE' | 'CONE' | 'SPHERE' | 'TORUS' | 'BEZIER_SURFACE' | 'BSPLINE_SURFACE' | 'REVOLUTION_SURFACE' | 'EXTRUSION_SURFACE' | 'OFFSET_SURFACE' | 'OTHER_SURFACE';
 
 /**
  * Get the geometric surface type of a face.
  *
- * @returns Ok with the surface type, or Err for unrecognized kernel surface types.
+ * @returns Always Ok. A surface that the kernel reports as `other` gives
+ *   `'OTHER_SURFACE'`. The function throws if the kernel query throws.
  */
 declare function getSurfaceType(face: Face): Result<SurfaceType>;
 
@@ -4981,11 +5940,16 @@ interface MultiLODMesh {
  *
  * Coarse mesh uses high tolerance for fast preview rendering.
  * Fine mesh uses low tolerance for export quality.
+ *
+ * @param options.angularTolerance - Angle between facets of the coarse mesh, in radians. Default 0.5.
+ * @param options.fineAngularTolerance - Angle between facets of the fine mesh, in radians.
+ *   Default: one fifth of `angularTolerance`.
  */
 declare function meshMultiLOD(shape: AnyShape<Dimension>, options?: {
     readonly coarseTolerance?: number | undefined;
     readonly fineTolerance?: number | undefined;
     readonly angularTolerance?: number | undefined;
+    readonly fineAngularTolerance?: number | undefined;
 }): MultiLODMesh;
 
 /** One level of a multi-resolution mesh: the geometry plus the tolerances it was meshed at. */
@@ -5060,6 +6024,8 @@ type MeshLevelFn = (shape: AnyShape<Dimension>, tolerance: number, angularTolera
  */
 declare function meshLODsProgressive(shape: AnyShape<Dimension>, options?: MeshLODsProgressiveOptions): Promise<LODMesh[]>;
 
+type KernelShape_1 = any;
+
 /**
  * Clear all mesh caches. Call this after modifying shapes to avoid stale results.
  */
@@ -5072,10 +6038,10 @@ declare function clearMeshCache(): void;
  * independent state, so multiple viewers can cache independently.
  */
 interface MeshCacheContext {
-    getMesh(shape: KernelShape, key: string): ShapeMesh | undefined;
-    setMesh(shape: KernelShape, key: string, value: ShapeMesh): void;
-    getEdgeMesh(shape: KernelShape, key: string): EdgeMesh | undefined;
-    setEdgeMesh(shape: KernelShape, key: string, value: EdgeMesh): void;
+    getMesh(shape: KernelShape_1, key: string): ShapeMesh | undefined;
+    setMesh(shape: KernelShape_1, key: string, value: ShapeMesh): void;
+    getEdgeMesh(shape: KernelShape_1, key: string): EdgeMesh | undefined;
+    setEdgeMesh(shape: KernelShape_1, key: string, value: EdgeMesh): void;
     clear(): void;
 }
 
@@ -5203,41 +6169,55 @@ declare function toLODGeometryLevels(lods: ReadonlyArray<LODMesh>, options?: {
     readonly step?: number;
 }): LODGeometryLevel[];
 
-/** Options shared by all boolean and compound operations. */
-interface BooleanOptions {
-    /**
-     * OCCT glue mode, for operands whose faces coincide but never cross:
-     * 'commonFace' for partly shared faces, 'sameFace' for fully shared ones.
-     * Glue skips face/face intersection, so operands whose faces do cross come
-     * back unfused or uncut.
-     */
-    optimisation?: 'none' | 'commonFace' | 'sameFace';
-    /** Merge same-domain faces/edges after the boolean. */
-    simplify?: boolean;
-    /** Algorithm selection: 'native' uses N-way BRepAlgoAPI_BuilderAlgo; 'pairwise' uses recursive divide-and-conquer. */
-    strategy?: 'native' | 'pairwise';
-    /** Abort signal to cancel long-running operations between steps. */
-    signal?: AbortSignal;
-    /**
-     * Fuzzy tolerance for boolean operations. When set to a small positive value
-     * (e.g., 1e-5), OCCT merges nearly-coincident vertices and edges early,
-     * reducing intersection computation. Useful for 3D printing workflows where
-     * sub-micron precision is not needed. Default: 0 (exact geometry).
-     */
-    fuzzyValue?: number | undefined;
-    /**
-     * When true, accepts any Shape3D (shells, compounds) without requiring
-     * ValidSolid branding. This is a type-level escape hatch only — no runtime
-     * effect.
-     */
-    unsafe?: boolean;
-    /**
-     * When false, skips face evolution tracking (hash collection, Modified/Generated/Deleted
-     * queries, metadata propagation). This is a performance optimization for intermediate
-     * boolean operations where face tags/colors are not needed. Defaults to `true`.
-     */
-    trackEvolution?: boolean | undefined;
-}
+/**
+ * Fuse all shapes in a single boolean operation.
+ *
+ * With `strategy: 'native'` (default), uses N-way BRepAlgoAPI_BuilderAlgo.
+ * With `strategy: 'pairwise'`, uses recursive divide-and-conquer over
+ * BRepAlgoAPI_Fuse.
+ *
+ * `strategy: 'pairwise'` is the workaround for #1126: the native N-way builder
+ * can silently corrupt the topology of certain disjoint inputs (e.g. an
+ * annular-sector tread fused with a frenet-swept rail) so the result passes all
+ * in-memory checks but traps the STEP writer. The pairwise path uses a different
+ * OCCT algorithm that is not affected. Tracked upstream at
+ * andymai/opencascade.js#3.
+ *
+ * @param shapes - Array of 3D shapes to fuse (at least one required).
+ * @param options - Boolean operation options.
+ * @returns Ok with the fused shape, Err `FUSE_FAILED` with the kernel message when
+ *   the kernel throws, or Err if the array is empty or the result is not 3D.
+ *   A single shape comes back as a copy, so the result is always the caller's to dispose.
+ * @throws The reason of `options.signal`, when it aborts.
+ *
+ * @example
+ * ```ts
+ * const result = fuseAll([box1, box2, box3], { simplify: true });
+ * ```
+ */
+declare function fuseAll_1(shapes: ValidSolid[], options?: BooleanOptions): Result<ValidSolid>;
+declare function fuseAll_1(shapes: Shape3D[], options: BooleanOptions & {
+    unsafe: true;
+}): Result<Shape3D>;
+
+/**
+ * Cut all tool shapes from a base shape in a single boolean operation.
+ *
+ * Combines all tools into a compound before cutting to avoid accumulated
+ * floating-point drift from sequential pair-wise cuts.
+ *
+ * @param base - The shape to cut from.
+ * @param tools - Array of tool shapes to subtract.
+ * @param options - Boolean operation options.
+ * @returns Ok with the cut shape, or a copy of the base if tools is empty, so the
+ *   result is always the caller's to dispose. Err `CUT_FAILED` with the kernel message
+ *   when the kernel throws, or Err `CUT_ALL_NOT_3D` when the result is not 3D.
+ * @throws The reason of `options.signal`, when it aborts.
+ */
+declare function cutAll_1(base: ValidSolid, tools: ValidSolid[], options?: BooleanOptions): Result<ValidSolid>;
+declare function cutAll_1(base: Shape3D, tools: Shape3D[], options: BooleanOptions & {
+    unsafe: true;
+}): Result<Shape3D>;
 
 type PipelineOp = 'fuse' | 'cut' | 'intersect';
 
@@ -5359,6 +6339,12 @@ declare function intersectWithEvolution(a: Shape3D, b: Shape3D, options?: Boolea
  * @param shape - The shape to modify.
  * @param edges - Edges to fillet. Pass `undefined` to fillet all edges.
  * @param radius - Constant radius, variable radius `[r1, r2]`, or per-edge callback.
+ * @returns Err `INVALID_FILLET_RADIUS` when a number or a pair is not positive and finite. A pair
+ *   with one 0 passes this check, but occt-wasm and some brepkit-wasm versions before 4.12.8 cannot
+ *   build it. A callback that returns 0 or less leaves that edge out (`FILLET_NO_EDGES` if no edge is
+ *   left). One that returns another value that is not finite gives `INVALID_FILLET_RADIUS`. Different
+ *   radii give `UNSUPPORTED_CAPABILITY` on occt-wasm before 5.9, and on some brepkit-wasm versions
+ *   before 4.6.9.
  */
 declare function filletWithEvolution(shape: ValidSolid, edges: ReadonlyArray<Edge> | undefined, radius: number | [number, number] | ((edge: Edge) => number | [number, number] | null)): Result<EvolutionResult<ValidSolid>>;
 
@@ -5370,7 +6356,11 @@ declare function filletWithEvolution(shape: ValidSolid, edges: ReadonlyArray<Edg
  * @param edges - Edges to chamfer. Pass `undefined` to chamfer all edges.
  * @param distance - Symmetric distance, asymmetric `[d1, d2]`, or per-edge callback.
  * @returns Err `UNSUPPORTED_CAPABILITY` when the kernel cannot build the
- *   distances asked for.
+ *   distances asked for, `INVALID_CHAMFER_DISTANCE` when a number or a pair is not positive and
+ *   finite. A callback that returns 0 or less leaves that edge out (`CHAMFER_NO_EDGES` if no edge is
+ *   left). One that returns another value that is not finite gives `INVALID_CHAMFER_DISTANCE`.
+ *   Different distances give `UNSUPPORTED_CAPABILITY` before occt-wasm 5.9, and on brepkit when they
+ *   are for different edges.
  */
 declare function chamferWithEvolution(shape: ValidSolid, edges: ReadonlyArray<Edge> | undefined, distance: number | [number, number] | ((edge: Edge) => number | [number, number] | null)): Result<EvolutionResult<ValidSolid>>;
 
@@ -5382,8 +6372,222 @@ declare function chamferWithEvolution(shape: ValidSolid, edges: ReadonlyArray<Ed
  * @param faces - Faces to remove.
  * @param thickness - Wall thickness.
  * @param tolerance - Shell operation tolerance (default 1e-3).
+ * @returns Err `INVALID_THICKNESS` when the thickness is not positive and finite.
  */
 declare function shellWithEvolution(shape: ValidSolid, faces: ReadonlyArray<Face>, thickness: number, tolerance?: number): Result<EvolutionResult<Shape3D>>;
+
+/**
+ * Move faces of a solid along their normals, returning both the result shape
+ * and the face evolution data. See {@link moveFaces} in `brepjs` for the
+ * behaviour. The history reports each input face as modified into its face of
+ * the result, so face tags and colors follow it.
+ *
+ * @param shape - The solid whose faces move.
+ * @param faces - Faces of `shape` to move.
+ * @param distance - One distance, or a per-face callback. Positive moves a
+ *   face out of the material.
+ */
+declare function moveFacesWithEvolution(shape: ValidSolid, faces: ReadonlyArray<Face>, distance: FaceDistance, options?: MoveFacesOptions): Result<EvolutionResult<Shape3D>>;
+
+/**
+ * Stretch a solid at a plane or behind a planar face, returning both the
+ * result shape and the face evolution data. See {@link stretch} in `brepjs`
+ * for the behaviour. The history reports each input face as modified into
+ * its face of the result, so face tags and colors follow it.
+ *
+ * @param shape - The solid to stretch.
+ * @param at - A plane, or a planar face of `shape`.
+ * @param distance - How far the part past the plane moves. Positive moves it
+ *   along the normal of the plane, or out of the material for a face.
+ */
+declare function stretchWithEvolution(shape: ValidSolid, at: Face | PlaneInput, distance: number): Result<EvolutionResult<Shape3D>>;
+
+/** Snapshot the geometric properties of a face for later matching. */
+declare function captureHint(face: Face): GeometricHint;
+
+/**
+ * Auto-assign role names to a shape's faces from its operation type.
+ *
+ * Known primitives get **semantic** names from face geometry — rebuild-stable
+ * across parameter edits that preserve orientation:
+ * - `box`: cardinal names by normal ('box:top'/'bottom'/'front'/'back'/'left'/'right').
+ * - `cylinder`/`cone` (Z-axis): 'top'/'bottom' caps + 'lateral' wall.
+ * - `sphere`: 'sphere:surface'.
+ *
+ * Faces whose roles an operation recorded on the shape take those names when
+ * the namespace matches `operationType`. `extrude` records 'extrude:start',
+ * 'extrude:end', 'extrude:side:<i>' and 'extrude:hole<j>:side:<i>', which
+ * survive later moves and booleans.
+ *
+ * Faces a primitive namer doesn't recognize (a rotated box's non-cardinal faces),
+ * and every face of any other operation type, fall back to positional names
+ * ('opType:face_0', 'opType:face_1', ...) — so each face always gets a role.
+ *
+ * @returns Map from role name to its face hash codes (one per role, except a
+ *   recorded role whose face a later operation split; `updateRoles` adds more
+ *   when it tracks a split).
+ */
+declare function assignRoles(shape: Shape3D, operationType: string): Map<string, number[]>;
+
+/** Create a ShapeRef from an origin ID, role name, and face. */
+declare function createRef(origin: string, role: string, face: Face): ShapeRef;
+
+/**
+ * Propagate a role table through a ShapeEvolution record.
+ * Returns a new RoleTable with hashes updated according to the evolution.
+ *
+ * - Deleted faces: hash dropped (role removed once all its hashes are gone).
+ * - Modified faces: hash replaced by **all** successor hashes — so a 1→many
+ *   split keeps every fragment, and `resolveRef` disambiguates among them.
+ * - Unchanged faces: hash preserved.
+ *
+ * Note: `evolution.generated` is intentionally not consumed here — on the OCCT
+ * kernels its hashes refer to an intermediate shape, not the final result, so
+ * naming generated faces produces roles that never resolve (verified: 0 live
+ * generated hashes across cut/fuse on occt-wasm). Stable names for generated
+ * geometry (fillet rounds, boolean seams) need history-fidelity work tracked
+ * separately.
+ */
+declare function updateRoles(roles: RoleTable, origin: string, evolution: ShapeEvolution): RoleTable;
+
+/**
+ * Resolve a ShapeRef to a face in the current shape.
+ *
+ * Resolution strategy:
+ * 1. Exact: the role's tracked successor hashes. One survivor → exact match;
+ *    several survivors (a face that split) → disambiguate among *only those*
+ *    fragments; none survive → deleted.
+ * 2. Geometric fallback over the whole shape when the role isn't tracked (or a
+ *    scoped score turned up nothing): best-scoring face, else ambiguous /
+ *    not-found.
+ */
+declare function resolveRef(ref: ShapeRef, roles: RoleTable, currentShape: Shape3D, scorer?: FaceScorer): ResolvedRef | BrokenRef;
+
+/** Scoring function: higher score = better match. Returns -Infinity to reject. */
+type FaceScorer = (hint: GeometricHint, face: Face) => number;
+
+/**
+ * Default face scorer combining surface type, normal alignment, centroid proximity,
+ * and area similarity.
+ *
+ * Scoring breakdown:
+ * - Surface type match: +1.0 (mismatch when both defined: -Infinity)
+ * - Normal dot product: weighted contribution (rejected if < 0.707)
+ * - Centroid distance: penalty of (distance / 10)² up to 10 model units, then
+ *   1.11 to 1.49 up to the square root of the hint's area (rejected beyond both)
+ * - Area ratio: penalized if |log(hintArea / faceArea)| > 1.0
+ */
+declare function defaultScorer(hint: GeometricHint, face: Face): number;
+
+/**
+ * Capture a lineage-based reference to `edge`: its two adjacent faces' roles
+ * plus a geometric hint. Returns undefined when the edge doesn't bound two faces
+ * (a boundary/degenerate edge) or when either bounding face has no role yet.
+ */
+declare function createEdgeRef(origin: string, edge: Edge, shape: Shape3D, roles: RoleTable): EdgeRef | undefined;
+
+/**
+ * Resolve an EdgeRef in `shape`: resolve its two face-roles to current faces,
+ * then return the edge they share. One shared edge → exact; several (the two
+ * faces meet along more than one edge) → disambiguate by hint; none, or a
+ * missing bounding face → broken.
+ */
+declare function resolveEdgeRef(ref: EdgeRef, roles: RoleTable, shape: Shape3D): ResolvedEdgeRef | BrokenEdgeRef;
+
+/**
+ * Capture a lineage-based reference to `vertex`: the roles of the ≥3 faces
+ * meeting at it, plus a position hint. Returns undefined when fewer than three
+ * named faces meet there (a 2-face "vertex" is ambiguous — an edge has two).
+ */
+declare function createVertexRef(origin: string, vertex: Vertex, shape: Shape3D, roles: RoleTable): VertexRef | undefined;
+
+/**
+ * Resolve a VertexRef in `shape`: gather the current faces of each role, then
+ * return the vertex common to all of them. One common vertex → exact; several →
+ * disambiguate by hint position; none, or a missing role → broken.
+ */
+declare function resolveVertexRef(ref: VertexRef, roles: RoleTable, shape: Shape3D): ResolvedVertexRef | BrokenVertexRef;
+
+/**
+ * Capture a reference to the face an `op` (fillet/chamfer) will generate across
+ * `edge`: the roles of the edge's two faces, their outward normals, and the edge
+ * midpoint. Call this on the PRE-op shape. Returns undefined when the edge
+ * doesn't bound two named faces.
+ */
+declare function createDerivedFaceRef(origin: string, op: 'fillet' | 'chamfer', edge: Edge, preShape: Shape3D, roles: RoleTable): DerivedFaceRef | undefined;
+
+/**
+ * Resolve a DerivedFaceRef in the post-op `shape`: re-derive the two bridged
+ * faces (role table, else by captured normal), then return the face adjacent to
+ * both whose normal blends both. One survivor → resolved; several →
+ * nearest-to-edge-midpoint; none → broken.
+ */
+declare function resolveDerivedFaceRef(ref: DerivedFaceRef, roles: RoleTable, shape: Shape3D): ResolvedDerivedFaceRef | BrokenDerivedFaceRef;
+
+/** Any of the four lineage reference kinds. */
+type LineageRef = ShapeRef | EdgeRef | VertexRef | DerivedFaceRef;
+
+/** The live entity a lineage ref resolves to. */
+type ResolvedEntity = Face | Edge | Vertex;
+
+/** Why a lineage ref failed to resolve (preserved from the underlying resolver). */
+type BrokenReason = 'ambiguous' | 'not-found' | 'deleted';
+
+/**
+ * Outcome of resolving a lineage ref. Carries the failure `reason` (and any tied
+ * `candidates`) rather than collapsing to undefined, so a replay engine can tell
+ * "deleted by the edit" (expected — skip) from "ambiguous" (warn the author).
+ */
+type LineageResolution = {
+    readonly ok: true;
+    readonly entity: ResolvedEntity;
+} | {
+    readonly ok: false;
+    readonly reason: BrokenReason;
+    readonly candidates?: readonly ResolvedEntity[];
+};
+
+/** A generated-face ref: carries the bridged roles + the op that made it. */
+declare function isDerivedFaceRef(v: unknown): v is DerivedFaceRef;
+
+/** An edge ref: exactly two adjacent face-roles. */
+declare function isEdgeRef(v: unknown): v is EdgeRef;
+
+/** A vertex ref: three or more adjacent face-roles. */
+declare function isVertexRef(v: unknown): v is VertexRef;
+
+/** A face ref: a single role name. */
+declare function isFaceRef(v: unknown): v is ShapeRef;
+
+/** True for any of the four lineage reference kinds. */
+declare function isLineageRef(v: unknown): v is LineageRef;
+
+/**
+ * Resolve a lineage ref against `shape` using a prepared role table (the robust
+ * path — the table is maintained across edits via `updateRoles`). Returns the
+ * live entity on success, or the failure reason (and tied candidates) on failure.
+ */
+declare function resolveLineageRef(ref: LineageRef, roles: RoleTable, shape: Shape3D): LineageResolution;
+
+/**
+ * Resolve a lineage ref against a freshly rebuilt `shape` with no maintained
+ * role table, re-deriving roles via `assignRoles(shape, ref.origin)`. The ref's
+ * `origin` must therefore be the role-assignment scheme (e.g. `'box'`), and
+ * stability is bounded by that scheme. The primitives (`'box'`, `'cylinder'`,
+ * `'cone'`, `'sphere'`) and `'extrude'` name faces semantically
+ * (rebuild-stable); other schemes fall back to positional `face_N`.
+ */
+declare function resolveRefIn(ref: LineageRef, shape: Shape3D): LineageResolution;
+
+/**
+ * Replace every lineage ref in an operation's params with the live entity it
+ * resolves to in `shape`, recursing into arrays (a fillet's edge list) and
+ * nested plain objects (a `{ selection: { edge } }` options bag). Refs that
+ * can't resolve are left as-is. Role tables are re-derived once per `origin` and
+ * reused across the whole params map. Lets a replay engine pass stable entity
+ * selections that survive upstream edits.
+ */
+declare function resolveRefParams(params: Readonly<Record<string, unknown>>, shape: Shape3D): Record<string, unknown>;
 
 /** Geometric snapshot of a face, used for fallback matching when hashes change. */
 interface GeometricHint {
@@ -5547,192 +6751,6 @@ interface BrokenDerivedFaceRef {
     readonly candidates?: readonly Face[];
 }
 
-/** Scoring function: higher score = better match. Returns -Infinity to reject. */
-type FaceScorer = (hint: GeometricHint, face: Face) => number;
-
-/**
- * Default face scorer combining surface type, normal alignment, centroid proximity,
- * and area similarity.
- *
- * Scoring breakdown:
- * - Surface type match: +1.0 (mismatch when both defined: -Infinity)
- * - Normal dot product: weighted contribution (rejected if < 0.707)
- * - Centroid distance: quadratic penalty (rejected if distSq > 100)
- * - Area ratio: penalized if |log(hintArea / faceArea)| > 1.0
- */
-declare function defaultScorer(hint: GeometricHint, face: Face): number;
-
-/** Snapshot the geometric properties of a face for later matching. */
-declare function captureHint(face: Face): GeometricHint;
-
-/**
- * Auto-assign role names to a shape's faces from its operation type.
- *
- * Known primitives get **semantic** names from face geometry — rebuild-stable
- * across parameter edits that preserve orientation:
- * - `box`: cardinal names by normal ('box:top'/'bottom'/'front'/'back'/'left'/'right').
- * - `cylinder`/`cone` (Z-axis): 'top'/'bottom' caps + 'lateral' wall.
- * - `sphere`: 'sphere:surface'.
- *
- * Faces whose roles an operation recorded on the shape take those names when
- * the namespace matches `operationType`. `extrude` records 'extrude:start',
- * 'extrude:end', 'extrude:side:<i>' and 'extrude:hole<j>:side:<i>', which
- * survive later moves and booleans.
- *
- * Faces a primitive namer doesn't recognize (a rotated box's non-cardinal faces),
- * and every face of any other operation type, fall back to positional names
- * ('opType:face_0', 'opType:face_1', ...) — so each face always gets a role.
- *
- * @returns Map from role name to its face hash codes (one per role, except a
- *   recorded role whose face a later operation split; `updateRoles` adds more
- *   when it tracks a split).
- */
-declare function assignRoles(shape: Shape3D, operationType: string): Map<string, number[]>;
-
-/** Create a ShapeRef from an origin ID, role name, and face. */
-declare function createRef(origin: string, role: string, face: Face): ShapeRef;
-
-/**
- * Propagate a role table through a ShapeEvolution record.
- * Returns a new RoleTable with hashes updated according to the evolution.
- *
- * - Deleted faces: hash dropped (role removed once all its hashes are gone).
- * - Modified faces: hash replaced by **all** successor hashes — so a 1→many
- *   split keeps every fragment, and `resolveRef` disambiguates among them.
- * - Unchanged faces: hash preserved.
- *
- * Note: `evolution.generated` is intentionally not consumed here — on the OCCT
- * kernels its hashes refer to an intermediate shape, not the final result, so
- * naming generated faces produces roles that never resolve (verified: 0 live
- * generated hashes across cut/fuse on occt-wasm). Stable names for generated
- * geometry (fillet rounds, boolean seams) need history-fidelity work tracked
- * separately.
- */
-declare function updateRoles(roles: RoleTable, origin: string, evolution: ShapeEvolution): RoleTable;
-
-/**
- * Resolve a ShapeRef to a face in the current shape.
- *
- * Resolution strategy:
- * 1. Exact: the role's tracked successor hashes. One survivor → exact match;
- *    several survivors (a face that split) → disambiguate among *only those*
- *    fragments; none survive → deleted.
- * 2. Geometric fallback over the whole shape when the role isn't tracked (or a
- *    scoped score turned up nothing): best-scoring face, else ambiguous /
- *    not-found.
- */
-declare function resolveRef(ref: ShapeRef, roles: RoleTable, currentShape: Shape3D, scorer?: FaceScorer): ResolvedRef | BrokenRef;
-
-/**
- * Capture a lineage-based reference to `edge`: its two adjacent faces' roles
- * plus a geometric hint. Returns undefined when the edge doesn't bound two faces
- * (a boundary/degenerate edge) or when either bounding face has no role yet.
- */
-declare function createEdgeRef(origin: string, edge: Edge, shape: Shape3D, roles: RoleTable): EdgeRef | undefined;
-
-/**
- * Resolve an EdgeRef in `shape`: resolve its two face-roles to current faces,
- * then return the edge they share. One shared edge → exact; several (the two
- * faces meet along more than one edge) → disambiguate by hint; none, or a
- * missing bounding face → broken.
- */
-declare function resolveEdgeRef(ref: EdgeRef, roles: RoleTable, shape: Shape3D): ResolvedEdgeRef | BrokenEdgeRef;
-
-/**
- * Capture a lineage-based reference to `vertex`: the roles of the ≥3 faces
- * meeting at it, plus a position hint. Returns undefined when fewer than three
- * named faces meet there (a 2-face "vertex" is ambiguous — an edge has two).
- */
-declare function createVertexRef(origin: string, vertex: Vertex, shape: Shape3D, roles: RoleTable): VertexRef | undefined;
-
-/**
- * Resolve a VertexRef in `shape`: gather the current faces of each role, then
- * return the vertex common to all of them. One common vertex → exact; several →
- * disambiguate by hint position; none, or a missing role → broken.
- */
-declare function resolveVertexRef(ref: VertexRef, roles: RoleTable, shape: Shape3D): ResolvedVertexRef | BrokenVertexRef;
-
-/**
- * Capture a reference to the face an `op` (fillet/chamfer) will generate across
- * `edge`: the roles of the edge's two faces, their outward normals, and the edge
- * midpoint. Call this on the PRE-op shape. Returns undefined when the edge
- * doesn't bound two named faces.
- */
-declare function createDerivedFaceRef(origin: string, op: 'fillet' | 'chamfer', edge: Edge, preShape: Shape3D, roles: RoleTable): DerivedFaceRef | undefined;
-
-/**
- * Resolve a DerivedFaceRef in the post-op `shape`: re-derive the two bridged
- * faces (role table, else by captured normal), then return the face adjacent to
- * both whose normal blends both. One survivor → resolved; several →
- * nearest-to-edge-midpoint; none → broken.
- */
-declare function resolveDerivedFaceRef(ref: DerivedFaceRef, roles: RoleTable, shape: Shape3D): ResolvedDerivedFaceRef | BrokenDerivedFaceRef;
-
-/** Any of the four lineage reference kinds. */
-type LineageRef = ShapeRef | EdgeRef | VertexRef | DerivedFaceRef;
-
-/** The live entity a lineage ref resolves to. */
-type ResolvedEntity = Face | Edge | Vertex;
-
-/** Why a lineage ref failed to resolve (preserved from the underlying resolver). */
-type BrokenReason = 'ambiguous' | 'not-found' | 'deleted';
-
-/**
- * Outcome of resolving a lineage ref. Carries the failure `reason` (and any tied
- * `candidates`) rather than collapsing to undefined, so a replay engine can tell
- * "deleted by the edit" (expected — skip) from "ambiguous" (warn the author).
- */
-type LineageResolution = {
-    readonly ok: true;
-    readonly entity: ResolvedEntity;
-} | {
-    readonly ok: false;
-    readonly reason: BrokenReason;
-    readonly candidates?: readonly ResolvedEntity[];
-};
-
-/** A generated-face ref: carries the bridged roles + the op that made it. */
-declare function isDerivedFaceRef(v: unknown): v is DerivedFaceRef;
-
-/** An edge ref: exactly two adjacent face-roles. */
-declare function isEdgeRef(v: unknown): v is EdgeRef;
-
-/** A vertex ref: three or more adjacent face-roles. */
-declare function isVertexRef(v: unknown): v is VertexRef;
-
-/** A face ref: a single role name. */
-declare function isFaceRef(v: unknown): v is ShapeRef;
-
-/** True for any of the four lineage reference kinds. */
-declare function isLineageRef(v: unknown): v is LineageRef;
-
-/**
- * Resolve a lineage ref against `shape` using a prepared role table (the robust
- * path — the table is maintained across edits via `updateRoles`). Returns the
- * live entity on success, or the failure reason (and tied candidates) on failure.
- */
-declare function resolveLineageRef(ref: LineageRef, roles: RoleTable, shape: Shape3D): LineageResolution;
-
-/**
- * Resolve a lineage ref against a freshly rebuilt `shape` with no maintained
- * role table, re-deriving roles via `assignRoles(shape, ref.origin)`. The ref's
- * `origin` must therefore be the role-assignment scheme (e.g. `'box'`), and
- * stability is bounded by that scheme. The primitives (`'box'`, `'cylinder'`,
- * `'cone'`, `'sphere'`) and `'extrude'` name faces semantically
- * (rebuild-stable); other schemes fall back to positional `face_N`.
- */
-declare function resolveRefIn(ref: LineageRef, shape: Shape3D): LineageResolution;
-
-/**
- * Replace every lineage ref in an operation's params with the live entity it
- * resolves to in `shape`, recursing into arrays (a fillet's edge list) and
- * nested plain objects (a `{ selection: { edge } }` options bag). Refs that
- * can't resolve are left as-is. Role tables are re-derived once per `origin` and
- * reused across the whole params map. Lets a replay engine pass stable entity
- * selections that survive upstream edits.
- */
-declare function resolveRefParams(params: Readonly<Record<string, unknown>>, shape: Shape3D): Record<string, unknown>;
-
 interface SurfaceFromGridOptions {
     /** Physical width in X direction. Default: number of columns - 1. */
     width?: number;
@@ -5831,13 +6849,48 @@ declare function polyhedron(points: ReadonlyArray<Vec3>, faces: ReadonlyArray<Re
  *
  * @param shape - The shape to position.
  * @param spine - The spine curve (Edge or Wire) to position along.
- * @param param - Normalized parameter (0 = start, 1 = end).
- * @returns The repositioned shape.
+ * @param param - Normalized parameter (0 = start, 1 = end), as in `curvePointAt`.
+ * @returns The repositioned shape, or an error if `param` is not finite.
  */
 declare function positionOnCurve(shape: Shape3D, spine: Edge | Wire, param: number): Result<Shape3D>;
 
+/**
+ * How a fillet closes the corner where three of its rounds meet at a vertex.
+ * The three rounds must be straight, of one radius, and between flat faces.
+ */
+interface FilletCorner {
+    /** The vertex of the shape where the three rounds meet. */
+    readonly vertex: Vertex;
+    /**
+     * How far back from the vertex the round along each edge stops. Each
+     * distance reaches past where a rolling ball would stop the round, and
+     * stops short of the edge's far end.
+     */
+    readonly setbacks?: ReadonlyArray<{
+        readonly edge: Edge;
+        readonly distance: number;
+    }> | undefined;
+    /**
+     * `'rolling'` (the default) closes the corner with a ball, or with a
+     * patch when set-backs are given. `'g2'` closes it with a patch that
+     * holds each round's curvature.
+     */
+    readonly corner?: 'rolling' | 'g2' | undefined;
+}
+
+/** Options for {@link fillet}. */
+interface FilletOptions {
+    readonly trackEvolution?: boolean | undefined;
+    /**
+     * Corners to set back or to close with a G2 patch. Takes a constant
+     * radius and the brepkit kernel, and records no face evolution.
+     */
+    readonly corners?: readonly FilletCorner[] | undefined;
+}
+
 /** Specification for a radius point along a variable-radius fillet. */
 interface VariableFilletRadius {
+    /** Normalized position on the edge (0 = start, 1 = end). */
     readonly param: number;
     readonly radius: number;
 }
@@ -5845,13 +6898,19 @@ interface VariableFilletRadius {
 /**
  * Apply a variable-radius fillet to an edge.
  *
- * The radius varies along the edge according to the provided spec points.
- * Each point specifies a normalized parameter (0 = start, 1 = end) and radius.
+ * The radius varies along the edge according to the provided spec points, in
+ * any order. Each point specifies a normalized parameter (0 = start, 1 = end)
+ * and radius. A radius may be 0, so the fillet runs out to nothing there, as
+ * long as one is positive.
  *
- * **Cross-kernel note:** occt-wasm supports a linear (start/end, <=2-point)
- * profile; brepkit supports only a constant radius. Either returns
- * `UNSUPPORTED_CAPABILITY` for a profile it cannot build. The opencascade.js
- * kernel does not implement it.
+ * Face tags, colors, and origins carry over as in {@link fillet}. On occt-wasm,
+ * a radius that runs to 0 keeps the tags and colors only of the faces that the
+ * fillet does not change. Before occt-wasm 5.9, that is so for each linear radius.
+ *
+ * **Cross-kernel note:** occt-wasm, brepkit and opencascade.js build a constant
+ * radius, or a linear one between a point at 0 and a point at 1, and return
+ * `UNSUPPORTED_CAPABILITY` for another profile. On brepkit, a linear radius needs
+ * brepkit-wasm 4.6.9 or later, and some versions before 4.12.8 cannot run it to 0.
  */
 declare function variableFillet(shape: ValidSolid, edge: Edge, radii: ReadonlyArray<VariableFilletRadius>): Result<ValidSolid>;
 
@@ -5870,7 +6929,7 @@ interface HealingStepDiagnostic {
     readonly detail?: string;
 }
 
-/** Options for autoHeal. All default to true. */
+/** Options for autoHeal. */
 interface AutoHealOptions {
     /** Fix wire issues (gaps, connectivity). Default: true. */
     fixWires?: boolean;
@@ -5880,7 +6939,7 @@ interface AutoHealOptions {
     fixSolids?: boolean;
     /** Tolerance for sewing. If provided, applies sewing as a healing step. */
     sewTolerance?: number;
-    /** Fix self-intersections in wires. Default: false. */
+    /** Fix the self-intersections of a wire. Has no effect on other shapes. Default: false. */
     fixSelfIntersection?: boolean;
 }
 
@@ -5921,6 +6980,144 @@ declare function solidFromShell(shell: AnyShape): Result<ValidSolid>;
  * Uses ShapeFix_Wire to detect and repair self-intersecting edges.
  */
 declare function fixSelfIntersection(wire: Wire): Result<Wire>;
+
+/** Configuration for a single sweep section (profile wire + optional location). */
+interface SweepSectionConfig {
+    /** The profile wire for this section. */
+    wire: Wire<Dimension>;
+    /** Location along the spine as a parameter in [0.0, 1.0]. Auto-distributed if omitted. */
+    location?: number;
+}
+
+/** Options for the multi-section sweep operation. */
+interface MultiSweepOptions {
+    /** Produce a solid (true) or shell (false). Defaults to true. */
+    solid?: boolean;
+    /** Use ruled (straight) interpolation between sections. Defaults to false. */
+    ruled?: boolean;
+    /** Tolerance for the loft builder. Defaults to 1e-6. */
+    tolerance?: number;
+}
+
+/** Options for guide curve sweep. */
+interface GuidedSweepOptions {
+    /** Transition mode at spine vertices. Defaults to 'transformed'. */
+    transition?: 'transformed' | 'round' | 'right';
+    /** Produce a solid (true) or shell (false). Defaults to true. */
+    solid?: boolean;
+    /** Builder tolerance. When set, passed to SetTolerance. */
+    tolerance?: number;
+}
+
+/**
+ * Sweep a wire profile along a spine wire to create a 3D shape.
+ *
+ * Supports Frenet framing, auxiliary spine twist, scaling laws, contact
+ * detection, and configurable corner transition modes.
+ *
+ * @param wire - The profile wire to sweep: a closed wire for a solid, an open wire for a shell.
+ * @param spine - The path wire to sweep along.
+ * @param config - Sweep configuration (frenet, transition mode, scaling law, etc.).
+ * @param shellMode - When `true`, return `[shell, startWire, endWire]` instead of a solid.
+ * @returns `Result` containing the swept shape, or a `[Shape3D, Wire, Wire]` tuple in shell mode;
+ *   Err `UNSUPPORTED_CAPABILITY` when the kernel cannot build the law (brepkit), or an
+ *   auxiliary spine along a spine of more than one edge (brepkit).
+ */
+declare function sweep(wire: Wire<Dimension>, spine: Wire<Dimension>, config?: SweepOptions, shellMode?: false): Result<Shape3D>;
+/** Sweep in shell mode, returning `[shell, startWire, endWire]`. */
+declare function sweep(wire: Wire<Dimension>, spine: Wire<Dimension>, config: SweepOptions | undefined, shellMode: true): Result<[Shape3D, Wire, Wire]>;
+/** Sweep with a shell mode known only at runtime. */
+declare function sweep(wire: Wire<Dimension>, spine: Wire<Dimension>, config?: SweepOptions, shellMode?: boolean): Result<Shape3D | [Shape3D, Wire, Wire]>;
+
+/**
+ * Extrude a wire along a normal constrained to a support surface.
+ *
+ * Constructs a linear spine from `center` to `center + normal` and sweeps
+ * the profile wire along it, constrained by the support surface geometry.
+ *
+ * @param wire - The profile wire to sweep (must be closed).
+ * @param center - Start point of the extrusion spine.
+ * @param normal - Direction and length of the extrusion.
+ * @param support - kernel support surface that constrains the sweep.
+ * @returns `Result` containing the swept 3D shape; Err `EXTRUDE_INVALID_VECTOR` when the length of
+ *   `normal` is not finite.
+ */
+declare function supportExtrude(wire: ClosedWire<Dimension>, center: Vec3, normal: Vec3, support: KernelType): Result<Shape3D>;
+
+/**
+ * Extrude a wire along a normal with optional profile scaling.
+ *
+ * Builds a linear spine from `center` to `center + normal` and sweeps the
+ * profile wire. When `profileShape` is provided, a scaling law (s-curve or
+ * linear) modulates the cross-section size along the path.
+ *
+ * @param wire - The profile wire to sweep (must be closed).
+ * @param center - Start point of the extrusion spine.
+ * @param normal - Direction and length of the extrusion. Must be non-zero.
+ * @param profileShape - Optional scaling profile applied along the extrusion.
+ * @param shellMode - When `true`, return `[shell, startWire, endWire]` instead of a solid.
+ * @returns `Result` containing the extruded shape, or a shell tuple in shell mode; Err
+ *   `EXTRUDE_INVALID_VECTOR` or `EXTRUDE_INVALID_END_FACTOR` when the length of `normal` or the end
+ *   factor is not finite, and `UNSUPPORTED_CAPABILITY` for a profile on a kernel without a
+ *   scaling-law sweep (brepkit).
+ */
+declare function complexExtrude(wire: ClosedWire<Dimension>, center: Vec3, normal: Vec3, profileShape?: ExtrusionProfile, shellMode?: false): Result<Shape3D>;
+/** Complex extrusion in shell mode, returning `[shell, startWire, endWire]`. */
+declare function complexExtrude(wire: ClosedWire<Dimension>, center: Vec3, normal: Vec3, profileShape: ExtrusionProfile | undefined, shellMode: true): Result<[Shape3D, Wire, Wire]>;
+/** Complex extrusion with a shell mode known only at runtime. */
+declare function complexExtrude(wire: ClosedWire<Dimension>, center: Vec3, normal: Vec3, profileShape?: ExtrusionProfile, shellMode?: boolean): Result<Shape3D | [Shape3D, Wire, Wire]>;
+
+/**
+ * Extrude a wire along a normal with helical twist and optional profile scaling.
+ *
+ * Constructs a helical auxiliary spine that rotates the profile by
+ * `angleDegrees` over the extrusion length. Combines twist with optional
+ * s-curve or linear scaling when `profileShape` is provided.
+ *
+ * @param wire - The profile wire to sweep (must be closed).
+ * @param angleDegrees - Total twist rotation in degrees. Must be non-zero.
+ * @param center - Start point of the extrusion spine.
+ * @param normal - Direction and length of the extrusion. Must be non-zero.
+ * @param profileShape - Optional scaling profile applied along the extrusion.
+ * @param shellMode - When `true`, return `[shell, startWire, endWire]` instead of a solid.
+ * @returns `Result` containing the twisted extruded shape, or a shell tuple in shell mode;
+ *   Err `TWIST_INVALID_ANGLE`, `EXTRUDE_INVALID_VECTOR` or `EXTRUDE_INVALID_END_FACTOR` when the
+ *   angle, the length of `normal` or the end factor is not finite, and `UNSUPPORTED_CAPABILITY` for
+ *   a profile on a kernel without a scaling-law sweep (brepkit).
+ */
+declare function twistExtrude(wire: ClosedWire<Dimension>, angleDegrees: number, center: Vec3, normal: Vec3, profileShape?: ExtrusionProfile, shellMode?: false): Result<Shape3D>;
+/** Twisted extrusion in shell mode, returning `[shell, startWire, endWire]`. */
+declare function twistExtrude(wire: ClosedWire<Dimension>, angleDegrees: number, center: Vec3, normal: Vec3, profileShape: ExtrusionProfile | undefined, shellMode: true): Result<[Shape3D, Wire, Wire]>;
+/** Twisted extrusion with a shell mode known only at runtime. */
+declare function twistExtrude(wire: ClosedWire<Dimension>, angleDegrees: number, center: Vec3, normal: Vec3, profileShape?: ExtrusionProfile, shellMode?: boolean): Result<Shape3D | [Shape3D, Wire, Wire]>;
+
+/**
+ * Sweep multiple profile sections along a spine wire.
+ *
+ * Each section wire is positioned at a point along the spine (either at an
+ * explicit `location` parameter or auto-distributed evenly). The profiles
+ * are then lofted using `BRepOffsetAPI_ThruSections`.
+ *
+ * @param sections - At least 2 section configs with profile wires.
+ * @param spine - The path wire to sweep along.
+ * @param options - Sweep configuration.
+ * @returns Result containing the swept Solid or Shell.
+ */
+declare function multiSectionSweep(sections: ReadonlyArray<SweepSectionConfig>, spine: Wire<Dimension>, options?: MultiSweepOptions): Result<Solid | Shell>;
+
+/**
+ * Sweep a profile wire along a spine, using guide wires to control shape evolution.
+ *
+ * The first guide wire is used as an auxiliary spine via `SetMode_5`, which
+ * controls how the profile orientation evolves along the path.
+ *
+ * @param profile - The cross-section wire to sweep.
+ * @param spine - The path wire to sweep along.
+ * @param guides - Guide wires controlling profile evolution. First guide is used as auxiliary spine.
+ * @param options - Sweep configuration.
+ * @returns Result containing the swept Solid or Shell.
+ */
+declare function guidedSweep(profile: Wire<Dimension>, spine: Wire<Dimension>, guides: ReadonlyArray<Wire<Dimension>>, options?: GuidedSweepOptions): Result<Solid | Shell>;
 
 /** Configuration for sweep/pipe operations along a spine. */
 interface SweepOptions {
@@ -5967,83 +7164,6 @@ interface ExtrusionProfile {
     endFactor?: number;
 }
 
-/**
- * Sweep a wire profile along a spine wire to create a 3D shape.
- *
- * Supports Frenet framing, auxiliary spine twist, scaling laws, contact
- * detection, and configurable corner transition modes.
- *
- * @param wire - The profile wire to sweep (must be closed for solid output).
- * @param spine - The path wire to sweep along.
- * @param config - Sweep configuration (frenet, transition mode, scaling law, etc.).
- * @param shellMode - When `true`, return `[shell, startWire, endWire]` instead of a solid.
- * @returns `Result` containing the swept shape, or a `[Shape3D, Wire, Wire]` tuple in shell mode;
- *   Err `UNSUPPORTED_CAPABILITY` when the kernel cannot build the auxiliary spine or law
- *   (brepkit builds neither).
- */
-declare function sweep(wire: ClosedWire<Dimension>, spine: Wire<Dimension>, config?: SweepOptions, shellMode?: false): Result<Shape3D>;
-/** Sweep in shell mode, returning `[shell, startWire, endWire]`. */
-declare function sweep(wire: ClosedWire<Dimension>, spine: Wire<Dimension>, config: SweepOptions | undefined, shellMode: true): Result<[Shape3D, Wire, Wire]>;
-/** Sweep with a shell mode known only at runtime. */
-declare function sweep(wire: ClosedWire<Dimension>, spine: Wire<Dimension>, config?: SweepOptions, shellMode?: boolean): Result<Shape3D | [Shape3D, Wire, Wire]>;
-
-/**
- * Extrude a wire along a normal constrained to a support surface.
- *
- * Constructs a linear spine from `center` to `center + normal` and sweeps
- * the profile wire along it, constrained by the support surface geometry.
- *
- * @param wire - The profile wire to sweep (must be closed).
- * @param center - Start point of the extrusion spine.
- * @param normal - Direction and length of the extrusion.
- * @param support - kernel support surface that constrains the sweep.
- * @returns `Result` containing the swept 3D shape.
- */
-declare function supportExtrude(wire: ClosedWire<Dimension>, center: Vec3, normal: Vec3, support: KernelType): Result<Shape3D>;
-
-/**
- * Extrude a wire along a normal with optional profile scaling.
- *
- * Builds a linear spine from `center` to `center + normal` and sweeps the
- * profile wire. When `profileShape` is provided, a scaling law (s-curve or
- * linear) modulates the cross-section size along the path.
- *
- * @param wire - The profile wire to sweep (must be closed).
- * @param center - Start point of the extrusion spine.
- * @param normal - Direction and length of the extrusion. Must be non-zero.
- * @param profileShape - Optional scaling profile applied along the extrusion.
- * @param shellMode - When `true`, return `[shell, startWire, endWire]` instead of a solid.
- * @returns `Result` containing the extruded shape, or a shell tuple in shell mode; Err
- *   `UNSUPPORTED_CAPABILITY` for a profile on a kernel without a scaling-law sweep (brepkit).
- */
-declare function complexExtrude(wire: ClosedWire<Dimension>, center: Vec3, normal: Vec3, profileShape?: ExtrusionProfile, shellMode?: false): Result<Shape3D>;
-/** Complex extrusion in shell mode, returning `[shell, startWire, endWire]`. */
-declare function complexExtrude(wire: ClosedWire<Dimension>, center: Vec3, normal: Vec3, profileShape: ExtrusionProfile | undefined, shellMode: true): Result<[Shape3D, Wire, Wire]>;
-/** Complex extrusion with a shell mode known only at runtime. */
-declare function complexExtrude(wire: ClosedWire<Dimension>, center: Vec3, normal: Vec3, profileShape?: ExtrusionProfile, shellMode?: boolean): Result<Shape3D | [Shape3D, Wire, Wire]>;
-
-/**
- * Extrude a wire along a normal with helical twist and optional profile scaling.
- *
- * Constructs a helical auxiliary spine that rotates the profile by
- * `angleDegrees` over the extrusion length. Combines twist with optional
- * s-curve or linear scaling when `profileShape` is provided.
- *
- * @param wire - The profile wire to sweep (must be closed).
- * @param angleDegrees - Total twist rotation in degrees. Must be non-zero.
- * @param center - Start point of the extrusion spine.
- * @param normal - Direction and length of the extrusion. Must be non-zero.
- * @param profileShape - Optional scaling profile applied along the extrusion.
- * @param shellMode - When `true`, return `[shell, startWire, endWire]` instead of a solid.
- * @returns `Result` containing the twisted extruded shape, or a shell tuple in shell mode;
- *   Err `UNSUPPORTED_CAPABILITY` on a kernel without a twisted sweep (brepkit).
- */
-declare function twistExtrude(wire: ClosedWire<Dimension>, angleDegrees: number, center: Vec3, normal: Vec3, profileShape?: ExtrusionProfile, shellMode?: false): Result<Shape3D>;
-/** Twisted extrusion in shell mode, returning `[shell, startWire, endWire]`. */
-declare function twistExtrude(wire: ClosedWire<Dimension>, angleDegrees: number, center: Vec3, normal: Vec3, profileShape: ExtrusionProfile | undefined, shellMode: true): Result<[Shape3D, Wire, Wire]>;
-/** Twisted extrusion with a shell mode known only at runtime. */
-declare function twistExtrude(wire: ClosedWire<Dimension>, angleDegrees: number, center: Vec3, normal: Vec3, profileShape?: ExtrusionProfile, shellMode?: boolean): Result<Shape3D | [Shape3D, Wire, Wire]>;
-
 /** Configuration for a single entry in a batch extrude operation. */
 interface ExtrudeAllEntry {
     /** The planar face to extrude. */
@@ -6058,65 +7178,10 @@ interface ExtrudeAllEntry {
  * Uses the C++ ExtrudeBatch extractor when available (single WASM call),
  * falling back to N individual extrude operations otherwise.
  *
- * @returns Array of valid solids, one per entry.
+ * @returns Array of valid solids, one per entry, or an error: `EXTRUDE_INVALID_VECTOR` when the
+ *   length of a vector is not finite.
  */
 declare function extrudeAll(entries: readonly ExtrudeAllEntry[]): Result<ValidSolid[]>;
-
-/** Configuration for a single sweep section (profile wire + optional location). */
-interface SweepSectionConfig {
-    /** The profile wire for this section. */
-    wire: Wire<Dimension>;
-    /** Location along the spine as a parameter in [0.0, 1.0]. Auto-distributed if omitted. */
-    location?: number;
-}
-
-/** Options for the multi-section sweep operation. */
-interface MultiSweepOptions {
-    /** Produce a solid (true) or shell (false). Defaults to true. */
-    solid?: boolean;
-    /** Use ruled (straight) interpolation between sections. Defaults to false. */
-    ruled?: boolean;
-    /** Tolerance for the loft builder. Defaults to 1e-6. */
-    tolerance?: number;
-}
-
-/**
- * Sweep multiple profile sections along a spine wire.
- *
- * Each section wire is positioned at a point along the spine (either at an
- * explicit `location` parameter or auto-distributed evenly). The profiles
- * are then lofted using `BRepOffsetAPI_ThruSections`.
- *
- * @param sections - At least 2 section configs with profile wires.
- * @param spine - The path wire to sweep along.
- * @param options - Sweep configuration.
- * @returns Result containing the swept Solid or Shell.
- */
-declare function multiSectionSweep(sections: ReadonlyArray<SweepSectionConfig>, spine: Wire<Dimension>, options?: MultiSweepOptions): Result<Solid | Shell>;
-
-/** Options for guide curve sweep. */
-interface GuidedSweepOptions {
-    /** Transition mode at spine vertices. Defaults to 'transformed'. */
-    transition?: 'transformed' | 'round' | 'right';
-    /** Produce a solid (true) or shell (false). Defaults to true. */
-    solid?: boolean;
-    /** Builder tolerance. When set, passed to SetTolerance. */
-    tolerance?: number;
-}
-
-/**
- * Sweep a profile wire along a spine, using guide wires to control shape evolution.
- *
- * The first guide wire is used as an auxiliary spine via `SetMode_5`, which
- * controls how the profile orientation evolves along the path.
- *
- * @param profile - The cross-section wire to sweep.
- * @param spine - The path wire to sweep along.
- * @param guides - Guide wires controlling profile evolution. First guide is used as auxiliary spine.
- * @param options - Sweep configuration.
- * @returns Result containing the swept Solid or Shell.
- */
-declare function guidedSweep(profile: Wire<Dimension>, spine: Wire<Dimension>, guides: ReadonlyArray<Wire<Dimension>>, options?: GuidedSweepOptions): Result<Solid | Shell>;
 
 interface RoofOptions {
     /** Roof slope angle in degrees (default: 45). */
@@ -6161,12 +7226,6 @@ interface StraightSkeleton {
  */
 declare function computeStraightSkeleton(polygon: SkPoint2D[]): Result<StraightSkeleton>;
 
-/**
- * Shared type definitions for STEP/STL exporters.
- */
-/** Supported length units for STEP export. */
-type SupportedUnit = 'M' | 'CM' | 'MM' | 'INCH' | 'FT' | 'm' | 'mm' | 'cm' | 'inch' | 'ft';
-
 /** Configuration for a single shape within a functional assembly export. */
 interface ShapeOptions {
     /** The branded shape to include in the assembly. */
@@ -6209,6 +7268,12 @@ declare function exportAssemblySTEP(shapes?: ShapeOptions[], { unit, modelUnit }
 }): Result<Blob>;
 
 /**
+ * Shared type definitions for STEP/STL exporters.
+ */
+/** Supported length units for STEP export. */
+type SupportedUnit = 'M' | 'CM' | 'MM' | 'INCH' | 'FT' | 'm' | 'mm' | 'cm' | 'inch' | 'ft';
+
+/**
  * Create a linear pattern of a shape along a direction.
  *
  * @param shape - The shape to replicate
@@ -6216,7 +7281,8 @@ declare function exportAssemblySTEP(shapes?: ShapeOptions[], { unit, modelUnit }
  * @param count - Total number of copies (including the original)
  * @param spacing - Distance between each copy along the direction
  * @param options - Boolean options for the fuse operation
- * @returns Fused shape of all copies
+ * @returns Fused shape of all copies, or Err `PATTERN_INVALID_COUNT`, `PATTERN_INVALID_DIRECTION`
+ *   or `PATTERN_INVALID_SPACING` when a value is not finite.
  */
 declare function linearPattern(shape: Shape3D, direction: Vec3, count: number, spacing: number, options?: BooleanOptions): Result<Shape3D>;
 
@@ -6234,7 +7300,8 @@ declare function linearPattern(shape: Shape3D, direction: Vec3, count: number, s
  * @param fullAngle - Angle in degrees the copies span (default: 360)
  * @param center - Center point of rotation (default: [0,0,0])
  * @param options - Boolean options for the fuse operation
- * @returns Fused shape of all copies
+ * @returns Fused shape of all copies, or Err `PATTERN_INVALID_COUNT`, `PATTERN_INVALID_AXIS` (the
+ *   axis or the center) or `PATTERN_INVALID_ANGLE` when a value is not finite.
  */
 declare function circularPattern(shape: Shape3D, axis: Vec3, count: number, fullAngle?: number, center?: Vec3, options?: BooleanOptions): Result<Shape3D>;
 
@@ -6249,9 +7316,19 @@ declare function circularPattern(shape: Shape3D, axis: Vec3, count: number, full
  * @param spacingX - Distance between copies along directionX
  * @param spacingY - Distance between copies along directionY
  * @param options - Boolean options for the fuse operation (used in fallback path)
- * @returns Compound shape containing all copies, or fused result
+ * @returns Compound shape containing all copies, or fused result, or Err `PATTERN_INVALID_COUNT`,
+ *   `PATTERN_INVALID_DIRECTION` or `PATTERN_INVALID_SPACING` when a value is not finite.
  */
 declare function gridPattern(shape: Shape3D, directionX: Vec3, directionY: Vec3, countX: number, countY: number, spacingX: number, spacingY: number, options?: BooleanOptions): Result<Shape3D>;
+
+/** Grid provenance, set by `instanceGrid`, lets `materialize({fuse})` route
+ *  through the faster kernel `gridPattern` path instead of fusing N copies. */
+interface GridSpec {
+    readonly cols: number;
+    readonly rows: number;
+    readonly pitchX: number;
+    readonly pitchY: number;
+}
 
 /** Type guard for an InstancedShape. */
 declare function isInstanced(x: unknown): x is InstancedShape<Dimension>;
@@ -6560,6 +7637,8 @@ declare function forwardKinematics(assembly: AssemblyNode, jointValues?: Readonl
  */
 declare function mechanismDOF(assembly: AssemblyNode): number;
 
+type Quat = readonly [number, number, number, number];
+
 /** A target for the end-effector: a world position, optionally an orientation. */
 interface IKTarget {
     readonly position: Vec3;
@@ -6587,6 +7666,11 @@ interface IKResult {
     readonly iterations: number;
     /** Final residual norm (position, plus orientation when targeted). */
     readonly error: number;
+    /**
+     * Why the solver did not run. Absent when it ran, also when the target is out
+     * of reach.
+     */
+    readonly reason?: 'unknown-end-effector' | 'no-driving-joints';
 }
 
 /**
@@ -6596,8 +7680,9 @@ interface IKResult {
  *
  * Returns the solved per-DOF values keyed by child node (ready to pass to
  * `forwardKinematics`), whether it converged, the iteration count, and the final
- * residual norm. An end-effector with no driving joints, or an unreachable
- * target, returns `converged: false` with the best configuration found.
+ * residual norm. An unreachable target returns `converged: false` with the best
+ * configuration found. An end-effector that is not in the assembly, or that has
+ * no driving joints, returns `converged: false` with a `reason`.
  */
 declare function inverseKinematics(assembly: AssemblyNode, endEffector: string, target: IKTarget, options?: IKOptions): IKResult;
 
@@ -6717,7 +7802,7 @@ declare function undoLast(history: ModelHistory): ModelHistory;
 declare function findStep(history: ModelHistory, stepId: string): OperationStep | undefined;
 
 /** Retrieve a shape by its ID. */
-declare function getShape(history: ModelHistory, shapeId: string): AnyShape<Dimension> | undefined;
+declare function getHistoryShape(history: ModelHistory, shapeId: string): AnyShape<Dimension> | undefined;
 
 /** Return the number of steps in the history. */
 declare function stepCount(history: ModelHistory): number;
@@ -6732,15 +7817,15 @@ declare function registerShape(history: ModelHistory, id: string, shape: AnyShap
 type OperationFn = (inputs: AnyShape<Dimension>[], params: Record<string, unknown>) => AnyShape<Dimension>;
 
 /** An immutable registry of named operations. */
-interface OperationRegistry {
+interface HistoryOperationRegistry {
     readonly operations: ReadonlyMap<string, OperationFn>;
 }
 
 /** Create an empty operation registry. */
-declare function createRegistry(): OperationRegistry;
+declare function createRegistry(): HistoryOperationRegistry;
 
 /** Register an operation. Returns a new registry (immutable). */
-declare function registerOperation(registry: OperationRegistry, type: string, fn: OperationFn): OperationRegistry;
+declare function registerOperation(registry: HistoryOperationRegistry, type: string, fn: OperationFn): HistoryOperationRegistry;
 
 /**
  * Replay an entire history from scratch using the given registry.
@@ -6749,7 +7834,7 @@ declare function registerOperation(registry: OperationRegistry, type: string, fn
  * history's shapes map. Steps are replayed in order. Returns a new history
  * with fresh output shapes.
  */
-declare function replayHistory(history: ModelHistory, registry: OperationRegistry): Result<ModelHistory>;
+declare function replayHistory(history: ModelHistory, registry: HistoryOperationRegistry): Result<ModelHistory>;
 
 /**
  * Replay history from a specific step onwards.
@@ -6757,7 +7842,7 @@ declare function replayHistory(history: ModelHistory, registry: OperationRegistr
  * Steps before `stepId` are kept as-is. Steps from `stepId` onwards are
  * re-executed using the registry.
  */
-declare function replayFrom(history: ModelHistory, stepId: string, registry: OperationRegistry): Result<ModelHistory>;
+declare function replayFrom(history: ModelHistory, stepId: string, registry: HistoryOperationRegistry): Result<ModelHistory>;
 
 /**
  * Modify a step's parameters and replay from that point.
@@ -6765,7 +7850,7 @@ declare function replayFrom(history: ModelHistory, stepId: string, registry: Ope
  * Creates a new history with the updated parameters for the specified step,
  * then replays from that step onwards.
  */
-declare function modifyStep(history: ModelHistory, stepId: string, newParams: Readonly<Record<string, unknown>>, registry: OperationRegistry): Result<ModelHistory>;
+declare function modifyStep(history: ModelHistory, stepId: string, newParams: Readonly<Record<string, unknown>>, registry: HistoryOperationRegistry): Result<ModelHistory>;
 
 /** JSON-safe representation of a ModelHistory. */
 interface SerializedHistory {
@@ -6779,39 +7864,6 @@ declare function serializeHistory(history: ModelHistory): Result<SerializedHisto
 
 /** Deserialize a history from a JSON-safe object (shapes reconstructed via fromBREP). */
 declare function deserializeHistory(data: SerializedHistory): Result<ModelHistory>;
-
-/** Base physical properties returned by BRepGProp measurements. */
-interface PhysicalProps {
-    /** Raw mass property from BRepGProp (volume, area, or length depending on measurement type). */
-    readonly mass: number;
-    /** Center of mass as an [x, y, z] tuple. */
-    readonly centerOfMass: Vec3;
-}
-
-/** Distance measurement result including witness points. */
-interface DistanceProps {
-    /** The minimum distance between the two shapes. */
-    readonly distance: number;
-    /** Closest point on the first shape. */
-    readonly point1: Vec3;
-    /** Closest point on the second shape. */
-    readonly point2: Vec3;
-}
-
-interface CurvatureResult {
-    /** Mean curvature: H = (k1 + k2) / 2 */
-    mean: number;
-    /** Gaussian curvature: K = k1 * k2 */
-    gaussian: number;
-    /** Maximum principal curvature */
-    maxCurvature: number;
-    /** Minimum principal curvature */
-    minCurvature: number;
-    /** Direction of maximum curvature */
-    maxDirection: [number, number, number];
-    /** Direction of minimum curvature */
-    minDirection: [number, number, number];
-}
 
 /**
  * Measure volume properties of a 3D shape.
@@ -6912,6 +7964,49 @@ declare function measureCurvatureAt(face: OrientedFace<Dimension>, u: number, v:
  */
 declare function measureCurvatureAtMid(face: Face<Dimension>): Result<CurvatureResult>;
 
+/** Base physical properties returned by BRepGProp measurements. */
+interface PhysicalProps {
+    /** Raw mass property from BRepGProp (volume, area, or length depending on measurement type). */
+    readonly mass: number;
+    /** Center of mass as an [x, y, z] tuple. */
+    readonly centerOfMass: Vec3;
+}
+
+/** A box aligned to a solid's principal axes of inertia. */
+interface PrincipalBoundingBox {
+    /** Box center in world coordinates. */
+    readonly center: Vec3;
+    /** Box axes: orthonormal, right-handed, ordered by decreasing extent. */
+    readonly axes: readonly [Vec3, Vec3, Vec3];
+    /** Full edge lengths along `axes`, largest first. */
+    readonly size: Vec3;
+}
+
+/** Distance measurement result including witness points. */
+interface DistanceProps {
+    /** The minimum distance between the two shapes. */
+    readonly distance: number;
+    /** Closest point on the first shape. */
+    readonly point1: Vec3;
+    /** Closest point on the second shape. */
+    readonly point2: Vec3;
+}
+
+interface CurvatureResult {
+    /** Mean curvature: H = (k1 + k2) / 2 */
+    mean: number;
+    /** Gaussian curvature: K = k1 * k2 */
+    gaussian: number;
+    /** Maximum principal curvature */
+    maxCurvature: number;
+    /** Minimum principal curvature */
+    minCurvature: number;
+    /** Direction of maximum curvature */
+    maxDirection: [number, number, number];
+    /** Direction of minimum curvature */
+    minDirection: [number, number, number];
+}
+
 /** Result of a pairwise interference check between two shapes. */
 interface InterferenceResult {
     /** True if shapes are touching or overlapping (distance within tolerance). */
@@ -6973,16 +8068,6 @@ declare function checkInterference(shape1: AnyShape<Dimension>, shape2: AnyShape
  * ```
  */
 declare function checkAllInterferences(shapes: ReadonlyArray<AnyShape<Dimension>>, tolerance?: number): InterferencePair[];
-
-/** A box aligned to a solid's principal axes of inertia. */
-interface PrincipalBoundingBox {
-    /** Box center in world coordinates. */
-    readonly center: Vec3;
-    /** Box axes: orthonormal, right-handed, ordered by decreasing extent. */
-    readonly axes: readonly [Vec3, Vec3, Vec3];
-    /** Full edge lengths along `axes`, largest first. */
-    readonly size: Vec3;
-}
 
 /**
  * Measure a solid's bounding box on its principal axes of inertia.
@@ -7172,12 +8257,38 @@ declare function wireFinder(): WireFinderFn;
 /** Create an immutable vertex finder. */
 declare function vertexFinder(): VertexFinderFn;
 
+/**
+ * Minimal Blueprint interface for corner extraction.
+ *
+ * The full Blueprint class lives in the sketching layer; this interface
+ * keeps the query layer decoupled from it so that corner finding does
+ * not pull in Layer 3 dependencies.
+ */
+interface BlueprintLike {
+    /** Ordered sequence of curves forming the profile. */
+    curves: Curve2D[];
+}
+
+/** A junction between two consecutive curves in a 2D profile. */
+type Corner = {
+    /** The curve arriving at the corner point. */
+    firstCurve: Curve2D;
+    /** The curve departing from the corner point. */
+    secondCurve: Curve2D;
+    /** The shared endpoint where the two curves meet. */
+    point: Point2D;
+};
+
 interface CornerFilter {
     readonly shouldKeep: (corner: Corner) => boolean;
 }
 
 /** Create an immutable corner finder for 2D blueprint corners. */
 declare function cornerFinder(): CornerFinderFn;
+
+type Predicate<T> = (element: T) => boolean;
+
+type TopoKind = 'edge' | 'face' | 'wire' | 'vertex';
 
 /**
  * Immutable plain-object representation of a projection camera.
@@ -7328,7 +8439,7 @@ declare function dequeueTask<T>(queue: TaskQueue<T>, taskId: string): {
 declare function pendingCount<T>(queue: TaskQueue<T>): number;
 
 /** Check if the queue has no pending tasks. */
-declare function isEmpty<T>(queue: TaskQueue<T>): boolean;
+declare function isQueueEmpty<T>(queue: TaskQueue<T>): boolean;
 
 /** Reject all pending tasks with the given reason. */
 declare function rejectAll<T>(queue: TaskQueue<T>, reason: unknown): TaskQueue<T>;
@@ -7374,6 +8485,11 @@ type OperationHandler = (shapesBrep: ReadonlyArray<string>, params: Readonly<Rec
     resultBrep?: string;
     resultData?: unknown;
 };
+
+/** Immutable registry mapping operation names to their handler functions. */
+interface OperationRegistry {
+    readonly operations: ReadonlyMap<string, OperationHandler>;
+}
 
 /** Create an empty operation registry. */
 declare function createOperationRegistry(): OperationRegistry;
@@ -7454,11 +8570,10 @@ interface DrawingLike {
  * Fillet radius specification.
  *
  * - `number` — constant radius on all selected edges
- * - `[number, number]` — variable radius (start, end)
+ * - `[number, number]` — variable radius (start, end); one end may be 0, so the
+ *   fillet runs out there (occt-wasm builds that only through `variableFillet`, and
+ *   some brepkit-wasm versions before 4.12.8 cannot build it)
  * - callback — per-edge radius; return `null` to skip an edge
- *
- * brepkit builds one constant radius per call: a radius that varies, or different
- * radii on different edges, is an `UNSUPPORTED_CAPABILITY` error there.
  */
 type FilletRadius = number | [number, number] | ((edge: Edge) => number | [number, number] | null);
 
@@ -7498,7 +8613,7 @@ type ChamferDistance = number | [number, number] | {
  * Draft angle specification.
  *
  * - `number` — constant angle in degrees for all selected faces
- * - callback — per-face angle; return `null` to skip a face
+ * - callback — per-face angle; return `null` or 0 to skip a face
  */
 type DraftAngle = number | ((face: Face) => number | null);
 
@@ -7512,13 +8627,34 @@ interface DraftOptions {
     angle: DraftAngle;
 }
 
+/**
+ * How far moveFaces() moves each face along its normal.
+ *
+ * - `number` — one distance for all selected faces
+ * - callback — per-face distance
+ *
+ * A positive distance moves a face out of the material, a negative one into it.
+ */
+type FaceDistance = number | ((face: Face) => number);
+
+/** Options for the moveFaces() modifier. */
+interface MoveFacesOptions {
+    /** Kernel tolerance for the offset reconstruction (default 1e-6). */
+    tolerance?: number | undefined;
+    /**
+     * The distance of every face that is not selected and is not tangent to a
+     * selected face (default 0: those faces stay where they are).
+     */
+    others?: number | undefined;
+}
+
 /** Options for the drill() compound operation. */
 interface DrillOptions {
     /** Position of the hole (Vec2 projects along axis). */
     at: Vec2 | Vec3;
     /** Hole radius. */
     radius: number;
-    /** Hole depth. Omit for through-all (computed from bounds). */
+    /** Hole depth. Omit for through-all (computed from bounds). `Infinity` cuts from `at` onwards. */
     depth?: number;
     /** Drill axis direction. Default: [0, 0, 1] (Z). */
     axis?: Vec3;
@@ -7713,6 +8849,7 @@ interface HelixOptions {
  * @param pitch  - Vertical distance per full turn.
  * @param height - Total height.
  * @param radius - Helix radius.
+ * @throws If `pitch` is 0.
  */
 declare function helix(pitch: number, height: number, radius: number, options?: HelixOptions): Wire;
 
@@ -7772,7 +8909,9 @@ declare function wire(listOfEdges: (Edge | Wire)[]): Result<Wire>;
  * @example
  * ```ts
  * const cw = unwrap(wireLoop([e1, e2, e3, e4]));
- * const f = unwrap(face(cw)); // ClosedWire accepted directly
+ * if (isPlanarWire(cw)) {
+ *   const f = unwrap(face(cw)); // face() takes a ClosedWire & PlanarWire
+ * }
  * ```
  */
 declare function wireLoop(listOfEdges: (Edge | Wire)[]): Result<ClosedWire>;
@@ -7788,6 +8927,26 @@ declare function face(w: ClosedWire & PlanarWire, holes?: Array<ClosedWire & Pla
  * The resulting face is always oriented.
  */
 declare function filledFace(w: ClosedWire): Result<OrientedFace>;
+
+/**
+ * Fill a closed boundary with a smooth face that blends into the faces given
+ * as each edge's `support` (OCCT's N-sided filling), optionally through
+ * points and guide curves. Needs the occt-wasm kernel.
+ */
+declare function nSidedFace(boundary: readonly (Edge | NSidedBoundaryEdge)[], options?: NSidedFaceOptions): Result<Face>;
+
+/**
+ * A face over a whole B-spline surface given exactly by its poles and knots,
+ * rational when `weights` is given: what `getNurbsSurfaceData` reads back.
+ * Needs the occt-wasm kernel.
+ */
+declare function nurbsSurface(data: NurbsSurfaceInput): Result<Face>;
+
+/**
+ * An edge lying exactly on a face's surface through the given points.
+ * Needs the occt-wasm kernel.
+ */
+declare function edgeOnFace(face: Face, points: readonly Vec3[], options?: EdgeOnFaceOptions): Result<Edge>;
 
 /**
  * Create a face bounded by a wire on an existing face's surface.
@@ -7832,29 +8991,104 @@ declare function sewShells(facesOrShells: Array<Face | Shell>, ignoreType?: bool
 declare function addHoles(f: PlanarFace, holes: Array<ClosedWire & PlanarWire>): OrientedFace & PlanarFace;
 declare function addHoles(f: Face, holes: ClosedWire[]): OrientedFace;
 
-/** A single transform operation: translate or rotate. */
-type TransformOp = {
-    readonly type: 'translate';
-    readonly v: Vec3;
-} | {
-    readonly type: 'rotate';
-    readonly angle: number;
-    readonly axis?: Vec3;
-    readonly center?: Vec3;
-};
+/**
+ * One boundary edge of {@link makeNSidedFace}: met in position only, or, with
+ * a `support` face, met tangentially (`'G1'`, the default) or with matching
+ * curvature (`'G2'`).
+ */
+interface NSidedBoundaryEdge {
+    readonly edge: Edge;
+    readonly support?: Face | undefined;
+    readonly continuity?: 'G1' | 'G2' | undefined;
+}
 
-/** A kernel transform with a cleanup function. Call `cleanup()` when done. */
-interface ComposedTransform {
-    readonly trsf: any;
-    readonly cleanup: () => void;
+/** Interior constraints and solver controls for {@link makeNSidedFace}; omitted controls take OCCT's defaults. */
+interface NSidedFaceOptions {
+    /** Points the face must pass through. */
+    readonly points?: readonly Vec3[] | undefined;
+    /** Edges the face must pass through that are not part of its boundary. */
+    readonly guides?: readonly Edge[] | undefined;
+    /** A face whose surface seeds the solver, for patches far from planar. */
+    readonly initSurface?: Face | undefined;
+    /** Degree of the energy-minimizing surface (default 3). */
+    readonly degree?: number | undefined;
+    /** Points sampled on each constraint curve (default 15). */
+    readonly pointsOnCurve?: number | undefined;
+    /** Solver iterations (default 2). */
+    readonly iterations?: number | undefined;
+    /** 3D tolerance (default 1e-4). */
+    readonly tolerance?: number | undefined;
+    /** Angular tolerance in radians for tangent constraints (default 1e-2). */
+    readonly angularTolerance?: number | undefined;
+    /** Highest degree of the approximating B-spline (default 8). */
+    readonly maxDegree?: number | undefined;
+    /** Most segments of the approximating B-spline (default 9). */
+    readonly maxSegments?: number | undefined;
+}
+
+/** Options for {@link makeEdgeOnFace}. */
+interface EdgeOnFaceOptions {
+    /** How closely the curve follows the points, in model units (default 1e-3). */
+    readonly tolerance?: number | undefined;
+    /** Join the last point back to the first. */
+    readonly closed?: boolean | undefined;
+}
+
+/** Options for {@link blendSurface}. */
+interface BlendSurfaceOptions {
+    /** Continuity to the face beside each chain. Defaults to `'g1'`. */
+    readonly continuity?: 'g1' | 'g2' | undefined;
+    /**
+     * How far the surface runs along each face's tangent before it turns, for
+     * chain A then chain B, as a multiple of the natural size. Both positive.
+     */
+    readonly weights?: readonly [number, number] | undefined;
+}
+
+/** Options for {@link matchSurface}. */
+interface MatchSurfaceOptions {
+    /** Continuity to the target at the matched edge. Defaults to `'g1'`. */
+    readonly continuity?: 'g0' | 'g1' | 'g2' | undefined;
+    /** The face to match, for a target edge that bounds two faces of a solid. */
+    readonly targetFace?: Face | undefined;
+}
+
+/** Options for {@link fairSurface}. */
+interface FairSurfaceOptions {
+    /** The farthest the faired surface may lie from the original. Positive. */
+    readonly tolerance: number;
 }
 
 /**
- * Compose multiple translate/rotate operations into a single kernel transform.
- * Operations are applied in order (first element applied first).
- * Call `.cleanup()` on the result when done to free the kernel object.
+ * Bridge two edge chains with a face that is G1 or G2 continuous to the face
+ * beside each. A chain is one edge of its face, or several in running order.
+ * The new face has its own edges, which lie on the chains: sew it to its
+ * neighbours to join them. Needs the brepkit kernel.
+ *
+ * @param chainA - Edges of `faceA` the blend starts on.
+ * @param faceA - The face the blend leaves.
+ * @param chainB - Edges of `faceB` the blend ends on.
+ * @param faceB - The face the blend arrives at.
  */
-declare function composeTransforms(ops: readonly TransformOp[]): ComposedTransform;
+declare function blendSurface(chainA: Edge | readonly Edge[], faceA: Face, chainB: Edge | readonly Edge[], faceB: Face, options?: BlendSurfaceOptions): Result<Face>;
+
+/**
+ * Move one boundary edge of a face on to an edge of another surface, at G0, G1
+ * or G2, and leave the face alone past a band beside the edge. Returns a new
+ * face. Needs the brepkit kernel.
+ *
+ * @param face - The face to change.
+ * @param edge - The edge of `face`'s outer boundary to move.
+ * @param targetEdge - The edge to move it on to.
+ */
+declare function matchSurface(face: Face, edge: Edge, targetEdge: Edge, options?: MatchSurfaceOptions): Result<Face>;
+
+/**
+ * Smooth a face's surface, within `tolerance` of it, with its boundary held.
+ * Returns a new face; an analytic face (plane, cylinder, ...) comes back as a
+ * copy. Needs the brepkit kernel.
+ */
+declare function fairSurface(face: Face, options: FairSurfaceOptions): Result<Face>;
 
 /** Options for {@link rotate}. */
 interface RotateOptions {
@@ -7903,19 +9137,19 @@ declare function slice(shape: Shapeable<AnyShape<Dimension>>, planes: PlaneInput
 declare function thicken(shape: Shapeable<Face<Dimension> | Shell>, thickness: number): Result<Solid>;
 
 /** Mesh a shape for rendering. */
-declare function mesh(shape: Shapeable<AnyShape<Dimension>>, options?: meshing.MeshOptions & {
+declare function mesh(shape: Shapeable<AnyShape<Dimension>>, options?: MeshOptions & {
     skipNormals?: boolean;
     includeUVs?: boolean;
     cache?: boolean;
-}): meshing.ShapeMesh;
+}): ShapeMesh;
 
 /** Mesh the edges of a shape for wireframe rendering. */
-declare function meshEdges(shape: Shapeable<AnyShape<Dimension>>, options?: meshing.MeshOptions & {
+declare function meshEdges(shape: Shapeable<AnyShape<Dimension>>, options?: MeshOptions & {
     cache?: boolean;
-}): meshing.EdgeMesh;
+}): EdgeMesh;
 
 /** Get a summary description of a shape. */
-declare function describe(shape: Shapeable<AnyShape<Dimension>>): transforms.ShapeDescription;
+declare function describe(shape: Shapeable<AnyShape<Dimension>>): ShapeDescription;
 
 /** Serialize a shape to BREP format. */
 declare function toBREP(shape: Shapeable<AnyShape<Dimension>>): Result<string>;
@@ -7929,25 +9163,16 @@ declare function isValid(shape: Shapeable<AnyShape<Dimension>>): boolean;
 /** Check if a shape is empty (null). */
 declare function isEmpty(shape: Shapeable<AnyShape<Dimension>>): boolean;
 
-/** Configuration for the functional loft operation. */
-interface LoftOptions {
-    /** Use ruled (straight) interpolation between profiles. Defaults to `true`. */
-    ruled?: boolean;
-    /** Optional start vertex before the first wire profile. */
-    startPoint?: PointInput;
-    /** Optional end vertex after the last wire profile. */
-    endPoint?: PointInput;
-    /** Sewing tolerance for ThruSections builder. Defaults to `1e-6`. */
-    tolerance?: number;
-}
-
 /**
- * Extrude a face to produce a solid.
+ * Extrude a face to produce a solid, or an open wire to produce a shell.
  *
- * @param face   - The face to extrude.
- * @param height - A number for Z-direction extrusion, or a Vec3 direction vector.
- * @returns `Result` containing the extruded solid, or an error if validation or operation fails.
+ * @param face   - The face to extrude, or an open wire.
+ * @param height - A number for Z-direction extrusion, or a Vec3 direction vector. A number
+ *   is not a distance along the face normal: a face whose plane contains Z needs a vector.
+ * @returns `Result` containing the extruded solid (a shell for a wire), or an error if
+ *   validation or operation fails.
  */
+declare function extrude(wire: Shapeable<Wire<Dimension>>, height: number | Vec3): Result<Shell>;
 declare function extrude(face: Shapeable<OrientedFace<Dimension> & PlanarFace<Dimension>>, height: number | Vec3): Result<Solid>;
 
 /** Options for {@link revolve}. */
@@ -7961,14 +9186,51 @@ interface RevolveOptions {
 }
 
 /**
- * Revolve a face around an axis to create a solid of revolution.
+ * Revolve a face around an axis to create a solid of revolution, or an open
+ * wire to create a shell.
  */
-declare function revolve(face: Shapeable<OrientedFace<Dimension> & PlanarFace<Dimension>>, options?: RevolveOptions): Result<Shape3D>;
+declare function revolve(face: Shapeable<(OrientedFace<Dimension> & PlanarFace<Dimension>) | Wire<Dimension>>, options?: RevolveOptions): Result<Shape3D>;
 
 /**
  * Loft through a set of wire profiles to create a 3D shape.
  */
-declare function loft(wires: Shapeable<Wire<Dimension>>[], options?: lofting.LoftOptions): Result<Shape3D>;
+declare function loft(wires: Shapeable<Wire<Dimension>>[], options?: CleanLoftOptions): Result<Shape3D>;
+
+/**
+ * How a loft's surface leaves its first or last profile: `'free'` (the
+ * default), `'normal'` to the profile's plane, or `'tangent'` to a face the
+ * profile lies on. A weight scales the derivative from its natural size; a
+ * negative weight on `'tangent'` leaves on the profile's other side.
+ */
+type LoftEndCondition = 'free' | 'normal' | {
+    kind: 'normal';
+    weight?: number;
+} | {
+    kind: 'tangent';
+    face: Face<Dimension>;
+    weight?: number;
+};
+
+/** Configuration for the functional loft operation. */
+interface CleanLoftOptions {
+    /**
+     * Use ruled (straight) interpolation between profiles. Defaults to `true`,
+     * and to `false` with rails or an end condition, which a ruled loft cannot follow.
+     */
+    ruled?: boolean;
+    /** Guide rails: edges or wires, each through one vertex of every profile. */
+    rails?: ReadonlyArray<Edge<Dimension> | Wire<Dimension>>;
+    /** How the surface leaves the first profile. Defaults to `'free'`. */
+    start?: LoftEndCondition;
+    /** How the surface leaves the last profile. Defaults to `'free'`. */
+    end?: LoftEndCondition;
+    /** Optional start vertex before the first wire profile. */
+    startPoint?: PointInput;
+    /** Optional end vertex after the last wire profile. */
+    endPoint?: PointInput;
+    /** Sewing tolerance for ThruSections builder. Defaults to `1e-6`. */
+    tolerance?: number;
+}
 
 /** Configuration for a single entry in a batch loft operation. */
 interface LoftAllEntry {
@@ -8025,7 +9287,9 @@ interface ThreadOptions {
  * Build a helical screw-thread ridge by lofting rotated tooth sections.
  *
  * @param options - {@link ThreadOptions}.
- * @returns `Result` with the thread-ridge solid, or an error.
+ * @returns `Result` with the thread-ridge solid, or an error with a `THREAD_` code when an option
+ *   is out of its range or not finite. The code is `THREAD_TOO_MANY_SECTIONS` when
+ *   `height / pitch * sectionsPerTurn` reaches the limit of the kernel (see docs/errors.md).
  *
  * @example External thread (Ø12 rod, 2.5 mm pitch):
  * ```ts
@@ -8057,64 +9321,6 @@ declare class BrepWrapperError extends Error {
         metadata?: Record<string, unknown>;
     });
 }
-
-type GearDiagnosticSeverity = 'warning' | 'info';
-
-type GearDiagnosticCode = 'CONTACT_RATIO_LOW_SUN_PLANET' | 'CONTACT_RATIO_LOW_PLANET_RING' | 'UNDERCUT_RISK' | 'UNDERCUT_RISK_SUN' | 'UNDERCUT_RISK_PLANET' | 'LEWIS_Y_SHIFT_UNCORRECTED' | 'PLANETARY_SHIFT_KINEMATIC_MISMATCH';
-
-interface GearDiagnostic {
-    code: GearDiagnosticCode;
-    severity: GearDiagnosticSeverity;
-    message: string;
-    context?: Record<string, number | string>;
-}
-
-interface GearGeometry {
-    rPitch: number;
-    rb: number;
-    /** Outer radius for external, inner for internal. */
-    rTip: number;
-    /** Inner radius for external, outer for internal. */
-    rRoot: number;
-    alphaPitch: number;
-    /** Half-tooth angular width at the pitch circle, with shift and flank thinning applied. */
-    halfToothAngle: number;
-    /** Involute parameter α at the radius the flank reaches (rTip ext, rRoot int). */
-    alphaTip: number;
-    toothPitch: number;
-    isInternal: boolean;
-}
-
-declare function gearGeometry(z: number, moduleSize: number, alpha: number, shift: number, clearance: number, backlashHalf: number, isInternal: boolean): GearGeometry;
-
-declare function validatePlanetary(zs: number, zp: number, n: number, planetShift: number): Result<void>;
-
-/** Pure-kinematics inputs for {@link planetPlacements}; subset of `PlanetaryGearParams`. */
-interface PlanetPlacementParams {
-    moduleSize?: number;
-    sunTeeth?: number;
-    planetTeeth?: number;
-    numPlanets?: number;
-    pressureAngleDeg?: number;
-    sunShift?: number;
-    planetShift?: number;
-}
-
-interface PlanetPlacement {
-    /** Self-rotation around the planet's own Z axis, in degrees. */
-    rotationDeg: number;
-    /** Center of the planet in the assembly frame: `[x, y, 0]`. */
-    position: Vec3;
-}
-
-/**
- * Compute the rigid placement of each planet without building any solid.
- *
- * Pairs with one materialized planet from `makeExternalGear` to support
- * GPU-instanced rendering: mesh once, draw N times under these transforms.
- * Defaults match {@link PlanetaryGearParams}.
- */
-declare function planetPlacements(params?: PlanetPlacementParams): Result<PlanetPlacement[]>;
 
 interface ExternalGearParams {
     teeth: number;
@@ -8250,6 +9456,303 @@ declare function makeInternalGear(params: InternalGearParams): Result<GearResult
 
 declare function makePlanetaryGear(params: PlanetaryGearParams): Result<PlanetaryGearAssembly>;
 
+type GearDiagnosticSeverity = 'warning' | 'info';
+
+type GearDiagnosticCode = 'CONTACT_RATIO_LOW_SUN_PLANET' | 'CONTACT_RATIO_LOW_PLANET_RING' | 'UNDERCUT_RISK' | 'UNDERCUT_RISK_SUN' | 'UNDERCUT_RISK_PLANET' | 'LEWIS_Y_SHIFT_UNCORRECTED' | 'PLANETARY_SHIFT_KINEMATIC_MISMATCH';
+
+interface GearDiagnostic {
+    code: GearDiagnosticCode;
+    severity: GearDiagnosticSeverity;
+    message: string;
+    context?: Record<string, number | string>;
+}
+
+interface GearGeometry {
+    rPitch: number;
+    rb: number;
+    /** Outer radius for external, inner for internal. */
+    rTip: number;
+    /** Inner radius for external, outer for internal. */
+    rRoot: number;
+    alphaPitch: number;
+    /** Half-tooth angular width at the pitch circle, with shift and flank thinning applied. */
+    halfToothAngle: number;
+    /** Involute parameter α at the radius the flank reaches (rTip ext, rRoot int). */
+    alphaTip: number;
+    toothPitch: number;
+    isInternal: boolean;
+}
+
+declare function gearGeometry(z: number, moduleSize: number, alpha: number, shift: number, clearance: number, backlashHalf: number, isInternal: boolean): GearGeometry;
+
+declare function validatePlanetary(zs: number, zp: number, n: number, planetShift: number): Result<void>;
+
+/** Pure-kinematics inputs for {@link planetPlacements}; subset of `PlanetaryGearParams`. */
+interface PlanetPlacementParams {
+    moduleSize?: number;
+    sunTeeth?: number;
+    planetTeeth?: number;
+    numPlanets?: number;
+    pressureAngleDeg?: number;
+    sunShift?: number;
+    planetShift?: number;
+}
+
+interface PlanetPlacement {
+    /** Self-rotation around the planet's own Z axis, in degrees. */
+    rotationDeg: number;
+    /** Center of the planet in the assembly frame: `[x, y, 0]`. */
+    position: Vec3;
+}
+
+/**
+ * Compute the rigid placement of each planet without building any solid.
+ *
+ * Pairs with one materialized planet from `makeExternalGear` to support
+ * GPU-instanced rendering: mesh once, draw N times under these transforms.
+ * Defaults match {@link PlanetaryGearParams}.
+ */
+declare function planetPlacements(params?: PlanetPlacementParams): Result<PlanetPlacement[]>;
+
+/** Opaque handle to a 2D curve (Geom2d_Curve or similar). */
+type Curve2dHandle = KernelType;
+
+/** Opaque handle to a 2D bounding box. */
+type BBox2dHandle = KernelType;
+
+interface Kernel2DCapability {
+    createPoint2d(x: number, y: number): KernelType;
+    createDirection2d(x: number, y: number): KernelType;
+    createVector2d(x: number, y: number): KernelType;
+    createAxis2d(px: number, py: number, dx: number, dy: number): KernelType;
+    /** Wrap a raw Geom2d_Curve in a Handle_Geom2d_Curve. */
+    wrapCurve2dHandle(handle: KernelType): Curve2dHandle;
+    /** Create a Geom2dAdaptor_Curve for algorithmic queries. Caller must delete. */
+    createCurve2dAdaptor(handle: Curve2dHandle): KernelType;
+    makeLine2d(x1: number, y1: number, x2: number, y2: number): Curve2dHandle;
+    makeCircle2d(cx: number, cy: number, radius: number, sense?: boolean): Curve2dHandle;
+    makeArc2dThreePoints(x1: number, y1: number, xm: number, ym: number, x2: number, y2: number): Curve2dHandle;
+    makeArc2dTangent(startX: number, startY: number, tangentX: number, tangentY: number, endX: number, endY: number): Curve2dHandle;
+    makeEllipse2d(cx: number, cy: number, majorRadius: number, minorRadius: number, xDirX?: number, xDirY?: number, sense?: boolean): Curve2dHandle;
+    makeEllipseArc2d(cx: number, cy: number, majorRadius: number, minorRadius: number, startAngle: number, endAngle: number, xDirX?: number, xDirY?: number, sense?: boolean): Curve2dHandle;
+    makeBezier2d(points: [number, number][]): Curve2dHandle;
+    makeBSpline2d(points: [number, number][], options?: {
+        degMin?: number;
+        degMax?: number;
+        continuity?: 'C0' | 'C1' | 'C2' | 'C3';
+        tolerance?: number;
+        smoothing?: [number, number, number] | null;
+    }): Curve2dHandle;
+    evaluateCurve2d(curve: Curve2dHandle, param: number): [number, number];
+    evaluateCurve2dD1(curve: Curve2dHandle, param: number): {
+        point: [number, number];
+        tangent: [number, number];
+    };
+    getCurve2dBounds(curve: Curve2dHandle): {
+        first: number;
+        last: number;
+    };
+    getCurve2dType(curve: Curve2dHandle): string;
+    trimCurve2d(curve: Curve2dHandle, start: number, end: number): Curve2dHandle;
+    reverseCurve2d(curve: Curve2dHandle): void;
+    copyCurve2d(curve: Curve2dHandle): Curve2dHandle;
+    offsetCurve2d(curve: Curve2dHandle, offset: number): Curve2dHandle;
+    translateCurve2d(curve: Curve2dHandle, dx: number, dy: number): Curve2dHandle;
+    rotateCurve2d(curve: Curve2dHandle, angle: number, cx: number, cy: number): Curve2dHandle;
+    scaleCurve2d(curve: Curve2dHandle, factor: number, cx: number, cy: number): Curve2dHandle;
+    mirrorCurve2dAtPoint(curve: Curve2dHandle, cx: number, cy: number): Curve2dHandle;
+    mirrorCurve2dAcrossAxis(curve: Curve2dHandle, originX: number, originY: number, dirX: number, dirY: number): Curve2dHandle;
+    affinityTransform2d(curve: Curve2dHandle, axisOriginX: number, axisOriginY: number, axisDirX: number, axisDirY: number, ratio: number): Curve2dHandle;
+    /** Create an identity gp_GTrsf2d. Caller must dispose. */
+    createIdentityGTrsf2d(): KernelType;
+    /** Create a gp_GTrsf2d with affinity along an axis. Caller must dispose. */
+    createAffinityGTrsf2d(originX: number, originY: number, dirX: number, dirY: number, ratio: number): KernelType;
+    /** Create a gp_GTrsf2d from a translation. Caller must dispose. */
+    createTranslationGTrsf2d(dx: number, dy: number): KernelType;
+    /** Create a gp_GTrsf2d from a point or axis mirror. Caller must dispose. */
+    createMirrorGTrsf2d(cx: number, cy: number, mode: 'point' | 'axis', originX?: number, originY?: number, dirX?: number, dirY?: number): KernelType;
+    /** Create a gp_GTrsf2d from a rotation. Caller must dispose. */
+    createRotationGTrsf2d(angle: number, cx: number, cy: number): KernelType;
+    /** Create a gp_GTrsf2d from a uniform scale. Caller must dispose. */
+    createScaleGTrsf2d(factor: number, cx: number, cy: number): KernelType;
+    /** Set the translation part of a gp_GTrsf2d (mutates). */
+    setGTrsf2dTranslationPart(gtrsf: KernelType, dx: number, dy: number): void;
+    /** Multiply base by other in-place: base = base * other. */
+    multiplyGTrsf2d(base: KernelType, other: KernelType): void;
+    /** Apply a general 2D transform to a curve via GeomLib.GTransform. */
+    transformCurve2dGeneral(curve: Curve2dHandle, gtrsf: KernelType): Curve2dHandle;
+    intersectCurves2d(c1: Curve2dHandle, c2: Curve2dHandle, tolerance: number): {
+        points: [number, number][];
+        segments: Curve2dHandle[];
+    };
+    projectPointOnCurve2d(curve: Curve2dHandle, x: number, y: number): {
+        param: number;
+        distance: number;
+    } | null;
+    distanceBetweenCurves2d(c1: Curve2dHandle, c2: Curve2dHandle, p1Start: number, p1End: number, p2Start: number, p2End: number): number;
+    approximateCurve2dAsBSpline(curve: Curve2dHandle, tolerance: number, continuity: 'C0' | 'C1' | 'C2' | 'C3', maxSegments: number): Curve2dHandle;
+    decomposeBSpline2dToBeziers(curve: Curve2dHandle): Curve2dHandle[];
+    createBoundingBox2d(): BBox2dHandle;
+    addCurveToBBox2d(bbox: BBox2dHandle, curve: Curve2dHandle, tolerance: number): void;
+    getBBox2dBounds(bbox: BBox2dHandle): {
+        xMin: number;
+        yMin: number;
+        xMax: number;
+        yMax: number;
+    };
+    mergeBBox2d(target: BBox2dHandle, other: BBox2dHandle): void;
+    isBBox2dOut(a: BBox2dHandle, b: BBox2dHandle): boolean;
+    isBBox2dOutPoint(bbox: BBox2dHandle, x: number, y: number): boolean;
+    getCurve2dCircleData(curve: Curve2dHandle): {
+        cx: number;
+        cy: number;
+        radius: number;
+        isDirect: boolean;
+    } | null;
+    getCurve2dEllipseData(curve: Curve2dHandle): {
+        majorRadius: number;
+        minorRadius: number;
+        xAxisAngle: number;
+        isDirect: boolean;
+    } | null;
+    getCurve2dBezierPoles(curve: Curve2dHandle): [number, number][] | null;
+    getCurve2dBezierDegree(curve: Curve2dHandle): number | null;
+    getCurve2dBSplineData(curve: Curve2dHandle): {
+        poles: [number, number][];
+        knots: number[];
+        multiplicities: number[];
+        degree: number;
+        isPeriodic: boolean;
+    } | null;
+    serializeCurve2d(curve: Curve2dHandle): string;
+    deserializeCurve2d(data: string): Curve2dHandle;
+    splitCurve2d(curve: Curve2dHandle, params: number[]): Curve2dHandle[];
+    liftCurve2dToPlane(curve: Curve2dHandle, planeOrigin: [number, number, number], planeZ: [number, number, number], planeX: [number, number, number]): KernelShape;
+    buildEdgeOnSurface(curve: Curve2dHandle, surface: KernelType): KernelShape;
+    extractSurfaceFromFace(face: KernelShape): KernelType;
+    extractCurve2dFromEdge(edge: KernelShape, face: KernelShape): Curve2dHandle;
+    buildCurves3d(wire: KernelShape): void;
+    fixWireOnFace(wire: KernelShape, face: KernelShape, tolerance: number): KernelShape;
+    fillSurface(wires: KernelShape[], options?: {
+        order?: number;
+        nbPtsOnCur?: number;
+        nbIter?: number;
+        tol3d?: number;
+        tol2d?: number;
+        maxDeg?: number;
+        maxSeg?: number;
+    }): KernelShape;
+}
+
+/** Configuration for {@link makeBSplineApproximation}. */
+interface BSplineApproximationOptions {
+    /** Maximum allowed distance between the curve and the input points. */
+    tolerance?: number;
+    /** Maximum B-spline degree. */
+    degMax?: number;
+    /** Minimum B-spline degree. */
+    degMin?: number;
+    /** Optional `[weight1, weight2, weight3]` smoothing weights, or `null` to disable. */
+    smoothing?: null | [number, number, number];
+}
+
+/** Configuration for 2D offset operations. */
+interface Offset2DConfig {
+    /** Corner join style when offset curves diverge (default: `'round'`). */
+    lineJoinType?: 'miter' | 'bevel' | 'round';
+}
+
+/** Options for SVG-compatible curve approximation. */
+interface ApproximationOptions {
+    /** Maximum deviation from the original curve. */
+    tolerance?: number;
+    /** Required geometric continuity. */
+    continuity?: 'C0' | 'C1' | 'C2' | 'C3';
+    /** Maximum number of B-spline spans. */
+    maxSegments?: number;
+}
+
+/** Minimal opentype.js Font interface covering brepjs usage. */
+interface OpenTypeFont {
+    getPath(text: string, x: number, y: number, fontSize: number): {
+        commands: OpenTypePathCommand[];
+    };
+    getAdvanceWidth(text: string, fontSize: number): number;
+    unitsPerEm: number;
+    ascender: number;
+    descender: number;
+    tables?: {
+        os2?: {
+            sTypoLineGap?: number;
+        };
+    };
+}
+
+type OpenTypePathCommand = {
+    type: 'M';
+    x: number;
+    y: number;
+} | {
+    type: 'L';
+    x: number;
+    y: number;
+} | {
+    type: 'C';
+    x: number;
+    y: number;
+    x1: number;
+    y1: number;
+    x2: number;
+    y2: number;
+} | {
+    type: 'Q';
+    x: number;
+    y: number;
+    x1: number;
+    y1: number;
+} | {
+    type: 'Z';
+};
+
+/** A named axis or an explicit 3D vector. */
+type DirectionInput_1 = 'X' | 'Y' | 'Z' | Vec3;
+
+declare namespace primitives {
+    export { box, cylinder, sphere, cone, torus, ellipsoid, line, circle, ellipse, helix, threePointArc, ellipseArc, bsplineApprox, bezier, tangentArc, wire, wireLoop, face, filledFace, nSidedFace, edgeOnFace, nurbsSurface, subFace, polygon, vertex, compound, solid, offsetFace, sewShells, addHoles, fill, polyhedron };
+}
+
+declare namespace booleans {
+    export { fuse, cut, intersect, section, sectionToFace, split, slice, fuseAll_1 as fuseAll, cutAll_1 as cutAll, fuseAllBisect, cutAllBisect, checkBoolean, hull, convexHull, minkowski };
+}
+
+declare namespace modifiers {
+    export { fillet, chamfer, shell, removeFaces, offset, thicken, draft, heal, simplify, variableFillet };
+}
+
+declare namespace transforms {
+    export { translate, rotate, mirror, scale, clone, applyMatrix, composeTransforms, transformCopy };
+}
+
+declare namespace measurement {
+    export { measureVolume, measureArea, measureLength, measureDistance, measureDistanceProps, createDistanceQuery, measureVolumeProps, measureSurfaceProps, measureLinearProps, measureCurvatureAt, measureCurvatureAtMid, checkInterference, checkAllInterferences, principalBoundingBox };
+}
+
+declare namespace io {
+    export { exportSTEP, exportSTL, exportIGES, exportOBJ, exportGltf, exportGlb, exportDXF, blueprintToDXF, exportThreeMF, exportSTEPConfigured, exportAssemblySTEP, importSTEP, importSTL, importIGES, importDXF, importOBJ, importThreeMF, importGLB, importSVGPathD, importSVG };
+}
+
+declare namespace query {
+    export { edgeFinder, faceFinder, wireFinder, vertexFinder, cornerFinder, getSingleFace };
+}
+
+declare namespace construction {
+    export { extrude, revolve, loft, sweep, supportExtrude, complexExtrude, twistExtrude, multiSectionSweep, guidedSweep, roof, surfaceFromGrid, surfaceFromImage };
+}
+
+declare namespace patterns {
+    export { linearPattern, circularPattern };
+}
+
 interface BrepkitAdapter extends KernelAdapter, ConstraintSketchCapability, BrepkitExtensions {
 }
 /**
@@ -8361,6 +9864,9 @@ declare class OcctWasmAdapter implements KernelAdapter {
         z: number;
     }>, faces: Array<readonly [number, number, number]>, tolerance: number): KernelShape;
     makeNonPlanarFace(wire: KernelShape): KernelShape;
+    fillNSided(boundary: readonly FillBoundaryEdge[], options?: FillSurfaceOptions): KernelShape;
+    edgeOnSurface(face: KernelShape, points: readonly (readonly [number, number, number])[], tolerance: number, closed: boolean): KernelShape;
+    nurbsSurface(data: NurbsSurfaceInput): KernelShape;
     addHolesInFace(face: KernelShape, holeWires: KernelShape[]): KernelShape;
     removeHolesFromFace(face: KernelShape): KernelShape;
     makeFaceOnSurface(surface: KernelType, wire: KernelShape): KernelShape;
@@ -8466,8 +9972,11 @@ declare class OcctWasmAdapter implements KernelAdapter {
     thickenWithHistory(shape: KernelShape, thickness: number, inputFaceHashes: number[], hashUpperBound: number): OperationResult;
     offsetWithHistory(shape: KernelShape, distance: number, inputFaceHashes: number[], hashUpperBound: number, tolerance?: number): OperationResult;
     draftWithHistory(shape: KernelShape, faces: KernelShape[], pullDirection: [number, number, number], neutralPlane: [number, number, number], angleDeg: number | ((face: KernelShape) => number), inputFaceHashes: number[], hashUpperBound: number): OperationResult;
+    moveFacesWithHistory(shape: KernelShape, faces: KernelShape[], distances: number[], others: number, inputFaceHashes: number[], hashUpperBound: number, tolerance?: number): OperationResult;
+    stretchWithHistory(shape: KernelShape, origin: [number, number, number], normal: [number, number, number], distance: number, inputFaceHashes: number[], hashUpperBound: number): OperationResult;
+    stretchFaceWithHistory(shape: KernelShape, face: KernelShape, distance: number, inputFaceHashes: number[], hashUpperBound: number): OperationResult;
     applyComposedTransformWithHistory(shape: KernelShape, transformHandle: KernelType, inputFaceHashes: number[], hashUpperBound: number): OperationResult;
-    mesh(shape: KernelShape, options: MeshOptions): KernelMeshResult;
+    mesh(shape: KernelShape, options: MeshOptions_1): KernelMeshResult;
     meshEdges(shape: KernelShape, tolerance: number, angularTolerance: number): KernelEdgeMeshResult;
     hasTriangulation(shape: KernelShape): boolean;
     meshShape(shape: KernelShape, tolerance: number, angularTolerance: number): void;
@@ -8579,7 +10088,7 @@ declare class OcctWasmAdapter implements KernelAdapter {
     getBezierPenultimatePole(edge: KernelShape): [number, number, number] | null;
     createCurveAdaptor(_shape: KernelShape): KernelType;
     vertexPosition(vertex: KernelShape): [number, number, number];
-    surfaceType(face: KernelShape): SurfaceType;
+    surfaceType(face: KernelShape): KernelSurfaceType;
     uvBounds(face: KernelShape): {
         uMin: number;
         uMax: number;
@@ -8739,7 +10248,114 @@ declare class OcctWasmAdapter implements KernelAdapter {
         maxSeg?: number;
     }): KernelShape;
     getNurbsCurveData(edge: KernelShape): NurbsCurveData | null;
+    getNurbsSurfaceData(face: KernelShape): NurbsSurfaceData | null;
 }
+
+/** Extended operation result with diagnostics. */
+interface DiagnosticOperationResult extends OperationResult {
+    readonly diagnostics: BooleanDiagnostics;
+}
+
+/** A numeric parameter. `min` and `max` are inclusive limits that `resolveParams` enforces. */
+interface NumberParamDef extends ParamDefBase {
+    readonly type: 'number';
+    readonly default: number;
+    readonly min?: number;
+    readonly max?: number;
+    /** Increment for a slider or a stepper. It is a display hint, not a constraint. */
+    readonly step?: number;
+    /** When true, `resolveParams` rejects a value with a fraction (a count of holes or teeth). */
+    readonly integer?: boolean;
+    /** Display unit, for example `'mm'` or `'deg'`. */
+    readonly unit?: string;
+}
+
+/** An on/off parameter. */
+interface BooleanParamDef extends ParamDefBase {
+    readonly type: 'boolean';
+    readonly default: boolean;
+}
+
+/** A free-text parameter. */
+interface StringParamDef extends ParamDefBase {
+    readonly type: 'string';
+    readonly default: string;
+    readonly maxLength?: number;
+}
+
+/** A parameter that takes one of a fixed list of strings. */
+interface ChoiceParamDef extends ParamDefBase {
+    readonly type: 'choice';
+    readonly default: string;
+    readonly options: readonly string[];
+}
+
+type ValueOf<D extends ParamDef> = D extends {
+    readonly type: 'number';
+} ? number : D extends {
+    readonly type: 'boolean';
+} ? boolean : D extends {
+    readonly type: 'choice';
+    readonly options: readonly (infer O)[];
+} ? O : string;
+
+type ChoiceDefaults<D extends ParamDefs> = {
+    readonly [K in keyof D]: D[K] extends {
+        readonly type: 'choice';
+        readonly options: readonly (infer O)[];
+    } ? {
+        readonly default: O;
+    } : unknown;
+};
+
+/** The value object that a part function receives for the declarations `D`. */
+type ParamValues<D extends ParamDefs> = {
+    readonly [K in keyof D]: ValueOf<D[K]>;
+};
+
+/**
+ * A parameter declaration made by `defineParams`. It is plain data, so a tool can serialize it
+ * and can recognize it across module realms with `isParams`.
+ */
+interface Params<D extends ParamDefs = ParamDefs> {
+    readonly kind: 'brepjs.params';
+    readonly defs: D;
+    /** The default value of each parameter. Use it as the default argument of the part function. */
+    readonly values: ParamValues<D>;
+}
+
+/**
+ * Declare the parameters of a part.
+ *
+ * @example
+ * ```ts
+ * export const params = defineParams({
+ *   width: { type: 'number', default: 50, min: 10, max: 200, unit: 'mm' },
+ *   holes: { type: 'number', default: 4, min: 0, max: 12, integer: true },
+ *   style: { type: 'choice', default: 'round', options: ['round', 'square'] },
+ * });
+ *
+ * export default (p = params.values) => box(p.width, 30, 20);
+ * ```
+ *
+ * The default argument lets the part run with no caller input, so a tool that calls the part
+ * function with no argument builds the part at its defaults.
+ */
+declare function defineParams<const D extends ParamDefs>(defs: D & ChoiceDefaults<D>): Params<D>;
+
+/**
+ * Turn caller input into the values for a part function.
+ *
+ * A missing parameter takes its default. A string is accepted for a number or a boolean
+ * parameter (`'80'`, `'true'`), so command-line and URL input needs no conversion first.
+ * The defaults go through the same checks, so a declaration whose default breaks its own
+ * limits fails here too.
+ *
+ * @returns The values, or the first problem found: an input key that is not declared
+ * (`PARAM_UNKNOWN`), a value of the wrong type (`PARAM_INVALID_VALUE`), or a value outside
+ * its limits (`PARAM_OUT_OF_RANGE`).
+ */
+declare function resolveParams<D extends ParamDefs>(params: Params<D>, input?: Readonly<Record<string, unknown>>): Result<ParamValues<D>>;
 
 /** A disposable wrapper for any kernel object. */
 interface KernelHandle<T extends Deletable> {
@@ -8813,8 +10429,10 @@ declare class Blueprint implements DrawingInterface {
     get boundingBox(): BoundingBox2d;
     /** Determine the winding direction of the blueprint via the shoelace formula.
      *
-     * @remarks Uses an approximation based on curve midpoints for non-linear
-     * segments. The result is cached after the first call.
+     * @remarks Uses four points of each arc of a circle or an ellipse, and
+     * sixteen of each other curve that is not a line. A curve that is stored
+     * against the outline counts in the direction of the outline. The result is
+     * cached after the first call.
      */
     get orientation(): 'clockwise' | 'counterClockwise';
     /**
@@ -8862,7 +10480,7 @@ declare class Blueprint implements DrawingInterface {
      * Project this 2D blueprint onto a 3D plane, producing a wire and metadata.
      *
      * @param inputPlane - Named plane (`"XY"`, `"XZ"`, etc.) or a custom Plane.
-     * @param origin - Origin offset; a number sets the offset along the plane normal.
+     * @param origin - A number moves the plane along its normal; a point replaces its origin.
      * @returns Sketch data containing the projected wire and default orientation.
      */
     sketchOnPlane(inputPlane?: PlaneName | Plane, origin?: PointInput | number): SketchData;
@@ -9097,12 +10715,10 @@ declare class Blueprints implements DrawingInterface {
 declare class Sketcher extends BaseSketcher2d implements GenericSketcher<Sketch> {
     protected plane: Plane;
     /**
-     * The sketcher can be defined by a plane, or a simple plane definition,
-     * with either a point of origin, or the position on the normal axis from
-     * the coordinates origin
+     * @param plane - Named plane or Plane object (defaults to XY).
+     * @param origin - A number moves the plane along its normal; a point replaces its origin.
      */
-    constructor(plane: Plane);
-    constructor(plane?: PlaneName, origin?: PointInput | number);
+    constructor(plane?: PlaneInput, origin?: PointInput | number);
     /** Release resources held by this sketcher (lightweight — no kernel handles during drawing). */
     delete(): void;
     /**
@@ -9151,7 +10767,7 @@ declare class Sketcher extends BaseSketcher2d implements GenericSketcher<Sketch>
  */
 declare class FaceSketcher extends BaseSketcher2d implements GenericSketcher<Sketch> {
     protected face: Face;
-    protected _bounds: UVBounds;
+    protected _bounds: UVBounds_1;
     constructor(face: Face, origin?: Point2D);
     protected _convertToUV([x, y]: Point2D): Point2D;
     protected _convertFromUV([u, v]: Point2D): Point2D;
@@ -9331,7 +10947,7 @@ declare class Sketch implements SketchInterface {
      *
      * Note that all sketches will be deleted by this operation
      */
-    loftWith(otherSketches: SketchInterface | SketchInterface[], loftConfig?: LoftOptions, returnShell?: boolean): Shape3D;
+    loftWith(otherSketches: SketchInterface | SketchInterface[], loftConfig?: CleanLoftOptions, returnShell?: boolean): Shape3D;
 }
 
 /**
@@ -9366,7 +10982,7 @@ declare class CompoundSketch implements SketchInterface {
      * arena slot on arena kernels. The sub-sketch wires themselves belong to this
      * CompoundSketch and are freed with it.
      */
-    get wires(): import('../core/shapeTypes.js').Compound;
+    get wires(): Compound;
     /** Build a face from the outer boundary with inner wires subtracted as holes. */
     face(): OrientedFace & PlanarFace;
     /**
@@ -9393,7 +11009,7 @@ declare class CompoundSketch implements SketchInterface {
      * counts. The target must itself be a compound sketch — lofting a
      * face-with-holes profile to a single-wire one has no defined meaning.
      */
-    loftWith(otherCompound: SketchInterface | SketchInterface[], loftConfig?: LoftOptions): Shape3D;
+    loftWith(otherCompound: SketchInterface | SketchInterface[], loftConfig?: CleanLoftOptions): Shape3D;
     /** Sweeping a face-with-holes profile has no single well-defined spine. */
     sweepSketch(): Shape3D;
 }
@@ -9425,7 +11041,7 @@ declare class Sketches implements SketchInterface {
     /** Build a face from the sole contained profile (see {@link Sketches.faces}). */
     face(): OrientedFace & PlanarFace;
     /** Loft from the sole contained profile to one or more other sketches. */
-    loftWith(otherSketches: SketchInterface | SketchInterface[], loftConfig?: LoftOptions, returnShell?: boolean): Shape3D;
+    loftWith(otherSketches: SketchInterface | SketchInterface[], loftConfig?: CleanLoftOptions, returnShell?: boolean): Shape3D;
     /** Sweep a profile along the sole contained sketch's wire. */
     sweepSketch(sketchOnPlane: (plane: Plane, origin: Vec3) => SketchInterface, sweepConfig?: SweepOptions): Shape3D;
     /**
@@ -9477,96 +11093,16 @@ interface StepExportPart<D extends Dimension = '3D'> {
 }
 
 /**
- * A wire proven to form a closed loop.
- * The only way to obtain a `ClosedWire` is through smart constructors
- * (`closedWire()`, `rectangleWire()`, etc.) or type guards (`isClosedWire()`).
- * Assignable to `Wire<D>` — a subtype, not a separate type.
+ * Conditional type that resolves to T if D matches Expected,
+ * otherwise resolves to a readable error string type.
  */
-type ClosedWire<D extends Dimension = '3D'> = Wire<D> & {
-    readonly [__closed]: true;
-};
+type RequireDimension<D extends Dimension, Expected extends Dimension, T, Op extends string = 'operation'> = D extends Expected ? T : DimensionError<Op, Expected, D>;
 
 /**
- * A face with proven consistent normal orientation.
- * Obtained via `orientedFace()` or `isOrientedFace()`.
- * Assignable to `Face<D>`.
+ * Asserts both dimensions are equal at the type level.
+ * Resolves to the shared dimension if equal, or a readable error if not.
  */
-type OrientedFace<D extends Dimension = '3D'> = Face<D> & {
-    readonly [__oriented]: true;
-};
-
-/**
- * Type guard — check if a wire is closed (forms a loop).
- * Uses the kernel's `curveIsClosed` to verify at runtime.
- */
-declare function isClosedWire<D extends Dimension>(wire: Wire<D>): wire is ClosedWire<D>;
-
-/**
- * Type guard — check if a face is valid and thus safe to use in operations.
- *
- * Uses kernel validity (BRepCheck_Analyzer) which verifies geometric and
- * topological correctness. Faces produced by kernel operations (makeFace,
- * extrude, revolve, boolean ops) are oriented by construction. For faces
- * from STEP/IGES imports or external sources, validity does not guarantee
- * consistent normal orientation — use with caution or re-orient first.
- */
-declare function isOrientedFace<D extends Dimension>(face: Face<D>): face is OrientedFace<D>;
-
-/**
- * Prove that a wire is closed, returning a branded `ClosedWire` on success.
- * This is the primary smart constructor for `ClosedWire`.
- *
- * @example
- * ```ts
- * const w = wire([e1, e2, e3]);
- * const closed = closedWire(unwrap(w));
- * if (isOk(closed)) {
- *   const f = face(closed.value); // ClosedWire accepted
- * }
- * ```
- */
-declare function closedWire<D extends Dimension>(wire: Wire<D>): Result<ClosedWire<D>, string>;
-
-/**
- * Prove that a face is oriented, returning a branded `OrientedFace` on success.
- */
-declare function orientedFace<D extends Dimension>(face: Face<D>): Result<OrientedFace<D>, string>;
-
-/**
- * A face whose underlying surface is a geometric plane.
- * Obtained via `planarFace()` or `isPlanarFace()`.
- * Assignable to `Face<D>`.
- */
-type PlanarFace<D extends Dimension = '3D'> = Face<D> & {
-    readonly [__planar]: true;
-};
-
-/**
- * A wire whose edges all lie in a common plane.
- * Obtained via `planarWire()` or `isPlanarWire()`.
- * Assignable to `Wire<D>`.
- */
-type PlanarWire<D extends Dimension = '3D'> = Wire<D> & {
-    readonly [__planar]: true;
-};
-
-/** Type guard — check if a face is planar (underlying surface is a plane). */
-declare function isPlanarFace<D extends Dimension>(face: Face<D>): face is PlanarFace<D>;
-
-/**
- * Type guard — check if a wire is planar (all edges lie in a common plane).
- * Strategy: try planar-only face construction first (fast path on OCCT — throws
- * for non-planar wires). If that succeeds, verify the surface type. If it
- * fails, fall back to general mode and check whether the resulting surface is
- * a plane. This handles kernel-specific differences in the planar flag.
- */
-declare function isPlanarWire<D extends Dimension>(wire: Wire<D>): wire is PlanarWire<D>;
-
-/** Prove that a face is planar, returning a branded `PlanarFace` on success. */
-declare function planarFace<D extends Dimension>(face: Face<D>): Result<PlanarFace<D>, string>;
-
-/** Prove that a wire is planar, returning a branded `PlanarWire` on success. */
-declare function planarWire<D extends Dimension>(wire: Wire<D>): Result<PlanarWire<D>, string>;
+type SameDimension<A extends Dimension, B extends Dimension, Op extends string = 'operation'> = A extends B ? A : DimensionError<Op, A, B>;
 
 /** A topological vertex (0D point). */
 type Vertex<D extends Dimension = '3D'> = ShapeHandle & {
@@ -9649,16 +11185,110 @@ declare function isShape1D<D extends Dimension>(s: AnyShape<D>): s is Shape1D<D>
 declare function castShape<D extends Dimension = '3D'>(ocShape: KernelShape, dim?: D): AnyShape<D>;
 
 /**
- * Conditional type that resolves to T if D matches Expected,
- * otherwise resolves to a readable error string type.
+ * Cast a freshly-produced kernel result to its branded type and release the
+ * orphaned pre-downcast handle. The result-owning counterpart to {@link castShape};
+ * see {@link disposeDowncastSource} for the arena semantics.
+ * Consumes the raw result on success or failure; callers must not retry its release.
  */
-type RequireDimension<D extends Dimension, Expected extends Dimension, T, Op extends string = 'operation'> = D extends Expected ? T : DimensionError<Op, Expected, D>;
+declare function castResultShape<D extends Dimension = '3D'>(ocShape: KernelShape, dim?: D): AnyShape<D>;
 
 /**
- * Asserts both dimensions are equal at the type level.
- * Resolves to the shared dimension if equal, or a readable error if not.
+ * A wire that forms a closed loop.
+ * `closedWire()`, `wireLoop()` and `isClosedWire()` check this. Other functions,
+ * such as `outerWire()`, only set the type.
+ * Assignable to `Wire<D>` — a subtype, not a separate type.
  */
-type SameDimension<A extends Dimension, B extends Dimension, Op extends string = 'operation'> = A extends B ? A : DimensionError<Op, A, B>;
+type ClosedWire<D extends Dimension = '3D'> = Wire<D> & {
+    readonly [__closed]: true;
+};
+
+/**
+ * A face with consistent normal orientation.
+ * `orientedFace()` and `isOrientedFace()` check only that the kernel accepts the
+ * face as valid. Other functions, such as `face()`, only set the type.
+ * Assignable to `Face<D>`.
+ */
+type OrientedFace<D extends Dimension = '3D'> = Face<D> & {
+    readonly [__oriented]: true;
+};
+
+/**
+ * Type guard — check if a wire is closed (forms a loop).
+ * Uses the kernel's `curveIsClosed` to verify at runtime.
+ */
+declare function isClosedWire<D extends Dimension>(wire: Wire<D>): wire is ClosedWire<D>;
+
+/**
+ * Type guard — check if a face is valid and thus safe to use in operations.
+ *
+ * Uses the validity check of the kernel. The OCCT kernels run
+ * `BRepCheck_Analyzer`, which verifies geometric and topological correctness.
+ * brepkit checks solids only, so each brepkit face passes. manifold accepts a
+ * face from `face()` or `polygon()`, and rejects each face from `getFaces()`.
+ * Faces produced by kernel operations (makeFace,
+ * extrude, revolve, boolean ops) are oriented by construction. For faces
+ * from STEP/IGES imports or external sources, validity does not guarantee
+ * consistent normal orientation — use with caution or re-orient first.
+ */
+declare function isOrientedFace<D extends Dimension>(face: Face<D>): face is OrientedFace<D>;
+
+/**
+ * Prove that a wire is closed, returning a branded `ClosedWire` on success.
+ * This is the primary smart constructor for `ClosedWire`.
+ *
+ * @example
+ * ```ts
+ * const w = wire([e1, e2, e3]);
+ * const closed = closedWire(unwrap(w));
+ * if (isOk(closed) && isPlanarWire(closed.value)) {
+ *   const f = face(closed.value); // face() takes a ClosedWire & PlanarWire
+ * }
+ * ```
+ */
+declare function closedWire<D extends Dimension>(wire: Wire<D>): Result<ClosedWire<D>, string>;
+
+/**
+ * Run the `isOrientedFace()` check, returning a branded `OrientedFace` on success.
+ */
+declare function orientedFace<D extends Dimension>(face: Face<D>): Result<OrientedFace<D>, string>;
+
+/**
+ * A face whose underlying surface is a geometric plane.
+ * `planarFace()`, `isPlanarFace()` and `face()` check this. Other functions, such
+ * as `sketchFace()`, can set the type without a check.
+ * Assignable to `Face<D>`.
+ */
+type PlanarFace<D extends Dimension = '3D'> = Face<D> & {
+    readonly [__planar]: true;
+};
+
+/**
+ * A wire whose edges all lie in a common plane.
+ * `planarWire()` and `isPlanarWire()` check this. The wire of a `Sketch` has this
+ * type without a check.
+ * Assignable to `Wire<D>`.
+ */
+type PlanarWire<D extends Dimension = '3D'> = Wire<D> & {
+    readonly [__planar]: true;
+};
+
+/** Type guard — check if a face is planar (underlying surface is a plane). */
+declare function isPlanarFace<D extends Dimension>(face: Face<D>): face is PlanarFace<D>;
+
+/**
+ * Type guard — check if a wire is planar (all edges lie in a common plane).
+ * Strategy: try planar-only face construction first (fast path on OCCT — throws
+ * for non-planar wires). If that succeeds, verify the surface type. If it
+ * fails, fall back to general mode and check whether the resulting surface is
+ * a plane. This handles kernel-specific differences in the planar flag.
+ */
+declare function isPlanarWire<D extends Dimension>(wire: Wire<D>): wire is PlanarWire<D>;
+
+/** Prove that a face is planar, returning a branded `PlanarFace` on success. */
+declare function planarFace<D extends Dimension>(face: Face<D>): Result<PlanarFace<D>, string>;
+
+/** Prove that a wire is planar, returning a branded `PlanarWire` on success. */
+declare function planarWire<D extends Dimension>(wire: Wire<D>): Result<PlanarWire<D>, string>;
 
 /** Get all edges of a shape as branded Edge handles. Results are cached per shape. */
 declare function getEdges(shape: Shape3D): Edge[];
@@ -9780,7 +11410,8 @@ declare function flipOrientation<D extends Dimension>(shape: Edge<D> | Wire<D>):
 
 /**
  * Extract NURBS data from a BSpline face.
- * Returns null if the face is not a BSpline surface (e.g., plane, cylinder).
+ * Returns null if the face is not a BSpline surface (e.g., plane, cylinder),
+ * and also if the kernel cannot read one (occt-wasm before 5.16).
  */
 declare function getNurbsSurfaceData<D extends Dimension>(face: Face<D>): NurbsSurfaceData | null;
 
@@ -9857,10 +11488,84 @@ declare function materialize<D extends Dimension>(inst: InstancedShape<D>, opts?
  */
 declare function fill<D extends Dimension = '3D'>(face: PlanarFace<D>): Result<OrientedFace<D> & PlanarFace<D>>;
 
+interface BatchBisectResult<T extends Shape3D = Shape3D> {
+    readonly shape: T;
+    readonly telemetry: BatchBisectTelemetry;
+}
+
+/** Fuse two 3D shapes (boolean union). */
+declare function fuse<T extends Shape3D>(a: Shapeable<T>, b: Shapeable<Shape3D>, options?: BooleanOptions): Result<T>;
+
+/** Cut a tool from a base shape (boolean subtraction). */
+declare function cut<T extends Shape3D>(base: Shapeable<T>, tool: Shapeable<Shape3D>, options?: BooleanOptions): Result<T>;
+
+/** Fuse many 3D shapes (boolean union) in a single operation. */
+declare function fuseAll<T extends Shape3D>(shapes: Shapeable<T>[], options?: BooleanOptions): Result<T>;
+
+/** Cut many tool shapes from a base shape (boolean subtraction) in a single operation. */
+declare function cutAll<T extends Shape3D>(base: Shapeable<T>, tools: Shapeable<Shape3D>[], options?: BooleanOptions): Result<T>;
+
+/** Compute the intersection of two shapes (boolean common). */
+declare function intersect<T extends Shape3D>(a: Shapeable<T>, b: Shapeable<Shape3D>, options?: BooleanOptions): Result<T>;
+
+/**
+ * Drill a hole through a 3D shape.
+ *
+ * Creates a cylinder at the specified position and cuts it from the shape.
+ * If no depth is given, cuts all the way through (computed from bounding box).
+ * A depth of Infinity cuts from `at` to the end of the shape.
+ *
+ * @returns Err `DRILL_INVALID_RADIUS` when the radius is not positive and
+ *   finite, `DRILL_INVALID_DEPTH` when the depth is NaN or -Infinity,
+ *   `DRILL_INVALID_AXIS` when a value of `at` or the length of `axis` is not finite.
+ */
+declare function drill<T extends Shape3D>(shape: Shapeable<T>, options: DrillOptions): Result<T>;
+
+/**
+ * Cut a pocket (2D profile extruded inward) into a shape.
+ *
+ * The profile (Drawing or Wire) is positioned on the target face and extruded
+ * inward by the specified depth, then subtracted from the shape.
+ *
+ * @returns Err `POCKET_INVALID_DEPTH` when the depth is not positive and finite.
+ */
+declare function pocket<T extends Shape3D>(shape: Shapeable<T>, options: PocketOptions): Result<T>;
+
+/**
+ * Add a boss (2D profile extruded outward) onto a shape.
+ *
+ * The profile (Drawing or Wire) is positioned on the target face and extruded
+ * outward by the specified height, then fused with the shape.
+ *
+ * @returns Err `BOSS_INVALID_HEIGHT` when the height is not positive and finite.
+ */
+declare function boss<T extends Shape3D>(shape: Shapeable<T>, options: BossOptions): Result<T>;
+
+/**
+ * Mirror a shape and fuse it with the original.
+ *
+ * Common pattern: model half a part, then mirror-join for symmetry.
+ */
+declare function mirrorJoin<T extends Shape3D>(shape: Shapeable<T>, options?: MirrorJoinOptions): Result<T>;
+
+/**
+ * Create a rectangular (2D grid) pattern of a shape.
+ *
+ * Replicates the shape along two directions with specified counts and spacings,
+ * then fuses all copies into a single shape.
+ *
+ * @returns Err `PATTERN_INVALID_COUNT`, `PATTERN_INVALID_DIRECTION` or
+ *   `PATTERN_INVALID_SPACING` when a value is not finite.
+ */
+declare function rectangularPattern<T extends Shape3D>(shape: Shapeable<T>, options: RectangularPatternOptions): Result<T>;
+
 /** Apply a fillet to all edges of a valid solid. */
 declare function fillet<T extends ValidSolid>(shape: Shapeable<T>, radius: FilletRadius): Result<T>;
-/** Apply a fillet to selected edges of a valid solid. */
-declare function fillet<T extends ValidSolid>(shape: Shapeable<T>, edges: Edge[] | FinderFn<Edge> | ShapeFinder<Edge>, radius: FilletRadius): Result<T>;
+/**
+ * Apply a fillet to selected edges of a valid solid. `options.corners` sets
+ * chosen corners back along their rounds, or closes them with a G2 patch.
+ */
+declare function fillet<T extends ValidSolid>(shape: Shapeable<T>, edges: Edge[] | FinderFn<Edge> | ShapeFinder<Edge>, radius: FilletRadius, options?: FilletOptions): Result<T>;
 
 /** Apply a chamfer to all edges of a valid solid. */
 declare function chamfer<T extends ValidSolid>(shape: Shapeable<T>, distance: ChamferDistance): Result<T>;
@@ -9881,6 +11586,44 @@ declare function offset<T extends ValidSolid>(shape: Shapeable<T>, distance: num
 }): Result<T>;
 
 /**
+ * Move faces of a solid along their normals. The faces around a moved face
+ * extend or trim to meet it, and the edges stay sharp: use it to add clearance
+ * to a bore or a pocket, or to grow a boss.
+ *
+ * A face's distance also moves every face tangent to it, so a fillet stays
+ * tangent to the face it blends. Two selected faces of one tangent chain need
+ * the same distance.
+ *
+ * @param distance - One distance, or a per-face callback. Positive moves a
+ *   face out of the material: `-0.2` on a bore wall opens the bore by 0.2.
+ * @param options - `others` moves every other face by that distance.
+ */
+declare function moveFaces<T extends ValidSolid>(shape: Shapeable<T>, faces: Face[] | FinderFn<Face> | ShapeFinder<Face>, distance: FaceDistance, options?: MoveFacesOptions): Result<T>;
+
+/**
+ * Stretch a solid: move the part on one side of a plane, and make the faces
+ * that cross the plane longer or shorter, so they stay joined to it. Use it
+ * to lengthen or shorten a part without changing the features at its ends.
+ *
+ * `at` is a plane or one planar face of the shape:
+ *
+ * - With a plane (`makePlane('YZ', 37)`, or a name for a plane through the
+ *   origin), the part on the side of its normal moves by `distance` along it.
+ * - With a face, or a finder that matches exactly one face, the face moves
+ *   along its outward normal, with everything between it and the nearest
+ *   prism section behind it. Rounds at the ends of a moved wall move with it
+ *   and keep their radius.
+ *
+ * The shape between the plane and its moved copy must be a prism along the
+ * normal: every face it crosses must be a plane parallel to the normal, or a
+ * cylinder or extrusion along it. A negative distance takes out a slab of
+ * that thickness.
+ *
+ * Unlike `stretch2D`, which scales a blueprint, `stretch` changes no feature size.
+ */
+declare function stretch<T extends ValidSolid>(shape: Shapeable<T>, at: SingleFace | PlaneInput, distance: number): Result<T>;
+
+/**
  * Draft (taper) selected faces of a 3D shape.
  *
  * Tilts faces by a specified angle relative to a pull direction,
@@ -9888,65 +11631,6 @@ declare function offset<T extends ValidSolid>(shape: Shapeable<T>, distance: num
  * (injection molding, casting) where parts must release from a mold.
  */
 declare function draft<T extends ValidSolid>(shape: Shapeable<T>, faces: Face[] | FinderFn<Face> | ShapeFinder<Face>, options: DraftOptions): Result<T>;
-
-interface BatchBisectResult<T extends Shape3D = Shape3D> {
-    readonly shape: T;
-    readonly telemetry: BatchBisectTelemetry;
-}
-
-/** Fuse two 3D shapes (boolean union). */
-declare function fuse<T extends Shape3D>(a: Shapeable<T>, b: Shapeable<Shape3D>, options?: booleans.BooleanOptions): Result<T>;
-
-/** Cut a tool from a base shape (boolean subtraction). */
-declare function cut<T extends Shape3D>(base: Shapeable<T>, tool: Shapeable<Shape3D>, options?: booleans.BooleanOptions): Result<T>;
-
-/** Fuse many 3D shapes (boolean union) in a single operation. */
-declare function fuseAll<T extends Shape3D>(shapes: Shapeable<T>[], options?: booleans.BooleanOptions): Result<T>;
-
-/** Cut many tool shapes from a base shape (boolean subtraction) in a single operation. */
-declare function cutAll<T extends Shape3D>(base: Shapeable<T>, tools: Shapeable<Shape3D>[], options?: booleans.BooleanOptions): Result<T>;
-
-/** Compute the intersection of two shapes (boolean common). */
-declare function intersect<T extends Shape3D>(a: Shapeable<T>, b: Shapeable<Shape3D>, options?: booleans.BooleanOptions): Result<T>;
-
-/**
- * Drill a hole through a 3D shape.
- *
- * Creates a cylinder at the specified position and cuts it from the shape.
- * If no depth is given, cuts all the way through (computed from bounding box).
- */
-declare function drill<T extends Shape3D>(shape: Shapeable<T>, options: DrillOptions): Result<T>;
-
-/**
- * Cut a pocket (2D profile extruded inward) into a shape.
- *
- * The profile (Drawing or Wire) is positioned on the target face and extruded
- * inward by the specified depth, then subtracted from the shape.
- */
-declare function pocket<T extends Shape3D>(shape: Shapeable<T>, options: PocketOptions): Result<T>;
-
-/**
- * Add a boss (2D profile extruded outward) onto a shape.
- *
- * The profile (Drawing or Wire) is positioned on the target face and extruded
- * outward by the specified height, then fused with the shape.
- */
-declare function boss<T extends Shape3D>(shape: Shapeable<T>, options: BossOptions): Result<T>;
-
-/**
- * Mirror a shape and fuse it with the original.
- *
- * Common pattern: model half a part, then mirror-join for symmetry.
- */
-declare function mirrorJoin<T extends Shape3D>(shape: Shapeable<T>, options?: MirrorJoinOptions): Result<T>;
-
-/**
- * Create a rectangular (2D grid) pattern of a shape.
- *
- * Replicates the shape along two directions with specified counts and spacings,
- * then fuses all copies into a single shape.
- */
-declare function rectangularPattern<T extends Shape3D>(shape: Shapeable<T>, options: RectangularPatternOptions): Result<T>;
 
 /** Options for {@link meshLODsProgressive}. */
 interface MeshLODsProgressiveOptions extends MeshLODsOptions {
@@ -10071,12 +11755,16 @@ declare function resize<T extends AnyShape<Dimension>>(shape: T, dimensions: [nu
 /**
  * Set a whole-shape color (stored externally via WeakMap).
  * Returns the same shape reference.
+ *
+ * @throws TypeError if `color` is not a hex string or a tuple of finite numbers.
  */
 declare function colorShape<T extends AnyShape<Dimension>>(shape: T, color: ColorInput): T;
 
 /**
  * Set per-face colors on a shape.
  * Returns the same shape reference.
+ *
+ * @throws TypeError if `color` is not a hex string or a tuple of finite numbers.
  */
 declare function colorFaces<T extends AnyShape<Dimension>>(shape: T, faces: Face<Dimension>[], color: ColorInput): T;
 
@@ -10104,6 +11792,8 @@ interface ShapeFinder<T extends AnyShape<Dimension>> {
     readonly _filters: ReadonlyArray<Predicate<T>>;
     readonly _topoKind: TopoKind;
 }
+
+type FinderFor<T extends AnyShape<Dimension>> = T extends Edge ? EdgeFinderFn : T extends Face ? FaceFinderFn : ShapeFinder<T>;
 
 /** Callback that configures a shape finder for inline use in modifiers. */
 type FinderFn<T extends AnyShape<Dimension>> = (finder: FinderFor<T>) => ShapeFinder<T>;
@@ -10160,16 +11850,16 @@ declare function applyMatrix<T extends AnyShape<Dimension>>(shape: Shapeable<T>,
  * Clone a shape and apply a pre-composed transform in a single kernel operation.
  * Much faster than separate clone() + translate() + rotate() calls for batch patterns.
  */
-declare function transformCopy<T extends AnyShape<Dimension>>(shape: Shapeable<T>, composed: transforms.ComposedTransform): T;
+declare function transformCopy<T extends AnyShape<Dimension>>(shape: Shapeable<T>, composed: ComposedTransform): T;
 
 /**
- * Placement-only rigid move (translate / rotate) via the kernel's cheap location
- * re-tag — O(1) on occt-wasm ≥3.6.0, falling back to a copy elsewhere. Same
- * face-metadata guarantee as `translate`, at location-swap cost. Ideal for
- * placing one cached cell at N positions without paying for N deep copies.
+ * A rigid move (translate, rotate, or a list of both) as a new location on the
+ * same geometry: O(1) on occt-wasm >= 3.6.0, a copy elsewhere. On occt-wasm, `translate`
+ * and `rotate` are this function with one op. Use it to apply several ops in one
+ * move, or a transform that you composed once for many placements.
  * A supplied pre-composed transform remains caller-owned and must be cleaned up.
  */
-declare function locate<T extends AnyShape<Dimension>>(shape: Shapeable<T>, placement: transforms.TransformOp | readonly transforms.TransformOp[] | transforms.ComposedTransform): T;
+declare function locate<T extends AnyShape<Dimension>>(shape: Shapeable<T>, placement: TransformOp | readonly TransformOp[] | ComposedTransform): T;
 
 /** Heal a shape using the appropriate fixer. */
 declare function heal<T extends AnyShape<Dimension>>(shape: Shapeable<T>): Result<T>;
@@ -10193,16 +11883,16 @@ declare function shape(wire: Wire): WrappedCurve<Wire>;
 declare function shape<T extends AnyShape>(s: T): Wrapped<T>;
 
 interface EdgeFinderFn extends ShapeFinder<Edge> {
-    readonly inDirection: (dir?: DirectionInput, angle?: number) => EdgeFinderFn;
+    readonly inDirection: (dir?: DirectionInput_1, angle?: number) => EdgeFinderFn;
     readonly ofLength: (length: number, tolerance?: number) => EdgeFinderFn;
     readonly ofCurveType: (curveType: CurveType) => EdgeFinderFn;
-    readonly parallelTo: (dir?: DirectionInput) => EdgeFinderFn;
+    readonly parallelTo: (dir?: DirectionInput_1) => EdgeFinderFn;
     readonly atDistance: (distance: number, point?: Vec3) => EdgeFinderFn;
 }
 
 interface FaceFinderFn extends ShapeFinder<Face> {
-    readonly inDirection: (dir?: DirectionInput, angle?: number) => FaceFinderFn;
-    readonly parallelTo: (dir?: DirectionInput) => FaceFinderFn;
+    readonly inDirection: (dir?: DirectionInput_1, angle?: number) => FaceFinderFn;
+    readonly parallelTo: (dir?: DirectionInput_1) => FaceFinderFn;
     readonly ofSurfaceType: (surfaceType: SurfaceType) => FaceFinderFn;
     readonly ofArea: (area: number, tolerance?: number) => FaceFinderFn;
     readonly atDistance: (distance: number, point?: Vec3) => FaceFinderFn;
@@ -10350,125 +12040,1112 @@ interface WrappedFace<F extends Face = Face> extends Wrapped<F> {
     }): Wrapped3D<Shape3D>;
 }
 
-// ── Aliases ──
-
-type KernelSurfaceType = SurfaceType;
-declare const zipResults: typeof zip;
-type DirectionInput = Direction;
-declare const chamferDistAngleShape: typeof chamferDistAngle;
-declare const getHistoryShape: typeof getShape;
-type HistoryOperationRegistry = OperationRegistry;
-type CleanLoftOptions = LoftOptions;
-type CleanSweepOptions = SweepOptions;
+export {
+  init,
+  initFromOC,
+  initFromManifold,
+  prewarm,
+  getKernel,
+  registerKernel,
+  withKernel,
+  getKernelCapabilities,
+  withQuality,
+  registerKernelTier,
+  getKernelTier,
+  withTier,
+  BrepkitAdapter,
+  OcctWasmAdapter,
+  currentQuality,
+  type QualityLevel,
+  EXACT_BREP_CAPABILITIES,
+  DEFAULT_CAPABILITIES,
+  type KernelCapabilities,
+  type TessellationModel,
+  type KernelAdapter,
+  type BrepkitHandle,
+  type OcctWasmHandle,
+  type OcctWasmModule,
+  type OcctKernelWasm,
+  type KernelSurfaceType,
+  type ShapeOrientation,
+  type ShapeType,
+  type KernelBooleanOps,
+  type KernelBuilderOps,
+  type KernelCore,
+  type KernelCurveOps,
+  type KernelEvolutionOps,
+  type KernelIOOps,
+  type KernelMeasureOps,
+  type KernelMeshOps,
+  type KernelModifierOps,
+  type ChamferDistAngleEdge,
+  type KernelPrimitiveOps,
+  type KernelRepairOps,
+  type KernelSurfaceOps,
+  type KernelSweepOps,
+  type KernelTopologyOps,
+  type KernelTransformOps,
+  supportsProjection,
+  supportsConstraintSketch,
+  type ProjectionCapability,
+  type ConstraintSketchCapability,
+  getPerformanceStats,
+  resetPerformanceStats,
+  type PerformanceStats,
+  ok,
+  err,
+  OK,
+  isOk,
+  isErr,
+  map,
+  mapBoth,
+  mapErr,
+  andThen,
+  flatMap,
+  flatten,
+  unwrap,
+  unwrapOr,
+  unwrapOrElse,
+  unwrapErr,
+  match,
+  collect,
+  or,
+  orElse,
+  zipResults,
+  all,
+  tap,
+  tapErr,
+  fromNullable,
+  tryCatch,
+  tryCatchAsync,
+  pipeline,
+  type Result,
+  type Ok,
+  type Err,
+  type Unit,
+  type ResultPipeline,
+  kernelCall,
+  kernelCallRaw,
+  kernelCallScoped,
+  GeometryCleanupError,
+  type BrepError,
+  type BrepErrorKind,
+  BrepErrorCode,
+  kernelError,
+  validationError,
+  typeCastError,
+  sketcherStateError,
+  moduleInitError,
+  computationError,
+  ioError,
+  queryError,
+  unsupportedError,
+  bug,
+  BrepBugError,
+  DEG2RAD,
+  RAD2DEG,
+  HASH_CODE_MAX,
+  defineParams,
+  resolveParams,
+  isParams,
+  type Params,
+  type ParamDef,
+  type ParamDefs,
+  type ParamValue,
+  type ParamValues,
+  type NumberParamDef,
+  type BooleanParamDef,
+  type StringParamDef,
+  type ChoiceParamDef,
+  type Deletable,
+  makePlane,
+  type CurveType,
+  cast,
+  downcast,
+  shapeType,
+  iterTopo,
+  asTopo,
+  isCompSolid,
+  deserializeShape,
+  type TopoEntity,
+  type GenericTopo,
+  applyGlue,
+  isNumber,
+  isChamferRadius,
+  isFilletRadius,
+  type ChamferRadius,
+  type RadiusOptions,
+  type AssemblyExporter,
+  createAssembly,
+  type Point2D,
+  type BoundingBox2d,
+  type Curve2D,
+  type Blueprint,
+  type CompoundBlueprint,
+  type Blueprints,
+  organiseBlueprints,
+  polysidesBlueprint,
+  roundedRectangleBlueprint,
+  fuseBlueprints,
+  cutBlueprints,
+  intersectBlueprints,
+  fuse2D,
+  cut2D,
+  intersect2D,
+  type Shape2D,
+  type ScaleMode,
+  reverseCurve,
+  curve2dBoundingBox,
+  curve2dFirstPoint,
+  curve2dLastPoint,
+  curve2dSplitAt,
+  curve2dParameter,
+  curve2dTangentAt,
+  curve2dIsOnCurve,
+  curve2dDistanceFrom,
+  createBlueprint,
+  createCompoundBlueprint,
+  getBounds2D,
+  getOrientation2D,
+  isInside2D,
+  toSVGPathD,
+  translate2D,
+  rotate2D,
+  scale2D,
+  mirror2D,
+  stretch2D,
+  sketchOnPlane2D,
+  sketchOnFace2D,
+  getSingleFace,
+  type SingleFace,
+  exportOBJ,
+  exportGltf,
+  exportGlb,
+  type GltfMaterial,
+  type GltfExportOptions,
+  type GltfFace,
+  type MaterialFn,
+  exportDXF,
+  blueprintToDXF,
+  type DXFEntity,
+  type DXFExportOptions,
+  exportThreeMF,
+  type ThreeMFExportOptions,
+  type ThreeMFMaterial,
+  importSVGPathD,
+  importSVG,
+  type SVGImportOptions,
+  exportSTEPConfigured,
+  type StepExportOptions,
+  type StepExportPart,
+  initVoxel,
+  registerVoxel,
+  getVoxel,
+  getActiveVoxelId,
+  windingNumbers,
+  pointsInside,
+  repairMesh,
+  offsetMesh,
+  shellMesh,
+  voxelBoolean,
+  offsetShape,
+  shellShape,
+  voxelBooleanShapes,
+  voxelField,
+  voxelBooleanField,
+  fieldBoolean,
+  fieldOffset,
+  fieldShell,
+  fieldReinit,
+  fieldContour,
+  voxelFieldFromShape,
+  voxelBooleanFieldShapes,
+  shapeToMeshInput,
+  type VoxelEngine,
+  type VoxelMeshInput,
+  type VoxelRepairResult,
+  type RepairOptions,
+  type VoxelOpOptions,
+  type VoxelFieldHandle,
+  type VoxelFieldOptions,
+  type VoxelBooleanOp,
+  sdfSphere,
+  sdfBox,
+  sdfRoundedBox,
+  sdfCylinder,
+  sdfCone,
+  sdfCapsule,
+  sdfTorus,
+  sdfPlane,
+  sdfSweep,
+  sdfFieldConst,
+  sdfFieldAxialRamp,
+  sdfFieldRadialRamp,
+  sdfFieldFromSdf,
+  sdfFieldClamp,
+  sdfLattice,
+  sdfStrutLattice,
+  type SdfHandle,
+  type SdfBounds,
+  type SdfSweepOptions,
+  type ScalarFieldHandle,
+  type SdfLatticeKind,
+  latticeInfill,
+  latticeInfillShape,
+  tpmsLattice,
+  type LatticeType,
+  type LatticeOptions,
+  type LatticeBounds,
+  Sketcher,
+  FaceSketcher,
+  BaseSketcher2d,
+  BlueprintSketcher,
+  type GenericSketcher,
+  type SplineOptions,
+  type SketchInterface,
+  Sketch,
+  CompoundSketch,
+  Sketches,
+  sketchCircle,
+  sketchRectangle,
+  sketchRoundedRectangle,
+  sketchPolysides,
+  sketchEllipse,
+  polysideInnerRadius,
+  sketchFaceOffset,
+  sketchParametricFunction,
+  sketchHelix,
+  makeBaseBox,
+  type Drawing,
+  deserializeDrawing,
+  blueprintToContour,
+  type BlueprintContourOptions,
+  type DrawingPen,
+  draw,
+  drawRoundedRectangle,
+  drawRectangle,
+  drawSingleCircle,
+  drawSingleEllipse,
+  drawCircle,
+  drawEllipse,
+  drawPolysides,
+  drawText,
+  drawPointsInterpolation,
+  drawParametricFunction,
+  drawProjection,
+  drawFaceOutline,
+  type DrawingInterface,
+  type SketchData,
+  sketchExtrude,
+  sketchRevolve,
+  sketchLoft,
+  sketchSweep,
+  sketchFace,
+  sketchWires,
+  compoundSketchExtrude,
+  compoundSketchRevolve,
+  compoundSketchFace,
+  compoundSketchLoft,
+  drawingToSketchOnPlane,
+  drawingFuse,
+  drawingCut,
+  drawingIntersect,
+  drawingFillet,
+  drawingChamfer,
+  translateDrawing,
+  rotateDrawing,
+  scaleDrawing,
+  mirrorDrawing,
+  loadFont,
+  getFont,
+  setFallbackFont,
+  textBlueprints,
+  sketchText,
+  textMetrics,
+  fontMetrics,
+  type TextMetricsResult,
+  type FontMetricsResult,
+  isProjectionPlane,
+  type ProjectionPlane,
+  type CubeFace,
+  makeProjectedEdges,
+  type Vec3,
+  type Vec2,
+  type PointInput,
+  type DirectionInput,
+  type Matrix4x4,
+  type MatrixTransform,
+  type MatrixInput,
+  toVec3,
+  toVec2,
+  resolveDirection,
+  vecAdd,
+  vecSub,
+  vecScale,
+  vecNegate,
+  vecDot,
+  vecCross,
+  vecLength,
+  vecLengthSq,
+  vecDistance,
+  vecNormalize,
+  vecEquals,
+  vecIsZero,
+  vecAngle,
+  vecProjectToPlane,
+  vecRotate,
+  vecRepr,
+  toKernelVec,
+  fromKernelVec,
+  fromKernelPnt,
+  fromKernelDir,
+  withKernelVec,
+  withKernelPnt,
+  withKernelDir,
+  type Dimension,
+  type ShapeKind,
+  type Vertex,
+  type Edge,
+  type Wire,
+  type Face,
+  type Shell,
+  type Solid,
+  type CompSolid,
+  type Compound,
+  type AnyShape,
+  type Shape1D,
+  type Shape3D,
+  type UnknownDimShape,
+  type CurveLike,
+  type ClosedWire,
+  type OrientedFace,
+  type ManifoldShell,
+  type ValidSolid,
+  type PlanarFace,
+  type PlanarWire,
+  castShape,
+  castResultShape,
+  castShape3D,
+  getShapeKind,
+  createVertex,
+  createEdge,
+  createWire,
+  createFace,
+  createShell,
+  createSolid,
+  createCompound,
+  isVertex,
+  isEdge,
+  isWire,
+  isFace,
+  isShell,
+  isSolid,
+  isCompound,
+  isShape3D,
+  isShape1D,
+  is3D,
+  is2D,
+  as3D,
+  as2D,
+  isClosedWire,
+  isOrientedFace,
+  isManifoldShell,
+  isValidSolid,
+  isPlanarFace,
+  isPlanarWire,
+  closedWire,
+  orientedFace,
+  manifoldShell,
+  validSolid,
+  planarFace,
+  planarWire,
+  type DimensionError,
+  type RequireDimension,
+  type SameDimension,
+  type ShapeHandle,
+  type KernelHandle,
+  type DisposalStats,
+  type Curve2DHandle,
+  createHandle,
+  createKernelHandle,
+  DisposalScope,
+  withScope,
+  withScopeResult,
+  withScopeResultAsync,
+  isLive,
+  getDisposalStats,
+  resetDisposalStats,
+  type Plane,
+  type PlaneName,
+  type PlaneInput,
+  createPlane,
+  createNamedPlane,
+  resolvePlane,
+  translatePlane,
+  pivotPlane,
+  getHashCode,
+  isSameShape,
+  isEqualShape,
+  getEdges,
+  getFaces,
+  getWires,
+  getVertices,
+  getSolids,
+  getShells,
+  getCompSolids,
+  iterEdges,
+  iterFaces,
+  iterWires,
+  iterVertices,
+  iterSolids,
+  iterShells,
+  iterCompSolids,
+  getBounds,
+  vertexPosition,
+  invalidateShapeCache,
+  setShapeOrigin,
+  getFaceOrigins,
+  resize,
+  type Bounds3D,
+  type ShapeDescription,
+  tagFaces,
+  findFacesByTag,
+  getFaceTags,
+  setTagMetadata,
+  getTagMetadata,
+  colorFaces,
+  colorShape,
+  getFaceColor,
+  getShapeColor,
+  type Color,
+  type ColorInput,
+  chamferDistAngleShape,
+  facesOfEdge,
+  edgesOfFace,
+  wiresOfFace,
+  verticesOfEdge,
+  verticesOfFace,
+  facesOfVertex,
+  adjacentFaces,
+  sharedEdges,
+  getCurveType,
+  curveStartPoint,
+  curveEndPoint,
+  curvePointAt,
+  curveTangentAt,
+  curveAxis,
+  curveLength,
+  curveIsClosed,
+  curveIsPeriodic,
+  curvePeriod,
+  getOrientation,
+  flipOrientation,
+  offsetWire2D,
+  interpolateCurve,
+  approximateCurve,
+  type InterpolateCurveOptions,
+  type ApproximateCurveOptions,
+  getNurbsCurveData,
+  getNurbsSurfaceData,
+  type NurbsCurveData,
+  type NurbsSurfaceData,
+  getSurfaceType,
+  faceGeomType,
+  faceOrientation,
+  flipFaceOrientation,
+  uvBounds,
+  pointOnSurface,
+  uvCoordinates,
+  normalAt,
+  faceCenter,
+  faceAxis,
+  classifyPointOnFace,
+  outerWire,
+  innerWires,
+  removeHolesFromFace,
+  projectPointOnFace,
+  type SurfaceType,
+  type UVBounds,
+  type PointProjectionResult,
+  exportSTEP,
+  exportSTL,
+  exportIGES,
+  meshMultiLOD,
+  meshLODs,
+  meshLODsProgressive,
+  type ShapeMesh,
+  type EdgeMesh,
+  type MeshOptions,
+  type MultiLODMesh,
+  type LODMesh,
+  type MeshLODsOptions,
+  type MeshLODsProgressiveOptions,
+  type MeshLevelFn,
+  clearMeshCache,
+  createMeshCache,
+  type MeshCacheContext,
+  toBufferGeometryData,
+  toLineGeometryData,
+  toGroupedBufferGeometryData,
+  type BufferGeometryData,
+  type LineGeometryData,
+  type GroupedBufferGeometryData,
+  type BufferGeometryGroup,
+  toLODGeometryData,
+  type LODGeometryData,
+  toLODGeometryLevels,
+  type LODGeometryLevel,
+  booleanPipeline,
+  type BooleanOptions,
+  type BooleanPipelineStep,
+  fuseAllBisect,
+  cutAllBisect,
+  type BatchBisectResult,
+  type BatchBisectTelemetry,
+  type PipelineOp,
+  checkBoolean,
+  type CheckBooleanResult,
+  type BooleanIssue,
+  type BooleanOpType,
+  type BooleanDiagnostics,
+  fuseWithEvolution,
+  cutWithEvolution,
+  intersectWithEvolution,
+  filletWithEvolution,
+  chamferWithEvolution,
+  shellWithEvolution,
+  moveFacesWithEvolution,
+  stretchWithEvolution,
+  type EvolutionResult,
+  type ShapeEvolution,
+  captureHint,
+  assignRoles,
+  createRef,
+  updateRoles,
+  resolveRef,
+  defaultScorer,
+  createEdgeRef,
+  resolveEdgeRef,
+  createVertexRef,
+  resolveVertexRef,
+  createDerivedFaceRef,
+  resolveDerivedFaceRef,
+  isLineageRef,
+  isFaceRef,
+  isEdgeRef,
+  isVertexRef,
+  isDerivedFaceRef,
+  resolveLineageRef,
+  resolveRefIn,
+  resolveRefParams,
+  type GeometricHint,
+  type ShapeRef,
+  type RoleTable,
+  type ResolvedRef,
+  type BrokenRef,
+  type FaceScorer,
+  type EdgeHint,
+  type EdgeRef,
+  type ResolvedEdgeRef,
+  type BrokenEdgeRef,
+  type VertexHint,
+  type VertexRef,
+  type ResolvedVertexRef,
+  type BrokenVertexRef,
+  type DerivedFaceHint,
+  type DerivedFaceRef,
+  type ResolvedDerivedFaceRef,
+  type BrokenDerivedFaceRef,
+  type LineageRef,
+  type ResolvedEntity,
+  type BrokenReason,
+  type LineageResolution,
+  surfaceFromGrid,
+  surfaceFromImage,
+  type SurfaceFromGridOptions,
+  type SurfaceFromImageOptions,
+  hull,
+  type HullOptions,
+  convexHull,
+  minkowski,
+  type MinkowskiOptions,
+  polyhedron,
+  type PolyhedronOptions,
+  positionOnCurve,
+  variableFillet,
+  type VariableFilletRadius,
+  type FilletCorner,
+  type FilletOptions,
+  healSolid,
+  healFace,
+  healWire,
+  autoHeal,
+  fixShape,
+  solidFromShell,
+  fixSelfIntersection,
+  type HealingReport,
+  type AutoHealOptions,
+  type HealingStepDiagnostic,
+  sweep,
+  supportExtrude,
+  complexExtrude,
+  twistExtrude,
+  type SweepOptions,
+  type ExtrusionProfile,
+  extrudeAll,
+  type ExtrudeAllEntry,
+  multiSectionSweep,
+  type SweepSectionConfig,
+  type MultiSweepOptions,
+  guidedSweep,
+  type GuidedSweepOptions,
+  roof,
+  type RoofOptions,
+  computeStraightSkeleton,
+  type SkPoint2D,
+  type SkeletonNode,
+  type SkeletonFace,
+  type StraightSkeleton,
+  exportAssemblySTEP,
+  type ShapeOptions,
+  type SupportedUnit,
+  linearPattern,
+  circularPattern,
+  gridPattern,
+  instance,
+  instanceGrid,
+  materialize,
+  instancedMesh,
+  instanceCount,
+  isInstanced,
+  type InstancedShape,
+  type InstancedMesh,
+  type InstanceGridOptions,
+  type MaterializeOptions,
+  createAssemblyNode,
+  addChild,
+  removeChild,
+  updateNode,
+  findNode,
+  walkAssembly,
+  countNodes,
+  collectShapes,
+  type AssemblyNode,
+  type AssemblyNodeOptions,
+  addMate,
+  solveAssembly,
+  type MateConstraint,
+  type MateEntity,
+  type AssemblySolveResult,
+  revoluteJoint,
+  prismaticJoint,
+  cylindricalJoint,
+  planarJoint,
+  sphericalJoint,
+  setJointValue,
+  setJointValues,
+  jointTransform,
+  addJoint,
+  forwardKinematics,
+  mechanismDOF,
+  type Joint,
+  type JointDOF,
+  type JointAxis,
+  type JointType,
+  type JointPose,
+  type JointOptions,
+  type CylindricalOptions,
+  type PlanarOptions,
+  type SphericalOptions,
+  inverseKinematics,
+  jointTrajectory,
+  type IKTarget,
+  type IKOptions,
+  type IKResult,
+  type TrajectorySample,
+  jointsFromDH,
+  type DHRow,
+  type DHOptions,
+  exportURDF,
+  importURDF,
+  type UrdfExportOptions,
+  type UrdfDocument,
+  createHistory,
+  addStep,
+  undoLast,
+  findStep,
+  getHistoryShape,
+  stepCount,
+  stepsFrom,
+  registerShape,
+  createRegistry,
+  registerOperation,
+  replayHistory,
+  replayFrom,
+  modifyStep,
+  serializeHistory,
+  deserializeHistory,
+  type OperationStep,
+  type ModelHistory,
+  type SerializedHistory,
+  type OperationFn,
+  type HistoryOperationRegistry,
+  measureVolume,
+  measureArea,
+  measureLength,
+  measureDistance,
+  measureDistanceProps,
+  createDistanceQuery,
+  measureVolumeProps,
+  measureSurfaceProps,
+  measureLinearProps,
+  type PhysicalProps,
+  type VolumeProps,
+  type SurfaceProps,
+  type LinearProps,
+  type DistanceProps,
+  measureCurvatureAt,
+  measureCurvatureAtMid,
+  type CurvatureResult,
+  checkInterference,
+  checkAllInterferences,
+  type InterferenceResult,
+  type InterferencePair,
+  principalBoundingBox,
+  type PrincipalBoundingBox,
+  importSTEP,
+  importSTL,
+  importIGES,
+  importDXF,
+  importOBJ,
+  importThreeMF,
+  importGLB,
+  type DXFImportOptions,
+  edgeFinder,
+  faceFinder,
+  wireFinder,
+  vertexFinder,
+  cornerFinder,
+  type EdgeFinderFn,
+  type FaceFinderFn,
+  type WireFinderFn,
+  type VertexFinderFn,
+  type CornerFinderFn,
+  type CornerFilter,
+  type ShapeFinder,
+  createCamera,
+  cameraLookAt,
+  cameraFromPlane,
+  projectEdges,
+  type Camera,
+  type WorkerRequest,
+  type InitRequest,
+  type OperationRequest,
+  type DisposeRequest,
+  type WorkerResponse,
+  type SuccessResponse,
+  type ErrorResponse,
+  type BatchRequest,
+  type BatchOperation,
+  type BatchItemResult,
+  isInitRequest,
+  isOperationRequest,
+  isDisposeRequest,
+  isBatchRequest,
+  isSuccessResponse,
+  isErrorResponse,
+  type PendingTask,
+  type TaskQueue,
+  createTaskQueue,
+  enqueueTask,
+  dequeueTask,
+  pendingCount,
+  isQueueEmpty,
+  rejectAll,
+  createWorkerClient,
+  createOperationRegistry,
+  registerHandler,
+  createWorkerHandler,
+  createWorkerPool,
+  type WorkerClient,
+  type WorkerClientOptions,
+  type WorkerResult,
+  type OperationHandler,
+  type OperationRegistry,
+  type WorkerPool,
+  type WorkerPoolOptions,
+  type WorkerOperation,
+  type Shapeable,
+  type WrappedMarker,
+  type FinderFn,
+  type FilletRadius,
+  type ChamferDistance,
+  type DraftAngle,
+  type DraftOptions,
+  type FaceDistance,
+  type MoveFacesOptions,
+  type DrawingLike,
+  type DrillOptions,
+  type PocketOptions,
+  type BossOptions,
+  type MirrorJoinOptions,
+  type RectangularPatternOptions,
+  resolve,
+  resolve3D,
+  box,
+  cylinder,
+  sphere,
+  cone,
+  torus,
+  ellipsoid,
+  line,
+  circle,
+  ellipse,
+  helix,
+  threePointArc,
+  ellipseArc,
+  bsplineApprox,
+  bezier,
+  tangentArc,
+  wire,
+  wireLoop,
+  face,
+  filledFace,
+  nSidedFace,
+  edgeOnFace,
+  nurbsSurface,
+  subFace,
+  polygon,
+  vertex,
+  compound,
+  solid,
+  offsetFace,
+  sewShells,
+  addHoles,
+  type BoxOptions,
+  type CylinderOptions,
+  type SphereOptions,
+  type ConeOptions,
+  type TorusOptions,
+  type EllipsoidOptions,
+  type CircleOptions,
+  type EllipseOptions,
+  type HelixOptions,
+  type EllipseArcOptions,
+  type NSidedBoundaryEdge,
+  type NSidedFaceOptions,
+  type EdgeOnFaceOptions,
+  type NurbsSurfaceInput,
+  blendSurface,
+  matchSurface,
+  fairSurface,
+  type BlendSurfaceOptions,
+  type MatchSurfaceOptions,
+  type FairSurfaceOptions,
+  fill,
+  translate,
+  rotate,
+  mirror,
+  scale,
+  clone,
+  locate,
+  applyMatrix,
+  composeTransforms,
+  transformCopy,
+  type TransformOp,
+  type ComposedTransform,
+  fuse,
+  cut,
+  fuseAll,
+  cutAll,
+  intersect,
+  section,
+  sectionToFace,
+  split,
+  slice,
+  fillet,
+  chamfer,
+  shell,
+  removeFaces,
+  offset,
+  thicken,
+  draft,
+  moveFaces,
+  stretch,
+  heal,
+  simplify,
+  mesh,
+  meshEdges,
+  describe,
+  toBREP,
+  fromBREP,
+  isValid,
+  isEmpty,
+  type RotateOptions,
+  type MirrorOptions,
+  type ScaleOptions,
+  extrude,
+  revolve,
+  loft,
+  type RevolveOptions,
+  type CleanLoftOptions,
+  type LoftEndCondition,
+  type SweepOptions as CleanSweepOptions,
+  loftAll,
+  type LoftAllEntry,
+  thread,
+  type ThreadOptions,
+  drill,
+  pocket,
+  boss,
+  mirrorJoin,
+  rectangularPattern,
+  shape,
+  BrepWrapperError,
+  type Wrapped,
+  type Wrapped3D,
+  type WrappedCurve,
+  type WrappedFace,
+  type ExternalGearParams,
+  type InternalGearParams,
+  type PlanetaryGearParams,
+  type GearResult,
+  type PlanetaryGearAssembly,
+  type GearDiagnostic,
+  type GearDiagnosticCode,
+  type GearDiagnosticSeverity,
+  type GearGeometry,
+  type PlanetPlacement,
+  type PlanetPlacementParams,
+  makeExternalGear,
+  makeInternalGear,
+  makePlanetaryGear,
+  gearGeometry,
+  validatePlanetary,
+  planetPlacements,
+  primitives,
+  booleans,
+  modifiers,
+  transforms,
+  measurement,
+  io,
+  query,
+  construction,
+  patterns,
+  csg,
+};
 
 // ── `csg` namespace (barrel `export * as csg`, from dist/csg/index.d.ts) ──
 
 declare namespace csg {
-  export function box(x: ScalarInput, y: ScalarInput, z: ScalarInput): BoxNode;
+  function box(x: ScalarInput, y: ScalarInput, z: ScalarInput): BoxNode;
 
-  export function sphere(radius: ScalarInput): SphereNode;
+  function sphere(radius: ScalarInput): SphereNode;
 
-  export function cylinder(radius: ScalarInput, height: ScalarInput): CylinderNode;
+  function cylinder(radius: ScalarInput, height: ScalarInput): CylinderNode;
 
-  export function cone(radius1: ScalarInput, radius2: ScalarInput, height: ScalarInput): ConeNode;
+  function cone(radius1: ScalarInput, radius2: ScalarInput, height: ScalarInput): ConeNode;
 
-  export function torus(majorRadius: ScalarInput, minorRadius: ScalarInput): TorusNode;
+  function torus(majorRadius: ScalarInput, minorRadius: ScalarInput): TorusNode;
 
-  export function polygon(points: ReadonlyArray<Vec3Input>): PolygonNode;
+  function polygon(points: ReadonlyArray<Vec3Input>): PolygonNode;
 
-  export function circle(radius: ScalarInput): CircleNode;
+  function circle(radius: ScalarInput): CircleNode;
 
-  export function line(from: Vec3Input, to: Vec3Input): LineNode;
+  function line(from: Vec3Input, to: Vec3Input): LineNode;
 
-  export function vertex(point: Vec3Input): VertexLitNode;
+  function vertex(point: Vec3Input): VertexLitNode;
 
-  export function emptySolid(): EmptyNode;
+  function emptySolid(): EmptyNode;
 
-  export function emptyFace(): EmptyNode;
+  function emptyFace(): EmptyNode;
 
-  export function emptyWire(): EmptyNode;
+  function emptyWire(): EmptyNode;
 
-  export function fuse(a: SolidNode, b: SolidNode, tolerance?: number): FuseNode;
+  function fuse(a: SolidNode, b: SolidNode, tolerance?: number): FuseNode;
 
-  export function cut(a: SolidNode, b: SolidNode, tolerance?: number): CutNode;
+  function cut(a: SolidNode, b: SolidNode, tolerance?: number): CutNode;
 
-  export function intersect(a: SolidNode, b: SolidNode, tolerance?: number): IntersectNode;
+  function intersect(a: SolidNode, b: SolidNode, tolerance?: number): IntersectNode;
 
-  export function fuseAll(shapes: ReadonlyArray<SolidNode>, tolerance?: number): FuseAllNode;
+  function fuseAll(shapes: ReadonlyArray<SolidNode>, tolerance?: number): FuseAllNode;
 
-  export function cutAll(base: SolidNode, tools: ReadonlyArray<SolidNode>, tolerance?: number): CutAllNode;
+  function cutAll(base: SolidNode, tools: ReadonlyArray<SolidNode>, tolerance?: number): CutAllNode;
 
-  export function translate(target: IRNode, vector: Vec3Input): TranslateNode;
+  function translate(target: IRNode, vector: Vec3Input): TranslateNode;
 
-  export interface RotateOptions {
+  interface RotateOptions {
       readonly axis?: Vec3Input | undefined;
       readonly at?: Vec3Input | undefined;
   }
 
-  export function rotate(target: IRNode, angle: ScalarInput, options?: RotateOptions): RotateNode;
+  function rotate(target: IRNode, angle: ScalarInput, options?: RotateOptions): RotateNode;
 
-  export interface ScaleOptions {
+  interface ScaleOptions {
       readonly center?: Vec3Input | undefined;
   }
 
-  export function scale(target: IRNode, factor: ScalarInput, options?: ScaleOptions): ScaleNode;
+  function scale(target: IRNode, factor: ScalarInput, options?: ScaleOptions): ScaleNode;
 
-  export interface MirrorOptions {
+  interface MirrorOptions {
       readonly normal?: Vec3Input | undefined;
       readonly at?: Vec3Input | undefined;
   }
 
-  export function mirror(target: IRNode, options?: MirrorOptions): MirrorNode;
+  function mirror(target: IRNode, options?: MirrorOptions): MirrorNode;
 
-  export function extrude(profile: FaceNode, vector: Vec3Input): ExtrudeNode;
+  function extrude(profile: FaceNode, vector: Vec3Input): ExtrudeNode;
 
-  export function fillet(target: IRNode, ref: EdgeRef, radius: ScalarInput): FilletNode;
+  function fillet(target: IRNode, ref: EdgeRef, radius: ScalarInput): FilletNode;
 
   /** Chamfer the edge named by a lineage ref on the evaluated target. Same
    *  contract as `fillet`: the ref is deep-copied, serializable node data. */
-  export function chamfer(target: IRNode, ref: EdgeRef, distance: ScalarInput): ChamferNode;
+  function chamfer(target: IRNode, ref: EdgeRef, distance: ScalarInput): ChamferNode;
 
   /** Hollow the evaluated target to walls of `thickness`, leaving the faces
    *  named by `refs` open. Refs are serializable node data (the cache key stays
    *  purely structural); they resolve against the materialized target at
    *  evaluation, so an upstream parameter edit re-targets the same faces by
    *  role. Ref order is content-significant. */
-  export function shell(target: IRNode, refs: ReadonlyArray<ShapeRef>, thickness: ScalarInput): ShellNode;
+  function shell(target: IRNode, refs: ReadonlyArray<ShapeRef>, thickness: ScalarInput): ShellNode;
 
   /** Attach a color (hex string or RGB/RGBA tuple, canonicalized to RGBA) to
    *  the evaluated result of `target`. Metadata rides beside the geometry: the
    *  evaluator re-tags the shared target materialization with an independent
    *  handle before coloring, so plain consumers of the same subtree stay
-   *  metadata-free. */
-  export function color(target: IRNode, input: ColorInput): ColorNode;
+   *  metadata-free.
+   *
+   * @throws TypeError if `input` is not a hex string or a tuple of finite numbers.
+   */
+  function color(target: IRNode, input: ColorInput): ColorNode;
 
   /** Planar face from a closed outline contour with optional first-class holes.
    *  Contours auto-close at evaluation when the final segment does not return
    *  to the start point. */
-  export function profile(outline: Contour, holes?: ReadonlyArray<Contour>): ProfileNode;
+  function profile(outline: Contour, holes?: ReadonlyArray<Contour>): ProfileNode;
 
-  export interface SweepNodeOptions {
+  interface SweepNodeOptions {
       readonly frenet?: boolean | undefined;
   }
 
   /** Sweep a face-producing profile along a Wire/Edge-producing spine.
    *  `frenet` is canonicalized (default false) so the default and explicit
    *  forms share one content address. */
-  export function sweep(profile: FaceNode, spine: IRNode, options?: SweepNodeOptions): SweepNode;
+  function sweep(profile: FaceNode, spine: IRNode, options?: SweepNodeOptions): SweepNode;
 
   /** Open (or incidentally closed) planar path in the XY plane at z = 0,
    *  producing a Wire. Segments come from `lineTo`/`arcTo`/`bezierTo`/
    *  `ellipseArcTo`. */
-  export function path(start: Vec2Input, segments: ReadonlyArray<Segment2D>): PathNode;
+  function path(start: Vec2Input, segments: ReadonlyArray<Segment2D>): PathNode;
 
-  export interface LoftOptions {
+  interface LoftOptions {
       readonly ruled?: boolean | undefined;
   }
 
   /** Loft through two or more face-producing sections (default ruled). */
-  export function loft(sections: ReadonlyArray<FaceNode>, options?: LoftOptions): LoftNode;
+  function loft(sections: ReadonlyArray<FaceNode>, options?: LoftOptions): LoftNode;
 
-  export interface RevolveOptions {
+  interface RevolveOptions {
       readonly axis?: Vec3Input | undefined;
       readonly at?: Vec3Input | undefined;
   }
@@ -10476,13 +13153,13 @@ declare namespace csg {
   /** Angle is in degrees (matching `rotate`); defaults to a full revolution
    *  around the Z axis at the origin. Evaluation clamps angles above 360 to one
    *  revolution (kernels diverge past 2*pi) and rejects non-positive angles. */
-  export function revolve(profile: FaceNode, angle?: ScalarInput, options?: RevolveOptions): RevolveNode;
+  function revolve(profile: FaceNode, angle?: ScalarInput, options?: RevolveOptions): RevolveNode;
 
-  export function compound(children: ReadonlyArray<IRNode>): CompoundNode;
+  function compound(children: ReadonlyArray<IRNode>): CompoundNode;
 
-  export function instance(source: IRNode, placements: ReadonlyArray<Matrix4x4>, fuse?: boolean): InstanceNode;
+  function instance(source: IRNode, placements: ReadonlyArray<Matrix4x4>, fuse?: boolean): InstanceNode;
 
-  export interface ExtensionOptions {
+  interface ExtensionOptions {
       readonly children?: ReadonlyArray<IRNode> | undefined;
       readonly params?: Readonly<Record<string, ScalarInput>> | undefined;
       /** Must be JSON-safe; defaults to `null`. */
@@ -10494,176 +13171,75 @@ declare namespace csg {
    *  `EvaluatorOptions.extensions`. Unlike the other builders this one validates
    *  eagerly and throws a TypeError: a node whose data cannot be hashed
    *  canonically has no content address. */
-  export function extension(name: string, output: OutputKind, options?: ExtensionOptions): ExtensionNode;
+  function extension(name: string, output: OutputKind, options?: ExtensionOptions): ExtensionNode;
 
-  export type BinaryOp = '+' | '-' | '*' | '/';
+  interface ExprBase {
+      readonly structuralHash: bigint;
+      readonly freeParams: ReadonlySet<string>;
+  }
 
-  export type UnaryOp = 'neg' | 'sin' | 'cos' | 'sqrt' | 'abs';
+  type BinaryOp = '+' | '-' | '*' | '/';
 
-  export type Expr = NumLitExpr | Vec3LitExpr | Vec2LitExpr | ParamExpr | BinOpExpr | UnaryOpExpr | ComponentExpr | BuildVecExpr;
+  type UnaryOp = 'neg' | 'sin' | 'cos' | 'sqrt' | 'abs';
+
+  type Expr = NumLitExpr | Vec3LitExpr | Vec2LitExpr | ParamExpr | BinOpExpr | UnaryOpExpr | ComponentExpr | BuildVecExpr;
 
   /** Value an expression can evaluate to. */
-  export type ExprValue = number | Vec2 | Vec3;
+  type ExprValue = number | Vec2 | Vec3;
 
   /** Parameter binding environment. */
-  export type Env = Readonly<Record<string, ExprValue>>;
+  type Env = Readonly<Record<string, ExprValue>>;
 
   /** Input shape for builder params — a literal or an expression. */
-  export type ScalarInput = number | Expr;
+  type ScalarInput = number | Expr;
 
   /** Either a literal Vec3, a mixed `[scalar-or-expr, ...]` tuple, or a bare Expr. */
-  export type Vec3Input = Vec3 | readonly [ScalarInput, ScalarInput, ScalarInput] | Expr;
+  type Vec3Input = Vec3 | readonly [ScalarInput, ScalarInput, ScalarInput] | Expr;
 
-  export type Vec2Input = Vec2 | readonly [ScalarInput, ScalarInput] | Expr;
+  type Vec2Input = Vec2 | readonly [ScalarInput, ScalarInput] | Expr;
 
-  export function numLit(value: number): NumLitExpr;
+  function numLit(value: number): NumLitExpr;
 
-  export function vec3Lit(value: Vec3): Vec3LitExpr;
+  function vec3Lit(value: Vec3): Vec3LitExpr;
 
-  export function vec2Lit(value: Vec2): Vec2LitExpr;
+  function vec2Lit(value: Vec2): Vec2LitExpr;
 
-  export function param(name: string): ParamExpr;
+  function param(name: string): ParamExpr;
 
-  export function binOp(op: BinaryOp, a: Expr, b: Expr): BinOpExpr;
+  function binOp(op: BinaryOp, a: Expr, b: Expr): BinOpExpr;
 
-  export function unaryOp(op: UnaryOp, arg: Expr): UnaryOpExpr;
+  function unaryOp(op: UnaryOp, arg: Expr): UnaryOpExpr;
 
-  export function component(vec: Expr, index: 0 | 1 | 2): ComponentExpr;
+  function component(vec: Expr, index: 0 | 1 | 2): ComponentExpr;
 
-  export function buildVec(dim: 2 | 3, components: readonly Expr[]): BuildVecExpr;
+  function buildVec(dim: 2 | 3, components: readonly Expr[]): BuildVecExpr;
 
-  export const add: (a: Expr, b: Expr) => BinOpExpr;
+  const add: (a: Expr, b: Expr) => BinOpExpr;
 
-  export const mul: (a: Expr, b: Expr) => BinOpExpr;
+  const mul: (a: Expr, b: Expr) => BinOpExpr;
 
-  export function asScalarExpr(input: ScalarInput): Expr;
+  function asScalarExpr(input: ScalarInput): Expr;
 
-  export function asVec3Expr(input: Vec3Input): Expr;
+  function asVec3Expr(input: Vec3Input): Expr;
 
-  export function asVec2Expr(input: Vec2Input): Expr;
+  function asVec2Expr(input: Vec2Input): Expr;
 
-  export type OutputKind = 'Solid' | 'Face' | 'Wire' | 'Edge' | 'Vertex' | 'Compound';
+  type OutputKind = 'Solid' | 'Face' | 'Wire' | 'Edge' | 'Vertex' | 'Compound';
 
-  export interface ExtrudeNode extends IRNodeBase {
-      readonly kind: 'Extrude';
-      /** Must produce OutputKind 'Face'. */
-      readonly profile: IRNode;
-      readonly vector: Expr;
-  }
+  /** Output kinds that have a corresponding empty-shape builder + serializer. */
+  type EmptyOutputKind = 'Solid' | 'Face' | 'Wire';
 
-  export interface RevolveNode extends IRNodeBase {
-      readonly kind: 'Revolve';
-      /** Must produce OutputKind 'Face'. */
-      readonly profile: IRNode;
-      /** Degrees, matching Rotate. */
-      readonly angle: Expr;
-      readonly axis?: Expr | undefined;
-      readonly at?: Expr | undefined;
-  }
-
-  export interface FilletNode extends IRNodeBase {
-      readonly kind: 'Fillet';
-      readonly target: IRNode;
-      /** Serializable lineage ref naming the edge by its two adjacent face roles.
-       *  Pure data, so it hashes like any other field; resolution against the
-       *  materialized target happens inside evaluation. */
-      readonly ref: EdgeRef;
-      readonly radius: Expr;
-  }
-
-  export interface ChamferNode extends IRNodeBase {
-      readonly kind: 'Chamfer';
-      readonly target: IRNode;
-      /** Serializable lineage ref naming the edge by its two adjacent face roles. */
-      readonly ref: EdgeRef;
-      readonly distance: Expr;
-  }
-
-  export interface ShellNode extends IRNodeBase {
-      readonly kind: 'Shell';
-      readonly target: IRNode;
-      /** Faces left open, named by serializable role refs. Order is
-       *  content-significant (it enters the structural hash). */
-      readonly refs: readonly ShapeRef[];
-      readonly thickness: Expr;
-  }
-
-  export interface ColorNode extends IRNodeBase {
-      readonly kind: 'Color';
-      readonly target: IRNode;
-      /** Canonical RGBA, each component in [0, 1]. */
-      readonly color: readonly [number, number, number, number];
-  }
-
-  export interface ProfileNode extends IRNodeBase {
-      readonly kind: 'Profile';
-      /** Closed outline in the XY plane (auto-closed at evaluation). */
-      readonly outline: Contour;
-      /** First-class holes — closed contours inside the outline. */
-      readonly holes: readonly Contour[];
-  }
-
-  export interface SweepNode extends IRNodeBase {
-      readonly kind: 'Sweep';
-      /** Must produce OutputKind 'Face'. */
-      readonly profile: IRNode;
-      /** Must produce OutputKind 'Wire' or 'Edge' (Line, Circle, Path). */
-      readonly spine: IRNode;
-      /** Canonicalized by the builder (default false). */
-      readonly frenet: boolean;
-  }
-
-  export interface PathNode extends IRNodeBase {
-      readonly kind: 'Path';
-      /** Vec2 start point; the path lies in the XY plane (z = 0) and is lifted
-       *  into 3D by transform nodes. */
-      readonly start: Expr;
-      readonly segments: readonly Segment2D[];
-  }
-
-  export interface LoftNode extends IRNodeBase {
-      readonly kind: 'Loft';
-      /** Each section must produce OutputKind 'Face'; at least two required. */
-      readonly sections: readonly IRNode[];
-      /** Canonicalized by the builder (default true) so the default and the
-       *  explicit form share one content address. */
-      readonly ruled: boolean;
-  }
-
-  export interface InstanceNode extends IRNodeBase {
-      readonly kind: 'Instance';
-      readonly source: IRNode;
-      /** Per-instance world transforms (row-major 4x4 literals). */
-      readonly placements: readonly Matrix4x4[];
-      /** Fuse the placed copies into one solid; otherwise a Compound. */
-      readonly fuse: boolean;
+  interface IRNodeBase {
+      readonly structuralHash: bigint;
+      readonly freeParams: ReadonlySet<string>;
   }
 
   /** A value `JSON.stringify` / `JSON.parse` round-trips exactly. */
-  export type JsonValue = null | boolean | number | string | readonly JsonValue[] | {
+  type JsonValue = null | boolean | number | string | readonly JsonValue[] | {
       readonly [key: string]: JsonValue;
   };
 
-  /** An operation the IR has no built-in kind for, materialized by the
-   *  {@link ExtensionEvaluator} registered under `name` in
-   *  `EvaluatorOptions.extensions`. `optimize` treats it as opaque: its
-   *  children and params are optimized, the node itself is never folded. */
-  export interface ExtensionNode extends IRNodeBase {
-      readonly kind: 'Extension';
-      readonly name: string;
-      /** Declared at build time for `outputKindOf`; evaluation does not check the
-       *  materialized shape against it. */
-      readonly output: OutputKind;
-      readonly children: readonly IRNode[];
-      /** Scalar inputs, resolved to numbers against the env before the evaluator
-       *  runs, so they take part in param invalidation. */
-      readonly params: Readonly<Record<string, Expr>>;
-      /** Frozen canonical copy of the builder input; neither key order nor `-0`
-       *  changes the hash. */
-      readonly data: JsonValue;
-  }
-
-  export interface ExtensionInput {
+  interface ExtensionInput {
       readonly params: Readonly<Record<string, number>>;
       readonly data: JsonValue;
       /** The node's children, materialized in order. */
@@ -10687,71 +13263,105 @@ declare namespace csg {
    * Return an `Err` for expected failures; a throw escapes `evaluate()` like a
    * throw from any built-in evaluator.
    */
-  export type ExtensionEvaluator = (input: ExtensionInput) => Result<AnyShape<Dimension>>;
+  type ExtensionEvaluator = (input: ExtensionInput) => Result<AnyShape<Dimension>>;
 
-  export type PrimitiveNode = BoxNode | SphereNode | CylinderNode | ConeNode | TorusNode | PolygonNode | CircleNode | LineNode | VertexLitNode | EmptyNode;
+  type PrimitiveNode = BoxNode | SphereNode | CylinderNode | ConeNode | TorusNode | PolygonNode | CircleNode | LineNode | VertexLitNode | EmptyNode;
 
-  export type BooleanNode = FuseNode | CutNode | IntersectNode | FuseAllNode | CutAllNode;
+  type BooleanNode = FuseNode | CutNode | IntersectNode | FuseAllNode | CutAllNode;
 
-  export type TransformIRNode = TranslateNode | RotateNode | ScaleNode | MirrorNode;
+  type TransformIRNode = TranslateNode | RotateNode | ScaleNode | MirrorNode;
 
-  export type IRNode = PrimitiveNode | BooleanNode | TransformIRNode | ExtrudeNode | RevolveNode | LoftNode | SweepNode | ProfileNode | PathNode | ColorNode | FilletNode | ChamferNode | ShellNode | CompoundNode | InstanceNode | ExtensionNode;
+  type IRNode = PrimitiveNode | BooleanNode | TransformIRNode | ExtrudeNode | RevolveNode | LoftNode | SweepNode | ProfileNode | PathNode | ColorNode | FilletNode | ChamferNode | ShellNode | CompoundNode | InstanceNode | ExtensionNode;
 
-  export type NodeKind = IRNode['kind'];
+  type NodeKind = IRNode['kind'];
 
-  export type AnyNode = IRNode;
+  type AnyNode = IRNode;
 
   /** Nodes that produce a 3D solid. */
-  export type SolidNode = AnyNode;
+  type SolidNode = AnyNode;
 
   /** Nodes that produce a 2D or 3D face. */
-  export type FaceNode = AnyNode;
+  type FaceNode = AnyNode;
 
   /** Nodes that produce an edge. */
-  export type EdgeNode = AnyNode;
+  type EdgeNode = AnyNode;
 
   /** Nodes that produce a vertex. */
-  export type VertexNode = AnyNode;
+  type VertexNode = AnyNode;
 
-  export function outputKindOf(node: IRNode): OutputKind;
+  function outputKindOf(node: IRNode): OutputKind;
 
-  export type Segment2D = LineSegment | ArcSegment | BezierSegment | EllipseArcSegment;
+  interface LineSegment {
+      readonly kind: 'Line';
+      /** Vec2 endpoint. */
+      readonly to: Expr;
+  }
 
-  export interface SegmentOptions {
+  interface ArcSegment {
+      readonly kind: 'Arc';
+      readonly to: Expr;
+      readonly radius: Expr;
+      readonly largeArc: boolean;
+      readonly clockwise: boolean;
+  }
+
+  interface BezierSegment {
+      readonly kind: 'Bezier';
+      /** Control poles (SVG Q/C semantics), 1 or 2 entries. */
+      readonly controls: readonly Expr[];
+      readonly to: Expr;
+  }
+
+  interface EllipseArcSegment {
+      readonly kind: 'EllipseArc';
+      readonly to: Expr;
+      /** Vec2 (rx, ry). */
+      readonly radii: Expr;
+      /** Rotation of the ellipse x-axis, degrees (matching Rotate). */
+      readonly rotation: Expr;
+      readonly largeArc: boolean;
+      readonly clockwise: boolean;
+  }
+
+  type Segment2D = LineSegment | ArcSegment | BezierSegment | EllipseArcSegment;
+
+  interface SegmentOptions {
       readonly largeArc?: boolean | undefined;
       readonly clockwise?: boolean | undefined;
   }
 
-  export function lineTo(to: Vec2Input): Segment2D;
+  function lineTo(to: Vec2Input): Segment2D;
 
-  export function arcTo(to: Vec2Input, radius: ScalarInput, options?: SegmentOptions): Segment2D;
+  function arcTo(to: Vec2Input, radius: ScalarInput, options?: SegmentOptions): Segment2D;
 
-  export function bezierTo(controls: ReadonlyArray<Vec2Input>, to: Vec2Input): Segment2D;
+  function bezierTo(controls: ReadonlyArray<Vec2Input>, to: Vec2Input): Segment2D;
 
-  export function ellipseArcTo(to: Vec2Input, radii: Vec2Input, options?: EllipseArcOptions): Segment2D;
+  function ellipseArcTo(to: Vec2Input, radii: Vec2Input, options?: EllipseArcOptions): Segment2D;
 
-  export interface Contour {
+  interface Contour {
       /** Vec2 start point. */
       readonly start: Expr;
       readonly segments: readonly Segment2D[];
   }
 
-  export function contour(start: Vec2Input, segments: ReadonlyArray<Segment2D>): Contour;
+  function contour(start: Vec2Input, segments: ReadonlyArray<Segment2D>): Contour;
 
-  export function rectangularProfile(width: number, height: number): ProfileNode;
+  type Pt2 = readonly [number, number];
 
-  export function circularProfile(radius: number): ProfileNode;
+  function rectangularProfile(width: number, height: number): ProfileNode;
 
-  export interface IBeamParams {
+  function circularProfile(radius: number): ProfileNode;
+
+  interface IBeamParams {
       readonly overallWidth: number;
       readonly overallDepth: number;
       readonly flangeThickness: number;
       readonly webThickness: number;
   }
 
-  export function iBeamProfile(p: IBeamParams): ProfileNode;
+  function iBeamProfile(p: IBeamParams): ProfileNode;
 
-  export interface AsymmetricIParams {
+  interface AsymmetricIParams {
       readonly overallDepth: number;
       readonly webThickness: number;
       readonly topFlangeWidth: number;
@@ -10760,83 +13370,83 @@ declare namespace csg {
       readonly bottomFlangeThickness: number;
   }
 
-  export function asymmetricIProfile(p: AsymmetricIParams): ProfileNode;
+  function asymmetricIProfile(p: AsymmetricIParams): ProfileNode;
 
-  export interface LShapeParams {
+  interface LShapeParams {
       readonly depth: number;
       readonly width: number;
       readonly legThickness: number;
   }
 
-  export function lShapeProfile(p: LShapeParams): ProfileNode;
+  function lShapeProfile(p: LShapeParams): ProfileNode;
 
-  export interface TShapeParams {
+  interface TShapeParams {
       readonly depth: number;
       readonly flangeWidth: number;
       readonly webThickness: number;
       readonly flangeThickness: number;
   }
 
-  export function tShapeProfile(p: TShapeParams): ProfileNode;
+  function tShapeProfile(p: TShapeParams): ProfileNode;
 
-  export interface UShapeParams {
+  interface UShapeParams {
       readonly depth: number;
       readonly flangeWidth: number;
       readonly webThickness: number;
       readonly flangeThickness: number;
   }
 
-  export function uShapeProfile(p: UShapeParams): ProfileNode;
+  function uShapeProfile(p: UShapeParams): ProfileNode;
 
-  export interface ZShapeParams {
+  interface ZShapeParams {
       readonly depth: number;
       readonly flangeWidth: number;
       readonly webThickness: number;
       readonly flangeThickness: number;
   }
 
-  export function zShapeProfile(p: ZShapeParams): ProfileNode;
+  function zShapeProfile(p: ZShapeParams): ProfileNode;
 
-  export interface CShapeParams {
+  interface CShapeParams {
       readonly depth: number;
       readonly width: number;
       readonly wallThickness: number;
       readonly girth: number;
   }
 
-  export function cShapeProfile(p: CShapeParams): ProfileNode;
+  function cShapeProfile(p: CShapeParams): ProfileNode;
 
-  export function ellipseProfile(semiAxis1: number, semiAxis2: number): ProfileNode;
+  function ellipseProfile(semiAxis1: number, semiAxis2: number): ProfileNode;
 
-  export interface TrapeziumParams {
+  interface TrapeziumParams {
       readonly bottomXDim: number;
       readonly topXDim: number;
       readonly yDim: number;
       readonly topXOffset: number;
   }
 
-  export function trapeziumProfile(p: TrapeziumParams): ProfileNode;
+  function trapeziumProfile(p: TrapeziumParams): ProfileNode;
 
-  export interface RectangleHollowParams {
+  interface RectangleHollowParams {
       readonly xDim: number;
       readonly yDim: number;
       readonly wallThickness: number;
   }
 
-  export function rectangleHollowProfile(p: RectangleHollowParams): ProfileNode;
+  function rectangleHollowProfile(p: RectangleHollowParams): ProfileNode;
 
-  export interface CircleHollowParams {
+  interface CircleHollowParams {
       readonly radius: number;
       readonly wallThickness: number;
   }
 
-  export function circleHollowProfile(p: CircleHollowParams): ProfileNode;
+  function circleHollowProfile(p: CircleHollowParams): ProfileNode;
 
-  export function arbitraryClosedProfile(points: ReadonlyArray<Pt2>): ProfileNode;
+  function arbitraryClosedProfile(points: ReadonlyArray<Pt2>): ProfileNode;
 
-  export function arbitraryProfileWithVoids(outerPoints: ReadonlyArray<Pt2>, voids: ReadonlyArray<ReadonlyArray<Pt2>>): ProfileNode;
+  function arbitraryProfileWithVoids(outerPoints: ReadonlyArray<Pt2>, voids: ReadonlyArray<ReadonlyArray<Pt2>>): ProfileNode;
 
-  export interface EvaluatorOptions {
+  interface EvaluatorOptions {
       /** Kernel id to materialize against. Defaults to the currently-active kernel. */
       readonly kernel?: string | undefined;
       /** Default boolean tolerance applied when a node doesn't override it. */
@@ -10873,13 +13483,13 @@ declare namespace csg {
       readonly extensions?: Readonly<Record<string, ExtensionEvaluator>> | undefined;
   }
 
-  export interface StepInfo {
+  interface StepInfo {
       readonly node: IRNode;
       readonly cacheKey: string;
       readonly cacheHit: boolean;
   }
 
-  export interface CacheStats {
+  interface CacheStats {
       readonly hits: number;
       readonly misses: number;
       readonly entries: number;
@@ -10887,7 +13497,7 @@ declare namespace csg {
       readonly evictions: number;
   }
 
-  export class Evaluator implements Disposable {
+  class Evaluator implements Disposable {
       private readonly cache;
       private readonly refCounts;
       private evaluating;
@@ -10949,35 +13559,460 @@ declare namespace csg {
    * leaving borrowed shapes pointing at freed WASM memory. Mirrors the
    * Promise-guard pattern in `withKernel`.
    */
-  export function withEvaluator<T extends Exclude<unknown, Promise<unknown>>>(options: EvaluatorOptions, fn: (evaluator: Evaluator) => T): T;
+  function withEvaluator<T extends Exclude<unknown, Promise<unknown>>>(options: EvaluatorOptions, fn: (evaluator: Evaluator) => T): T;
 
-  export const CSG_VERSION = 9;
+  const CSG_VERSION = 9;
 
-  export interface CsgEnvelope {
+  interface CsgEnvelope {
       readonly csgVersion: number;
       readonly defs?: readonly unknown[];
       readonly root: unknown;
   }
 
-  export function toJSON(node: IRNode): CsgEnvelope;
+  function toJSON(node: IRNode): CsgEnvelope;
 
-  export function fromJSON(envelope: unknown): Result<IRNode>;
+  function fromJSON(envelope: unknown): Result<IRNode>;
 
-  export function optimize(node: IRNode): IRNode;
+  function optimize(node: IRNode): IRNode;
 
-  export function foldExpr(e: Expr): Expr;
+  function foldExpr(e: Expr): Expr;
 
-  export type NodePredicate = (node: IRNode) => boolean;
+  type NodePredicate = (node: IRNode) => boolean;
 
-  export function replaceNode(root: IRNode, pred: NodePredicate, replacement: IRNode): IRNode;
+  function replaceNode(root: IRNode, pred: NodePredicate, replacement: IRNode): IRNode;
 
   /** Visits each DISTINCT node once (identity-deduplicated), so a shared
    *  subtree is reported once and a self-referencing DAG walks in linear time. */
-  export function forEachNode(root: IRNode, fn: (node: IRNode) => void): void;
+  function forEachNode(root: IRNode, fn: (node: IRNode) => void): void;
 
-  export function nodeCount(root: IRNode): number;
+  function nodeCount(root: IRNode): number;
 
-  export interface EllipseArcOptions extends SegmentOptions {
+  interface NumLitExpr extends ExprBase {
+      readonly kind: 'NumLit';
+      readonly value: number;
+  }
+
+  interface Vec3LitExpr extends ExprBase {
+      readonly kind: 'Vec3Lit';
+      readonly value: Vec3;
+  }
+
+  interface Vec2LitExpr extends ExprBase {
+      readonly kind: 'Vec2Lit';
+      readonly value: Vec2;
+  }
+
+  interface ParamExpr extends ExprBase {
+      readonly kind: 'Param';
+      readonly name: string;
+  }
+
+  interface BinOpExpr extends ExprBase {
+      readonly kind: 'BinOp';
+      readonly op: BinaryOp;
+      readonly a: Expr;
+      readonly b: Expr;
+  }
+
+  interface UnaryOpExpr extends ExprBase {
+      readonly kind: 'UnaryOp';
+      readonly op: UnaryOp;
+      readonly arg: Expr;
+  }
+
+  interface ComponentExpr extends ExprBase {
+      readonly kind: 'Component';
+      readonly vec: Expr;
+      readonly index: 0 | 1 | 2;
+  }
+
+  interface BuildVecExpr extends ExprBase {
+      readonly kind: 'BuildVec';
+      readonly dim: 2 | 3;
+      readonly components: readonly Expr[];
+  }
+
+  interface BoxNode extends IRNodeBase {
+      readonly kind: 'Box';
+      readonly x: Expr;
+      readonly y: Expr;
+      readonly z: Expr;
+  }
+
+  interface SphereNode extends IRNodeBase {
+      readonly kind: 'Sphere';
+      readonly radius: Expr;
+  }
+
+  interface CylinderNode extends IRNodeBase {
+      readonly kind: 'Cylinder';
+      readonly radius: Expr;
+      readonly height: Expr;
+  }
+
+  interface ConeNode extends IRNodeBase {
+      readonly kind: 'Cone';
+      readonly radius1: Expr;
+      readonly radius2: Expr;
+      readonly height: Expr;
+  }
+
+  interface TorusNode extends IRNodeBase {
+      readonly kind: 'Torus';
+      readonly majorRadius: Expr;
+      readonly minorRadius: Expr;
+  }
+
+  interface PolygonNode extends IRNodeBase {
+      readonly kind: 'Polygon';
+      readonly points: readonly Expr[];
+  }
+
+  interface CircleNode extends IRNodeBase {
+      readonly kind: 'Circle';
+      readonly radius: Expr;
+  }
+
+  interface LineNode extends IRNodeBase {
+      readonly kind: 'Line';
+      readonly from: Expr;
+      readonly to: Expr;
+  }
+
+  interface VertexLitNode extends IRNodeBase {
+      readonly kind: 'Vertex';
+      readonly point: Expr;
+  }
+
+  /** A typed empty shape — the identity element for booleans of its output kind. */
+  interface EmptyNode extends IRNodeBase {
+      readonly kind: 'Empty';
+      readonly output: EmptyOutputKind;
+  }
+
+  interface FuseNode extends IRNodeBase {
+      readonly kind: 'Fuse';
+      readonly a: IRNode;
+      readonly b: IRNode;
+      readonly tolerance?: number | undefined;
+  }
+
+  interface CutNode extends IRNodeBase {
+      readonly kind: 'Cut';
+      readonly a: IRNode;
+      readonly b: IRNode;
+      readonly tolerance?: number | undefined;
+  }
+
+  interface IntersectNode extends IRNodeBase {
+      readonly kind: 'Intersect';
+      readonly a: IRNode;
+      readonly b: IRNode;
+      readonly tolerance?: number | undefined;
+  }
+
+  interface FuseAllNode extends IRNodeBase {
+      readonly kind: 'FuseAll';
+      readonly shapes: readonly IRNode[];
+      readonly tolerance?: number | undefined;
+  }
+
+  interface CutAllNode extends IRNodeBase {
+      readonly kind: 'CutAll';
+      readonly base: IRNode;
+      readonly tools: readonly IRNode[];
+      readonly tolerance?: number | undefined;
+  }
+
+  interface TranslateNode extends IRNodeBase {
+      readonly kind: 'Translate';
+      readonly target: IRNode;
+      readonly vector: Expr;
+  }
+
+  interface RotateNode extends IRNodeBase {
+      readonly kind: 'Rotate';
+      readonly target: IRNode;
+      readonly angle: Expr;
+      readonly axis?: Expr | undefined;
+      readonly at?: Expr | undefined;
+  }
+
+  interface ScaleNode extends IRNodeBase {
+      readonly kind: 'Scale';
+      readonly target: IRNode;
+      readonly factor: Expr;
+      readonly center?: Expr | undefined;
+  }
+
+  interface MirrorNode extends IRNodeBase {
+      readonly kind: 'Mirror';
+      readonly target: IRNode;
+      readonly normal?: Expr | undefined;
+      readonly at?: Expr | undefined;
+  }
+
+  interface ExtrudeNode extends IRNodeBase {
+      readonly kind: 'Extrude';
+      /** Must produce OutputKind 'Face'. */
+      readonly profile: IRNode;
+      readonly vector: Expr;
+  }
+
+  interface RevolveNode extends IRNodeBase {
+      readonly kind: 'Revolve';
+      /** Must produce OutputKind 'Face'. */
+      readonly profile: IRNode;
+      /** Degrees, matching Rotate. */
+      readonly angle: Expr;
+      readonly axis?: Expr | undefined;
+      readonly at?: Expr | undefined;
+  }
+
+  interface FilletNode extends IRNodeBase {
+      readonly kind: 'Fillet';
+      readonly target: IRNode;
+      /** Serializable lineage ref naming the edge by its two adjacent face roles.
+       *  Pure data, so it hashes like any other field; resolution against the
+       *  materialized target happens inside evaluation. */
+      readonly ref: EdgeRef;
+      readonly radius: Expr;
+  }
+
+  interface ChamferNode extends IRNodeBase {
+      readonly kind: 'Chamfer';
+      readonly target: IRNode;
+      /** Serializable lineage ref naming the edge by its two adjacent face roles. */
+      readonly ref: EdgeRef;
+      readonly distance: Expr;
+  }
+
+  interface ShellNode extends IRNodeBase {
+      readonly kind: 'Shell';
+      readonly target: IRNode;
+      /** Faces left open, named by serializable role refs. Order is
+       *  content-significant (it enters the structural hash). */
+      readonly refs: readonly ShapeRef[];
+      readonly thickness: Expr;
+  }
+
+  interface ColorNode extends IRNodeBase {
+      readonly kind: 'Color';
+      readonly target: IRNode;
+      /** Canonical RGBA, each component in [0, 1]. */
+      readonly color: readonly [number, number, number, number];
+  }
+
+  interface ProfileNode extends IRNodeBase {
+      readonly kind: 'Profile';
+      /** Closed outline in the XY plane (auto-closed at evaluation). */
+      readonly outline: Contour;
+      /** First-class holes — closed contours inside the outline. */
+      readonly holes: readonly Contour[];
+  }
+
+  interface SweepNode extends IRNodeBase {
+      readonly kind: 'Sweep';
+      /** Must produce OutputKind 'Face'. */
+      readonly profile: IRNode;
+      /** Must produce OutputKind 'Wire' or 'Edge' (Line, Circle, Path). */
+      readonly spine: IRNode;
+      /** Canonicalized by the builder (default false). */
+      readonly frenet: boolean;
+  }
+
+  interface PathNode extends IRNodeBase {
+      readonly kind: 'Path';
+      /** Vec2 start point; the path lies in the XY plane (z = 0) and is lifted
+       *  into 3D by transform nodes. */
+      readonly start: Expr;
+      readonly segments: readonly Segment2D[];
+  }
+
+  interface LoftNode extends IRNodeBase {
+      readonly kind: 'Loft';
+      /** Each section must produce OutputKind 'Face'; at least two required. */
+      readonly sections: readonly IRNode[];
+      /** Canonicalized by the builder (default true) so the default and the
+       *  explicit form share one content address. */
+      readonly ruled: boolean;
+  }
+
+  interface CompoundNode extends IRNodeBase {
+      readonly kind: 'Compound';
+      readonly children: readonly IRNode[];
+  }
+
+  interface InstanceNode extends IRNodeBase {
+      readonly kind: 'Instance';
+      readonly source: IRNode;
+      /** Per-instance world transforms (row-major 4x4 literals). */
+      readonly placements: readonly Matrix4x4[];
+      /** Fuse the placed copies into one solid; otherwise a Compound. */
+      readonly fuse: boolean;
+  }
+
+  /** An operation the IR has no built-in kind for, materialized by the
+   *  {@link ExtensionEvaluator} registered under `name` in
+   *  `EvaluatorOptions.extensions`. `optimize` treats it as opaque: its
+   *  children and params are optimized, the node itself is never folded. */
+  interface ExtensionNode extends IRNodeBase {
+      readonly kind: 'Extension';
+      readonly name: string;
+      /** Declared at build time for `outputKindOf`; evaluation does not check the
+       *  materialized shape against it. */
+      readonly output: OutputKind;
+      readonly children: readonly IRNode[];
+      /** Scalar inputs, resolved to numbers against the env before the evaluator
+       *  runs, so they take part in param invalidation. */
+      readonly params: Readonly<Record<string, Expr>>;
+      /** Frozen canonical copy of the builder input; neither key order nor `-0`
+       *  changes the hash. */
+      readonly data: JsonValue;
+  }
+
+  interface EllipseArcOptions extends SegmentOptions {
       readonly rotation?: ScalarInput | undefined;
   }
+
+  export {
+    box,
+    sphere,
+    cylinder,
+    cone,
+    torus,
+    polygon,
+    circle,
+    line,
+    vertex,
+    emptySolid,
+    emptyFace,
+    emptyWire,
+    fuse,
+    cut,
+    intersect,
+    fuseAll,
+    cutAll,
+    translate,
+    rotate,
+    scale,
+    mirror,
+    extrude,
+    revolve,
+    loft,
+    sweep,
+    profile,
+    path,
+    color,
+    fillet,
+    chamfer,
+    shell,
+    compound,
+    instance,
+    extension,
+    type ExtensionOptions,
+    type RevolveOptions,
+    type LoftOptions,
+    type SweepNodeOptions,
+    type RotateOptions,
+    type ScaleOptions,
+    type MirrorOptions,
+    numLit,
+    vec3Lit,
+    vec2Lit,
+    param,
+    binOp,
+    unaryOp,
+    component,
+    buildVec,
+    add,
+    mul,
+    asScalarExpr,
+    asVec3Expr,
+    asVec2Expr,
+    type Expr,
+    type ExprValue,
+    type Env,
+    type ScalarInput,
+    type Vec3Input,
+    type Vec2Input,
+    type BinaryOp,
+    type UnaryOp,
+    type IRNode,
+    type NodeKind,
+    type OutputKind,
+    type PrimitiveNode,
+    type BooleanNode,
+    type TransformIRNode,
+    type ExtrudeNode,
+    type RevolveNode,
+    type LoftNode,
+    type SweepNode,
+    type ProfileNode,
+    type PathNode,
+    type ColorNode,
+    type FilletNode,
+    type ChamferNode,
+    type ShellNode,
+    type InstanceNode,
+    type ExtensionNode,
+    type ExtensionEvaluator,
+    type ExtensionInput,
+    type JsonValue,
+    type SolidNode,
+    type FaceNode,
+    type EdgeNode,
+    type VertexNode,
+    type AnyNode,
+    outputKindOf,
+    lineTo,
+    arcTo,
+    bezierTo,
+    ellipseArcTo,
+    contour,
+    type Contour,
+    type Segment2D,
+    type SegmentOptions,
+    type EllipseArcOptions,
+    rectangularProfile,
+    circularProfile,
+    iBeamProfile,
+    asymmetricIProfile,
+    lShapeProfile,
+    tShapeProfile,
+    uShapeProfile,
+    zShapeProfile,
+    cShapeProfile,
+    ellipseProfile,
+    trapeziumProfile,
+    rectangleHollowProfile,
+    circleHollowProfile,
+    arbitraryClosedProfile,
+    arbitraryProfileWithVoids,
+    type IBeamParams,
+    type AsymmetricIParams,
+    type LShapeParams,
+    type TShapeParams,
+    type UShapeParams,
+    type ZShapeParams,
+    type CShapeParams,
+    type TrapeziumParams,
+    type RectangleHollowParams,
+    type CircleHollowParams,
+    Evaluator,
+    withEvaluator,
+    type EvaluatorOptions,
+    type StepInfo,
+    type CacheStats,
+    toJSON,
+    fromJSON,
+    CSG_VERSION,
+    type CsgEnvelope,
+    optimize,
+    foldExpr,
+    replaceNode,
+    forEachNode,
+    nodeCount,
+    type NodePredicate,
+  };
 }

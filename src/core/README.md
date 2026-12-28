@@ -4,6 +4,8 @@ Layer 1 foundation providing memory management, immutable geometry primitives, R
 
 ## Architecture
 
+The graph shows only the main files. An arrow goes from a file to a file or a folder that it imports, also when it imports only types.
+
 ```mermaid
 graph TB
     subgraph "Geometry Primitives"
@@ -14,7 +16,7 @@ graph TB
     end
 
     subgraph "Kernel Boundary"
-        kernelBoundary[kernelBoundary.ts<br/>Vec3 ↔ kernel type conversions<br/><i>internal to abstraction layer</i>]
+        kernelBoundary[kernelBoundary.ts<br/>Vec3 ↔ kernel type conversions]
     end
 
     subgraph "Memory Management"
@@ -27,21 +29,22 @@ graph TB
         errors[errors.ts<br/>BrepError types]
     end
 
-    subgraph "Helpers"
-        geometryHelpers[geometryHelpers.ts<br/>makePlane + mirror]
-    end
-
-    types --> vecOps
-    types --> planeOps
-    planeTypes --> planeOps
-    vecOps --> planeOps
-    vecOps --> kernelBoundary
-    planeOps --> kernelBoundary
-    planeOps --> geometryHelpers
+    vecOps --> types
+    planeTypes --> types
+    planeOps --> types
+    planeOps --> planeTypes
+    planeOps --> vecOps
+    planeOps --> result
+    planeOps --> errors
+    kernelBoundary --> types
     kernelBoundary --> kernel([kernel/])
-    disposal --> shapeTypes
+    shapeTypes --> disposal
+    shapeTypes --> kernel
+    disposal --> kernel
+    disposal --> result
+    disposal --> errors
     result --> errors
-    errors --> utils([utils/bug.ts])
+    errors --> utils([utils/])
 
     style types fill:#e1f5ff
     style vecOps fill:#e1f5ff
@@ -52,28 +55,26 @@ graph TB
     style shapeTypes fill:#e8f5e9
     style result fill:#fce4ec
     style errors fill:#fce4ec
-    style geometryHelpers fill:#f5f5f5
 ```
 
 ## Key Files
 
-| File                 | Purpose                                                        | Dependencies                                                  |
-| -------------------- | -------------------------------------------------------------- | ------------------------------------------------------------- |
-| `types.ts`           | Core geometry types: `Vec3`, `Vec2`, `PointInput`, `Direction` | None                                                          |
-| `vecOps.ts`          | Pure vector math operations (add, cross, normalize, etc.)      | `types.ts`                                                    |
-| `planeTypes.ts`      | `Plane` interface, `PlaneName` union, `PlaneInput`             | `types.ts`                                                    |
-| `planeOps.ts`        | Pure plane operations (create, transform, coord conversion)    | `types.ts`, `planeTypes.ts`, `vecOps.ts`, `kernelBoundary.ts` |
-| `kernelBoundary.ts`  | Bridge between Vec3/Plane and kernel geometry types            | `types.ts`, `kernel/`                                         |
-| `disposal.ts`        | TC39 `Symbol.dispose` resource management + GC safety net      | `kernel/types.js`                                             |
-| `shapeTypes.ts`      | Branded shape types (`Vertex`, `Edge`, `Solid`, etc.)          | `disposal.ts`, `kernel/`                                      |
-| `result.ts`          | Rust-style `Result<T,E>` for error handling                    | None                                                          |
-| `errors.ts`          | `BrepError` types and constructor functions                    | `utils/bug.js`                                                |
-| `paramFns.ts`        | `defineParams`, `resolveParams`: declared part parameters      | `result.ts`, `errors.ts`                                      |
-| `constants.ts`       | `HASH_CODE_MAX`, `DEG2RAD`, `RAD2DEG`                          | None                                                          |
-| `definitionMaps.ts`  | `CurveType` union, lazy kernel enum mappings                   | None                                                          |
-| `kernelCall.ts`      | `kernelCall`, `kernelCallRaw`, `kernelCallScoped` wrappers     | `kernel/`, `disposal.ts`, `result.ts`                         |
-| `memory.ts`          | Re-export hub for disposal utilities                           | `disposal.ts`                                                 |
-| `geometryHelpers.ts` | `makePlane` factory + `mirror` kernel helper                   | `planeOps.ts`, `vecOps.ts`                                    |
+| File                   | Purpose                                                        | Dependencies                                                                                                                      |
+| ---------------------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `types.ts`             | Core geometry types: `Vec3`, `Vec2`, `PointInput`, `Direction` | None                                                                                                                              |
+| `vecOps.ts`            | Pure vector math operations (add, cross, normalize, etc.)      | `types.ts`                                                                                                                        |
+| `planeTypes.ts`        | `Plane` interface, `PlaneName` union, `PlaneInput`             | `types.ts`                                                                                                                        |
+| `planeOps.ts`          | Pure plane operations (create, transform, coord conversion)    | `types.ts`, `planeTypes.ts`, `vecOps.ts`, `constants.ts`, `result.ts`, `errors.ts`                                                |
+| `kernelBoundary.ts`    | Bridge between Vec3 and kernel geometry types                  | `types.ts`, `kernel/`                                                                                                             |
+| `disposal.ts`          | TC39 `Symbol.dispose` resource management + GC safety net      | `kernel/`, `result.ts`, `errors.ts`                                                                                               |
+| `shapeTypes.ts`        | Branded shape types (`Vertex`, `Edge`, `Solid`, etc.)          | `kernel/`, `disposal.ts`, `dimensionTypes.ts`, `validityTypes.ts`, `typeDiscriminants.ts`, `shapeTypeCache.ts`, `cleanupError.ts` |
+| `result.ts`            | Rust-style `Result<T,E>` for error handling                    | `errors.ts`                                                                                                                       |
+| `errors.ts`            | `BrepError` types and constructor functions                    | `utils/`, `kernelErrorTranslation.ts`                                                                                             |
+| `paramFns.ts`          | `defineParams`, `resolveParams`: declared part parameters      | `result.ts`, `errors.ts`                                                                                                          |
+| `sizeChecks.ts`        | Guards that refuse a size that is not finite                   | `types.ts`, `result.ts`, `errors.ts`, `vecOps.ts`                                                                                 |
+| `constants.ts`         | `HASH_CODE_MAX`, `DEG2RAD`, `RAD2DEG`                          | None                                                                                                                              |
+| `typeDiscriminants.ts` | `CurveType` union, `findCurveType`, `getShapeKind`             | `kernel/`, `result.ts`, `errors.ts`, `shapeTypes.ts`, `dimensionTypes.ts`, `shapeTypeCache.ts`                                    |
+| `kernelCall.ts`        | `kernelCall`, `kernelCallRaw`, `kernelCallScoped` wrappers     | `kernel/`, `shapeTypes.ts`, `disposal.ts`, `result.ts`, `errors.ts`                                                               |
 
 ## Geometry Primitives (Functional, Immutable)
 
@@ -157,7 +158,7 @@ type PlaneInput = Plane | PlaneName;
 ```typescript
 createPlane(
   origin: Vec3,
-  xDirection: Vec3 | null = null,  // Auto-derived from kernel if null
+  xDirection: Vec3 | null = null,  // Derived from the normal if null
   normal: Vec3 = [0, 0, 1]
 ): Plane
 
@@ -167,6 +168,9 @@ createNamedPlane(
 ): Result<Plane>
 
 resolvePlane(input: PlaneInput, origin?: PointInput | number): Result<Plane>
+
+// Returns a new Plane, not a Result. Throws on an unknown name. The default plane is 'XY'.
+makePlane(plane?: PlaneInput, origin?: PointInput | number): Plane
 ```
 
 **Coordinate Transforms:**
@@ -185,50 +189,59 @@ pivotPlane(plane, angleDeg, axis); // Rotate plane around axis
 
 ## Kernel Boundary Layer (`kernelBoundary.ts`)
 
-Bridges brepjs functional geometry with kernel-internal mutable types. **Critical:** All kernel boundary objects are temporary and require manual cleanup.
+Bridges brepjs functional geometry with kernel-internal mutable types. The cleanup of a boundary object depends on the kernel:
 
-### Direct Conversions (Caller Must Delete)
+| Kernel      | Boundary object | Cleanup                                           | `withKernelVec/Pnt/Dir`             |
+| ----------- | --------------- | ------------------------------------------------- | ----------------------------------- |
+| `occt`      | `gp_*` object   | The caller must call `.delete()`                  | Delete the object after `fn`        |
+| `occt-wasm` | Plain object    | None: `.delete()` does nothing                    | Run `fn`                            |
+| `brepkit`   | Plain object    | None: there is no `.delete()`                     | Throw a `TypeError` after `fn` runs |
+| `manifold`  | None            | None: each function that creates an object throws | Throw before `fn` runs              |
+
+A `DisposalScope` works with the objects of `occt`, `occt-wasm` and `brepkit`, because it ignores an error from `.delete()`.
+
+### Direct Conversions
 
 ```typescript
-toOcVec(v: Vec3): gp_Vec          // Caller must call .delete()
-toOcPnt(v: Vec3): gp_Pnt          // Caller must call .delete()
-toOcDir(v: Vec3): gp_Dir          // Caller must call .delete()
+toKernelVec(v: Vec3): KernelType  // On occt, the caller must call .delete()
+toKernelPnt(v: Vec3): KernelType  // On occt, the caller must call .delete()
+toKernelDir(v: Vec3): KernelType  // On occt, the caller must call .delete()
 ```
 
 ### Extraction (No Cleanup Needed)
 
 ```typescript
-fromOcVec(ocVec): Vec3
-fromOcPnt(ocPnt): Vec3
-fromOcDir(ocDir): Vec3
+fromKernelVec(ocVec: KernelType): Vec3
+fromKernelPnt(ocPnt: KernelType): Vec3
+fromKernelDir(ocDir: KernelType): Vec3
 ```
 
-### Scoped Conversions (Auto-Cleanup)
+### Scoped Conversions
 
 ```typescript
-withOcVec<T>(v: Vec3, fn: (ocVec: gp_Vec) => T): T
-withOcPnt<T>(v: Vec3, fn: (ocPnt: gp_Pnt) => T): T
-withOcDir<T>(v: Vec3, fn: (ocDir: gp_Dir) => T): T
+withKernelVec<T>(v: Vec3, fn: (ocVec: KernelType) => T): T
+withKernelPnt<T>(v: Vec3, fn: (ocPnt: KernelType) => T): T
+withKernelDir<T>(v: Vec3, fn: (ocDir: KernelType) => T): T
 ```
 
 **Example:**
 
 ```typescript
-const result = withOcPnt([1, 2, 3], (pnt) => {
+const result = withKernelPnt([1, 2, 3], (pnt) => {
   // Use pnt here
   return someKernelOperation(pnt);
-}); // pnt.delete() called automatically
+}); // Calls pnt.delete(), which throws on brepkit
 ```
 
-### Axis Helpers (Caller Must Delete)
+### Axis Helpers
 
 ```typescript
-makeOcAx1(center: Vec3, dir: Vec3): gp_Ax1
-makeOcAx2(origin: Vec3, zDir: Vec3, xDir?: Vec3): gp_Ax2
-makeOcAx3(origin: Vec3, zDir: Vec3, xDir?: Vec3): gp_Ax3
+makeKernelAx1(center: Vec3, dir: Vec3): KernelType
+makeKernelAx2(origin: Vec3, zDir: Vec3, xDir?: Vec3): KernelType
+makeKernelAx3(origin: Vec3, zDir: Vec3, xDir?: Vec3): KernelType
 ```
 
-## Memory Management (`disposal.ts`, `memory.ts`)
+## Memory Management (`disposal.ts`)
 
 Uses **TC39 Explicit Resource Management** (`Symbol.dispose`) with `FinalizationRegistry` as safety net.
 
@@ -236,12 +249,14 @@ Uses **TC39 Explicit Resource Management** (`Symbol.dispose`) with `Finalization
 
 ```typescript
 interface ShapeHandle {
-  readonly wrapped: OcShape; // Raw kernel shape
+  readonly wrapped: KernelShape; // Raw kernel shape
   readonly disposed: boolean;
   [Symbol.dispose](): void;
+  delete(): void; // Alias for [Symbol.dispose]()
+  onDispose(callback: () => void): void; // The callback runs before the kernel shape is released
 }
 
-interface OcHandle<T extends Deletable> {
+interface KernelHandle<T extends Deletable> {
   readonly value: T;
   readonly disposed: boolean;
   [Symbol.dispose](): void;
@@ -251,15 +266,15 @@ interface OcHandle<T extends Deletable> {
 ### Handle Creation
 
 ```typescript
-createHandle(ocShape: OcShape): ShapeHandle
-createOcHandle<T>(ocObj: T): OcHandle<T>
+createHandle(ocShape: KernelShape): ShapeHandle
+createKernelHandle<T extends Deletable>(ocObj: T): KernelHandle<T>
 ```
 
 **Usage with `using` declaration (auto-disposal):**
 
 ```typescript
 using solid = createSolid(ocShape);
-// solid.dispose() called automatically at end of scope
+// solid[Symbol.dispose]() runs at the end of the scope
 ```
 
 ### Disposal Scope
@@ -285,15 +300,15 @@ function withScopeResultAsync<T, E = BrepError>(
 ```typescript
 using scope = new DisposalScope();
 const pnt = scope.register(new oc.gp_Pnt_3(0, 0, 0));
-// scope.delete() called automatically, pnt deleted
+// scope[Symbol.dispose]() runs at the end of the block and deletes pnt
 ```
 
 **`withScopeResult`: for Result-returning functions:**
 
 ```typescript
 return withScopeResult((scope) => {
-  const axis = scope.register(makeOcAx1(origin, dir));
-  return ok(castShape(getKernel().makeSomething(axis)) as Solid);
+  const axis = scope.register(makeKernelAx1(origin, dir));
+  return ok(castResultShape(getKernel().makeSomething(axis)) as Solid);
   // axis deleted automatically on both ok() and err() paths
 });
 ```
@@ -314,7 +329,7 @@ return withScopeResultAsync(async (scope) => {
 ### Lifecycle Guard
 
 ```typescript
-function isLive(handle: ShapeHandle | OcHandle<Deletable>): boolean;
+function isLive(handle: ShapeHandle | KernelHandle<Deletable>): boolean;
 ```
 
 Named alternative to `!handle.disposed`. Use for validation at function boundaries:
@@ -339,17 +354,17 @@ return predicate;
 
 ### Kernel Call Wrappers (`kernelCall.ts`)
 
-Thin wrappers that run kernel operations inside `Result<AnyShape>` and handle errors uniformly:
+Thin wrappers that run kernel operations, return a `Result`, and handle errors uniformly:
 
 ```typescript
 // Wraps a kernel call; catches exceptions and wraps in BrepError.
-kernelCall(fn: () => OcShape, code: string, message: string, kind?: BrepErrorKind): Result<AnyShape>
+kernelCall(fn: () => KernelShape, code: string, message: string, kind?: BrepErrorKind): Result<AnyShape>
 
-// Like kernelCall but returns the raw OcShape (no branded wrapping).
-kernelCallRaw(fn: () => OcShape, code: string, message: string, kind?: BrepErrorKind): Result<OcShape>
+// Like kernelCall but returns the value of fn as it is (no branded wrapping).
+kernelCallRaw<T>(fn: () => T, code: string, message: string, kind?: BrepErrorKind): Result<T>
 
 // Like kernelCall but provides a DisposalScope - for operations that need intermediate kernel objects.
-kernelCallScoped(fn: (scope: DisposalScope) => OcShape, code: string, message: string, kind?: BrepErrorKind): Result<AnyShape>
+kernelCallScoped(fn: (scope: DisposalScope) => KernelShape, code: string, message: string, kind?: BrepErrorKind): Result<AnyShape>
 ```
 
 **Example:**
@@ -357,9 +372,9 @@ kernelCallScoped(fn: (scope: DisposalScope) => OcShape, code: string, message: s
 ```typescript
 return kernelCallScoped(
   (scope) => {
-    const axis = scope.register(makeOcAx1(origin, dir));
-    return oc.BRepBuilderAPI_MakeRevol_1(shape.wrapped, axis).Shape();
-    // axis deleted automatically even if Shape() throws
+    const axis = scope.register(makeKernelAx1(origin, dir));
+    return getKernel().revolve(shape.wrapped, axis, angle);
+    // On occt, the scope deletes axis, even if revolve() throws
   },
   'REVOLUTION_FAILED',
   'Revolution failed'
@@ -405,8 +420,9 @@ type ValidSolid = Solid & { readonly [__valid]: true };
 Functions declare exactly what they need:
 
 ```typescript
-face(wire: ClosedWire): Result<OrientedFace>     // Requires a closed wire
-extrude(face: OrientedFace, height: number): ...  // Requires an oriented face
+face(wire: ClosedWire & PlanarWire): Result<OrientedFace & PlanarFace>  // Requires a closed, planar wire
+extrude(face: OrientedFace & PlanarFace, height: number | Vec3): Result<Solid>  // Requires an oriented, planar face
+extrude(wire: Wire, height: number | Vec3): Result<Shell>  // Also accepts a wire
 ```
 
 Smart constructors and type guards for runtime validation:
@@ -424,14 +440,14 @@ isValidSolid(s: Solid): s is ValidSolid
 **Use these instead of manual casting:**
 
 ```typescript
-createVertex(ocShape: OcShape): Vertex
-createEdge(ocShape: OcShape): Edge
-createWire(ocShape: OcShape): Wire
-createFace(ocShape: OcShape): Face
-createShell(ocShape: OcShape): Shell
-createSolid(ocShape: OcShape): Solid
-createCompSolid(ocShape: OcShape): CompSolid
-createCompound(ocShape: OcShape): Compound
+createVertex<D extends Dimension = '3D'>(ocShape: KernelShape, dim?: D): Vertex<D>
+createEdge<D extends Dimension = '3D'>(ocShape: KernelShape, dim?: D): Edge<D>
+createWire<D extends Dimension = '3D'>(ocShape: KernelShape, dim?: D): Wire<D>
+createFace<D extends Dimension = '3D'>(ocShape: KernelShape, dim?: D): Face<D>
+createShell(ocShape: KernelShape): Shell
+createSolid(ocShape: KernelShape): Solid
+createCompSolid(ocShape: KernelShape): CompSolid
+createCompound<D extends Dimension = '3D'>(ocShape: KernelShape, dim?: D): Compound<D>
 ```
 
 ### Type Guards (Runtime Checks)
@@ -453,7 +469,7 @@ isShape1D(s: AnyShape): s is Shape1D
 ### Shape Casting
 
 ```typescript
-castShape(ocShape: OcShape): AnyShape
+castShape<D extends Dimension = '3D'>(ocShape: KernelShape, dim?: D): AnyShape<D>
 ```
 
 Performs kernel topology downcast and wraps in correct branded type.
@@ -542,33 +558,37 @@ type BrepErrorKind =
   | 'MODULE_INIT' // WASM/kernel initialization
   | 'COMPUTATION' // Mathematical computation failures
   | 'IO' // File I/O errors
-  | 'QUERY'; // Query operation failures
+  | 'QUERY' // Query operation failures
+  | 'UNSUPPORTED'; // Capability that the kernel does not have
 
 interface BrepError {
   readonly kind: BrepErrorKind;
   readonly code: string;
   readonly message: string;
+  readonly suggestion?: string;
   readonly cause?: unknown;
+  readonly metadata?: Readonly<Record<string, unknown>>;
 }
 ```
 
 **Constructor Functions:**
 
 ```typescript
-occtError(code, message, cause?): BrepError
-validationError(code, message, cause?): BrepError
-typeCastError(code, message, cause?): BrepError
-sketcherStateError(code, message, cause?): BrepError
-moduleInitError(code, message, cause?): BrepError
-computationError(code, message, cause?): BrepError
-ioError(code, message, cause?): BrepError
-queryError(code, message, cause?): BrepError
+kernelError(code, message, cause?, metadata?, suggestion?): BrepError
+validationError(code, message, cause?, metadata?, suggestion?): BrepError
+typeCastError(code, message, cause?, metadata?, suggestion?): BrepError
+sketcherStateError(code, message, cause?, metadata?, suggestion?): BrepError
+moduleInitError(code, message, cause?, metadata?, suggestion?): BrepError
+computationError(code, message, cause?, metadata?, suggestion?): BrepError
+ioError(code, message, cause?, metadata?, suggestion?): BrepError
+queryError(code, message, cause?, metadata?, suggestion?): BrepError
+unsupportedError(code, message, cause?, metadata?, suggestion?): BrepError
 ```
 
 **Bug Reporting (re-exported from `utils/bug.ts`):**
 
 ```typescript
-bug(message: string): never          // Throws BrepBugError
+bug(location: string, message: string): never  // Throws BrepBugError
 class BrepBugError extends Error
 ```
 
@@ -580,9 +600,9 @@ export const DEG2RAD = Math.PI / 180;
 export const RAD2DEG = 180 / Math.PI;
 ```
 
-## Definition Maps (`definitionMaps.ts`)
+## Type Discriminants (`typeDiscriminants.ts`)
 
-Lazy mappings between brepjs types and kernel enums.
+Functions that return the type of a curve or a shape as a string.
 
 ```typescript
 type CurveType =
@@ -595,9 +615,14 @@ type CurveType =
   | 'BSPLINE_CURVE'
   | 'OFFSET_CURVE'
   | 'OTHER_CURVE';
+
+findCurveType(type: number | { value: number }): Result<CurveType>
+getShapeKind(shape: AnyShape<Dimension>): ShapeKind
 ```
 
-Kernel enum mappings are created lazily on first access.
+`findCurveType()` uses `type`, or its `value`, as an index into a constant array. It does not call the kernel. If the array has no entry for the index, it returns an `Err` with the code `UNKNOWN_CURVE_TYPE`.
+
+`getShapeKind()` returns the cached type of the kernel shape. If there is none, it asks the kernel and caches the answer.
 
 ## Gotchas
 
@@ -612,24 +637,24 @@ Kernel enum mappings are created lazily on first access.
    const v2 = vecAdd(v, [4, 0, 0]);
    ```
 
-2. **Kernel cleanup responsibility** - Direct conversions require manual cleanup:
+2. **Kernel cleanup responsibility** - On `occt`, direct conversions require manual cleanup. For code that also runs on `brepkit`, use a `DisposalScope`:
 
    ```typescript
    // Wrong (memory leak):
-   const pnt = toOcPnt([0, 0, 0]);
+   const pnt = toKernelPnt([0, 0, 0]);
    someOperation(pnt);
    // pnt never deleted!
 
    // Right:
-   const pnt = toOcPnt([0, 0, 0]);
+   const pnt = toKernelPnt([0, 0, 0]);
    try {
      someOperation(pnt);
    } finally {
      pnt.delete();
    }
 
-   // Better - scoped:
-   withOcPnt([0, 0, 0], (pnt) => someOperation(pnt));
+   // Better - scoped (throws on brepkit and manifold):
+   withKernelPnt([0, 0, 0], (pnt) => someOperation(pnt));
    ```
 
 3. **FinalizationRegistry is safety net, not primary cleanup** - Always dispose explicitly:
@@ -683,7 +708,7 @@ Kernel enum mappings are created lazily on first access.
 
    ```typescript
    const results = [ok(1), err('fail'), ok(3)];
-   const combined = collect(results); // Err('fail'), never evaluates ok(3)
+   const combined = collect(results); // Err('fail'), does not read ok(3)
    ```
 
 9. **Disposal order matters** - `DisposalScope` disposes in **reverse order (LIFO)**:

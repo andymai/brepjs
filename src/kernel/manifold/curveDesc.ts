@@ -11,6 +11,9 @@
  * @module
  */
 
+import type { KernelShape } from '@/kernel/types.js';
+import { asManifoldShape } from './meshHandle.js';
+
 type Vec3 = [number, number, number];
 type RVec3 = readonly [number, number, number];
 
@@ -33,7 +36,7 @@ export type CurveDesc =
       center: RVec3;
       axis: RVec3; // unit
       x: RVec3; // unit, ⟂ axis
-      y: RVec3; // unit = axis × x
+      y: RVec3; // unit = axis × x, or its opposite for a left-handed helix
       radius: number;
       pitch: number;
       turns: number;
@@ -58,10 +61,18 @@ function bezierAt(points: readonly RVec3[], t: number): Vec3 {
   return tmp[0] ?? [0, 0, 0];
 }
 
+/** The analytic curve descriptor of a standalone profile edge, if it has one. */
+export function descOf(shape: KernelShape): CurveDesc | undefined {
+  const ms = asManifoldShape(shape);
+  if (!ms) return undefined;
+  const node = ms.node as { op?: string; params?: { curve?: CurveDesc } };
+  return node.op === 'profileEdge' ? node.params?.curve : undefined;
+}
+
 export function descType(d: CurveDesc): string {
   if (d.k === 'line') return 'LINE';
-  if (d.k === 'bezier') return 'BEZIER';
-  if (d.k === 'helix') return 'BSPLINE';
+  if (d.k === 'bezier') return 'BEZIER_CURVE';
+  if (d.k === 'helix') return 'BSPLINE_CURVE';
   return Math.abs(d.rx - d.ry) < 1e-9 * Math.max(1, d.rx) ? 'CIRCLE' : 'ELLIPSE';
 }
 

@@ -112,6 +112,65 @@ export function copyAsBooleanResult<T extends AnyShape<Dimension>>(
   return copy;
 }
 
+/** Boolean options after the public function applied its defaults. */
+interface ResolvedOptions {
+  optimisation: 'none' | 'commonFace' | 'sameFace';
+  simplify: boolean;
+  fuzzyValue: number | undefined;
+  trackEvolution: boolean;
+}
+
+const KERNEL_FAILURE_CODES = {
+  fuse: BrepErrorCode.FUSE_FAILED,
+  fuseAll: BrepErrorCode.FUSE_FAILED,
+  cut: BrepErrorCode.CUT_FAILED,
+  cutAll: BrepErrorCode.CUT_FAILED,
+  intersect: BrepErrorCode.INTERSECT_FAILED,
+} as const;
+
+/**
+ * Run the kernel part of a boolean, and turn a throw into an `Err` that holds
+ * the kernel message. An aborted `signal` throws its reason instead.
+ */
+function catchKernelFailure(
+  operation: keyof typeof KERNEL_FAILURE_CODES,
+  signal: AbortSignal | undefined,
+  run: () => Result<Shape3D>
+): Result<Shape3D> {
+  try {
+    return run();
+  } catch (e) {
+    if (signal?.aborted) throw signal.reason;
+    const raw = e instanceof Error ? e.message : String(e);
+    const code = KERNEL_FAILURE_CODES[operation];
+    return err(
+      kernelError(code, `${operation} failed: ${raw}`, e, { operation }, getSuggestionForCode(code))
+    );
+  }
+}
+
+/** Whether a raw kernel result is null. If the kernel throws, the result is released. */
+function isNullResult(shape: KernelType): boolean {
+  try {
+    return getKernel().isNull(shape);
+  } catch (e) {
+    getKernel().dispose(shape);
+    throw e;
+  }
+}
+
+/** Copy metadata onto an `Ok` result. If the copy throws, the result is released. */
+function withMetadata(result: Result<Shape3D>, copy: (shape: Shape3D) => void): Result<Shape3D> {
+  if (isErr(result)) return result;
+  try {
+    copy(result.value);
+  } catch (e) {
+    disposeResultShape(result.value);
+    throw e;
+  }
+  return result;
+}
+
 // ---------------------------------------------------------------------------
 // Boolean operations
 // ---------------------------------------------------------------------------
@@ -122,7 +181,9 @@ export function copyAsBooleanResult<T extends AnyShape<Dimension>>(
  * @param a - The first operand.
  * @param b - The second operand.
  * @param options - Boolean operation options.
- * @returns Ok with the fused shape, or Err if the result is not 3D.
+ * @returns Ok with the fused shape, Err `FUSE_FAILED` with the kernel message when
+ *   the kernel throws, or Err `FUSE_NOT_3D` when the result is not 3D.
+ * @throws The reason of `options.signal`, when it aborts.
  *
  * @example
  * ```ts
@@ -154,6 +215,15 @@ export function fuse(
   const checkB = validateShape3D(b, 'fuse: second operand');
   if (isErr(checkB)) return checkB;
 
+  const resolved = { optimisation, simplify, fuzzyValue, trackEvolution };
+  return catchKernelFailure('fuse', signal, () => fuseOnKernel(a, b, resolved));
+}
+
+function fuseOnKernel(
+  a: Shape3D,
+  b: Shape3D,
+  { optimisation, simplify, fuzzyValue, trackEvolution }: ResolvedOptions
+): Result<Shape3D> {
   if (!trackEvolution) {
     const resultShape = getKernel().fuse(a.wrapped, b.wrapped, {
       optimisation,
@@ -173,7 +243,7 @@ export function fuse(
   );
   const { shape: resultShape, evolution, diagnostics } = kernelResult;
   if (diagnostics.hasErrors) {
-    if (getKernel().isNull(resultShape)) {
+    if (isNullResult(resultShape)) {
       getKernel().dispose(resultShape);
       console.warn(
         'brepjs: fuse history path produced null result; retrying without evolution tracking.',
@@ -195,13 +265,12 @@ export function fuse(
     resultShape,
     'FUSE_NOT_3D',
     'Fuse did not produce a 3D shape',
-    'Common causes: overlapping coplanar faces, zero-thickness geometry, or non-manifold input. Try autoHeal() on inputs first.',
+    'Common causes: overlapping coplanar faces, zero-thickness geometry, or non-manifold input. Run isValid() on each operand, and run autoHeal() only on one that returns false.',
     diagnostics
   );
-  if (fuseResult.ok) {
-    propagateAllMetadata(evolution, [a, b], fuseResult.value);
-  }
-  return fuseResult;
+  return withMetadata(fuseResult, (shape) => {
+    propagateAllMetadata(evolution, [a, b], shape);
+  });
 }
 
 /**
@@ -210,7 +279,9 @@ export function fuse(
  * @param base - The shape to cut from.
  * @param tool - The shape to subtract.
  * @param options - Boolean operation options.
- * @returns Ok with the cut shape, or Err if the result is not 3D.
+ * @returns Ok with the cut shape, Err `CUT_FAILED` with the kernel message when
+ *   the kernel throws, or Err `CUT_NOT_3D` when the result is not 3D.
+ * @throws The reason of `options.signal`, when it aborts.
  *
  * @example
  * ```ts
@@ -245,6 +316,15 @@ export function cut(
   const checkTool = validateShape3D(tool, 'cut: tool');
   if (isErr(checkTool)) return checkTool;
 
+  const resolved = { optimisation, simplify, fuzzyValue, trackEvolution };
+  return catchKernelFailure('cut', signal, () => cutOnKernel(base, tool, resolved));
+}
+
+function cutOnKernel(
+  base: Shape3D,
+  tool: Shape3D,
+  { optimisation, simplify, fuzzyValue, trackEvolution }: ResolvedOptions
+): Result<Shape3D> {
   if (!trackEvolution) {
     const resultShape = getKernel().cut(base.wrapped, tool.wrapped, {
       optimisation,
@@ -264,7 +344,7 @@ export function cut(
   );
   const { shape: resultShape, evolution, diagnostics } = kernelResult;
   if (diagnostics.hasErrors) {
-    if (getKernel().isNull(resultShape)) {
+    if (isNullResult(resultShape)) {
       getKernel().dispose(resultShape);
       console.warn(
         'brepjs: cut history path produced null result; retrying without evolution tracking.',
@@ -289,10 +369,9 @@ export function cut(
     'Common causes: tool does not fully intersect the base, or produces a zero-thickness sliver. Ensure the tool extends through the shape.',
     diagnostics
   );
-  if (cutResult.ok) {
-    propagateAllMetadata(evolution, [base, tool], cutResult.value);
-  }
-  return cutResult;
+  return withMetadata(cutResult, (shape) => {
+    propagateAllMetadata(evolution, [base, tool], shape);
+  });
 }
 
 /**
@@ -301,7 +380,9 @@ export function cut(
  * @param a - The first operand.
  * @param b - The second operand.
  * @param options - Boolean operation options.
- * @returns Ok with the intersection, or Err if the result is not 3D.
+ * @returns Ok with the intersection, Err `INTERSECT_FAILED` with the kernel message
+ *   when the kernel throws, or Err `INTERSECT_NOT_3D` when the result is not 3D.
+ * @throws The reason of `options.signal`, when it aborts.
  */
 export function intersect(
   a: ValidSolid,
@@ -330,6 +411,15 @@ export function intersect(
   const checkB = validateShape3D(b, 'intersect: second operand');
   if (isErr(checkB)) return checkB;
 
+  const resolved = { simplify, fuzzyValue, trackEvolution };
+  return catchKernelFailure('intersect', signal, () => intersectOnKernel(a, b, resolved));
+}
+
+function intersectOnKernel(
+  a: Shape3D,
+  b: Shape3D,
+  { simplify, fuzzyValue, trackEvolution }: Omit<ResolvedOptions, 'optimisation'>
+): Result<Shape3D> {
   if (!trackEvolution) {
     const resultShape = getKernel().intersect(a.wrapped, b.wrapped, { simplify, fuzzyValue });
     return castToShape3D(resultShape, 'INTERSECT_NOT_3D', 'Intersect did not produce a 3D shape');
@@ -345,7 +435,7 @@ export function intersect(
   );
   const { shape: resultShape, evolution, diagnostics } = kernelResult;
   if (diagnostics.hasErrors) {
-    if (getKernel().isNull(resultShape)) {
+    if (isNullResult(resultShape)) {
       getKernel().dispose(resultShape);
       console.warn(
         'brepjs: intersect history path produced null result; retrying without evolution tracking.',
@@ -373,10 +463,9 @@ export function intersect(
     'Shapes may not overlap. Verify they share a common volume before intersecting.',
     diagnostics
   );
-  if (intResult.ok) {
-    propagateAllMetadata(evolution, [a, b], intResult.value);
-  }
-  return intResult;
+  return withMetadata(intResult, (shape) => {
+    propagateAllMetadata(evolution, [a, b], shape);
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -492,8 +581,10 @@ function fuseAllPairwise(
  *
  * @param shapes - Array of 3D shapes to fuse (at least one required).
  * @param options - Boolean operation options.
- * @returns Ok with the fused shape, or Err if the array is empty or the result is not 3D.
+ * @returns Ok with the fused shape, Err `FUSE_FAILED` with the kernel message when
+ *   the kernel throws, or Err if the array is empty or the result is not 3D.
  *   A single shape comes back as a copy, so the result is always the caller's to dispose.
+ * @throws The reason of `options.signal`, when it aborts.
  *
  * @example
  * ```ts
@@ -526,6 +617,18 @@ export function fuseAll(
     if (isErr(check)) return check;
   }
 
+  const resolved = { optimisation, simplify, fuzzyValue, trackEvolution };
+  return catchKernelFailure('fuseAll', signal, () =>
+    fuseAllOnKernel(shapes, resolved, strategy, signal)
+  );
+}
+
+function fuseAllOnKernel(
+  shapes: Shape3D[],
+  { optimisation, simplify, fuzzyValue, trackEvolution }: ResolvedOptions,
+  strategy: 'native' | 'pairwise',
+  signal: AbortSignal | undefined
+): Result<Shape3D> {
   if (shapes.length === 1) return copyAsBooleanResult(firstOrThrow(shapes), trackEvolution);
 
   if (strategy === 'native') {
@@ -546,8 +649,9 @@ export function fuseAll(
         undefined,
         diagnostics
       );
-      if (tracked.ok) propagateAllMetadata(evolution, shapes, tracked.value);
-      return tracked;
+      return withMetadata(tracked, (fused) => {
+        propagateAllMetadata(evolution, shapes, fused);
+      });
     }
     const result = kernel.fuseAll(
       shapes.map((s) => s.wrapped),
@@ -558,11 +662,10 @@ export function fuseAll(
       'FUSE_ALL_NOT_3D',
       'fuseAll did not produce a 3D shape'
     );
-    if (fuseAllResult.ok && trackEvolution) {
+    return withMetadata(fuseAllResult, (fused) => {
       // Without kernel history only origins propagate (tags/colors lost)
-      propagateMetadataByHash(shapes, fuseAllResult.value);
-    }
-    return fuseAllResult;
+      if (trackEvolution) propagateMetadataByHash(shapes, fused);
+    });
   }
 
   // Pairwise fallback: recursive divide-and-conquer with index ranges
@@ -592,7 +695,9 @@ export function fuseAll(
  * @param tools - Array of tool shapes to subtract.
  * @param options - Boolean operation options.
  * @returns Ok with the cut shape, or a copy of the base if tools is empty, so the
- *   result is always the caller's to dispose.
+ *   result is always the caller's to dispose. Err `CUT_FAILED` with the kernel message
+ *   when the kernel throws, or Err `CUT_ALL_NOT_3D` when the result is not 3D.
+ * @throws The reason of `options.signal`, when it aborts.
  */
 export function cutAll(
   base: ValidSolid,
@@ -620,11 +725,21 @@ export function cutAll(
 
   const checkBase = validateShape3D(base, 'cutAll: base');
   if (isErr(checkBase)) return checkBase;
-  if (tools.length === 0) return copyAsBooleanResult(base, trackEvolution);
   for (let i = 0; i < tools.length; i++) {
     const check = validateShape3D(getAtOrThrow(tools, i), `cutAll: tool at index ${i}`);
     if (isErr(check)) return check;
   }
+
+  const resolved = { optimisation, simplify, fuzzyValue, trackEvolution };
+  return catchKernelFailure('cutAll', signal, () => cutAllOnKernel(base, tools, resolved));
+}
+
+function cutAllOnKernel(
+  base: Shape3D,
+  tools: Shape3D[],
+  { optimisation, simplify, fuzzyValue, trackEvolution }: ResolvedOptions
+): Result<Shape3D> {
+  if (tools.length === 0) return copyAsBooleanResult(base, trackEvolution);
 
   const allInputs = [base, ...tools];
   const kernel = getKernel();
@@ -645,8 +760,9 @@ export function cutAll(
       undefined,
       diagnostics
     );
-    if (tracked.ok) propagateAllMetadata(evolution, allInputs, tracked.value);
-    return tracked;
+    return withMetadata(tracked, (remainder) => {
+      propagateAllMetadata(evolution, allInputs, remainder);
+    });
   }
   const result = kernel.cutAll(
     base.wrapped,
@@ -654,11 +770,10 @@ export function cutAll(
     { optimisation, simplify, fuzzyValue }
   );
   const cutAllResult = castToShape3D(result, 'CUT_ALL_NOT_3D', 'cutAll did not produce a 3D shape');
-  if (cutAllResult.ok && trackEvolution) {
+  return withMetadata(cutAllResult, (remainder) => {
     // Without kernel history only origins propagate (tags/colors lost)
-    propagateMetadataByHash(allInputs, cutAllResult.value);
-  }
-  return cutAllResult;
+    if (trackEvolution) propagateMetadataByHash(allInputs, remainder);
+  });
 }
 
 // ---------------------------------------------------------------------------

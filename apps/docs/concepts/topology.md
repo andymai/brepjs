@@ -19,7 +19,7 @@ Compound      collection of any shapes
                            └─ Vertex   point in 3D space
 ```
 
-Each level adds geometric meaning to the level below. An edge is just a curve, but a _closed_ edge loop forms a wire that bounds a face. A face is just a trimmed surface, but a _closed_ set of faces forms a shell that bounds a solid. The brepjs type system encodes these "closed" qualifiers as validity brands; see [Types That Prove Geometry Is Valid](./types).
+Each level adds geometric meaning to the level below. An edge is just a curve, but a _closed_ edge loop forms a wire that bounds a face. A face is just a trimmed surface, but a _closed_ set of faces forms a shell that bounds a solid. The brepjs type system encodes these "closed" qualifiers as validity brands; see [Types That Stop the Wrong Shape](./types).
 
 ## The seven shape kinds
 
@@ -119,7 +119,7 @@ console.log('Shells:', shells.length); // 1: the outer shell of the box
 
 ### Solid
 
-A 3D volume bounded by one or more shells (one outer, possibly inner shells for cavities). The most common output type. Every primitive (`box`, `cylinder`, `sphere`) returns a `ValidSolid`: a solid that has passed `BRepCheck`.
+A 3D volume bounded by one or more shells (one outer, possibly inner shells for cavities). The most common output type. Every primitive (`box`, `cylinder`, `sphere`) has the return type `ValidSolid`. The type does not prove that the validity check ran: see [What `ValidSolid` means](./tolerance#what-validsolid-means).
 
 ```typescript
 import { box, sphere, measureVolume, unwrap } from 'brepjs/quick';
@@ -141,7 +141,7 @@ const assembly = compound([box(10, 10, 10), sphere(5)]);
 console.log('Compound volume:', unwrap(measureVolume(assembly)).toFixed(2)); // 1523.60
 ```
 
-A `CompSolid` is a set of solids that share faces; a compound of separate solids is still a `Compound`. Compound is the fallback type when an operation can return multiple disconnected pieces (e.g. a boolean that splits a shape in two).
+A `CompSolid` is a set of solids that share faces; a compound of separate solids is still a `Compound`. Compound is the fallback type when an operation can return multiple disconnected pieces (e.g. a boolean that splits a shape in two, on the OCCT kernels).
 
 ## Types that group across levels
 
@@ -150,7 +150,7 @@ Some brepjs functions accept any shape regardless of level. Two convenience unio
 - `Shape3D`: `Shell | Solid | CompSolid | Compound<'3D'>`. The argument type for "anything 3D".
 - `AnyShape`: `Vertex | Edge | Wire | Face | Shell | Solid | CompSolid | Compound`. Truly anything.
 
-A phantom dimension parameter (`'2D' | '3D'`) prevents mixing 2D drafts with 3D parts at compile time. See [Types That Prove Geometry Is Valid](./types) for the full story.
+A phantom dimension parameter (`'2D' | '3D'`) prevents mixing 2D drafts with 3D parts at compile time. See [Types That Stop the Wrong Shape](./types) for the full story.
 
 ## Querying levels with finders
 
@@ -173,8 +173,10 @@ Finders return arrays, empty if nothing matches. They never throw and never retu
 
 A typical CAD program walks up the hierarchy:
 
+<!-- @run-test -->
+
 ```typescript
-import { Sketcher, edgeFinder, fillet, unwrap } from 'brepjs/quick';
+import { Sketcher, edgeFinder, extrude, fillet, unwrap, validSolid } from 'brepjs/quick';
 
 // Start at wire (closed loop)
 const sketch = new Sketcher('XY')
@@ -184,9 +186,14 @@ const sketch = new Sketcher('XY')
   .lineTo([0, 10])
   .close();
 
-// → face (extrude requires a face)
-// → solid (extrude returns a solid)
-const part = sketch.extrude(5);
+// → face (the closed, planar wire is its boundary)
+const profile = sketch.face();
+
+// → solid (extrude makes a solid from a face)
+const solid = unwrap(extrude(profile, 5));
+
+// fillet accepts only a ValidSolid, so run the check
+const part = unwrap(validSolid(solid));
 
 // Find edges to refine
 const verticals = edgeFinder().inDirection('Z').findAll(part);
@@ -198,6 +205,6 @@ You start with edges (lines), close them into a wire, the wire becomes a face, t
 
 ## Next steps
 
-- [Types That Prove Geometry Is Valid](./types): the brand-and-validity types that prevent topology bugs at compile time
+- [Types That Stop the Wrong Shape](./types): the brand-and-validity types that prevent topology bugs at compile time
 - [Finders & Queries](../tasks/finders): selecting entities at any level
 - [2D Sketching](../tasks/sketching): building wires and faces fluently

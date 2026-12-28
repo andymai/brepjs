@@ -6,7 +6,8 @@
 import { getKernel } from '@/kernel/index.js';
 import type { Vec3 } from '@/core/types.js';
 import { type Result, ok, err, andThen } from '@/core/result.js';
-import { typeCastError } from '@/core/errors.js';
+import { BrepErrorCode, typeCastError } from '@/core/errors.js';
+import { refuseNonFinite } from '@/core/sizeChecks.js';
 import type {
   AnyShape,
   Dimension,
@@ -119,9 +120,12 @@ export function makeVertex(point: Vec3): Vertex {
  *
  * @param offset - Signed offset distance (positive = outward).
  * @param tolerance - Geometric tolerance for the offset algorithm.
- * @returns An error if the result is not a valid 3D shape.
+ * @returns Err `OFFSET_INVALID_DISTANCE` if `offset` is not finite, or an error if the result is
+ *   not a valid 3D shape.
  */
 export function makeOffset(face: Face, offset: number, tolerance = 1e-6): Result<Shape3D> {
+  const sizeErr = refuseNonFinite(offset, BrepErrorCode.OFFSET_INVALID_DISTANCE, 'Offset distance');
+  if (sizeErr) return sizeErr;
   const resultShape = getKernel().offset(face.wrapped, offset, tolerance);
 
   return andThen(downcast(resultShape), (downcasted) =>

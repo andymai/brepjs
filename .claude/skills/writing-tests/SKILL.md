@@ -24,7 +24,7 @@ beforeAll(async () => {
 Rules:
 
 - Import `initKernel` from `./setup.js`. `initKernel()` (`tests/helpers/kernelInit.ts`) reads the `TEST_KERNEL` env var set by the vitest project, so the same test runs correctly under all four kernels. `initOCCT()` force-boots the legacy OpenCascade.js kernel regardless of which vitest project is running; call it only when a test needs that adapter (e.g. `tests/batchExtractors.test.ts`).
-- The `30000` is the `beforeAll` hook timeout (WASM boot can be slow on first run). It is NOT the per-test timeout — that is **90 s** (`testTimeout: 90000` in `vitest.config.ts`; CLAUDE.md's "30s timeout" claim is stale).
+- The `30000` is the `beforeAll` hook timeout (WASM boot can be slow on first run). It is NOT the per-test timeout — that is **90 s** (`testTimeout: 90000` in `vitest.config.ts`).
 - Import the public surface from `@/index.js`. Cross-directory imports use the `@/` alias (→ `src/`), always with `.js` extensions. Vitest globals are enabled, but files still import `describe`/`it`/`expect` explicitly.
 - Reach for internals (`@/core/shapeTypes.js`, helpers in `tests/helpers/`) only when the public API cannot express the assertion.
 
@@ -69,13 +69,13 @@ describe('fuse', () => {
 npx vitest run --project occt-wasm tests/booleanFns.test.ts
 ```
 
-A bare `npx vitest run tests/x.test.ts` fans out to **all four kernel projects** (manifold, occt, brepkit, occt-wasm) and will fail on kernels the test was never gated for. This corrects the bare-run example in CLAUDE.md.
+A bare `npx vitest run tests/x.test.ts` fans out to **all four kernel projects** (manifold, occt, brepkit, occt-wasm) and will fail on kernels the test was never gated for.
 
 Runner facts (`vitest.config.ts`): `pool: 'forks'` with `--max-old-space-size=6144`; `maxWorkers` defaults to 4 because OCCT WASM linear memory grows monotonically per fork and more forks swap-thrash — raise locally with `VITEST_MAX_WORKERS=<n>`. Pre-commit runs changed-file tests (or the full coverage run with `FULL_TESTS=1`); pre-push runs no tests. See the quality-gates skill for the full gate stack and ci-triage for CI behavior.
 
 ## Multi-kernel testing
 
-Four vitest projects are generated from `tests/helpers/kernelRegistry.ts`: `occt`, `brepkit`, `occt-wasm` (**the default and the merge gate**), and `manifold`. Each project sets `TEST_KERNEL=<id>`; `initKernel()` and `currentKernel` (from `./setup.js`) read it.
+Four vitest projects are generated from `tests/helpers/kernelRegistry.ts`: `occt`, `brepkit` (a merge gate, against `tests/knownFailures/brepkit.json`), `occt-wasm` (**the default and a merge gate**), and `manifold`. Each project sets `TEST_KERNEL=<id>`; `initKernel()` and `currentKernel` (from `./setup.js`) read it.
 
 Decision table for a test that misbehaves on some kernel:
 
@@ -88,13 +88,13 @@ Decision table for a test that misbehaves on some kernel:
 
 Never inline `if (isBrepkit) ctx.skip()` — the registry is the single source of truth, and `docs/kernel-conformance.md` is generated from it (`npm run conformance:generate`). Registry entry format, divergence kinds, capability flags, and the excluded-suite inventory are in `references/multi-kernel.md`.
 
-Kernel-agnostic behavioral specs (closed-form reference values, fast-check invariants) live in `tests/parity/` — read `tests/parity/README.md` before adding one. Note its gate table predates the occt-wasm default; the required gate is now the occt-wasm project.
+Kernel-agnostic behavioral specs (closed-form reference values, fast-check invariants) live in `tests/parity/` — read `tests/parity/README.md` before adding one. The occt-wasm and brepkit projects are both required gates for them.
 
 ## Coverage
 
 Root thresholds (`vitest.config.ts`): statements 85, branches 71, functions 91, lines 88. These are **measured floors** for the occt-wasm project, not aspirational targets — new code below the floor fails `npm run test:full` locally. Per-kernel: the `occt` project has its own thresholds; `brepkit`, `occt-wasm`, and `manifold` projects are `'informational'` (thresholds enforced at the root config level for the default kernel). Each kernel's coverage excludes the _other_ kernels' adapter dirs (`coverageExcludesFor()` in `kernelRegistry.ts`).
 
-CI nuance: coverage is **not a PR gate** — the `coverage` job runs only on push to main with `continue-on-error: true` (`.github/workflows/ci.yml`). The enforcement point that bites during development is local `npm run test:full` (also pre-commit with `FULL_TESTS=1`). If a function-coverage miss blocks a commit, add tests for the new code rather than lowering thresholds; only re-floor after re-measuring with `npm run test:full` (and say so in the PR).
+CI nuance: root coverage is **not a PR gate** — the `coverage` job runs only on push to main with `continue-on-error: true` (`.github/workflows/ci.yml`). The enforcement point that bites during development is local `npm run test:full` (also pre-commit with `FULL_TESTS=1`). If a function-coverage miss blocks a commit, add tests for the new code rather than lowering thresholds; only re-floor after re-measuring with `npm run test:full` (and say so in the PR).
 
 ## Benchmarks / performance regressions
 
@@ -125,16 +125,16 @@ Add or update a baseline:
 
 ## Symptom → cause → fix
 
-| Symptom                                                                  | Cause                                                                              | Fix                                                                                                                                          |
-| ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| Test passes locally, fails in another kernel project in CI-adjacent runs | Ran bare `npx vitest run <file>` or test isn't kernel-portable                     | Pass `--project occt-wasm`; use `initKernel()` not `initOCCT()`; gate via capabilities or the divergence registry                            |
-| Test hangs then fails at 90 s                                            | Per-test `testTimeout` (90000 ms), often memory pressure from too many forks       | Lower/raise `VITEST_MAX_WORKERS`; on CI this is why the test job is sharded (see ci-triage)                                                  |
-| `beforeAll` timeout at 30 s                                              | First WASM boot slow, or the hook timeout argument was omitted                     | Keep the `, 30000` third argument on `beforeAll`                                                                                             |
-| Flaky float comparison                                                   | Exact equality or too-tight precision                                              | `toBeCloseTo(expected, 0)` for unit-scale geometry; `expectClose` with relative tolerance for derived values                                 |
-| New test never runs in CI                                                | File matches `alwaysExclude` in `vitest.config.ts` or a kernel `excludeTests` list | Check both lists; excluded suites (`kernel-agreement`, `brepkit-validation`, …) run only by explicit path — see `references/multi-kernel.md` |
-| Coverage functions threshold fails on `test:full` but CI is green        | Coverage is main-only + non-blocking in CI; local run enforces                     | Add tests for uncovered functions before pushing                                                                                             |
-| fast-check parity test flakes with huge volume error                     | Raw `fc.double` offsets create sub-micron near-coincident solids                   | Use the quantized `fcOffset` generator (`tests/parity/README.md`, "Input generators")                                                        |
-| Import errors like "Cannot find module './foo'"                          | Missing `.js` extension on a `.ts` import                                          | All imports use `.js` extensions; `@/` for cross-directory                                                                                   |
+| Symptom                                                                  | Cause                                                                              | Fix                                                                                                                                   |
+| ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Test passes locally, fails in another kernel project in CI-adjacent runs | Ran bare `npx vitest run <file>` or test isn't kernel-portable                     | Pass `--project occt-wasm`; use `initKernel()` not `initOCCT()`; gate via capabilities or the divergence registry                     |
+| Test hangs then fails at 90 s                                            | Per-test `testTimeout` (90000 ms), often memory pressure from too many forks       | Lower/raise `VITEST_MAX_WORKERS`; on CI this is why the test job is sharded (see ci-triage)                                           |
+| `beforeAll` timeout at 30 s                                              | First WASM boot slow, or the hook timeout argument was omitted                     | Keep the `, 30000` third argument on `beforeAll`                                                                                      |
+| Flaky float comparison                                                   | Exact equality or too-tight precision                                              | `toBeCloseTo(expected, 0)` for unit-scale geometry; `expectClose` with relative tolerance for derived values                          |
+| New test never runs in CI                                                | File matches `alwaysExclude` in `vitest.config.ts` or a kernel `excludeTests` list | Check both lists; an explicit path does not run a suite in `alwaysExclude` (`kernel-agreement`, …) — see `references/multi-kernel.md` |
+| Coverage functions threshold fails on `test:full` but CI is green        | Coverage is main-only + non-blocking in CI; local run enforces                     | Add tests for uncovered functions before pushing                                                                                      |
+| fast-check parity test flakes with huge volume error                     | Raw `fc.double` offsets create sub-micron near-coincident solids                   | Use the quantized `fcOffset` generator (`tests/parity/README.md`, "Input generators")                                                 |
+| Import errors like "Cannot find module './foo'"                          | Missing `.js` extension on a `.ts` import                                          | All imports use `.js` extensions; `@/` for cross-directory                                                                            |
 
 ## Checklist before committing a test
 

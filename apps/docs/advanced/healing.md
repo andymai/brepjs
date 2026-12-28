@@ -32,7 +32,7 @@ void ready;
 void box(1, 1, 1); // keep import live
 ```
 
-`autoHeal` runs all repair passes with sane defaults, returns `Result<{ shape, report }, BrepError>`. Call it on every imported shape before any boolean / fillet / measurement.
+With no options, `autoHeal` repairs an invalid solid, face, or wire with the `ShapeFix` fixer for its type. Sewing runs only if you set `sewTolerance`. The separate self-intersection step for a wire runs only if you set `fixSelfIntersection: true`. `autoHeal` returns `Result<{ shape, report }, BrepError>`. Call it on every imported shape before any boolean / fillet / measurement.
 
 ### Tuning tolerance
 
@@ -67,7 +67,7 @@ const result = unwrap(autoHeal(valid));
 console.log('Valid box healed (noop):', valid === result.shape, result.report.alreadyValid);
 ```
 
-This is a performance optimization (there's nothing to do), but it means you cannot use `autoHeal` to "force a recheck". For that, see `isValid` below.
+This is a performance optimization (there's nothing to do), but it means you cannot use `autoHeal` to "force a recheck". For that, call `invalidateShapeCache(shape)` and then `isValid(shape)`, because `isValid` keeps its result for each shape. `invalidateShapeCache` also disposes the handles that `getFaces`, `getEdges`, and the finders returned for the shape. Do not use those handles after the call: get them again. It also clears the face origins (`getFaceOrigins`), and brepjs does not restore them.
 
 ## `isValid` and the healing report: what's actually wrong
 

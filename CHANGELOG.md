@@ -1,5 +1,96 @@
 # Changelog
 
+## [20.33.13](https://github.com/andymai/brepjs/compare/brepjs-v20.33.12...brepjs-v20.33.13) (2026-12-28)
+
+
+### Bug Fixes
+
+* return an error when a thread has too many sections to build ([#2954](https://github.com/andymai/brepjs/issues/2954)) ([d9ed53e](https://github.com/andymai/brepjs/commit/d9ed53ec7f55813ee70818c5408312a20cf23772))
+
+## [20.33.12](https://github.com/andymai/brepjs/compare/brepjs-v20.33.11...brepjs-v20.33.12) (2026-12-28)
+
+
+### Bug Fixes
+
+* **deps:** update rhino3dm to 9.2.0 and keep the Rhino 8 file format ([#2953](https://github.com/andymai/brepjs/issues/2953)) ([7748c14](https://github.com/andymai/brepjs/commit/7748c142dab1a2f4e3520f1d3e5d34e9752034c5))
+
+## [20.33.11](https://github.com/andymai/brepjs/compare/brepjs-v20.33.10...brepjs-v20.33.11) (2026-12-28)
+
+
+### Bug Fixes
+
+* return an error when a fillet or chamfer callback gives a value that is not finite ([#2949](https://github.com/andymai/brepjs/issues/2949)) ([94d776e](https://github.com/andymai/brepjs/commit/94d776ebdb5ae7fa333b3ac5a878e459cb3bd662))
+
+## [20.33.10](https://github.com/andymai/brepjs/compare/brepjs-v20.33.9...brepjs-v20.33.10) (2026-12-28)
+
+
+### Bug Fixes
+
+* correct the suggestions of fillet, chamfer and variableFillet ([#2945](https://github.com/andymai/brepjs/issues/2945)) ([c5a4a6e](https://github.com/andymai/brepjs/commit/c5a4a6e5c983fa0dbb5d59f11ff94fd11a527ae3))
+
+## [20.33.9](https://github.com/andymai/brepjs/compare/brepjs-v20.33.8...brepjs-v20.33.9) (2026-12-28)
+
+
+### Bug Fixes
+
+* **playground:** generate the editor types again from the current source ([#2942](https://github.com/andymai/brepjs/issues/2942)) ([c598fdd](https://github.com/andymai/brepjs/commit/c598fdda22e702609e4fa949cac899e99be556c9))
+
+## [20.33.8](https://github.com/andymai/brepjs/compare/brepjs-v20.33.7...brepjs-v20.33.8) (2026-12-28)
+
+
+### Bug Fixes
+
+* return an error when a pattern, thread or revolve gets a value that is not finite ([#2944](https://github.com/andymai/brepjs/issues/2944)) ([2e6f766](https://github.com/andymai/brepjs/commit/2e6f766490d17754674da05e742aedd78c22cb0c))
+
+## [20.33.7](https://github.com/andymai/brepjs/compare/brepjs-v20.33.6...brepjs-v20.33.7) (2026-12-27)
+
+
+### Bug Fixes
+
+* return an error when a size is not a finite number ([#2935](https://github.com/andymai/brepjs/issues/2935)) ([977da14](https://github.com/andymai/brepjs/commit/977da14daa707e47be71f033c403a7b4b793095f))
+
+## [20.33.6](https://github.com/andymai/brepjs/compare/brepjs-v20.33.5...brepjs-v20.33.6) (2026-12-27)
+
+
+### Bug Fixes
+
+* correct the error hints that the code contradicts ([#2932](https://github.com/andymai/brepjs/issues/2932)) ([18d7f91](https://github.com/andymai/brepjs/commit/18d7f91ff58a770a9e172be4b628d39b6cdc81ac))
+
+## [20.33.5](https://github.com/andymai/brepjs/compare/brepjs-v20.33.4...brepjs-v20.33.5) (2026-12-27)
+
+
+### Bug Fixes
+
+* **topology:** return an error from draft when the solid is not valid ([#2913](https://github.com/andymai/brepjs/issues/2913)) ([f82ff17](https://github.com/andymai/brepjs/commit/f82ff177ea514cadf4b318792a2586cd41479248))
+
+## [20.33.4](https://github.com/andymai/brepjs/compare/brepjs-v20.33.3...brepjs-v20.33.4) (2026-12-27)
+
+
+### Bug Fixes
+
+* **manifold:** give ellipses and Bezier curves their own type ([#2892](https://github.com/andymai/brepjs/issues/2892)) ([dde74eb](https://github.com/andymai/brepjs/commit/dde74ebbd0af421488341f1c03991daed9dc3422))
+
+## [20.33.3](https://github.com/andymai/brepjs/compare/brepjs-v20.33.2...brepjs-v20.33.3) (2026-12-27)
+
+
+### Bug Fixes
+
+* **topology:** return an error when the kernel throws in a boolean operation ([#2915](https://github.com/andymai/brepjs/issues/2915)) ([a01f809](https://github.com/andymai/brepjs/commit/a01f809b05e43c0afaadc46c611f67355a335aeb))
+
+## [20.33.2](https://github.com/andymai/brepjs/compare/brepjs-v20.33.1...brepjs-v20.33.2) (2026-12-27)
+
+
+### Bug Fixes
+
+* **2d:** turn the axes of an ellipse the right way in SVG paths ([#2900](https://github.com/andymai/brepjs/issues/2900)) ([508e25e](https://github.com/andymai/brepjs/commit/508e25eadae3bc0559dc9eb134cf700eea0bcda2))
+
+## [20.33.1](https://github.com/andymai/brepjs/compare/brepjs-v20.33.0...brepjs-v20.33.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* **kernel:** read the B-spline of a face on occt-wasm ([#2893](https://github.com/andymai/brepjs/issues/2893)) ([73b2437](https://github.com/andymai/brepjs/commit/73b24372cb97f4c9fde218055bbfaf565ee3baec))
+
 ## [20.33.0](https://github.com/andymai/brepjs/compare/brepjs-v20.32.8...brepjs-v20.33.0) (2026-12-27)
 
 

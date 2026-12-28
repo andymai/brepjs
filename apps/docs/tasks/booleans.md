@@ -81,7 +81,7 @@ Each `.cut`, `.fuse`, `.intersect` chains; failures throw `BrepWrapperError`.
 
 ## Failure modes
 
-A boolean that doesn't produce a 3D shape returns `FUSE_NOT_3D`, `CUT_NOT_3D`, or `INTERSECT_NOT_3D` (`FUSE_ALL_NOT_3D` / `CUT_ALL_NOT_3D` for the `*All` variants); a null operand returns `NULL_SHAPE_INPUT`. Five situations cover most boolean failures:
+A boolean that doesn't produce a 3D shape returns `FUSE_NOT_3D`, `CUT_NOT_3D`, or `INTERSECT_NOT_3D` (`FUSE_ALL_NOT_3D` / `CUT_ALL_NOT_3D` for the `*All` variants); a null operand returns `NULL_SHAPE_INPUT`. If the kernel throws, `fuse` and `fuseAll` return `FUSE_FAILED`, `cut` and `cutAll` return `CUT_FAILED`, and `intersect` returns `INTERSECT_FAILED`. Five situations cover most boolean failures:
 
 ### No overlap
 
@@ -96,7 +96,7 @@ const result = cut(a, b);
 console.log('Overlap?', isOk(result)); // true - cut returns a unchanged
 ```
 
-`cut` with no overlap actually succeeds and returns `a` untouched in OpenCascade's semantics. `intersect` with no overlap returns an empty compound. `fuse` with no overlap returns a compound containing both shapes. What "no overlap" means for your specific code depends on which operation you used.
+`cut` with no overlap actually succeeds and returns `a` untouched in OpenCascade's semantics. On the OCCT kernels, `intersect` with no overlap returns an empty compound, and `fuse` with no overlap returns a compound containing both shapes. On brepkit, that `fuse` returns a solid containing both shapes. What "no overlap" means for your specific code depends on which operation you used.
 
 When you want to _require_ overlap, check the result:
 
@@ -117,29 +117,36 @@ if (
 
 ### Invalid input
 
-One of the inputs failed `BRepCheck`. The kernel refuses to operate on invalid shapes. Heal first:
+One of the operands fails the validity check. Do not wait for an error code: on the OCCT kernels, a boolean with an invalid operand can return `Ok` with a wrong result. For example, two solids that overlap can stay separate, or the result can be empty.
+
+Call `isValid` on each operand before the boolean, and heal only an operand that fails:
+
+<!-- @run-test -->
 
 ```typescript
-import { healSolid, fuse, isOk, unwrap, box, cylinder } from 'brepjs/quick';
+import { andThen, box, cylinder, fuse, healSolid, isOk, isValid, ok } from 'brepjs/quick';
 
 const a = box(10, 10, 10);
 const b = cylinder(5, 15);
 
-let result = fuse(a, b);
-if (!isOk(result) && result.error.code === 'FUSE_NOT_3D') {
-  const aFixed = unwrap(healSolid(a));
-  const bFixed = unwrap(healSolid(b));
-  result = fuse(aFixed, bFixed);
+// healSolid returns an Err if the solid is still invalid after the repair.
+const readyA = isValid(a) ? ok(a) : healSolid(a);
+const readyB = isValid(b) ? ok(b) : healSolid(b);
+
+const result = andThen(readyA, (base) => andThen(readyB, (tool) => fuse(base, tool)));
+if (!isOk(result)) {
+  console.error(result.error.code, result.error.message);
 }
-void result;
 ```
+
+`healSolid` takes one solid, and returns `NOT_A_SOLID` for a compound. The result of an earlier boolean is a compound on the OCCT kernels. If it is invalid, heal each solid from `getSolids(shape)`.
 
 ### Near-coincident geometry
 
 The two operands have geometry that is _almost_ but not exactly coincident. The boolean produces slivers: tiny degenerate faces. Workarounds:
 
 - **Add overshoot**: extend the cutting tool slightly past the boundary so coincidence becomes unambiguous overlap (the `cylinder(5, 12, { at: [..., -1] })` pattern).
-- **Heal both** with a slightly enlarged sewing tolerance: `autoHeal(s, { sewTolerance: 0.01 })`.
+- **Set `fuzzyValue`** a little larger than the misalignment: `cut(a, b, { fuzzyValue: 1e-4 })`. Keep it smaller than the smallest real detail, because the kernel can remove a gap or a wall that is thinner than the value. Only the OCCT kernels (`occt-wasm` and `occt`) use this option. `autoHeal` does not help here, because it returns a valid operand unchanged, even with a `sewTolerance`.
 - **Restate the problem**: instead of `cut(a, b)` where `b` is exactly flush, use a pattern that makes the cut definitely interior.
 
 ### Ambiguous result
@@ -150,7 +157,7 @@ The operation has multiple geometrically valid outcomes. Rare. Usually a sign th
 
 OpenCascade's `BRepAlgoAPI` died with an unrecoverable error. Treat as a programmer error in the inputs. Usually the inputs were degenerate (zero volume, self-intersecting, etc.). File a bug if the inputs are clearly valid.
 
-[Error Codes](../reference/errors) lists every code with detailed recovery patterns.
+[Error Codes](../reference/errors) lists the common codes with recovery patterns.
 
 ## Performance
 
@@ -257,7 +264,7 @@ Shallow, broad cuts are how engraving works in B-Rep. The depth controls how dee
 These will fail or produce nonsense regardless of how you frame them:
 
 - **Booleans across different units**: if `a` is in mm and `b` is in metres, the kernel treats them as the same scale. Make sure both inputs are in the same unit space.
-- **Booleans on shapes with self-intersections**: `BRepCheck` will catch this; surface it via `autoHeal`.
+- **Booleans on shapes with self-intersections**: `isValid` finds a wire that crosses itself, but not a surface that crosses itself. For example, `torus(3, 5)` passes on the OCCT kernels, and `autoHeal` returns it unchanged.
 - **Booleans on faces** (without converting to solids first): `fuse(face, face)` doesn't make geometric sense. Convert to solids by extruding or building shells.
 - **Booleans on shapes with very different tolerances**: the kernel uses the larger of the two and may treat distant geometry as coincident. Normalize first.
 
@@ -271,4 +278,4 @@ These playground examples get their shape from cuts, fuses and intersections.
 
 - [Fillets & Chamfers](./fillets): refining the edges that appear after booleans
 - [Healing & Sewing](../advanced/healing): fixing inputs and outputs that don't pass `BRepCheck`
-- [Error Codes](../reference/errors): every boolean error and its recovery
+- [Error Codes](../reference/errors): the common boolean errors and their recovery

@@ -9,7 +9,7 @@ End-to-end playbook for adding a shape operation: implement in a `*Fns.ts` file,
 
 ## Step 0 — Scope and home
 
-- **Needs a new kernel capability?** If OCCT must do something the `KernelAdapter` interface cannot express yet, add the kernel method first: follow `.claude/commands/new-kernel-method.md` (interface in `src/kernel/types.ts` / `src/kernel/interfaces/*.ts`, implementation in `src/kernel/occt/*Ops.ts`, wire `src/kernel/occt/defaultAdapter.ts` plus the occtWasm and brepkit adapters). See the kernel-abstraction skill. Test the new capability only through the Layer-2 API, never `*Ops` directly.
+- **Needs a new kernel capability?** If OCCT must do something the `KernelAdapter` interface cannot express yet, add the kernel method first: follow `.claude/commands/new-kernel-method.md` (declaration in `src/kernel/interfaces/*.ts`, implementation in the `*Ops.ts` files of each adapter, wiring in the occt, occtWasm, brepkit, and manifold adapters). See the kernel-abstraction skill. Test the new capability only through the Layer-2 API, never `*Ops` directly.
 - **Pick the module**: `src/topology/` for shape-transforming ops (booleans, modifiers, healing), `src/operations/` for construction ops (extrude, revolve, loft), other Layer-2 dirs per the architecture-navigation skill. Read that module's `README.md` first — `src/topology/README.md` documents the two API styles, validity brands, and six gotchas.
 - **Extend before creating**: prefer adding to an existing `*Fns.ts` (e.g. `modifierFns.ts` for a new modifier) over a new file.
 

@@ -61,7 +61,8 @@ it.each(['clone', 'locate', 'fuseAll'] as const)(
         } else if (operation === 'locate') {
           expect(() => locate(a, { type: 'translate', v: [1, 0, 0] })).toThrow(primary);
         } else {
-          expect(() => fuseAll([a, b], { trackEvolution: false })).toThrow(primary);
+          const result = fuseAll([a, b], { trackEvolution: false });
+          expect(result).toMatchObject({ ok: false, error: { cause: primary } });
         }
         expect(failed).toBeDefined();
         expect(releases.mock.calls.filter(([raw]) => raw === failed)).toHaveLength(1);

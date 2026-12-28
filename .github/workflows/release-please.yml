@@ -48,12 +48,12 @@ jobs:
       pr: ${{ steps.release.outputs.pr }}
       prs: ${{ steps.release.outputs.prs }}
     steps:
-      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         id: app-token
         with:
           app-id: ${{ secrets.BREPJS_BOT_APP_ID }}
           private-key: ${{ secrets.BREPJS_BOT_PRIVATE_KEY }}
-      - uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5.0.2
+      - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
         id: release
         with:
           token: ${{ steps.app-token.outputs.token }}
@@ -62,31 +62,37 @@ jobs:
 
   # Auto-merge release PRs, but SERIALIZE root brepjs before its leaves.
   #
-  # The leaves (brepjs-cad / brepjs-bim / brepjs-sheetmetal) consume root brepjs,
-  # and the node-workspace plugin re-pins a leaf's `brepjs` dependency to the
-  # version of the *pending* root release. If a leaf were allowed to merge while
-  # the root brepjs release PR is still open, main would carry a leaf pinned to a
-  # brepjs version that isn't on npm yet — `npm install` then fails with ETARGET
-  # and every Vercel deploy breaks (the 2026-06-25 outage). Merging a leaf early
+  # CI tests the leaves that consume root brepjs (brepjs-cad, brepjs-bim, ...)
+  # against the brepjs source in this repo, not against the version on npm. If a
+  # leaf merges while the root brepjs release PR is still open, it can publish
+  # code that needs a brepjs version that isn't on npm yet. Merging a leaf early
   # also conflicts the still-open root PR on the shared .release-please-manifest.
   #
+  # A release PR does not change a dependency range, because
+  # release-please-config.json has no plugins. The order is also the defense if a
+  # release PR pins a leaf to the *pending* root version. On 2026-06-25 such a
+  # leaf merged first: `npm install` failed with ETARGET and every Vercel deploy
+  # broke.
+  #
   # Fix: while the root brepjs release PR is open, arm auto-merge ONLY on it and
-  # HOLD every leaf. Once root merges (and bumps main + publishes), the next
-  # release-please run regenerates each leaf PR with a now-valid pin against an
-  # up-to-date main, and this job — which runs on every push — arms their
-  # auto-merge then. brepjs-opencascade stays permanently held (expensive WASM
-  # build, manual review). Auto-PUBLISH fires when each release PR merges.
+  # HOLD every leaf. The push of the root merge starts one run. That run
+  # regenerates each leaf PR against an up-to-date main, arms their auto-merge
+  # (this job), and publishes root (publish-brepjs). A leaf publishes in a later
+  # run, which waits for that run, because the concurrency group is serial.
+  # brepjs-opencascade stays permanently held (expensive WASM build, manual
+  # review). Auto-PUBLISH fires when a release PR merges, except for
+  # brepjs-opencascade and brepjs-voxel-wasm, which have no publish job here.
   #
   # A second ordering edge exists INSIDE the leaves: brepjs-bim depends on
   # brepjs-families, so bim additionally holds while a families release PR is
-  # open (same ETARGET failure mode, one level down).
+  # open (same reasons, one level down).
   auto-merge:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     needs: [release-please]
     if: ${{ needs.release-please.result == 'success' }}
     steps:
-      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         id: app-token
         with:
           app-id: ${{ secrets.BREPJS_BOT_APP_ID }}
@@ -123,10 +129,10 @@ jobs:
           root_open=$(echo "$prs" | jq --arg b "$ROOT_BRANCH" \
             '[.[] | select(.headRefName == $b)] | length')
 
-          # brepjs-bim depends on brepjs-families the same way every leaf
-          # depends on root brepjs: node-workspace re-pins bim's
-          # `brepjs-families` dependency to the pending families release, so
-          # bim must not merge while a families release PR is open.
+          # brepjs-bim depends on brepjs-families, and its tests use the
+          # brepjs-families source in this repo. Its code can need a families
+          # version that isn't on npm yet, so bim must not merge while a
+          # families release PR is open.
           families_open=$(echo "$prs" | jq \
             '[.[] | select(.headRefName | endswith("--components--brepjs-families"))] | length')
 
@@ -153,8 +159,7 @@ jobs:
             esac
 
             # Any other component is a leaf. Hold it while the root brepjs
-            # release PR is open; it is regenerated with a valid pin and
-            # auto-merged on the next run, after root merges + publishes.
+            # release PR is open; a run after root merges arms its auto-merge.
             if [ "$root_open" -gt 0 ]; then
               echo "HOLD #$number ($title) — waiting for root brepjs release to merge first"
             elif [ "$families_open" -gt 0 ] && [ "$is_bim" = true ]; then
@@ -180,6 +185,7 @@ jobs:
       always() && !cancelled() &&
       (needs.release-please.outputs.brepjs_release_created == 'true' ||
        (github.event_name == 'workflow_dispatch' && inputs.republish == true))
+    environment: npm-publish
     permissions:
       contents: read
       id-token: write
@@ -213,7 +219,7 @@ jobs:
     needs: [release-please]
     if: ${{ needs.release-please.outputs.brepjs_cad_release_created == 'true' }}
     steps:
-      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         id: app-token
         with:
           app-id: ${{ secrets.BREPJS_BOT_APP_ID }}
@@ -239,7 +245,7 @@ jobs:
     needs: [release-please]
     if: ${{ needs.release-please.outputs.brepjs_bim_release_created == 'true' }}
     steps:
-      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         id: app-token
         with:
           app-id: ${{ secrets.BREPJS_BOT_APP_ID }}
@@ -259,7 +265,7 @@ jobs:
     needs: [release-please]
     if: ${{ needs.release-please.outputs.brepjs_families_release_created == 'true' }}
     steps:
-      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         id: app-token
         with:
           app-id: ${{ secrets.BREPJS_BOT_APP_ID }}
@@ -278,7 +284,7 @@ jobs:
     needs: [release-please]
     if: ${{ needs.release-please.outputs.brepjs_mesh2solid_release_created == 'true' }}
     steps:
-      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         id: app-token
         with:
           app-id: ${{ secrets.BREPJS_BOT_APP_ID }}
@@ -297,7 +303,7 @@ jobs:
     needs: [release-please]
     if: ${{ needs.release-please.outputs.create_brepjs_release_created == 'true' }}
     steps:
-      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         id: app-token
         with:
           app-id: ${{ secrets.BREPJS_BOT_APP_ID }}
@@ -316,7 +322,7 @@ jobs:
     needs: [release-please]
     if: ${{ needs.release-please.outputs.brepjs_sheetmetal_release_created == 'true' }}
     steps:
-      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         id: app-token
         with:
           app-id: ${{ secrets.BREPJS_BOT_APP_ID }}

@@ -1,9 +1,15 @@
-import { describe, expect, it, beforeAll, vi } from 'vitest';
-import { initKernel } from './setup.js';
-import { skipIfDiverges } from './helpers/kernelDivergences.js';
+import { describe, expect, it, afterEach, beforeAll, beforeEach, vi } from 'vitest';
+import { currentKernel, initKernel } from './setup.js';
+import { shouldSkipSuite, skipIfDiverges } from './helpers/kernelDivergences.js';
 import {
   box,
   sphere,
+  ellipsoid,
+  drawCircle,
+  drawPolysides,
+  drawRectangle,
+  loft,
+  circularPattern,
   translate,
   compound,
   fuse,
@@ -14,6 +20,7 @@ import {
   split,
   slice,
   fuseAll,
+  fuseWithEvolution,
   cutAll,
   isOk,
   isErr,
@@ -31,9 +38,12 @@ import {
   measureArea,
   tagFaces,
   findFacesByTag,
+  setShapeOrigin,
   getBounds,
 } from '@/index.js';
-import type { BooleanOptions, PlaneName } from '@/index.js';
+import type { BooleanOptions, BrepError, PlaneName, Result, Sketch, ValidSolid } from '@/index.js';
+import { getDisposalStats } from '@/core/disposal.js';
+import { getFaceOrigins } from '@/topology/metadata/originTrackingFns.js';
 import type { Shape3D } from '@/core/shapeTypes.js';
 
 beforeAll(async () => {
@@ -333,6 +343,29 @@ describe('boolean edge cases', () => {
         }
       }
     );
+
+    it.each([
+      ['fuse', fuse],
+      ['fuseWithEvolution', fuseWithEvolution],
+    ])('%s asks for a validity check before a heal when the result is a face', (_name, run) => {
+      using a = box(10, 10, 10);
+      using b = box(5, 5, 20);
+      const kernel = getKernel();
+      const face = getFaces(a)[0];
+      if (!face) throw new Error('expected a face');
+      const spy = vi.spyOn(kernel, 'fuseWithHistory').mockReturnValue({
+        shape: kernel.copyShape(face.wrapped),
+        evolution: { modified: new Map(), generated: new Map(), deleted: new Set() },
+        diagnostics: { hasErrors: false, hasWarnings: false, messages: [] },
+      });
+      try {
+        const error = unwrapErr<unknown, BrepError>(run(a, b));
+        expect(error.code).toBe('FUSE_NOT_3D');
+        expect(error.suggestion).toMatch(/isValid\(\) on each operand.*autoHeal\(\) only on one/);
+      } finally {
+        spy.mockRestore();
+      }
+    });
 
     it('pairwise strategy simplifies only the final fuse', () => {
       const boxes = [0, 10, 20, 30, 40].map((x) => boxAt(x, 0, 0, x + 10, 10, 10));
@@ -679,6 +712,160 @@ describe('null-shape pre-validation', () => {
     const result = section(makeNullShape(), 'XY');
     expect(isErr(result)).toBe(true);
     expect(unwrapErr(result).code).toBe('NULL_SHAPE_INPUT');
+  });
+});
+
+describe('a kernel that throws', () => {
+  type Op = 'fuse' | 'cut' | 'intersect' | 'fuseAll' | 'cutAll';
+  type Run = (a: ValidSolid, b: ValidSolid, options?: BooleanOptions) => Result<ValidSolid>;
+  const PAIR_OPS = ['fuse', 'cut', 'intersect'] as const;
+  const RUN: Record<Op, Run> = {
+    fuse,
+    cut,
+    intersect,
+    fuseAll: (x, y, options) => fuseAll([x, y], options),
+    cutAll: (x, y, options) => cutAll(x, [y], options),
+  };
+  const codeOf = (op: Op) => `${op.replace('All', '').toUpperCase()}_FAILED`;
+  const STOPPED = new Error('kernel stopped');
+  function stop(): never {
+    throw STOPPED;
+  }
+  const liveHandles = () => getDisposalStats().liveHandles;
+
+  let a: ValidSolid;
+  let b: ValidSolid;
+  beforeEach(() => {
+    a = box(10, 10, 10);
+    b = box(10, 10, 10, { at: [5, 5, 5] });
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    a[Symbol.dispose]();
+    b[Symbol.dispose]();
+  });
+
+  it.skipIf(shouldSkipSuite('booleanFns.kernelFailure')).each(PAIR_OPS)(
+    '%s of two valid solids returns the kernel message',
+    (op) => {
+      using body = ellipsoid(3.863, 9, 8.266);
+      using tool = drawPolysides(9, 4, 1.861).sketchOnPlane('XY').extrude(17) as ValidSolid;
+      using part = unwrap(cut(body, tool));
+      const before = liveHandles();
+      expect(unwrapErr(RUN[op](part, body))).toMatchObject({
+        code: codeOf(op),
+        message: `${op} failed: ${op}WithHistory: operation failed`,
+      });
+      expect(liveHandles()).toBe(before);
+    }
+  );
+
+  it('circularPattern returns the kernel message', { timeout: 120_000 }, (ctx) => {
+    skipIfDiverges(ctx, 'booleanFns.kernelFailurePattern');
+    using lower = (drawRectangle(15, 19).sketchOnPlane('XY', 0) as Sketch).wire;
+    using upper = (drawCircle(6).sketchOnPlane('XY', 4) as Sketch).wire;
+    using solid = unwrap(loft([lower, upper], { ruled: true })) as ValidSolid;
+    const error = unwrapErr(circularPattern(solid, [0, 0, 1], 5));
+    expect(error.code).toBe('FUSE_FAILED');
+    expect(error.message).toMatch(/^fuseAll failed: ./);
+    if (currentKernel === 'occt-wasm') expect(error.message).toContain('fuseAll: operation failed');
+  });
+
+  // The function that reports the error, the kernel method that throws, and the options.
+  describe.each<[Op, Op | `${(typeof PAIR_OPS)[number]}WithHistory`, BooleanOptions, Op?]>([
+    ['fuse', 'fuseWithHistory', {}],
+    ['cut', 'cutWithHistory', {}],
+    ['intersect', 'intersectWithHistory', {}],
+    ['fuse', 'fuse', { trackEvolution: false }],
+    ['cut', 'cut', { trackEvolution: false }],
+    ['intersect', 'intersect', { trackEvolution: false }],
+    ['fuseAll', 'fuseAll', {}],
+    ['fuse', 'fuseWithHistory', { strategy: 'pairwise' }, 'fuseAll'],
+    ['cutAll', 'cutAll', {}],
+  ])('%s through kernel.%s with %o', (op, method, options, caller = op) => {
+    it('returns the kernel message', () => {
+      vi.spyOn(getKernel(), method).mockImplementation(stop);
+      const before = liveHandles();
+      const error = unwrapErr(RUN[caller](a, b, options));
+      expect(error).toMatchObject({
+        code: codeOf(op),
+        message: `${op} failed: kernel stopped`,
+        cause: STOPPED,
+      });
+      expect(error.suggestion).toContain('autoHeal()');
+      expect(liveHandles()).toBe(before);
+    });
+
+    it('throws the reason of a signal that aborts in the kernel call, or before it', () => {
+      const controller = new AbortController();
+      const spy = vi.spyOn(getKernel(), method).mockImplementation(() => {
+        controller.abort(new Error('user cancelled'));
+        return stop();
+      });
+      const aborted = () => RUN[caller](a, b, { ...options, signal: controller.signal });
+      expect(aborted).toThrow('user cancelled');
+      expect(aborted).toThrow('user cancelled');
+      expect(spy).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it.each(
+    PAIR_OPS.flatMap((op) => [
+      { op, step: 'retry', isNull: (): boolean => true },
+      { op, step: 'null check', isNull: stop },
+    ])
+  )('$op disposes a null result when the $step throws', ({ op, isNull }) => {
+    const kernel = getKernel();
+    const raw: unknown = kernel.copyShape(a.wrapped);
+    const original = kernel.isNull.bind(kernel);
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(kernel, 'isNull').mockImplementation((s) => (s === raw ? isNull() : original(s)));
+    vi.spyOn(kernel, `${op}WithHistory`).mockReturnValue({
+      shape: raw,
+      evolution: { modified: new Map(), generated: new Map(), deleted: new Set() },
+      diagnostics: { hasErrors: true, hasWarnings: false, messages: [] },
+    });
+    vi.spyOn(kernel, op).mockImplementation(stop);
+    const dispose = vi.spyOn(kernel, 'dispose');
+    expect(unwrapErr(RUN[op](a, b)).message).toBe(`${op} failed: kernel stopped`);
+    expect(dispose.mock.calls.filter(([shape]) => shape === raw)).toHaveLength(1);
+  });
+
+  it('fuseAll disposes the fused half when the last pairwise fuse fails', () => {
+    using c = box(10, 10, 10, { at: [-5, -5, -5] });
+    const kernel = getKernel();
+    const original = kernel.fuseWithHistory.bind(kernel);
+    const spy = vi.spyOn(kernel, 'fuseWithHistory').mockImplementation((...args) => {
+      return spy.mock.calls.length > 1 ? stop() : original(...args);
+    });
+    const before = liveHandles();
+    expect(isErr(fuseAll([a, b, c], { strategy: 'pairwise' }))).toBe(true);
+    expect(spy).toHaveBeenCalledTimes(2);
+    expect(liveHandles()).toBe(before);
+  });
+
+  it.each<[Op, 'with' | 'without']>([
+    ['fuse', 'with'],
+    ['cut', 'with'],
+    ['intersect', 'with'],
+    ['fuseAll', 'with'],
+    ['cutAll', 'with'],
+    ['fuseAll', 'without'],
+    ['cutAll', 'without'],
+  ])('%s %s kernel history disposes the result when the metadata copy throws', (op, history) => {
+    const kernel = getKernel();
+    if (history === 'without' && kernel.fuseAllWithHistory) {
+      vi.spyOn(kernel, 'fuseAllWithHistory', 'get').mockReturnValue(undefined);
+      vi.spyOn(kernel, 'cutAllWithHistory', 'get').mockReturnValue(undefined);
+    }
+    setShapeOrigin(a, 7);
+    const origins = getFaceOrigins(a);
+    if (!origins) throw new Error('the box has no origins');
+    // The copy reads the origins of the inputs after the kernel made the result.
+    origins[Symbol.iterator] = stop;
+    const before = liveHandles();
+    expect(unwrapErr(RUN[op](a, b)).message).toBe(`${op} failed: kernel stopped`);
+    expect(liveHandles()).toBe(before);
   });
 });
 

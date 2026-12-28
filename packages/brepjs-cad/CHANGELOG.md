@@ -1,5 +1,40 @@
 # Changelog
 
+## [0.199.9](https://github.com/andymai/brepjs/compare/brepjs-cad-v0.199.8...brepjs-cad-v0.199.9) (2026-12-28)
+
+
+### Bug Fixes
+
+* **deps:** update rhino3dm to 9.2.0 and keep the Rhino 8 file format ([#2953](https://github.com/andymai/brepjs/issues/2953)) ([7748c14](https://github.com/andymai/brepjs/commit/7748c142dab1a2f4e3520f1d3e5d34e9752034c5))
+
+## [0.199.8](https://github.com/andymai/brepjs/compare/brepjs-cad-v0.199.7...brepjs-cad-v0.199.8) (2026-12-28)
+
+
+### Bug Fixes
+
+* correct the suggestions of fillet, chamfer and variableFillet ([#2945](https://github.com/andymai/brepjs/issues/2945)) ([c5a4a6e](https://github.com/andymai/brepjs/commit/c5a4a6e5c983fa0dbb5d59f11ff94fd11a527ae3))
+
+## [0.199.7](https://github.com/andymai/brepjs/compare/brepjs-cad-v0.199.6...brepjs-cad-v0.199.7) (2026-12-28)
+
+
+### Bug Fixes
+
+* return an error when a pattern, thread or revolve gets a value that is not finite ([#2944](https://github.com/andymai/brepjs/issues/2944)) ([2e6f766](https://github.com/andymai/brepjs/commit/2e6f766490d17754674da05e742aedd78c22cb0c))
+
+## [0.199.6](https://github.com/andymai/brepjs/compare/brepjs-cad-v0.199.5...brepjs-cad-v0.199.6) (2026-12-27)
+
+
+### Bug Fixes
+
+* return an error when a size is not a finite number ([#2935](https://github.com/andymai/brepjs/issues/2935)) ([977da14](https://github.com/andymai/brepjs/commit/977da14daa707e47be71f033c403a7b4b793095f))
+
+## [0.199.5](https://github.com/andymai/brepjs/compare/brepjs-cad-v0.199.4...brepjs-cad-v0.199.5) (2026-12-27)
+
+
+### Bug Fixes
+
+* correct the error hints that the code contradicts ([#2932](https://github.com/andymai/brepjs/issues/2932)) ([18d7f91](https://github.com/andymai/brepjs/commit/18d7f91ff58a770a9e172be4b628d39b6cdc81ac))
+
 ## [0.199.4](https://github.com/andymai/brepjs/compare/brepjs-cad-v0.199.3...brepjs-cad-v0.199.4) (2026-12-27)
 
 

@@ -172,7 +172,7 @@ const cw = unwrap(
 if (!isPlanarWire(cw)) throw new Error('profile is not planar'); // narrows to ClosedWire & PlanarWire
 
 const f = unwrap(face(cw)); // face() requires ClosedWire & PlanarWire → OrientedFace
-const solid = unwrap(extrude(f, 10)); // extrude() requires OrientedFace → Solid
+const solid = unwrap(extrude(f, 10)); // extrude() of an OrientedFace & PlanarFace → Solid
 
 // Runtime validation
 if (isClosedWire(someWire) && isPlanarWire(someWire)) {
@@ -217,4 +217,4 @@ Start with the fluent wrapper (`shape().cut().fillet()`). Use the Drawing API fo
 - **[Getting Started](./getting-started.md)** - 60-second first shape + full walkthrough
 - **[Which API?](./which-api.md)** - Detailed API comparison
 - **[Memory Management](./memory-management.md)** - Full patterns for WASM cleanup
-- **[Error Reference](./errors.md)** - All error codes and recovery
+- **[Error Reference](./errors.md)** - Common error codes and recovery

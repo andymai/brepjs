@@ -60,6 +60,7 @@ export function makeEllipse(
  *
  * @param pitch - Vertical distance per full turn.
  * @param lefthand - Wind the helix in the left-hand direction.
+ * @throws If `pitch` is 0.
  */
 export function makeHelix(
   pitch: number,
@@ -69,6 +70,7 @@ export function makeHelix(
   dir: Vec3 = [0, 0, 1],
   lefthand = false
 ): Wire {
+  if (pitch === 0) throw new Error('helix: the pitch must not be 0');
   return createWire(
     getKernel().makeHelixWire(pitch, height, radius, [...center], [...dir], lefthand)
   );

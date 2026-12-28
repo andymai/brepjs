@@ -6,7 +6,7 @@ Projects are generated in `vitest.config.ts` from `kernelConfigs` in `tests/help
 
 | Project     | Kernel                                                                     | Gate status                                                        | Coverage thresholds                                          |
 | ----------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------ |
-| `occt-wasm` | occt-wasm npm package (`OcctKernel.init()` + `OcctWasmAdapter.fromKernel`) | **default; the CI merge gate** (`default: true` in the registry)   | `'informational'` at project level; enforced via root config |
+| `occt-wasm` | occt-wasm npm package (`OcctKernel.init()` + `OcctWasmAdapter.fromKernel`) | **default; a CI merge gate** (`default: true` in the registry)     | `'informational'` at project level; enforced via root config |
 | `occt`      | OpenCascade.js WASM (`brepjs-opencascade`, `initFromOC`)                   | opt-in (`npm run test:occt`)                                       | own thresholds: 84/74/90/84                                  |
 | `brepkit`   | brepkit-wasm (`BrepkitAdapter`)                                            | CI `test-brepkit` job, gated by `tests/knownFailures/brepkit.json` | `'informational'`                                            |
 | `manifold`  | Manifold mesh kernel (`brepjs-manifold`)                                   | opt-in (`npx vitest run --project manifold ...`); no npm script    | `'informational'`                                            |
@@ -88,18 +88,19 @@ Note: `currentKernelId` in `kernelDivergences.ts` falls back to `'occt'` when `T
 
 ### `alwaysExclude` (`vitest.config.ts`) — excluded from ALL kernel projects
 
-| File/pattern                                                        | Why excluded                                        | How it actually runs                                                                                                                 |
-| ------------------------------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `tests/io-stress.test.ts`                                           | Own config with 60 s timeout                        | `npm run test:stress` (`vitest.stress.config.ts`, `TEST_KERNEL=occt`)                                                                |
-| `tests/kernel-agreement.test.ts`                                    | Manages its own dual-kernel init (`initAllKernels`) | Explicit path only: `npx vitest run tests/kernel-agreement.test.ts`. **No npm script, no CI job — rots silently unless run by hand** |
-| `tests/brepkit-adapter.test.ts`, `tests/brepkit-validation.test.ts` | Need a real brepkit-wasm install or local link      | Explicit path only; same silent-rot caveat                                                                                           |
-| `benchmarks/**`                                                     | Own config                                          | `npm run bench` (`vitest.bench.config.ts`)                                                                                           |
-| `packages/brepjs-cad/**`, `packages/brepjs-viewer/**`               | Own `@` alias + own vitest config                   | Dedicated CI jobs via `npm run test --workspace=<pkg>`                                                                               |
-| `apps/**`, `.worktrees/**`, `.claude/worktrees/**`                  | Not part of the library suite                       | `tests/playground*.test.ts` import the playground source into the root suite; the `site-build` CI job gates its types and bundle     |
+| File/pattern                                                        | Why excluded                                        | How it actually runs                                                                                                             |
+| ------------------------------------------------------------------- | --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `tests/io-stress.test.ts`                                           | Own config with 60 s timeout                        | `npm run test:stress` (`vitest.stress.config.ts`, `TEST_KERNEL=occt`)                                                            |
+| `tests/kernel-agreement.test.ts`                                    | Manages its own dual-kernel init (`initAllKernels`) | By hand only, see below the table. **No npm script, no CI job — rots silently unless run by hand**                               |
+| `tests/brepkit-adapter.test.ts`, `tests/brepkit-validation.test.ts` | Need a real brepkit-wasm install or local link      | By hand only; same silent-rot caveat                                                                                             |
+| `benchmarks/**`                                                     | Own config                                          | `npm run bench` (`vitest.bench.config.ts`); the `benchmark` CI job runs only `regression.bench.test.ts`                          |
+| `packages/brepjs-{cad,viewer,mesh2solid}/**`                        | Own vitest config                                   | Dedicated CI jobs via `npm run test --workspace=<pkg>`                                                                           |
+| `packages/create-brepjs/templates/**`                               | Runs in a generated project                         | `packages-verify` CI job (local template); `packages-create` runs the published starter                                          |
+| `apps/**`, `.worktrees/**`, `.claude/worktrees/**`                  | Not part of the library suite                       | `tests/playground*.test.ts` import the playground source into the root suite; the `site-build` CI job gates its types and bundle |
 
 Do not confuse `tests/brepkit-adapter.test.ts` (hyphenated, excluded) with `tests/brepkitAdapter.test.ts` (camelCase, NOT excluded) — the latter drives `BrepkitAdapter` with a pure mock kernel and runs as a unit test in every project.
 
-When touching the excluded suites, run them by explicit path locally before merging; nothing else will.
+No CI job runs `io-stress` or the three kernel suites, so run them locally before you merge a change to that code. For a kernel suite, an explicit path is not sufficient, because `exclude` wins and vitest prints `No test files found`. Remove the line of the suite from `alwaysExclude`, run `npx vitest run --project occt-wasm <file>`, and then restore the line.
 
 ### occt-wasm project `excludeTests` (`kernelRegistry.ts`)
 
@@ -116,4 +117,4 @@ The kernel-agnostic behavioral spec. Rules (full text in `tests/parity/README.md
 3. Round-trip I/O invariants to precision 6.
 4. Positional offsets must use the quantized `fcOffset` generator, not raw `fc.double` — sub-micron offsets put OCCT booleans in unstable near-coincident configurations and fast-check shrinks straight toward them.
 
-The README's "how parity failure surfaces" table predates the occt-wasm default switch: the required gate is now the occt-wasm project; brepkit/manifold parity failures remain informational.
+The occt-wasm and brepkit projects are both required gates in CI: a brepkit parity failure that is not in `tests/knownFailures/brepkit.json` blocks the PR. CI does not run the occt and manifold projects.

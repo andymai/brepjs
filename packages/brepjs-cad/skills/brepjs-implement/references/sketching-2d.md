@@ -25,7 +25,7 @@ export default () => {
 };
 ```
 
-**Obround / slot:** a corner radius of half the **shorter** side gives fully-rounded (stadium) ends — `drawRoundedRectangle(length, width, width / 2)` with `length > width` extrudes and `cut`s cleanly (the long-axis straight survives; only the short-side straight collapses, which _is_ the rounded end). The one degenerate case is a **square** obround: when `width === height` and `r === width / 2`, _both_ straight pairs collapse to zero and the all-arc profile `KERNEL_FAILED`s on extrude/`cut` (`drawRoundedRectangle` emits each straight side only while `r < that side / 2` — `src/2d/blueprints/cannedBlueprints.ts:84`). For a square rounded end nudge under: `width / 2 - 0.01`. Also keep `r` below half of **each** side — a radius past a half-dimension over-rounds and fails too.
+**Obround / slot:** a corner radius of half the **shorter** side gives fully-rounded (stadium) ends. Put the long side **first**: `drawRoundedRectangle(length, width, width / 2)` with `length > width` extrudes and `cut`s cleanly. For a slot along Y, add `.rotate(90)` to that drawing. A **square** with `r === width / 2` throws `You need a previous curve to sketch a tangent arc`, and so does a slot with its short side first. The `drawRoundedRectangle` call itself throws, before `extrude` or `cut`: it draws the first straight side only while `r < width / 2` (`src/2d/blueprints/cannedBlueprints.ts:84`), and the first arc needs a curve before it. For a square, use `width / 2 - 0.01`. Do not use an `r` larger than half of the shorter side. On a rectangle that is not square, a larger `r` gives no error: each side limits it separately, so the corners become elliptical, and the solid can be invalid.
 
 ## Revolving a profile
 

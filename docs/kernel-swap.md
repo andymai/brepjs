@@ -1,9 +1,11 @@
 # Custom Kernel Guide
 
-brepjs is kernel-agnostic. All geometry operations go through a `KernelAdapter` interface. Two adapters are provided:
+brepjs is kernel-agnostic. All geometry operations go through a `KernelAdapter` interface. Four adapters are provided:
 
 - **occt-wasm** (via `occt-wasm`), the default kernel: arena-based OCCT V8 compiled to WASM with a handle-based memory model
 - **brepkit WASM** (via `brepkit-wasm`), alternative kernel in beta: [`tests/knownFailures/brepkit.json`](../tests/knownFailures/brepkit.json) lists the brepjs tests that still fail on it
+- **opencascade.js** (via `brepjs-opencascade`), deprecated: the older OCCT build. `init()` and `initFromOC()` register it as `'occt'`
+- **Manifold** (via `manifold-3d`), mesh kernel for previews: register an OCCT kernel first, because exact operations such as STEP export run on it. Then call `setup()` on the loaded module, and `initFromManifold(module)` registers it as `'manifold'`. Use it with `withKernel('manifold', fn)`. `init()` does not load it
 
 You can also register your own kernel at runtime.
 
@@ -12,7 +14,7 @@ You can also register your own kernel at runtime.
 ```typescript
 // Easiest: auto-detect and initialize the best available kernel
 import { init, box } from 'brepjs';
-await init(); // tries occt-wasm (default), then brepkit-wasm
+await init(); // tries occt-wasm (default), then brepjs-opencascade, then brepkit-wasm
 const myBox = box(10, 10, 10);
 ```
 
@@ -47,7 +49,9 @@ Register a `KernelAdapter` under a unique string ID. The first kernel registered
 
 ### `init()`
 
-Auto-detect and initialize the best available kernel. Tries `occt-wasm` (the default kernel) first, then `brepkit-wasm`. Returns a `Promise<string>` with the kernel ID (`'occt-wasm'` or `'brepkit'`). Idempotent: calling it again after a kernel is registered returns the current kernel ID immediately. Calls that overlap share one load, and a call after a failed load tries again.
+Auto-detect and initialize the best available kernel. Tries `occt-wasm` (the default kernel) first, then `brepjs-opencascade`, then `brepkit-wasm`. Returns a `Promise<string>` with the ID of the default kernel: `'occt-wasm'`, `'occt'`, or `'brepkit'`, or the ID of a kernel that you registered first. Idempotent: when no load is in progress, a call after a kernel is registered returns the current kernel ID immediately. Calls that overlap share one load, and a call after a failed load tries again.
+
+A mesh kernel (such as Manifold) that you register during a load does not stop that load. The mesh kernel stays the default, and `init()` registers an OCCT kernel next to it if `occt-wasm` or `brepjs-opencascade` loads. If you register the mesh kernel before you call `init()`, `init()` loads nothing.
 
 ### `BrepkitAdapter`
 
@@ -99,26 +103,33 @@ Returns the kernel adapter for the given ID, or the default kernel. Used interna
 
 ## Writing a KernelAdapter
 
-The `KernelAdapter` interface (`src/kernel/types.ts`) defines ~280 members across these categories:
+`KernelAdapter` (`src/kernel/interfaces/index.ts`) combines the interfaces in `src/kernel/interfaces/` with `Kernel2DCapability` (`src/kernel/kernel2dTypes.ts`):
 
-| Category           | Methods | Examples                                                      |
-| ------------------ | ------- | ------------------------------------------------------------- |
-| Shape construction | ~30     | `makeBox`, `makeCylinder`, `makeEdge`, `makeWire`, `makeFace` |
-| Boolean operations | ~6      | `fuse`, `cut`, `intersect`, `section`                         |
-| Transforms         | ~10     | `translate`, `rotate`, `mirror`, `scale`                      |
-| History tracking   | ~12     | `fuseWithHistory`, `translateWithHistory`                     |
-| Measurement        | ~8      | `volume`, `area`, `length`, `boundingBox`                     |
-| Topology queries   | ~12     | `iterShapes`, `shapeType`, `hashCode`, `isNull`, `isSame`     |
-| Geometry queries   | ~15     | `surfaceNormal`, `curvePointAtParam`, `curveIsClosed`         |
-| File I/O           | ~10     | `exportSTEP`, `importSTL`, `toBREP`, `fromBREP`               |
-| Meshing            | 2       | `mesh`, `meshEdges`                                           |
-| Lifecycle          | 1       | `dispose`                                                     |
+| Category               | File                  | Examples                                                  |
+| ---------------------- | --------------------- | --------------------------------------------------------- |
+| Identity and lifecycle | `core.ts`             | `oc`, `kernelId`, `capabilities`, `dispose`, `checkpoint` |
+| Primitives             | `primitiveOps.ts`     | `makeBox`, `makeCylinder`, `makeSphere`                   |
+| Shape construction     | `builderOps.ts`       | `makeVertex`, `makeEdge`, `makeWire`, `makeFace`          |
+| Boolean operations     | `booleanOps.ts`       | `fuse`, `cut`, `intersect`, `section`                     |
+| Sweeps                 | `sweepOps.ts`         | `extrude`, `revolve`, `loft`, `sweep`                     |
+| Modifiers              | `modifierOps.ts`      | `fillet`, `chamfer`, `shell`, `offset`                    |
+| Transforms             | `transformOps.ts`     | `translate`, `rotate`, `mirror`, `scale`                  |
+| History tracking       | `evolutionOps.ts`     | `fuseWithHistory`, `translateWithHistory`                 |
+| Meshing                | `meshOps.ts`          | `mesh`, `meshEdges`                                       |
+| File I/O               | `ioOps.ts`            | `exportSTEP`, `importSTL`, `toBREP`, `fromBREP`           |
+| Measurement            | `measureOps.ts`       | `volume`, `area`, `length`, `boundingBox`                 |
+| Topology queries       | `topologyOps.ts`      | `iterShapes`, `shapeType`, `hashCode`, `isNull`, `isSame` |
+| Curve queries          | `curveOps.ts`         | `curveType`, `curvePointAtParam`, `curveIsClosed`         |
+| Surface queries        | `surfaceOps.ts`       | `surfaceType`, `surfaceNormal`, `uvBounds`                |
+| Validation and repair  | `repairOps.ts`        | `isValid`, `healSolid`, `fixShape`                        |
+| 2D geometry            | `../kernel2dTypes.ts` | `makeLine2d`, `trimCurve2d`, `intersectCurves2d`          |
 
-There is also an optional `Kernel2DCapability` interface (~60 methods) for 2D sketching operations.
+A member with `?` in its declaration is optional. TypeScript requires each other member, and that includes the 2D methods. If your kernel cannot do an operation, throw an error from that method. Do not return an incorrect result.
 
 ### Minimal Skeleton
 
 ```typescript
+import { EXACT_BREP_CAPABILITIES } from 'brepjs';
 import type { KernelAdapter, ShapeType } from 'brepjs';
 
 type KernelShape = Parameters<KernelAdapter['volume']>[0]; // not exported from the brepjs root
@@ -126,6 +137,7 @@ type KernelShape = Parameters<KernelAdapter['volume']>[0]; // not exported from 
 class MyKernel implements KernelAdapter {
   readonly oc = null; // raw WASM instance (used internally by some adapters, can be null)
   readonly kernelId = 'my-kernel';
+  readonly capabilities = EXACT_BREP_CAPABILITIES; // for an exact B-rep kernel; a mesh kernel declares its own
 
   // --- Shape construction ---
   makeBox(width: number, height: number, depth: number): KernelShape {
@@ -202,22 +214,24 @@ registerKernel('test', myKernelAdapter);
 
 ## Multi-Kernel Testing
 
-brepjs tests can run against each kernel (OpenCascade, brepkit, and occt-wasm); CI runs the occt-wasm project. This is configured via vitest projects:
+brepjs tests can run against each adapter (occt-wasm, opencascade.js, brepkit, and Manifold); CI runs the occt-wasm and brepkit projects. The vitest projects come from the kernel list in `tests/helpers/kernelRegistry.ts`:
 
 ```typescript
 // vitest.config.ts (simplified)
+import { kernelConfigs } from './tests/helpers/kernelRegistry.js';
+
 export default defineConfig({
   test: {
-    projects: [
-      { name: 'occt', env: { TEST_KERNEL: 'occt' } },
-      { name: 'brepkit', env: { TEST_KERNEL: 'brepkit' } },
-      { name: 'occt-wasm', env: { TEST_KERNEL: 'occt-wasm' } },
-    ],
+    // One project for each kernel ID: occt, brepkit, occt-wasm, manifold
+    projects: kernelConfigs.map((k) => ({
+      extends: true,
+      test: { name: k.id, env: { TEST_KERNEL: k.id } },
+    })),
   },
 });
 ```
 
-The test setup reads `TEST_KERNEL` and initializes the correct adapter. See `tests/helpers/kernelInit.ts` for the full implementation covering all three kernels.
+The test setup reads `TEST_KERNEL` and initializes the correct adapter. See `tests/helpers/kernelInit.ts` for the full implementation covering all four adapters.
 
 ### Running tests against a specific kernel
 
@@ -229,12 +243,13 @@ npm run test
 npx vitest run --project occt
 npx vitest run --project brepkit
 npx vitest run --project occt-wasm
+npx vitest run --project manifold
 
 # Run a single test file on all kernels
 npx vitest run tests/booleanFns.test.ts
 ```
 
-Some tests are kernel-specific (e.g., tests for OCCT-only or brepkit-only features). These are listed in `tests/helpers/kernelRegistry.ts` under each kernel's `excludeTests`. See the [Kernel Conformance Matrix](./kernel-conformance.md) for a detailed breakdown of feature parity across all three kernels.
+Some tests are kernel-specific (e.g., tests for OCCT-only or brepkit-only features). These are listed in `tests/helpers/kernelRegistry.ts` under each kernel's `excludeTests`. See the [Kernel Conformance Matrix](./kernel-conformance.md) for a detailed breakdown of feature parity across all four adapters.
 
 ### Testing your custom kernel
 

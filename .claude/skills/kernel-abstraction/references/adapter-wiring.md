@@ -74,7 +74,7 @@ export function makeBox(
 }
 ```
 
-Same factory + `satisfies Pick` + `Object.assign` + compile-time guard structure as occt (`src/kernel/brepkit/brepkitAdapter.ts`). If the underlying `brepkit-wasm` method may not exist in the pinned version, declare it _optional_ in `src/kernel/brepkit/brepkitWasmTypes.ts` with a `@future` doc tag and feature-detect at the call site (`typeof bk.chamferAsymmetric === 'function'` in `src/kernel/brepkit/modifierOps.ts` is the model, including the `warnOnce` fallback).
+Same factory + `satisfies Pick` + `Object.assign` + compile-time guard structure as occt (`src/kernel/brepkit/brepkitAdapter.ts`). If the underlying `brepkit-wasm` method may not exist in the pinned version, declare it _optional_ in `src/kernel/brepkit/brepkitWasmTypes.ts` with a `@future` doc tag and feature-detect at the call site (`typeof bk.validateSolidDetails === 'function'` in `src/kernel/brepkit/repairOps.ts` is the model). That call site returns `null` with no warning, because the caller can go on without the data. When the result is different from what the caller asked for, call `warnOnce`, as `kernelBoolean` in `src/kernel/brepkit/booleanOps.ts` does.
 
 ## 4. manifold adapter — build the mesh, record the op-graph node
 
@@ -88,6 +88,21 @@ makeBox: (width, height, depth) => {
 ```
 
 Every constructive manifold method records an op-graph node (`src/kernel/manifold/opGraph.ts`) so the shape can later be _replayed_ on an OCCT kernel for exact B-rep export; `dispose` frees both the mesh and any cached replayed B-rep (`src/kernel/manifold/manifoldAdapter.ts`). A manifold implementation without a replay node breaks exact export for anything built from it. Same factory-composition + compile-time-guard wiring as occt/brepkit.
+
+The node alone is not sufficient. A new op name whose result OCCT can make exactly needs two more entries:
+
+1. **`REPLAYABLE_OPS`** (`src/kernel/manifold/helpers.ts`): add the op name. `makeNode()` marks a node as replayable only if its name is in this set and all its inputs are replayable. Without the entry, the shape and each shape that is built from it are not replayable. Their B-rep export is a faceted approximation with a `console.warn`, and exact geometry queries throw.
+2. **`HANDLERS`** (`src/kernel/manifold/replay.ts`): add a handler that makes the shape on the target kernel from the `params` and the replayed inputs of the node. Without the handler, the replay throws `no replay handler for op '<op>'`.
+
+```ts
+makeBox: (t, p) => t.makeBox(num(p['width']), num(p['height']), num(p['depth'])),
+```
+
+Do not add these entries in the following cases:
+
+- The operation has no exact B-rep equivalent: a raw-mesh import (`importMesh`, `importGLB`, `importOBJ`, `importSTL`), `meshBoolean`, or the sewing of arbitrary triangles. `REPLAYABLE_OPS` leaves these out on purpose, and the note above it gives the reason.
+- The method records an op name that is already in the set. For example, `fuseAll` records `makeFuse`.
+- The method returns no manifold shape, such as a measurement. It records no node.
 
 ## 5. occt-wasm adapter — the exception: real class methods
 
@@ -105,8 +120,9 @@ makeBox(width: number, height: number, depth: number): KernelShape {
 
 Both existing idioms throw a recognizable, uniform message:
 
-- occt: add to `makeBrepkitOnlyStubs()` in `src/kernel/occt/defaultAdapter.ts` — `throw new Error('<name> is only available with the brepkit kernel')` — and extend its `satisfies Pick<...>` union.
-- occt-wasm / manifold: `notImplemented('<name>')` → `'occt-wasm: <name> is not yet implemented'` (`occtWasmAdapter.ts`) or the manifold equivalent.
+- occt: add to `makeBrepkitOnlyStubs()` in `src/kernel/occt/defaultAdapter.ts` — `throw new UnsupportedKernelOperationError('<name> is only available with the brepkit kernel')` — and extend its `satisfies Pick<...>` union.
+- occt-wasm: `notImplemented('<name>')` → `'occt-wasm: <name> is not yet implemented'` (`occtWasmAdapter.ts`), also an `UnsupportedKernelOperationError`.
+- manifold: throw `UnsupportedKernelOperationError` in the method. `notImplemented()` in `manifold/helpers.ts` throws a plain `Error`, which `isUnsupportedKernelOperationError()` does not recognize.
 
 Never stub by returning a fabricated value; higher layers turn the throw into a `Result.Err` (result-error-handling skill).
 
@@ -118,4 +134,4 @@ Never stub by returning a fabricated value; higher layers turn the throw into a 
 
 ## Writing a whole custom kernel (out of tree)
 
-Follow `docs/kernel-swap.md` (minimal skeleton, shape-handle contract, return-value contract), then `registerKernel('my-kernel', adapter)`. Two corrections to that doc: CI runs only the occt-wasm test project (not "all three kernels"), and the vitest projects are generated from `tests/helpers/kernelRegistry.ts`, not hardcoded. An in-tree kernel additionally needs a `kernelConfigs` entry there plus an init branch in `tests/helpers/kernelInit.ts`.
+Follow `docs/kernel-swap.md` (minimal skeleton, shape-handle contract, return-value contract), then `registerKernel('my-kernel', adapter)`. An in-tree kernel additionally needs a `kernelConfigs` entry in `tests/helpers/kernelRegistry.ts`, which generates the vitest projects, plus an init branch in `tests/helpers/kernelInit.ts`.

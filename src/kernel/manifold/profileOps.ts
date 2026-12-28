@@ -34,24 +34,26 @@ import {
   type Vec3,
 } from './approximations.js';
 
-/** Fallback full-circle segment count when the kernel exposes no quality fn. */
+/** Smallest full-circle segment count, and the count when the kernel exposes no quality fn. */
 const FULL_CIRCLE_SEGMENTS = 24;
 /** Bezier sampling segments per edge. */
 const BEZIER_SEGMENTS = 24;
 
-/**
- * Full-circle segment count, following the Manifold global quality setting
- * (`getCircularSegments`) when available so profile-curve fidelity scales with
- * the kernel's tessellation quality — fine for accuracy-sensitive callers,
- * coarse for fast preview — instead of a hardcoded constant. Set by
- * {@link makeProfileBuilders}.
- */
-let circularSegmentsFor: ((radius: number) => number) | null = null;
+/** Segments that a full circle of the given radius gets. */
+type SegmentCount = (radius: number) => number;
 
-function fullCircleSegments(radius: number): number {
-  const r = Math.max(Math.abs(radius), 1e-6);
-  const n = circularSegmentsFor ? circularSegmentsFor(r) : FULL_CIRCLE_SEGMENTS;
-  return Math.max(FULL_CIRCLE_SEGMENTS, n);
+/**
+ * Full-circle segment count of one Manifold module. It follows the module's
+ * quality setting (`getCircularSegments`), so a finer setting gives a finer
+ * profile curve. FULL_CIRCLE_SEGMENTS is the lower limit: Manifold's default
+ * setting gives a small circle only a few segments, and a coarse setting (such
+ * as the `draft` quality) does not go below the limit either.
+ */
+function segmentCountOf(module: ManifoldModule): SegmentCount {
+  const { getCircularSegments } = module as { getCircularSegments?: SegmentCount };
+  if (typeof getCircularSegments !== 'function') return () => FULL_CIRCLE_SEGMENTS;
+  return (radius) =>
+    Math.max(FULL_CIRCLE_SEGMENTS, getCircularSegments(Math.max(Math.abs(radius), 1e-6)));
 }
 
 const ZERO3: Vec3 = [0, 0, 0];
@@ -67,8 +69,8 @@ function at3(pts: Pts, i: number): Vec3 {
   return pts[i] ?? ZERO3;
 }
 
-function arcSegments(angleSpan: number, radius = 1): number {
-  return Math.max(2, Math.ceil((Math.abs(angleSpan) / (2 * Math.PI)) * fullCircleSegments(radius)));
+function arcSegments(segmentsFor: SegmentCount, angleSpan: number, radius: number): number {
+  return Math.max(2, Math.ceil((Math.abs(angleSpan) / (2 * Math.PI)) * segmentsFor(radius)));
 }
 
 function pickPerp(n: Vec3): Vec3 {
@@ -78,6 +80,7 @@ function pickPerp(n: Vec3): Vec3 {
 
 /** Sample a circular arc in the plane framed by `normal` about `center`. */
 function sampleArc(
+  segmentsFor: SegmentCount,
   center: Vec3,
   normal: Vec3,
   radius: number,
@@ -89,7 +92,7 @@ function sampleArc(
   const x = xDir ? normalize3(xDir) : pickPerp(n);
   const y = normalize3(cross(n, x));
   const span = endAngle - startAngle;
-  const segs = arcSegments(span, radius);
+  const segs = arcSegments(segmentsFor, span, radius);
   const pts: Pts = [];
   for (let i = 0; i <= segs; i++) {
     const a = startAngle + (span * i) / segs;
@@ -101,7 +104,7 @@ function sampleArc(
 }
 
 /** Circular arc through three points, sampled as a polyline p1..p2..p3. */
-function circleFrom3(p1: Vec3, p2: Vec3, p3: Vec3): Pts {
+function circleFrom3(segmentsFor: SegmentCount, p1: Vec3, p2: Vec3, p3: Vec3): Pts {
   const v1 = sub(p2, p1);
   const v2 = sub(p3, p1);
   const n = cross(v1, v2);
@@ -121,7 +124,7 @@ function circleFrom3(p1: Vec3, p2: Vec3, p3: Vec3): Pts {
   const angleOf = (p: Vec3): number => Math.atan2(dot(sub(p, center), y), dot(sub(p, center), x));
   let a3 = angleOf(p3);
   if (a3 < 0) a3 += 2 * Math.PI;
-  return sampleArc(center, nn, radius, 0, a3, x);
+  return sampleArc(segmentsFor, center, nn, radius, 0, a3, x);
 }
 
 /** De Casteljau sampling of a Bezier of arbitrary degree. */
@@ -214,12 +217,12 @@ function frameFromRing(ring: Pts): { outline: Vec2[]; origin: Vec3; xAxis: Vec3;
 
 const OCCT_CURVE_SEGMENTS = 12;
 
-/** Sample an OCCT edge into a polyline (line → endpoints, curve → 24 segments). */
+/** Sample an OCCT edge into a polyline (line → endpoints, curve → OCCT_CURVE_SEGMENTS). */
 function sampleOcctEdge(occt: KernelAdapter, edge: KernelShape): Pts {
   const [t0, t1] = occt.curveParameters(edge);
   let segs = OCCT_CURVE_SEGMENTS;
   try {
-    if (occt.curveType(edge) === 'line') segs = 1;
+    if (occt.curveType(edge) === 'LINE') segs = 1;
   } catch {
     /* unknown curve type → fall back to dense sampling */
   }
@@ -273,9 +276,7 @@ export interface ProfileBuilders {
 }
 
 export function makeProfileBuilders(module: ManifoldModule): ProfileBuilders {
-  // Follow the kernel's global tessellation quality for profile-curve sampling.
-  const getSegs = (module as { getCircularSegments?: (r: number) => number }).getCircularSegments;
-  if (typeof getSegs === 'function') circularSegmentsFor = (r) => getSegs(r);
+  const segmentsFor = segmentCountOf(module);
 
   function edge(pts: Pts, curve?: CurveDesc): KernelShape {
     const params = curve ? { pts, curve } : { pts };
@@ -433,7 +434,7 @@ export function makeProfileBuilders(module: ManifoldModule): ProfileBuilders {
     const x = xDir ? normalize3(xDir) : pickPerp(n);
     const y = normalize3(cross(n, x));
     const pts: Pts = [];
-    const segs = fullCircleSegments(Math.max(majorRadius, minorRadius));
+    const segs = segmentsFor(Math.max(majorRadius, minorRadius));
     for (let i = 0; i <= segs; i++) {
       const a = (2 * Math.PI * i) / segs;
       pts.push(
@@ -451,7 +452,7 @@ export function makeProfileBuilders(module: ManifoldModule): ProfileBuilders {
     makeLineEdge: (p1, p2) => edge([p1, p2], { k: 'line', p1, p2 }),
     makeCircleEdge: (center, normal, radius) => {
       const { x, y } = conicFrame(normal);
-      return edge(sampleArc(center, normal, radius, 0, 2 * Math.PI), {
+      return edge(sampleArc(segmentsFor, center, normal, radius, 0, 2 * Math.PI), {
         k: 'conic',
         center,
         x,
@@ -464,7 +465,7 @@ export function makeProfileBuilders(module: ManifoldModule): ProfileBuilders {
     },
     makeCircleArc: (center, normal, radius, startAngle, endAngle) => {
       const { x, y } = conicFrame(normal);
-      return edge(sampleArc(center, normal, radius, startAngle, endAngle), {
+      return edge(sampleArc(segmentsFor, center, normal, radius, startAngle, endAngle), {
         k: 'conic',
         center,
         x,
@@ -475,7 +476,8 @@ export function makeProfileBuilders(module: ManifoldModule): ProfileBuilders {
         a1: endAngle,
       });
     },
-    makeArcEdge: (p1, p2, p3) => edge(circleFrom3(p1, p2, p3), conicDescFrom3(p1, p2, p3)),
+    makeArcEdge: (p1, p2, p3) =>
+      edge(circleFrom3(segmentsFor, p1, p2, p3), conicDescFrom3(p1, p2, p3)),
     makeEllipseEdge: (center, normal, majorRadius, minorRadius, xDir) => {
       const { x, y } = conicFrame(normal, xDir);
       return edge(ellipsePts(center, normal, majorRadius, minorRadius, xDir), {

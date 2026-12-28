@@ -28,10 +28,11 @@ jobs:
       release_please: ${{ steps.release-please.outputs.skip }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # Release-please PRs only touch CHANGELOG.md, package.json versions,
-      # and .release-please-manifest.json — no code changes to validate.
-      # They are not unconditionally safe though: node-workspace rewrites
-      # cross-package dependency ranges, so release-install-check still runs.
+      # Release-please PRs only touch changelogs, package versions and
+      # .release-please-manifest.json, so there is no code to validate.
+      # They are not unconditionally safe though: a new version can be outside
+      # the range that another workspace declares, so release-install-check
+      # still runs.
       - name: Skip release-please PRs
         id: release-please
         env:
@@ -154,16 +155,17 @@ jobs:
 
   release-install-check:
     # The one thing worth proving on a release-please PR, which skips the rest
-    # of CI. release-please's node-workspace plugin rewrites cross-package
-    # dependency ranges as it bumps versions — in #1711 it re-pinned
-    # brepjs-cad to `brepjs@^18.117.1` while only 18.117.0 was published, and
-    # auto-merge landed it on main. Every deploy then died on ETARGET at
-    # install, before any build ran, and so did every other PR's `npm ci`.
+    # of CI: the tree that it proposes installs. A release PR changes versions
+    # and changelogs, and no dependency range, because release-please-config.json
+    # has no plugins. A new version can still be outside the range that another
+    # workspace declares: brepjs-bim needs brepjs-families below 1.0.0, so with
+    # brepjs-families 1.0.0 `npm ci` exits 1 with EUSAGE.
     #
-    # `npm ci` reproduces that failure exactly (verified: an unsatisfiable
-    # floor exits 1 with the same ETARGET), so installing the tree the PR
-    # proposes is a sufficient guard. Nothing is built — a release PR changes
-    # only versions, changelogs and the ranges checked here.
+    # The job also catches a range that no version satisfies. A release PR once
+    # pinned brepjs-cad to `brepjs@^18.117.1` while only 18.117.0 was published,
+    # and auto-merge landed it on main (repaired in #1711). Every deploy then
+    # died on ETARGET at install, before any build ran, and so did every other
+    # PR's `npm ci`. This job exits 1 with the same ETARGET. It builds nothing.
     needs: changes
     if: needs.changes.outputs.release_please == 'true'
     runs-on: ubuntu-24.04
@@ -301,8 +303,8 @@ jobs:
       - run: npm run lint --workspace=brepjs-mesh2solid
       - run: npm run test --workspace=brepjs-mesh2solid
       - run: npm run build --workspace=brepjs-mesh2solid
-      # The /mesh-to-solid page (not deployed yet, so not in build:site):
-      # typecheck + vite build against the package and viewer builds.
+      # The /mesh-to-solid page: typecheck + vite build against the package and
+      # viewer builds. build:site also builds this page, for the deploy.
       - run: npm run build --workspace=brepjs-viewer
       - run: npm run build --workspace=apps/mesh2solid
 
@@ -397,7 +399,7 @@ jobs:
         run: |
           "$RUNNER_TEMP/validation/bin/python" packages/brepjs-bim/scripts/qualifyExchange.py \
             "$RUNNER_TEMP/exchange" "${{ matrix.fixture }}" --rules "$RUNNER_TEMP/gherkin"
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: ifc-exchange-${{ matrix.fixture }}

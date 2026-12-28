@@ -51,9 +51,9 @@ You called `withKernel('name', ...)` for a kernel that hasn't been registered. E
 
 ### `CUT_NOT_3D`
 
-The boolean ran but its result isn't a 3D shape; the message names what came back. `FUSE_NOT_3D`, `INTERSECT_NOT_3D`, `FUSE_ALL_NOT_3D`, and `CUT_ALL_NOT_3D` are the same failure for the other booleans. Common causes: an operand is a shell or open surface rather than a solid, overlapping coplanar faces, or zero-thickness geometry. For `intersect`, the operands may not overlap at all. A `cut` whose tool misses the base is not an error: it returns the base unchanged.
+The boolean ran but its result isn't a 3D shape; the message names what came back. `FUSE_NOT_3D`, `INTERSECT_NOT_3D`, `FUSE_ALL_NOT_3D`, and `CUT_ALL_NOT_3D` are the same failure for the other booleans. Common causes: an operand is a shell or open surface rather than a solid, overlapping coplanar faces, or zero-thickness geometry. Operands that do not overlap are not an error: `cut` returns the base unchanged, and `intersect` returns an empty shape.
 
-**Fix**: Run `autoHeal(input)` on each operand before the boolean. For imported shapes, this should be the default. Add overshoot to cutting tools (`cylinder(5, 12, { at: [..., -1] })` for a 10mm-thick block) so faces aren't coincident. See [Healing & Sewing](../advanced/healing).
+**Fix**: Use solids as operands. Run `autoHeal(input)` on each imported shape, and on any other operand when `isValid(input)` returns `false`. Then make sure that `report.isValid` is `true`. `autoHeal` returns a valid operand unchanged, so it does not help when faces nearly coincide: set `fuzzyValue` on the boolean instead (OCCT kernels only). Add overshoot to cutting tools (`cylinder(5, 12, { at: [..., -1] })` for a 10mm-thick block) so faces aren't coincident. See [Healing & Sewing](../advanced/healing).
 
 ### `NULL_SHAPE_INPUT`
 
@@ -77,9 +77,11 @@ The kernel couldn't build the fillet. Usually the radius is bigger than the loca
 
 ### `INVALID_FILLET_RADIUS`
 
-The radius is zero or negative (for a `[r1, r2]` pair, either value). `INVALID_CHAMFER_DISTANCE` is the chamfer equivalent. It also comes back when a chamfer callback returns plain distances for some edges and `{ distance, angle }` for others, since one chamfer can't mix the two.
+The radius is zero, negative, or not finite. A `[r1, r2]` pair gives this error when one value is negative or not finite, or when both are zero. A callback gives this error only for `NaN`, `Infinity`, or a pair with a value that is not finite. A return value of `null`, `0`, or less leaves that edge out. A pair with one zero passes this check, but `fillet` on `occt-wasm` returns `UNSUPPORTED_CAPABILITY` for it. On `brepkit`, use `brepkit-wasm` 4.12.8 or later for such a pair, because some earlier versions cannot build it.
 
-**Fix**: Pass a positive radius or distance. For a mixed callback, chamfer the two groups of edges in separate calls.
+`INVALID_CHAMFER_DISTANCE` is the chamfer equivalent, but both values of a `[d1, d2]` pair must be greater than zero. This code also comes back when a chamfer callback returns plain distances for some edges and `{ distance, angle }` for others, since one chamfer can't mix the two. For `{ distance, angle }`, the codes are `CHAMFER_ANGLE_BAD_DISTANCE` and `CHAMFER_ANGLE_BAD_ANGLE`. Different distances give `UNSUPPORTED_CAPABILITY` on `occt-wasm` before 5.9, and on `brepkit` when they are for different edges.
+
+**Fix**: Pass a positive, finite radius or distance. For a mixed callback, chamfer the two groups of edges in separate calls.
 
 ### `FILLET_NO_EDGES`
 
@@ -107,9 +109,9 @@ The fillet produced something other than a 3D shape. `CHAMFER_NOT_3D` is the cha
 
 ### `INVALID_THICKNESS`
 
-The shell thickness is zero or negative. `NO_FACES` means no faces to remove were passed.
+The shell thickness is zero, negative, or not finite. `NO_FACES` means no faces to remove were passed.
 
-**Fix**: Pass a positive thickness and at least one face.
+**Fix**: Pass a positive, finite thickness and at least one face.
 
 ### `FACE_NOT_IN_SHAPE`
 
@@ -143,6 +145,12 @@ A polygon needs at least 3 points.
 
 **Fix**: Pass a non-zero height or vector.
 
+### `EXTRUDE_INVALID_VECTOR`
+
+The height or the vector of an extrusion is `NaN` or infinite. These codes are the same mistake for another value or in another operation: `EXTRUDE_INVALID_END_FACTOR`, `TWIST_INVALID_ANGLE`, `REVOLVE_INVALID_ANGLE`, `REVOLVE_INVALID_AXIS`, `DRILL_INVALID_AXIS`, `PATTERN_INVALID_DIRECTION`, `PATTERN_INVALID_SPACING`, `PATTERN_INVALID_AXIS`, `PATTERN_INVALID_ANGLE`, `THREAD_INVALID_TOOTH_WIDTH`, `THREAD_INVALID_SECTIONS`, `OFFSET_INVALID_DISTANCE` and `THICKEN_INVALID_THICKNESS`. An `AXIS` code is for the direction of the axis or for the point that it goes through. `DRILL_INVALID_DEPTH` is the same mistake for a depth of `NaN` or `-Infinity`. To drill all the way through, leave the depth out. A depth of `Infinity` drills from `at` to the end of the shape.
+
+**Fix**: Look for a division by zero or a missing value in the calculation of the size.
+
 ### `EXTRUDE_VECTOR_IN_PLANE`
 
 `extrude` got a vector that lies in the plane of the face, so the solid would have no volume. A number height extrudes along Z, which is in the plane of a profile drawn on XZ or YZ. `EXTRUDE_ALL_VECTOR_IN_PLANE` is the same mistake in `extrudeAll`.
@@ -160,6 +168,21 @@ A polygon needs at least 3 points.
 The kernel couldn't build a face from the given wire; the wire may not be planar. `FACE_NOT_PLANAR` means a face was built but isn't planar.
 
 **Fix**: Check the wire with `isClosedWire(w)` and `isPlanarWire(w)`; if either fails, fix the source edges.
+
+### `THREAD_TOO_MANY_SECTIONS`
+
+`thread` lofts `height / pitch * sectionsPerTurn` sections, and this number reaches the limit of the kernel:
+
+| Kernel      | Sharp crest | Flat `crest` |
+| ----------- | ----------- | ------------ |
+| `occt-wasm` | 19,000      | 14,500       |
+| `occt`      | 19,500      | 14,500       |
+| `manifold`  | 400,000     | 325,000      |
+| Others      | 500,000     | 400,000      |
+
+Just below a limit, a thread can still run out of memory: the limits are measured in steps, and other shapes use the same memory.
+
+**Fix**: Use a larger `pitch`, a smaller `height` or fewer `sectionsPerTurn`. All sizes are in millimeters: if a size is in meters, multiply it by 1,000.
 
 ### `LOFT_EMPTY`
 

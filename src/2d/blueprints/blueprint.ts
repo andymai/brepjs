@@ -49,6 +49,57 @@ function assembleWire(listOfEdges: { wrapped: unknown }[]): Wire {
 }
 
 /**
+ * Points along an outline, each curve read from the end where the outline comes to it. `density`
+ * multiplies the number of points on a curve that is not a line.
+ */
+function pointsAlong(curves: Curve2D[], density: number): Point2D[] {
+  const meets = (p: Point2D, c: Curve2D) => samePoint(p, c.firstPoint) || samePoint(p, c.lastPoint);
+  const [first, second] = curves;
+  if (!first) return [];
+  let at =
+    second && meets(first.firstPoint, second) && !meets(first.lastPoint, second)
+      ? first.lastPoint
+      : first.firstPoint;
+  return curves.flatMap((c) => {
+    const backwards = samePoint(c.lastPoint, at) && !samePoint(c.firstPoint, at);
+    const { geomType, firstPoint, lastPoint, firstParameter, lastParameter } = c;
+    const [start, end] = backwards ? [lastPoint, firstPoint] : [firstPoint, lastPoint];
+    const [from, to] = backwards
+      ? [lastParameter, firstParameter]
+      : [firstParameter, lastParameter];
+    at = end;
+    if (geomType === 'LINE') return [start];
+    // Two points are not enough for an outline of one closed curve.
+    const count = density * (geomType === 'CIRCLE' || geomType === 'ELLIPSE' ? 4 : 16);
+    return Array.from({ length: count }, (_, i) => c.value(from + (i / count) * (to - from)));
+  });
+}
+
+/** Twice the area of the polygon, positive when it runs clockwise. */
+function clockwiseArea(vertices: Point2D[]): number {
+  return vertices
+    .map((v1, i) => {
+      const v2 = getAtOrThrow(vertices, (i + 1) % vertices.length);
+      return (v2[0] - v1[0]) * (v2[1] + v1[1]);
+    })
+    .reduce((a, b) => a + b, 0);
+}
+
+function isClockwise(curves: Curve2D[]): boolean {
+  let area = clockwiseArea(pointsAlong(curves, 1));
+  if (curves.every((c) => c.geomType === 'LINE')) return area > 0;
+  // Twice the points leave about a quarter of the error, so an area that changed by less than
+  // itself has the correct sign. A thin outline between two curves needs more points.
+  for (let density = 2; density <= 64; density *= 2) {
+    const finer = clockwiseArea(pointsAlong(curves, density));
+    const change = Math.abs(finer - area);
+    area = finer;
+    if (Math.abs(area) > change) break;
+  }
+  return area > 0;
+}
+
+/**
  * Represent a closed or open 2D profile as an ordered list of curves.
  *
  * A Blueprint is the fundamental 2D drawing primitive: it stores an ordered
@@ -136,30 +187,16 @@ export default class Blueprint implements DrawingInterface {
 
   /** Determine the winding direction of the blueprint via the shoelace formula.
    *
-   * @remarks Uses an approximation based on curve midpoints for non-linear
-   * segments. The result is cached after the first call.
+   * @remarks Uses four points of each arc of a circle or an ellipse, and
+   * sixteen of each other curve that is not a line. A curve that is stored
+   * against the outline counts in the direction of the outline. The result is
+   * cached after the first call.
    */
   get orientation(): 'clockwise' | 'counterClockwise' {
     if (this._orientation) return this._orientation;
     if (this._guessedOrientation) return this._guessedOrientation;
 
-    const vertices = this.curves.flatMap((c) => {
-      if (c.geomType !== 'LINE') {
-        // We just go with a simple approximation here, we should use some extrema
-        // points instead, but this is quick (and good enough for now)
-        return [c.firstPoint, c.value(0.5)];
-      }
-      return [c.firstPoint];
-    });
-
-    const approximateArea = vertices
-      .map((v1, i) => {
-        const v2 = getAtOrThrow(vertices, (i + 1) % vertices.length);
-        return (v2[0] - v1[0]) * (v2[1] + v1[1]);
-      })
-      .reduce((a, b) => a + b, 0);
-
-    this._guessedOrientation = approximateArea > 0 ? 'clockwise' : 'counterClockwise';
+    this._guessedOrientation = isClockwise(this.curves) ? 'clockwise' : 'counterClockwise';
     return this._guessedOrientation;
   }
 

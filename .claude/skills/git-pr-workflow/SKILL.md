@@ -28,8 +28,9 @@ Hooks are managed by husky (`core.hooksPath` → `.husky/_`, installed by the `p
 - `npx lint-staged` — per `.lintstagedrc.json`: `src/**/*.ts` gets `eslint --fix` + `prettier --write` + the pattern checker (`scripts/check-patterns.ts`); `tests/**/*.ts` gets eslint + prettier only; `*.config.ts` and `*.md` get prettier only. The pattern checker runs only on `src/` files.
 - `npm run typecheck`
 - `npm run check:boundaries:staged` — the staged variant (`scripts/check-layer-boundaries.sh --staged`), not plain `check:boundaries`. On failure, see the architecture-navigation skill.
+- `npm run typecheck:tests` — the type check of `tests/`. `npm run validate` does not run it.
 
-**Tier 2:** `npm run test` — changed-file tests on the occt-wasm kernel, no coverage thresholds (`vitest run --project occt-wasm --changed`). Set `FULL_TESTS=1` to run `npm run test:full` (full suite with coverage) instead. Test failures: see the writing-tests skill.
+**Tier 2:** `npm run test` — changed-file tests on the occt-wasm kernel, no coverage thresholds (`vitest run --project occt-wasm --changed`). The hook runs the tests only when you stage a new, changed or renamed file under `src/` or `tests/` (at the root or in a package), or a root `vitest.*` file. With `FULL_TESTS=1`, it always runs `npm run test:full` (full suite with coverage) instead. The tests of `brepjs-cad`, `brepjs-viewer`, and `brepjs-mesh2solid` are not in the root suite, so the hook does not run them. It prints a reminder when you stage a file under the `src/` or `tests/` of one of these packages. Test failures: see the writing-tests skill.
 
 **Tier 3 (non-blocking, always exit 0):**
 
@@ -38,9 +39,9 @@ Hooks are managed by husky (`core.hooksPath` → `.husky/_`, installed by the `p
 
 Before committing multi-file changes, prefer `npm run validate` (typecheck → lint → boundaries → format:check → changed tests) and read its output — do not commit on a partially green tree.
 
-Bypass with `git commit --no-verify` only as a last resort; CI runs strictly more than the hook, so a bypassed failure just moves to the PR.
+Bypass with `git commit --no-verify` only as a last resort. When a PR matches the `code` filter in `ci.yml`, CI runs most of these gates again on the full tree, so a bypassed failure moves to the PR. Two hook steps have no copy in CI: ESLint on the root `tests/`, and Prettier on Markdown and `*.config.ts` files.
 
-Note: `scripts/pre-commit-help.sh` and `CONTRIBUTING.md` still say coverage thresholds are enforced "at push time" / "in pre-commit hooks". That is stale — coverage thresholds run only in the main-branch-only, non-blocking `coverage` CI job. Locally they run only via `npm run test:full`.
+Note: a push does not run the coverage thresholds, because pre-push runs only knip. In CI, the root thresholds run only in the `coverage` job. It needs a push to `main` that changes code, and it does not block. Locally, they run only in `npm run test:full`. `brepjs-bim` has its own thresholds, and the `packages-bim` job fails a PR that is below them.
 
 ## commit-msg and pre-push
 
@@ -52,7 +53,7 @@ Note: `scripts/pre-commit-help.sh` and `CONTRIBUTING.md` still say coverage thre
 
 Format: `type(scope): subject`. Types and examples: `CONTRIBUTING.md` "Commit Conventions" (feat, fix, docs, style, refactor, perf, test, chore).
 
-**The `!` breaking-marker trap.** In `release-please-config.json`, the root `brepjs` package excludes `apps` and every `packages/*` workspace, so satellite-only commits never touch the root version. Everything else at the repo root — including `docs/`, `scripts/`, and CI config — feeds the root release. Any commit with `!` (or a `BREAKING CHANGE:` footer) touching those paths major-bumps the published `brepjs` library. Never put `!` on site, docs, or tooling commits. When a change genuinely is breaking, confirm it touches the library surface (`src/`) before marking it. Full release pipeline: release-publishing skill.
+**The `!` breaking-marker trap.** In `release-please-config.json`, the root `brepjs` package excludes `apps`, `tests`, and every `packages/*` workspace, so satellite-only commits never touch the root version. Everything else at the repo root — including `docs/`, `scripts/`, and CI config — feeds the root release. Any commit with `!` (or a `BREAKING CHANGE:` footer) touching those paths major-bumps the published `brepjs` library. Never put `!` on site, docs, or tooling commits. When a change genuinely is breaking, confirm it touches the library surface (`src/`) before marking it. Full release pipeline: release-publishing skill.
 
 ## Branches and worktrees
 
@@ -75,7 +76,7 @@ Format: `type(scope): subject`. Types and examples: `CONTRIBUTING.md` "Commit Co
 5. Merge is squash-only; the squash commit title becomes the release-please changelog entry, so make the PR title a valid conventional commit.
 6. After merge: checkout main and pull immediately (the remote branch is auto-deleted).
 
-**Release PRs** (`release-please--*` head refs) skip the code-CI path and are auto-merged by `.github/workflows/release-please.yml` with strict ordering: the root `brepjs` release PR merges first; leaf release PRs (cad/bim/sheetmetal) are held while root is open, because the node-workspace plugin pins leaves to the pending root version — merging a leaf early leaves main pinned to an unpublished version and breaks `npm ci` with ETARGET. `brepjs-opencascade` is permanently held for manual merge. Do not manually merge release PRs out of this order.
+**Release PRs** (`release-please--*` head refs) skip the code-CI path: only `release-install-check` runs (`npm ci --ignore-scripts`). The `auto-merge` job in `.github/workflows/release-please.yml` merges them in a strict order. The root `brepjs` release PR merges first, and the job holds each leaf release PR while root is open. An early leaf merge can put the root PR in conflict on the shared `.release-please-manifest.json`. The `brepjs-bim` PR also waits for an open `brepjs-families` PR. `brepjs-opencascade` is permanently held for manual merge. Do not manually merge release PRs out of this order.
 
 ## Symptom → cause → fix
 
@@ -88,7 +89,7 @@ Format: `type(scope): subject`. Types and examples: `CONTRIBUTING.md` "Commit Co
 | Commit rejected: "subject may not be empty" / "type must be one of" | Message not `type(scope): subject`                                     | Rewrite per `CONTRIBUTING.md` commit types                                      |
 | Published `brepjs` unexpectedly major-bumped                        | `!` or `BREAKING CHANGE:` on a docs/tooling commit                     | Never mark non-library commits breaking; `docs/` is not in root `exclude-paths` |
 | P1 review comment appears after merge                               | Auto-merge armed before AI reviews landed                              | Wait for Greptile + cubic before `gh pr merge --auto`                           |
-| `npm ci` fails ETARGET after a release merge                        | Leaf release PR merged while root `brepjs` release was open            | Merge root first; let the workflow regenerate leaf PRs                          |
+| `npm ci` fails with ETARGET                                         | No published version satisfies a range in a manifest                   | See release-publishing (Recovery playbook)                                      |
 | `git worktree remove` or branch delete fails                        | Branch checked out in a worktree / merge run from inside it            | Operate from the main repo path; remove the worktree first                      |
 | Local branch shows `[gone]` after merge                             | `delete_branch_on_merge` removed the remote branch                     | `git checkout main && git pull && git fetch --prune`, delete the local branch   |
 

@@ -24,7 +24,7 @@ void beveled;
 export default filleted;
 ```
 
-`fillet(shape, edges, radius)` and `chamfer(shape, edges, distance)`. Both return `Result<Shape3D, BrepError>`.
+`fillet(shape, edges, radius)` and `chamfer(shape, edges, distance)`. Both take a `ValidSolid` and return `Result<ValidSolid, BrepError>`.
 
 ## Selecting edges
 
@@ -127,7 +127,7 @@ import { box, edgeFinder, fillet, isOk } from 'brepjs/quick';
 const thin = box(10, 10, 1); // 1mm thick
 const result = fillet(thin, edgeFinder().findAll(thin), 0.6); // ~larger than safe
 if (!isOk(result) && result.error.code === 'FILLET_FAILED') {
-  console.warn(result.error.suggestion);
+  console.warn(result.error.message);
 }
 ```
 

@@ -1,5 +1,6 @@
 import { describe, expect, it, beforeAll } from 'vitest';
-import { initKernel } from './setup.js';
+import { currentKernel, initKernel } from './setup.js';
+import { itRefusesNonFinite } from './helpers/refusedSize.js';
 import {
   box,
   fuseAll,
@@ -9,10 +10,14 @@ import {
   isOk,
   isErr,
   unwrap,
+  unwrapErr,
   measureVolume,
   translate,
   getBounds,
   rectangularPattern,
+  getKernel,
+  registerKernel,
+  withKernel,
 } from '@/index.js';
 import type { Bounds3D, Result, Shape3D, Vec3 } from '@/index.js';
 import { gridPattern } from '@/operations/patternFns.js';
@@ -20,6 +25,75 @@ import { gridPattern } from '@/operations/patternFns.js';
 beforeAll(async () => {
   await initKernel();
 }, 30000);
+
+describe('a pattern value that is not finite', () => {
+  // `translate` starts with the first of these on the OCCT kernels, and with the second on brepkit.
+  const move = ['composeTransform', 'translateWithHistory'] as const;
+  const methods = ['linearPattern', 'circularPattern', 'gridPattern', ...move] as const;
+  const X: Vec3 = [1, 0, 0];
+  const Y: Vec3 = [0, 1, 0];
+  const steps = { xDir: X, xCount: 2, xSpacing: 2, yDir: Y, yCount: 2, ySpacing: 2 };
+  const rectangular = (change: object) => rectangularPattern(box(1, 1, 1), { ...steps, ...change });
+  const cases: Record<string, [name: string, run: (value: number) => Result<Shape3D>][]> = {
+    COUNT: [
+      ['linear count', (n) => linearPattern(box(1, 1, 1), X, n, 2)],
+      ['circular count', (n) => circularPattern(box(1, 1, 1), X, n)],
+      ['grid count', (n) => gridPattern(box(1, 1, 1), X, Y, 2, n, 2, 2)],
+      ['rectangular count', (xCount) => rectangular({ xCount })],
+    ],
+    DIRECTION: [
+      ['linear direction', (x) => linearPattern(box(1, 1, 1), [x, 0, 0], 3, 2)],
+      ['grid direction', (y) => gridPattern(box(1, 1, 1), X, [0, y, 0], 3, 2, 2, 2)],
+      ['rectangular direction', (y) => rectangular({ yDir: [0, y, 0] })],
+    ],
+    SPACING: [
+      ['linear spacing', (s) => linearPattern(box(1, 1, 1), X, 3, s)],
+      ['grid spacing', (s) => gridPattern(box(1, 1, 1), X, Y, 3, 2, 2, s)],
+      ['rectangular spacing', (ySpacing) => rectangular({ ySpacing })],
+    ],
+    AXIS: [
+      ['circular axis', (x) => circularPattern(box(1, 1, 1), [x, 0, 0], 3)],
+      ['circular center', (z) => circularPattern(box(1, 1, 1), X, 3, 360, [0, 0, z])],
+    ],
+    ANGLE: [['circular angle', (a) => circularPattern(box(1, 1, 1), X, 3, a)]],
+  };
+  for (const [value, runs] of Object.entries(cases)) {
+    for (const [name, run] of runs) {
+      itRefusesNonFinite(name, [...methods], `PATTERN_INVALID_${value}`, run);
+    }
+  }
+
+  // The length of this axis is Infinity, and the kernel hangs on it as on an infinite axis.
+  const overflow = (z: number) => circularPattern(box(1, 1, 1), [0, 0, z], 3);
+  itRefusesNonFinite('axis length', [...methods], 'PATTERN_INVALID_AXIS', overflow, [1e200]);
+
+  it('names the axis of a grid in the message', () => {
+    const message = (result: Result<Shape3D>) => unwrapErr(result).message;
+    expect(message(gridPattern(box(1, 1, 1), X, Y, 3, 2, NaN, 2))).toContain('Pattern X spacing');
+    expect(message(gridPattern(box(1, 1, 1), X, Y, 3, NaN, 2, 2))).toContain('Pattern Y count');
+    expect(message(rectangular({ xCount: NaN }))).toContain('Pattern X count');
+    expect(message(rectangular({ yDir: [0, NaN, 0] }))).toContain('Pattern Y direction');
+  });
+
+  // A kernel with its own grid method gets each spacing, and refuses this one.
+  it.skipIf(!currentKernel.startsWith('occt'))('has no effect on an axis with one copy', () => {
+    const row = unwrap(gridPattern(box(1, 1, 1), X, Y, 2, 1, 2, NaN));
+    expect(unwrap(measureVolume(row))).toBeCloseTo(2, 6);
+  });
+
+  it('is an error on an axis with one copy for a kernel with its own grid method', () => {
+    const gridMethod = () => {
+      throw new Error('the call reached kernel.gridPattern');
+    };
+    registerKernel(
+      'own-grid',
+      Object.assign(Object.create(getKernel()), { gridPattern: gridMethod })
+    );
+    using cube = box(1, 1, 1);
+    const result = withKernel('own-grid', () => gridPattern(cube, X, Y, 2, 1, 2, NaN));
+    expect(unwrapErr(result).code).toBe('PATTERN_INVALID_SPACING');
+  });
+});
 
 describe('linearPattern', () => {
   it('creates a linear pattern of boxes', () => {
@@ -241,6 +315,8 @@ describe('single-copy patterns', () => {
   // to hand back the input handle itself.
   it.each([
     ['linearPattern', (b: Shape3D) => linearPattern(b, [1, 0, 0], 1, 5)],
+    ['linearPattern with no use for its spacing', (b) => linearPattern(b, [1, 0, 0], 1, NaN)],
+    ['circularPattern with no use for its angle', (b) => circularPattern(b, [0, 0, 1], 1, NaN)],
     ['circularPattern over 360', (b: Shape3D) => circularPattern(b, [0, 0, 1], 1, 360)],
     ['circularPattern over 90', (b: Shape3D) => circularPattern(b, [0, 0, 1], 1, 90)],
     ['gridPattern 1x1', (b: Shape3D) => gridPattern(b, [1, 0, 0], [0, 1, 0], 1, 1, 5, 5)],

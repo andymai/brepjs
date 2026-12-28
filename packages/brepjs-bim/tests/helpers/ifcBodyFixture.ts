@@ -211,9 +211,9 @@ const surfaceStyle = z.object({ Name: label, Styles: z.array(reference).nonempty
 const rendering = z.object({ SurfaceColour: reference, Transparency: scalar });
 const colour = z.object({ Red: scalar, Green: scalar, Blue: scalar });
 
-export function emittedOpening(reader: SpfReader, guid: string) {
+export function emittedRepresentations(reader: SpfReader, guid: string) {
   const expressId = reader.expressIdFromGuid(guid);
-  if (expressId === undefined) throw new Error('Missing IFC opening');
+  if (expressId === undefined) throw new Error('Missing IFC product');
   const product = productLine.parse(reader.getLine(expressId));
   const shape = productShape.parse(reader.getLine(product.Representation.value));
   return shape.Representations.map(({ value }) => {

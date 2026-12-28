@@ -12,25 +12,29 @@ mechanics, and the traps those summaries omit.
 
 ## The gate map
 
-| Gate            | Command                              | Runs in validate |      Runs in pre-commit       | Elsewhere                 |
-| --------------- | ------------------------------------ | :--------------: | :---------------------------: | ------------------------- |
-| Typecheck       | `npm run typecheck` (`tsc --noEmit`) |       1/5        |       Tier 1 (parallel)       | CI `typecheck`            |
-| ESLint          | `npm run lint` (`eslint src/`)       |       2/5        |    Tier 1 via lint-staged     | CI `lint`                 |
-| Boundaries      | `npm run check:boundaries`           |       3/5        |      Tier 1 (`:staged`)       | CI `quality`              |
-| Format          | `npm run format:check`               |       4/5        |    Tier 1 via lint-staged     | CI `lint`                 |
-| Changed tests   | `npm run test`                       |       5/5        |            Tier 2             | CI `test` (sharded, full) |
-| Pattern checker | `npm run check:patterns`             |        —         | lint-staged (staged src only) | CI `quality`              |
-| knip            | `npm run knip`                       |        —         |               —               | pre-push + CI `quality`   |
+| Gate            | Command                               | Runs in validate |      Runs in pre-commit       | Elsewhere                 |
+| --------------- | ------------------------------------- | :--------------: | :---------------------------: | ------------------------- |
+| Typecheck       | `npm run typecheck` (`tsgo --noEmit`) |       1/5        |       Tier 1 (parallel)       | CI `typecheck`            |
+| Typecheck tests | `npm run typecheck:tests`             |        —         |       Tier 1 (parallel)       | CI `typecheck`            |
+| ESLint          | `npm run lint` (`eslint src/`)        |       2/5        |    Tier 1 via lint-staged     | CI `lint`                 |
+| Boundaries      | `npm run check:boundaries`            |       3/5        |      Tier 1 (`:staged`)       | CI `quality`              |
+| Format          | `npm run format:check`                |       4/5        |    Tier 1 via lint-staged     | CI `lint`                 |
+| Changed tests   | `npm run test`                        |       5/5        |            Tier 2             | CI `test` (sharded, full) |
+| Pattern checker | `npm run check:patterns`              |        —         | lint-staged (staged src only) | CI `quality`              |
+| knip            | `npm run knip`                        |        —         |               —               | pre-push + CI `quality`   |
 
 `validate` is `scripts/validate-change.sh`: five steps, **in order, fail-fast**
 (`set -e`) — it stops at the first red step and prints nothing after it. Fix
 step N before step N+1 is reachable. On success it prints `=== All checks passed ===`.
 
-Pre-commit (`.husky/pre-commit`) runs Tier 1's three checks **in parallel**, so
+Pre-commit (`.husky/pre-commit`) runs the four Tier 1 checks **in parallel**
+(lint-staged, `typecheck`, `check:boundaries:staged`, `typecheck:tests`), so
 their output interleaves — read carefully to attribute an error to the right gate.
+Tier 2 runs the tests only when you stage a new, changed or renamed file under
+`src/` or `tests/` (at the root or in a package), or a root `vitest.*` file.
+`FULL_TESTS=1` always runs the full suite.
 For hook anatomy, `FULL_TESTS=1`, pre-push, commit-msg, and `--no-verify`, see the
-**git-pr-workflow** skill. (Note: `scripts/pre-commit-help.sh` prints "coverage
-thresholds enforced at push time" — that line is stale; pre-push runs only knip.)
+**git-pr-workflow** skill. (Pre-push runs only knip.)
 
 ## ESLint failures
 
@@ -124,8 +128,9 @@ Runs on pre-push and in CI's `quality` job. Config: `knip.config.ts`.
 - `ignoreExportsUsedInFile: true`; `duplicates` and `optionalPeerDependencies` are off
   (intentional API aliases + the `brepjs-opencascade` optional peer).
 - Root workspace checks `src/**/*.ts` only. Companion workspaces (`brepjs-opencascade`,
-  `brepjs-voxel-wasm`, `brepjs-viewer`, `brepjs-cad`, `apps/playground`) are fully
-  ignored; `brepjs-bim` ignores `examples/**`. See **companion-packages**.
+  `brepjs-voxel-wasm`, `brepjs-families`, `brepjs-viewer`, `brepjs-cad`,
+  `create-brepjs`, `apps/playground`) are fully ignored; `brepjs-bim` ignores
+  `examples/**` and `scripts/**`. See **companion-packages**.
 
 ## Boundary check
 
@@ -148,10 +153,12 @@ belongs and how to restructure to fix a violation, see **architecture-navigation
 ## Not gated locally (surfaces only in CI)
 
 - **Coverage**: `test` runs `--changed` (changed files, no coverage); `test:full` runs
-  the whole suite with `--coverage`. Thresholds run on **main pushes only**,
-  `continue-on-error` — informational, never a PR gate. See **writing-tests**.
-- **Full test suite**: only the sharded CI `test` job (`test:ci`, no coverage) runs
-  everything. Pre-commit runs `--changed` only.
+  the whole suite with `--coverage`. The root thresholds run on **main pushes only**,
+  `continue-on-error` — informational, never a PR gate. The `brepjs-bim` thresholds are
+  a PR gate (`packages-bim`). See **writing-tests**.
+- **Full test suite**: the sharded CI `test` job (`test:ci`, no coverage) runs
+  everything on occt-wasm, and the `test-brepkit` job runs the suite again on brepkit
+  without the docs examples. Pre-commit runs `--changed` only.
 - **size / benchmark**: PR-only CI jobs (`.size-limit.json` budgets; benchmark
   regression vs main). Not in `validate`.
 

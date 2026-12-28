@@ -24,7 +24,7 @@ import {
   unwrap,
 } from './meshHandle.js';
 import { replay } from './replay.js';
-import { type CurveDesc, descLength } from './curveDesc.js';
+import { descLength, descOf } from './curveDesc.js';
 
 type Vec3 = [number, number, number];
 
@@ -288,14 +288,13 @@ export function makeMeasureOps(_module: ManifoldModule): KernelMeasureOps {
       const e = shape as { __nativeEdge?: boolean; length?: number } | null;
       if (e && e.__nativeEdge && typeof e.length === 'number') return e.length;
       // Standalone profile edges carry an exact analytic descriptor.
-      const ms = asManifoldShape(shape);
-      const node = ms?.node as
-        | { op?: string; params?: { curve?: CurveDesc; pts?: ReadonlyArray<readonly number[]> } }
-        | undefined;
-      if (node?.op === 'profileEdge' && node.params?.curve) return descLength(node.params.curve);
+      const desc = descOf(shape);
+      if (desc) return descLength(desc);
       // No descriptor (a transform the descriptor's form could not represent
       // dropped it) — measure the sampled polyline, which is the geometry that
       // actually travelled with the shape.
+      const node = asManifoldShape(shape)?.node as
+        { op?: string; params?: { pts?: ReadonlyArray<readonly number[]> } } | undefined;
       const pts = node?.op === 'profileEdge' ? node.params?.pts : undefined;
       if (pts && pts.length > 1) {
         let total = 0;

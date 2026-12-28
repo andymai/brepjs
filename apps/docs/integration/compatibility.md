@@ -23,18 +23,20 @@ CI runs on Node 24. Anything with first-class WASM and ESM support should work; 
 
 | Browser | Minimum version |
 | ------- | --------------- |
-| Chrome  | 113             |
-| Firefox | 113             |
-| Safari  | 16.4            |
-| Edge    | 113             |
+| Chrome  | 114             |
+| Firefox | 121             |
+| Safari  | 17.2            |
+| Edge    | 114             |
 
-The version floors are set by Resource Detector / `WebAssembly.Memory` features and ECMAScript 2022 syntax in the bundles. Older browsers may work for some operations but are not tested.
+These versions come from the [`occt-wasm` README](https://github.com/andymai/occt-wasm#browser-compatibility). The kernel loaded in tests on Chrome 114, Safari 17.2, and Firefox 146. There is no test on Firefox 121. Edge has the same engine as Chrome.
+
+The default `occt-wasm` kernel uses WASM SIMD and WASM exception handling, and the brepjs bundles use ECMAScript 2022 syntax. An older browser that supports all of these can work, but there is no test of it. The brepjs CI runs only the Chrome version that Puppeteer installs, so it does not test these minimum versions.
 
 For mobile:
 
 | Mobile browser          | Status |
 | ----------------------- | ------ |
-| iOS Safari 16.4+        | ✓      |
+| iOS Safari 17.2+        | ✓      |
 | Chrome Android (latest) | ✓      |
 | Samsung Internet        | ✓      |
 
@@ -92,11 +94,11 @@ The supported pattern is **client-only rendering**: wrap brepjs-using components
 
 ## Bundle size
 
-| Resource                          | Compressed |
-| --------------------------------- | ---------- |
-| `brepjs` (JS, gzipped)            | ~80 KB     |
-| `occt-wasm` WASM (default kernel) | ~6.7 MB    |
-| `brepkit-wasm` WASM (alt)         | ~2.7 MB    |
+| Resource                          | Compressed (gzip) |
+| --------------------------------- | ----------------- |
+| `brepjs` (JS, gzipped)            | ~80 KB            |
+| `occt-wasm` WASM (default kernel) | ~6.9 MB           |
+| `brepkit-wasm` WASM (alt)         | ~5.0 MB           |
 
 The WASM is the dominant cost. brepjs is treeshakeable per sub-path: importing only `brepjs/measurement` skips the topology bundle.
 
@@ -111,7 +113,7 @@ These are intentional non-goals:
 
 ## Specific known issues
 
-### iOS Safari 16.4 first-paint
+### iOS Safari first-paint
 
 iOS Safari sometimes delays paint while the WASM module compiles in the background. Visible as a "blank canvas for 2 seconds" on first load. Mitigations:
 
@@ -134,7 +136,7 @@ If brepjs fails on a tested platform, file a bug at [github.com/andymai/brepjs/i
 - A minimal repro (ideally a playground link)
 - The error message and stack trace
 
-If it fails on an untested platform, please first confirm the runtime supports WASM 1.0+ and ESM modules; those are the only platform requirements.
+If it fails on an untested platform, please first confirm the runtime supports WASM and ESM modules. The default `occt-wasm` kernel also needs WASM SIMD and WASM exception handling.
 
 ## Next steps
 

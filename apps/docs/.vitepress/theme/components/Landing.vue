@@ -220,9 +220,9 @@ onBeforeUnmount(() => observer?.disconnect());
             >
           </h1>
           <p class="subhead">
-            A real B-Rep kernel in your browser via WASM. A type system that makes invalid geometry
-            uncompilable. And a verify loop that builds the parts an AI agent writes on that kernel
-            and checks them, so you get a valid solid, not just a plausible one.
+            A real B-Rep kernel in your browser via WASM. A type system that stops the wrong kind of
+            shape at compile time. And a verify loop that builds the parts an AI agent writes on
+            that kernel and checks them, so you get a valid solid, not just a plausible one.
           </p>
           <div class="cta-row center">
             <a class="btn-primary" href="/playground" target="_blank" rel="noopener"
@@ -281,17 +281,17 @@ onBeforeUnmount(() => observer?.disconnect());
         </div>
       </section>
 
-      <!-- ──────────────────── IF IT COMPILES, IT'S VALID ──────────────────── -->
+      <!-- ──────────────────── THE WRONG KIND OF SHAPE DOESN'T COMPILE ──────────────────── -->
       <section class="band alt" data-reveal>
         <div class="wrap split">
           <div>
             <p class="eyebrow">Type safety</p>
-            <h2>If it compiles, the geometry is valid.</h2>
+            <h2>The wrong kind of shape doesn't compile.</h2>
             <p class="lead">
               Branded types, <code>Result&lt;T, E&gt;</code>, and phantom types encode topological
-              invariants in the type system. A <code>ClosedWire</code>, an
-              <code>OrientedFace</code>, a <code>ValidSolid</code> mean exactly what they say.
-              Malformed geometry doesn't fail at runtime — it fails to compile.
+              invariants in the type system. An operation that needs a <code>ValidSolid</code> does
+              not accept a face or an open wire. An operation such as <code>fuse</code> or
+              <code>fillet</code> returns a <code>Result</code>, so your code can handle a failure.
             </p>
           </div>
           <div
@@ -315,11 +315,11 @@ onBeforeUnmount(() => observer?.disconnect());
             <h2>CAD an agent can check.</h2>
             <p class="lead">
               The hard part of AI plus CAD isn't drawing a shape. It's knowing the shape is right.
-              brepjs answers twice: the type system rejects invalid geometry before it runs, and
-              <code>brepjs-cad</code> runs the part on a real kernel and returns a deterministic
-              report with validity, measured dimensions, multi-view snapshots, and a STEP export.
-              Parts are plain TypeScript and the checker is a CLI, so it isn't tied to one agent;
-              there's also an MCP server and a Claude Code skill.
+              brepjs answers twice: the type system rejects the wrong kind of shape before the code
+              runs, and <code>brepjs-cad</code> runs the part on a real kernel and returns a
+              deterministic report with validity, measured dimensions, multi-view snapshots, and a
+              STEP export. Parts are plain TypeScript and the checker is a CLI, so it isn't tied to
+              one agent; there's also an MCP server and a Claude Code skill.
             </p>
           </div>
 
@@ -658,7 +658,7 @@ onBeforeUnmount(() => observer?.disconnect());
             ><img src="/logo.svg" alt="" width="26" height="26" /><span>brepjs</span></a
           >
           <p class="foot-egg">
-            Exact, code-first CAD for TypeScript — real B-Rep solids, proven valid at compile time,
+            Exact, code-first CAD for TypeScript — real B-Rep solids, type-checked at compile time,
             and STEP that drops into the tools you already own.
           </p>
         </div>

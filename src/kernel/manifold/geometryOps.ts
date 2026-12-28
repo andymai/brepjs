@@ -23,7 +23,7 @@ import { replay } from './replay.js';
 import { isNativeFace } from './nativeFaces.js';
 import { isNativeEdge, isNativeVertex, edgePointAt, edgeTangentAt } from './nativeEdges.js';
 import {
-  type CurveDesc,
+  descOf,
   descType,
   descBounds,
   descPointAt,
@@ -105,14 +105,6 @@ function viaOcct<T>(
     brepCache.set(ms.node, occtShape);
   }
   return query(occtShape, occt);
-}
-
-/** The analytic curve descriptor of a standalone profile edge, if it has one. */
-function descOf(shape: KernelShape): CurveDesc | undefined {
-  const ms = asManifoldShape(shape);
-  if (!ms) return undefined;
-  const node = ms.node as { op?: string; params?: { curve?: CurveDesc } };
-  return node.op === 'profileEdge' ? node.params?.curve : undefined;
 }
 
 function profileWireIsClosed(shape: KernelShape): boolean | undefined {

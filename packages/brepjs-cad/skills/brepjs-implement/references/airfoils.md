@@ -45,7 +45,7 @@ export default () => {
       cylinder(R_TIP + 0.5, 30, { at: [0, 0, -15] })
     )
   );
-  return unwrap(fuseAll([impeller, ring], { unsafe: true }));
+  return unwrap(fuseAll([impeller, ring]));
 };
 ```
 

@@ -30,9 +30,11 @@ import {
   isFilletRadiusPair,
   FILLET_PAIR_HINT,
   FILLET_PAIR_MESSAGE,
+  refuseNonFiniteEdgeValue,
   runMoveFaces,
   runStretch,
 } from './modifierFns.js';
+import { isPositiveSize, refuseNonPositive } from '@/core/sizeChecks.js';
 import type { PlaneInput } from '@/core/planeTypes.js';
 import type { FaceDistance, MoveFacesOptions } from './apiTypes.js';
 
@@ -102,25 +104,31 @@ type KernelHashCallback<V> = (ocShape: KernelShape) => V;
 function resolveEdgeCallback(
   selectedEdges: ReadonlyArray<Edge>,
   callbackFn: (edge: Edge) => number | [number, number] | null,
+  code: string,
   isValidPair: (pair: readonly [number, number]) => boolean = ([a, b]) => a > 0 && b > 0
-): { edges: Edge[]; kernelParam: KernelHashCallback<number | [number, number]> } | null {
+): Result<{
+  edges: Edge[];
+  kernelParam: KernelHashCallback<number | [number, number]>;
+} | null> {
   const filteredEdges: Edge[] = [];
   const hashToValue = new Map<number, number | [number, number]>();
 
   for (const edge of selectedEdges) {
     const val = callbackFn(edge) ?? 0;
     if (typeof val === 'number' && val <= 0) continue;
+    const valueErr = refuseNonFiniteEdgeValue(val, code);
+    if (valueErr) return valueErr;
     if (Array.isArray(val) && !isValidPair(val)) continue;
     filteredEdges.push(edge);
     hashToValue.set(getKernel().hashCode(edge.wrapped, HASH_CODE_MAX), val);
   }
-  if (filteredEdges.length === 0) return null;
+  if (filteredEdges.length === 0) return ok(null);
 
   const kernelParam: KernelHashCallback<number | [number, number]> = (ocEdge) => {
     const v = hashToValue.get(getKernel().hashCode(ocEdge, HASH_CODE_MAX));
     return v ?? 1;
   };
-  return { edges: filteredEdges, kernelParam };
+  return ok({ edges: filteredEdges, kernelParam });
 }
 
 // ---------------------------------------------------------------------------
@@ -168,7 +176,7 @@ export function fuseWithEvolution(
     resultShape,
     'FUSE_NOT_3D',
     'Fuse did not produce a 3D shape',
-    'Common causes: overlapping coplanar faces, zero-thickness geometry, or non-manifold input. Try autoHeal() on inputs first.'
+    'Common causes: overlapping coplanar faces, zero-thickness geometry, or non-manifold input. Run isValid() on each operand, and run autoHeal() only on one that returns false.'
   );
   if (fuseResult.ok) {
     propagateAllMetadata(evolution, [a, b], fuseResult.value);
@@ -288,6 +296,12 @@ export function intersectWithEvolution(
  * @param shape - The shape to modify.
  * @param edges - Edges to fillet. Pass `undefined` to fillet all edges.
  * @param radius - Constant radius, variable radius `[r1, r2]`, or per-edge callback.
+ * @returns Err `INVALID_FILLET_RADIUS` when a number or a pair is not positive and finite. A pair
+ *   with one 0 passes this check, but occt-wasm and some brepkit-wasm versions before 4.12.8 cannot
+ *   build it. A callback that returns 0 or less leaves that edge out (`FILLET_NO_EDGES` if no edge is
+ *   left). One that returns another value that is not finite gives `INVALID_FILLET_RADIUS`. Different
+ *   radii give `UNSUPPORTED_CAPABILITY` on occt-wasm before 5.9, and on some brepkit-wasm versions
+ *   before 4.6.9.
  */
 // brepjs-patterns-disable: max-function-lines
 export function filletWithEvolution(
@@ -297,18 +311,18 @@ export function filletWithEvolution(
 ): Result<EvolutionResult<ValidSolid>> {
   const check = validateNotNull(shape, 'filletWithEvolution: shape');
   if (isErr(check)) return check;
-  if (typeof radius === 'number' && radius <= 0) {
+  if (typeof radius === 'number' && !isPositiveSize(radius)) {
     return err(
       validationError(
         'INVALID_FILLET_RADIUS',
-        'Fillet radius must be positive',
+        'Fillet radius must be positive and finite',
         undefined,
         undefined,
-        'Provide a positive radius value greater than 0'
+        'Provide a positive, finite radius greater than 0'
       )
     );
   }
-  if (Array.isArray(radius) && !isFilletRadiusPair(radius)) {
+  if (Array.isArray(radius) && !(radius.every(Number.isFinite) && isFilletRadiusPair(radius))) {
     return err(
       validationError(
         'INVALID_FILLET_RADIUS',
@@ -338,7 +352,14 @@ export function filletWithEvolution(
     let kernelRadius: number | [number, number] | KernelHashCallback<number | [number, number]>;
 
     if (typeof radius === 'function') {
-      const resolved = resolveEdgeCallback(selectedEdges, radius, isFilletRadiusPair);
+      const resolution = resolveEdgeCallback(
+        selectedEdges,
+        radius,
+        BrepErrorCode.INVALID_FILLET_RADIUS,
+        isFilletRadiusPair
+      );
+      if (isErr(resolution)) return resolution;
+      const resolved = resolution.value;
       if (!resolved) {
         return err(
           validationError(
@@ -393,7 +414,11 @@ export function filletWithEvolution(
  * @param edges - Edges to chamfer. Pass `undefined` to chamfer all edges.
  * @param distance - Symmetric distance, asymmetric `[d1, d2]`, or per-edge callback.
  * @returns Err `UNSUPPORTED_CAPABILITY` when the kernel cannot build the
- *   distances asked for.
+ *   distances asked for, `INVALID_CHAMFER_DISTANCE` when a number or a pair is not positive and
+ *   finite. A callback that returns 0 or less leaves that edge out (`CHAMFER_NO_EDGES` if no edge is
+ *   left). One that returns another value that is not finite gives `INVALID_CHAMFER_DISTANCE`.
+ *   Different distances give `UNSUPPORTED_CAPABILITY` before occt-wasm 5.9, and on brepkit when they
+ *   are for different edges.
  */
 // brepjs-patterns-disable: max-function-lines
 export function chamferWithEvolution(
@@ -403,25 +428,25 @@ export function chamferWithEvolution(
 ): Result<EvolutionResult<ValidSolid>> {
   const check = validateNotNull(shape, 'chamferWithEvolution: shape');
   if (isErr(check)) return check;
-  if (typeof distance === 'number' && distance <= 0) {
+  if (typeof distance === 'number' && !isPositiveSize(distance)) {
     return err(
       validationError(
         'INVALID_CHAMFER_DISTANCE',
-        'Chamfer distance must be positive',
+        'Chamfer distance must be positive and finite',
         undefined,
         undefined,
-        'Provide a positive distance value greater than 0'
+        'Provide a positive, finite distance greater than 0'
       )
     );
   }
-  if (Array.isArray(distance) && (distance[0] <= 0 || distance[1] <= 0)) {
+  if (Array.isArray(distance) && !distance.every(isPositiveSize)) {
     return err(
       validationError(
         'INVALID_CHAMFER_DISTANCE',
-        'Chamfer distances must both be positive',
+        'Chamfer distances must both be positive and finite',
         undefined,
         undefined,
-        'Both distance values must be greater than 0'
+        'Both distance values must be finite and greater than 0'
       )
     );
   }
@@ -436,7 +461,13 @@ export function chamferWithEvolution(
     let kernelDistance: number | [number, number] | KernelHashCallback<number | [number, number]>;
 
     if (typeof distance === 'function') {
-      const resolved = resolveEdgeCallback(selectedEdges, distance);
+      const resolution = resolveEdgeCallback(
+        selectedEdges,
+        distance,
+        BrepErrorCode.INVALID_CHAMFER_DISTANCE
+      );
+      if (isErr(resolution)) return resolution;
+      const resolved = resolution.value;
       if (!resolved) {
         return err(
           validationError(
@@ -488,6 +519,7 @@ export function chamferWithEvolution(
  * @param faces - Faces to remove.
  * @param thickness - Wall thickness.
  * @param tolerance - Shell operation tolerance (default 1e-3).
+ * @returns Err `INVALID_THICKNESS` when the thickness is not positive and finite.
  */
 export function shellWithEvolution(
   shape: ValidSolid,
@@ -497,9 +529,8 @@ export function shellWithEvolution(
 ): Result<EvolutionResult<Shape3D>> {
   const check = validateNotNull(shape, 'shellWithEvolution: shape');
   if (isErr(check)) return check;
-  if (thickness <= 0) {
-    return err(validationError('INVALID_THICKNESS', 'Shell thickness must be positive'));
-  }
+  const sizeErr = refuseNonPositive(thickness, 'INVALID_THICKNESS', 'Shell thickness');
+  if (sizeErr) return sizeErr;
   if (faces.length === 0) {
     return err(validationError('NO_FACES', 'At least one face must be specified for shell'));
   }

@@ -124,6 +124,14 @@ export const divergences: DivergenceMap = {
       reason:
         'fuse ignores the simplify option on manifold; only the occt (opencascade.js) kernel applies SimplifyResult to merge coplanar faces, so the fused solid face count is unchanged by simplify:true.',
     },
+    'booleanFns.kernelFailure': {
+      kind: 'skip',
+      reason: 'manifold does not fail on the solids that make occt-wasm throw.',
+    },
+    'booleanFns.kernelFailurePattern': {
+      kind: 'skip',
+      reason: 'manifold fuses the five lofts of the pattern.',
+    },
     'booleans.cutFuseRecombine': {
       kind: 'skip',
       reason:
@@ -203,12 +211,12 @@ export const divergences: DivergenceMap = {
     'modifierFns.filletCylindricalEdge': {
       kind: 'skip',
       reason:
-        'manifold is a mesh kernel: a cylinder rim tessellates to planar facets, so a filleted-rim volume cannot match the analytic B-rep reference at the asserted precision.',
+        'manifold is a mesh kernel. Each test allows ±0.1% around the B-rep volume of its own fillet. The fillet of 2 (6164.80) is 0.25% below 6180.134. The fillet of 0.5 (6275.454) is 0.02% below 6276.519.',
     },
     'extrudeFns.revolveCircularProfile': {
       kind: 'skip',
       reason:
-        'manifold is a mesh kernel: the revolved (and torus-primitive) surface is faceted, so the volume undershoots the analytic 2π²Rr² reference beyond the asserted tolerance.',
+        'manifold is a mesh kernel. Its revolved circle and its torus primitive (789.5287) are 0.04 below 2π²Rr², and the tolerance of that test is 0.005. Its washer (376.9817) is 0.009 below its analytic volume, and the tolerance of that test is 0.05.',
     },
     // -----------------------------------------------------------------------
     // modifierFns / draftFns / chamferAngle exact edge treatments
@@ -260,6 +268,15 @@ export const divergences: DivergenceMap = {
     'draftFns.perFaceAngles': {
       kind: 'not-implemented',
       reason: 'manifold rejects a per-face draft angle callback.',
+    },
+    'draftFns.roundedCorners': {
+      kind: 'not-implemented',
+      reason: 'manifold ignores the draft: a rounded plate keeps its full volume.',
+    },
+    'draftFns.replacedResult': {
+      kind: 'not-implemented',
+      reason:
+        'manifold ignores the draft, its iterShapes gives no shell, and it reads a compound of two boxes as one solid.',
     },
   },
   brepkit: {
@@ -332,6 +349,10 @@ export const divergences: DivergenceMap = {
     'booleanFns.sectionToFaceSphere': {
       kind: 'skip',
       reason: 'brepkit sectionToFace produces degenerate face for sphere cross-sections',
+    },
+    'booleanFns.kernelFailure': {
+      kind: 'skip',
+      reason: 'brepkit does not fail on the solids that make occt-wasm throw.',
     },
     'booleanFns.nullShapeValidation': {
       kind: 'not-implemented',
@@ -431,6 +452,11 @@ export const divergences: DivergenceMap = {
     'draftFns.perFaceAngles': {
       kind: 'not-implemented',
       reason: 'brepkit rejects several distinct draft angles in one call.',
+    },
+    'draftFns.roundedCorners': {
+      kind: 'not-implemented',
+      reason:
+        'brepkit rejects a draft of one side next to a round corner. A draft of all the sides in one call works.',
     },
     'stepConfigFns.units': {
       kind: 'not-implemented',
@@ -701,6 +727,11 @@ export const divergences: DivergenceMap = {
   },
 
   occt: {
+    // booleanFns.test.ts
+    'booleanFns.kernelFailure': {
+      kind: 'skip',
+      reason: 'opencascade.js does not fail on the solids that make occt-wasm throw.',
+    },
     // positionFns.test.ts
     'positionFns.tangent': {
       kind: 'skip',

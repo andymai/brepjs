@@ -473,6 +473,9 @@ describe('shapeHelpers', () => {
   it('makeHelix left', () => {
     expect(isWire(helix(2, 10, 5, { at: [0, 0, 0], axis: [0, 0, 1], lefthand: true }))).toBe(true);
   });
+  it('makeHelix rejects a pitch of 0', () => {
+    expect(() => helix(0, 10, 5)).toThrow('pitch');
+  });
   it('makeHelix lefthand winds the other way round the axis', () => {
     // Both start at (10, 0, 0); a quarter turn up, the right-hand helix is at +Y
     // and the left-hand one at -Y.

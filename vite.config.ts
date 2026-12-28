@@ -44,6 +44,9 @@ export default defineConfig({
     },
     rollupOptions: {
       external: ['brepjs-opencascade', 'occt-wasm', 'opentype.js'],
+      output: {
+        comments: { legal: true, annotation: true, jsdoc: false },
+      },
     },
   },
 });

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.2](https://github.com/andymai/brepjs/compare/create-brepjs-v0.6.1...create-brepjs-v0.6.2) (2026-12-28)
+
+
+### Bug Fixes
+
+* **deps:** update rhino3dm to 9.2.0 and keep the Rhino 8 file format ([#2953](https://github.com/andymai/brepjs/issues/2953)) ([7748c14](https://github.com/andymai/brepjs/commit/7748c142dab1a2f4e3520f1d3e5d34e9752034c5))
+
 ## [0.6.1](https://github.com/andymai/brepjs/compare/create-brepjs-v0.6.0...create-brepjs-v0.6.1) (2026-12-22)
 
 

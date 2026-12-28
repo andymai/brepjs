@@ -8,15 +8,11 @@
  * to the red squiggles the editor actually shows.
  */
 
-// Top-level declarations in the ambient file sit at column 0; the line-anchored
-// regexes below rely on that invariant.
+// Each ambient file ends with the list of its exports, so its other declarations
+// stay private. `declare` is illegal in a `declare module` block. Top-level
+// declarations sit at column 0.
 function ambientToModuleBody(ambient: string): string {
-  return ambient
-    .replace(
-      /^((?:\/\*\*[^*]*\*\/\s*)?)(?:declare\s+)?(abstract\s+class|class|function|const|let|var|namespace|enum|interface)\b/gm,
-      '$1export $2'
-    )
-    .replace(/^((?:\/\*\*[^*]*\*\/\s*)?)(?:declare\s+)?type(\s+\w+\b)/gm, '$1export type$2');
+  return ambient.replace(/^declare /gm, '');
 }
 
 /** Ambient `.d.ts` text + the module specifier(s) it should be exposed under. */

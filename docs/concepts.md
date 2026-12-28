@@ -90,7 +90,7 @@ A watertight 3D volume bounded by a closed shell. This is the primary result typ
 ```typescript
 import { box, measureVolume, unwrap } from 'brepjs';
 
-const myBox = box(10, 10, 10); // returns ValidSolid (a Solid that passes BRepCheck)
+const myBox = box(10, 10, 10); // returns ValidSolid (a brand; isValid(myBox) runs the check)
 unwrap(measureVolume(myBox)); // 1000
 ```
 
@@ -138,7 +138,7 @@ Some operations require shapes with stronger invariants. brepjs encodes these as
 ```typescript
 type ClosedWire<D> = Wire<D> & { readonly [__closed]: true }; // Wire that forms a loop
 type OrientedFace<D> = Face<D> & { readonly [__oriented]: true }; // Face with consistent normal
-type ValidSolid = Solid & { readonly [__valid]: true }; // Solid passing BRepCheck
+type ValidSolid = Solid & { readonly [__valid]: true }; // Solid typed as valid; validSolid() runs the check
 ```
 
 Functions declare exactly what they need:

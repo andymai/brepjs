@@ -31,7 +31,7 @@ This is the **mesh** tolerance, not the geometric tolerance: how close the trian
 
 ### Boolean tolerance hints
 
-The kernel will attempt to repair near-coincident geometry up to the larger of the two operand tolerances. If a boolean fails on shapes that "should" intersect but don't (because of slight misalignment), enlarging the tolerance via `autoHeal` is one fix.
+The kernel will attempt to repair near-coincident geometry up to the larger of the two operand tolerances. If a boolean gives a wrong result because the shapes are slightly misaligned, set `fuzzyValue` on the boolean, for example `fuse(a, b, { fuzzyValue: 1e-4 })`. The kernel then merges vertices and edges that nearly coincide. Keep the value smaller than the smallest real detail, because the kernel can remove a gap or a wall that is thinner than the value. Only the OCCT kernels (`occt-wasm` and `occt`) use this option. `autoHeal` does not help here, because it returns a valid operand unchanged.
 
 ### Healing tolerance
 
@@ -48,7 +48,7 @@ void healed;
 
 ## What `BRepCheck` validates
 
-When a primitive returns `ValidSolid`, that means the shape passed `BRepCheck`, OpenCascade's validity checker. Concretely, `BRepCheck` verifies:
+`BRepCheck` is OpenCascade's validity checker. On the OCCT kernels, `isValid(shape)` and `validSolid(solid)` run it. Concretely, `BRepCheck` verifies:
 
 | Check                   | Failure means                                                            |
 | ----------------------- | ------------------------------------------------------------------------ |
@@ -57,10 +57,35 @@ When a primitive returns `ValidSolid`, that means the shape passed `BRepCheck`, 
 | Face orientation        | The face's normal is consistent across its surface                       |
 | Shell closure           | All edges are shared by exactly two faces (the shell is watertight)      |
 | Solid validity          | The solid has at least one outer shell, optional inner shells (cavities) |
-| Self-intersection       | No surface crosses itself                                                |
+| Self-intersection       | No wire crosses itself on its face                                       |
 | Tolerance compatibility | Sub-shape tolerances are propagated correctly to parents                 |
 
-Most of these are invariants brepjs's [validity types](./types) encode at compile time: `ClosedWire`, `OrientedFace`, `ManifoldShell`, `ValidSolid`. The runtime check is performed when you build via a smart constructor (`closedWire(w)`, `manifoldShell(s)`); it asserts that the type-level claim is also true at runtime.
+The check does not find a surface that crosses itself. For example, `torus(3, 5)` passes on the OCCT kernels.
+
+### What `ValidSolid` means
+
+brepjs's [validity types](./types) give names to these invariants: `ClosedWire`, `OrientedFace`, `ManifoldShell`, `ValidSolid`. A smart constructor (`closedWire(w)`, `manifoldShell(s)`, `validSolid(s)`) or a type guard (`isValidSolid(s)`) checks the invariant at runtime.
+
+A function that returns `ValidSolid` does not always run the check:
+
+- `healSolid`, `solidFromShell`, `shell`, `offset`, `draft`, and `removeFaces` run it on their result, and return an `Err` if it fails.
+- The primitives, `solid`, `extrudeAll`, the booleans, `fillet`, `chamfer`, `moveFaces`, and `stretch` only set the type.
+
+For example, `cylinder(0, 10)` on the OCCT kernels returns an invalid solid, and its type is `ValidSolid`. If you are not sure about a solid, run the check yourself:
+
+<!-- @run-test -->
+
+```typescript
+import { cylinder, isOk, validSolid } from 'brepjs/quick';
+
+const rod = cylinder(5, 10);
+const checked = validSolid(rod); // Result<ValidSolid, string>
+if (!isOk(checked)) {
+  console.error(checked.error);
+}
+```
+
+The type also does not tell you that the result is one solid. On the OCCT kernels, a boolean of two or more shapes returns a compound, so `isSolid(result)` is `false`. Count the solids with `getSolids(result).length`.
 
 ## When shapes go invalid
 
@@ -81,7 +106,7 @@ void ready;
 
 ### 2. Operations near coincident geometry
 
-When two faces are _almost_ coplanar but not quite, the boolean kernel can produce slivers: tiny faces that aren't really there. The result still passes `BRepCheck` but is geometrically suspect. Running `autoHeal` afterwards consolidates them.
+When two faces are _almost_ coplanar but not quite, the boolean kernel can produce slivers: tiny faces that aren't really there. The result still passes `BRepCheck` but is geometrically suspect. `autoHeal` does not remove the slivers, because it [returns a valid shape unchanged](#autoheal-short-circuits-valid-shapes). Run the boolean again with a [`fuzzyValue`](#boolean-tolerance-hints) a little larger than the misalignment.
 
 ### 3. Bad parameter choices
 
@@ -91,14 +116,15 @@ A fillet larger than the local edge geometry can support produces an invalid sur
 
 A subtle but important behaviour: if you call `autoHeal` on a shape that already passes `BRepCheck`, the function short-circuits and returns the input unchanged, with `report.alreadyValid = true`. **No sew, heal, or fix diagnostics run.** This is a performance optimisation (there's nothing to do), but it means you can't use `autoHeal` to "force a recheck" of a valid shape.
 
-To force a full re-validation:
+`isValid` keeps its result for each shape. To force a full re-validation, clear that result first with `invalidateShapeCache`. This call also disposes the handles that `getFaces`, `getEdges`, and the finders returned for the shape. Do not use those handles after the call: get them again. It also clears the face origins (`getFaceOrigins`), and brepjs does not restore them.
 
 <!-- @no-test -->
 
 ```typescript
-import { isValid, autoHeal, unwrap } from 'brepjs/quick';
+import { invalidateShapeCache, isValid, autoHeal, unwrap } from 'brepjs/quick';
 
 declare const someShape: import('brepjs').Shape3D;
+invalidateShapeCache(someShape);
 if (!isValid(someShape)) {
   const healed = unwrap(autoHeal(someShape));
   void healed;

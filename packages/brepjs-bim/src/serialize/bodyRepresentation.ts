@@ -21,7 +21,12 @@ import { toIfcLengthM } from '../units/units.js';
 import { preflightBody } from './bodyPreflight.js';
 
 type BodyElement = Extract<AnyBimElement, { representation: 'BODY' }>;
-type Encode = (w: IfcWriter, context: number, placement: number) => BodyRepresentationIds;
+type Encode = (
+  w: IfcWriter,
+  context: number,
+  placement: number,
+  axisRepresentationId?: number
+) => BodyRepresentationIds;
 
 /** Recognize only retained recipes whose geometry has a supported analytic encoding. */
 function analyticEncoding(element: BodyElement): Encode | undefined {
@@ -84,7 +89,13 @@ export function prepareBodyEncodings(
   model: BimDocument,
   elements: readonly AnyBimElement[]
 ): Result<
-  (w: IfcWriter, el: BodyElement, ctx: number, placement: number) => BodyRepresentationIds,
+  (
+    w: IfcWriter,
+    el: BodyElement,
+    ctx: number,
+    placement: number,
+    axisRepresentationId?: number
+  ) => BodyRepresentationIds,
   BimError
 > {
   const encoders = new Map<RecordRef, Encode>();
@@ -95,13 +106,15 @@ export function prepareBodyEncodings(
     else {
       const prepared = preflightBody({ localId: el.localId, solids: el.geometry.solids });
       if (!prepared.ok) return err(prepared.error);
-      encoders.set(el.localId, (w, ctx, p) => writeBodyGeometry(w, prepared.value, ctx, p));
+      encoders.set(el.localId, (w, ctx, p, axisId) =>
+        writeBodyGeometry(w, prepared.value, ctx, p, axisId)
+      );
     }
   }
-  return ok((w, el, ctx, p) => {
+  return ok((w, el, ctx, p, axisId) => {
     const encode = encoders.get(el.localId);
     if (!encode) throw new Error('No planned IFC Body for physical occurrence');
-    const body = encode(w, ctx, p);
+    const body = encode(w, ctx, p, axisId);
     applyBodyStyle(w, model, el.localId, body.bodyItemIds);
     return body;
   });

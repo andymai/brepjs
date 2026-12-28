@@ -42,12 +42,12 @@ Monorepo packages:
 - `npm run check:patterns`: AST pattern checker (double-casts, async withKernel, missing `using`, long functions, deep nesting)
 - `npm run check:patterns:baseline`: Regenerate pattern baseline after fixing violations
 - `npm run validate`: typecheck + lint + boundaries + format + changed tests (in order)
-- `npx vitest run tests/booleanFns.test.ts`: Run a single test file
+- `npx vitest run --project occt-wasm tests/booleanFns.test.ts`: Run a single test file (without `--project`, it runs on all four kernels)
 - `npm run docs:generate-lookup`: Regenerate `docs/function-lookup.md`
 
 ## Git hooks
 
-- **Pre-commit**: lint-staged (ESLint + Prettier + pattern checker) + typecheck (src and tests) + boundary check (parallel), then changed-file tests (no coverage thresholds). Set `FULL_TESTS=1` for full coverage run
+- **Pre-commit**: lint-staged (ESLint + Prettier + pattern checker) + typecheck (src and tests) + boundary check (parallel), then changed-file tests (no coverage thresholds) if you stage a new, changed or renamed file under `src/` or `tests/` (at the root or in a package), or a root `vitest.*` file. `FULL_TESTS=1` always runs the full suite with coverage instead
 - **Pre-push**: `knip` (unused-code detection) only. The full test suite is **not** run on push — CI's sharded `test` job (`test:ci`) is the full gate, and pre-commit already runs changed-file tests
 - Bypass: `--no-verify` (not recommended)
 
@@ -60,7 +60,7 @@ Monorepo packages:
 - Branded types (`Edge`, `Wire`, `Face`, `Solid`, etc.) in `src/core/shapeTypes.ts`: lightweight handles, no class hierarchy. Types carry a phantom `D extends Dimension` parameter for 2D/3D safety.
 - Validity brands (`ClosedWire`, `OrientedFace`, `ManifoldShell`, `ValidSolid`) in `src/core/shapeTypes.ts`: phantom types encoding topological invariants. Smart constructors (`closedWire()`, `orientedFace()`) prove validity at runtime; type guards (`isClosedWire()`, etc.) narrow in-place.
 - **Default kernel: occt-wasm** (`OcctKernel.init()` + `OcctWasmAdapter.fromKernel`, external `occt-wasm` npm package). `init()` and `brepjs/quick` resolve it first, falling back to the deprecated opencascade.js build (`initFromOC`, `brepjs-opencascade`) then brepkit WASM (`BrepkitAdapter`, external `brepkit-wasm`). The default test gate runs occt-wasm; run the others via `TEST_KERNEL` / `npm run test:occt` / `npm run test:brepkit`. CI's `test-brepkit` job also gates the brepkit project: its failures must match `tests/knownFailures/brepkit.json` (each file linked to its brepkit issue), so a brepkit-wasm bump that changes the set must regenerate the list with `scripts/checkKernelBaseline.ts --update`.
-- **Memory & disposal (occt-wasm is an arena kernel):** shapes are arena slots; a handle's own `.delete()` is a no-op, so a slot is reclaimed only via `getKernel().dispose()`. `createHandle()` (`src/core/disposal.ts`) routes `Symbol.dispose`/finalizer through the kernel, so `using` frees the slot on every kernel. Contract:
+- **Memory & disposal (occt-wasm is an arena kernel):** shapes are arena slots; a handle's own `.delete()` is a no-op, so a slot is reclaimed only via `getKernel().dispose()`. `createHandle()` (`src/core/disposal.ts`) routes `Symbol.dispose`/finalizer through the kernel, so `using` frees the shape on every kernel except brepkit, whose `dispose` is a no-op. On manifold, `using` does not free an OCCT shape that a handle holds (such as a face of a polygon). Contract:
   - `using` (or `.delete()`) **every** shape you own. The functional `*Fns` API is immutable and does **not** consume its inputs — the caller disposes them. A missed `using` on an intermediate (e.g. the inner `box` in `translate(box(...), ...)`) leaks a slot.
   - Cast a **fresh** kernel result with `castResultShape()` (not `castShape()`) so its orphaned pre-downcast slot is released; use `disposeResultShape()` on reject/discard branches. `castResultShapeWithKnownType()` for iterated sub-shapes. These are safe on in-place kernels (the guard skips identity downcasts; brepkit's dispose is a no-op).
   - Never `downcast()` as a copy — it aliases the source id on occt-wasm. Use `clone()` / `getKernel().copyShape()` for an independently-disposable duplicate.
@@ -92,8 +92,8 @@ Monorepo packages:
 
 - Tests in `/tests/`, setup in `tests/setup.ts` (WASM init)
 - Test naming: `<moduleName>.test.ts` (e.g. `shapeFns.test.ts`), `api*.test.ts` for public API
-- Vitest globals enabled, 30s timeout, forks pool, `--max-old-space-size=6144`
-- Coverage thresholds enforced; see `vitest.config.ts`
+- Vitest globals enabled, 90s timeout, forks pool, `--max-old-space-size=6144`
+- `npm run test:full` enforces the coverage thresholds in `vitest.config.ts`; the CI `coverage` job does not block a PR
 
 ## Commits
 

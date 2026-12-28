@@ -66,7 +66,7 @@ it.each(['copy', 'transform', 'union'] as const)(
           ok: false,
           error: {
             itemIndex: operation === 'union' ? 0 : 1,
-            cause: operation === 'copy' ? { cause: { cause: primary } } : { cause: primary },
+            cause: operation === 'transform' ? { cause: primary } : { cause: { cause: primary } },
             cleanup: { kind: 'COMPLETE' },
           },
         });

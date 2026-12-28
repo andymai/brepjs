@@ -36,7 +36,7 @@ Best for: scripts, quick prototypes, any ESM environment that supports top-level
 ```typescript
 import { init, box, cylinder, shape } from 'brepjs';
 
-await init(); // auto-detects occt-wasm or brepkit-wasm
+await init(); // tries occt-wasm, then brepjs-opencascade, then brepkit-wasm
 const b = box(30, 20, 10);
 ```
 
@@ -66,7 +66,7 @@ const cyl = cylinder(5, 20); // radius, height
 const sph = sphere(8); // radius
 ```
 
-`box`, `cylinder`, and `sphere` return `ValidSolid` - a branded type representing a watertight 3D shape that passes BRepCheck validation. All primitives are available from both `brepjs/quick` and `brepjs`.
+`box`, `cylinder`, and `sphere` return `ValidSolid` - a branded type for a watertight 3D shape. They do not run the validity check; `isValid(shape)` runs it. All primitives are available from both `brepjs/quick` and `brepjs`.
 
 WASM objects aren't garbage-collected. In loops or long-running apps, use `using` for automatic cleanup:
 
@@ -316,7 +316,7 @@ if (isOk(result)) {
 }
 ```
 
-The wrapper is more concise for most use cases. Use the functional API when you need fine-grained control at each step. See [Error Reference](./errors.md) for all error codes and recovery patterns.
+The wrapper is more concise for most use cases. Use the functional API when you need fine-grained control at each step. See [Error Reference](./errors.md) for the common error codes and recovery patterns.
 
 ## Type safety: validity types
 
@@ -336,7 +336,7 @@ const cw = unwrap(
 if (!isPlanarWire(cw)) throw new Error('profile is not planar'); // narrows to ClosedWire & PlanarWire
 
 const f = unwrap(face(cw)); // face() requires ClosedWire & PlanarWire → OrientedFace
-const s = unwrap(extrude(f, 10)); // extrude() requires OrientedFace → Solid
+const s = unwrap(extrude(f, 10)); // extrude() of an OrientedFace & PlanarFace → Solid
 ```
 
 See [B-Rep Concepts](./concepts.md#validity-types) for how validity types work - `ClosedWire`, `OrientedFace`, `ValidSolid`, smart constructors, and type guards.
@@ -382,10 +382,10 @@ If using manual init (not `brepjs/quick`), make sure you've called `init()` or `
 
 ### Boolean operation returns an error
 
-Boolean operations (`fuse`, `cut`, `intersect`) can fail when shapes don't overlap, are invalid, or have degenerate geometry. Try:
+Boolean operations (`fuse`, `cut`, `intersect`) can fail when shapes are invalid or have degenerate geometry. Try:
 
 1. **Read the suggestion** - `result.error.suggestion` provides actionable recovery advice specific to the failure
-2. **Check shapes overlap** - `cut(a, b)` requires `b` to intersect `a`
+2. **Measure a result that looks wrong** - shapes that don't overlap give no error: `cut(a, b)` returns `a` unchanged, and `intersect(a, b)` returns an empty shape
 3. **Heal inputs first** - `unwrap(autoHeal(shape)).shape` fixes minor geometry issues
 4. **Check the error code** - `result.error.code` tells you exactly what failed (see [Error Reference](./errors.md))
 

@@ -1,6 +1,6 @@
 # Error Reference
 
-Every fallible operation returns `Result<T, BrepError>`. Here's every error code, what it means, and how to fix it.
+Every fallible operation returns `Result<T, BrepError>`. This page lists the common error codes, what they mean, and how to fix them. `BrepErrorCode` in `src/core/errors.ts` has more codes.
 
 ## Error Structure
 
@@ -60,37 +60,38 @@ const value = unwrap(result);
 
 Errors from kernel geometry operations.
 
-| Code                      | Description                        | Recovery                                                 |
-| ------------------------- | ---------------------------------- | -------------------------------------------------------- |
-| `BSPLINE_FAILED`          | B-spline curve construction failed | Check control points are valid                           |
-| `FACE_BUILD_FAILED`       | Face construction from wire failed | Ensure wire is closed and planar                         |
-| `SWEEP_FAILED`            | Sweep operation failed             | See `error.suggestion`; simplify profile or path         |
-| `LOFT_FAILED`             | Loft operation failed              | See `error.suggestion`; ensure compatible profiles       |
-| `FUSE_FAILED`             | Boolean fuse operation failed      | See `error.suggestion`; try `autoHeal()` on inputs       |
-| `CUT_FAILED`              | Boolean cut operation failed       | See `error.suggestion`; ensure tool intersects base      |
-| `FILLET_FAILED`           | Fillet operation failed            | Reduce radius or check edges                             |
-| `FILLET_NOT_3D`           | Fillet result is not a 3D shape    | Check input shape type                                   |
-| `CHAMFER_FAILED`          | Chamfer operation failed           | Reduce distance or check edges                           |
-| `CHAMFER_NOT_3D`          | Chamfer result is not a 3D shape   | Check input shape type                                   |
-| `SHELL_FAILED`            | Shell operation failed             | Check thickness vs geometry                              |
-| `SHELL_RESULT_NOT_3D`     | Shell result is not a 3D shape     | Check input shape type                                   |
-| `SHELL_NO_EFFECT`         | Wall too thick, input handed back  | Use a thinner wall                                       |
-| `SHELL_INVALID_RESULT`    | Shell gave no usable hollow body   | Use a thinner wall; check `metadata.reason`              |
-| `OFFSET_INVALID_RESULT`   | Offset consumed or broke the body  | Use a smaller offset; check `metadata.reason`            |
-| `REMOVE_FACES_FAILED`     | removeFaces gave no valid solid    | Check the picked faces belong to the shape               |
-| `REMOVE_FACES_INCOMPLETE` | A picked face could not be removed | See `metadata.keptFaceIndexes`; remove the whole feature |
-| `MOVE_FACES_FAILED`       | moveFaces gave no valid solid      | Use a smaller distance; give tangent faces one distance  |
-| `MOVE_FACES_NOT_3D`       | moveFaces result is not a 3D shape | Check input shape type                                   |
-| `STRETCH_FAILED`          | stretch gave no valid solid        | Put the plane in a prism section; use a smaller distance |
-| `STRETCH_NOT_3D`          | stretch result is not a 3D shape   | Check input shape type                                   |
-| `HEAL_SOLID_FAILED`       | Solid healing failed               | Shape may be too damaged                                 |
-| `HEAL_FACE_FAILED`        | Face healing failed                | Shape may be too damaged                                 |
-| `HEAL_WIRE_FAILED`        | Wire healing failed                | Shape may be too damaged                                 |
-| `HEAL_RESULT_NOT_SOLID`   | Healed result is not a solid       | Check input is a solid                                   |
-| `HEAL_RESULT_NOT_FACE`    | Healed result is not a face        | Check input is a face                                    |
-| `HEAL_RESULT_NOT_WIRE`    | Healed result is not a wire        | Check input is a wire                                    |
-| `HEAL_SOLID_INCOMPLETE`   | Healed result still invalid        | Shape may be too damaged to fix                          |
-| `HEAL_NO_EFFECT`          | Healing had no effect on shape     | Shape was invalid, healer failed                         |
+| Code                      | Description                        | Recovery                                                                                                                                             |
+| ------------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BSPLINE_FAILED`          | B-spline curve construction failed | Check control points are valid                                                                                                                       |
+| `FACE_BUILD_FAILED`       | Face construction from wire failed | Ensure wire is closed and planar                                                                                                                     |
+| `SWEEP_FAILED`            | Sweep operation failed             | See `error.suggestion`; simplify profile or path                                                                                                     |
+| `LOFT_FAILED`             | Loft operation failed              | See `error.suggestion`; ensure compatible profiles                                                                                                   |
+| `FUSE_FAILED`             | Boolean fuse operation failed      | See `error.suggestion`; `autoHeal()` an operand if `isValid()` returns `false` for it; set `fuzzyValue` (OCCT kernels only) if faces nearly coincide |
+| `CUT_FAILED`              | Boolean cut operation failed       | See `error.suggestion`; `autoHeal()` an operand if `isValid()` returns `false` for it; set `fuzzyValue` (OCCT kernels only) if faces nearly coincide |
+| `INTERSECT_FAILED`        | Boolean intersect operation failed | See `error.suggestion`; `autoHeal()` an operand if `isValid()` returns `false` for it; set `fuzzyValue` (OCCT kernels only) if faces nearly coincide |
+| `FILLET_FAILED`           | Fillet operation failed            | Reduce radius or check edges                                                                                                                         |
+| `FILLET_NOT_3D`           | Fillet result is not a 3D shape    | Check input shape type                                                                                                                               |
+| `CHAMFER_FAILED`          | Chamfer operation failed           | Reduce distance or check edges                                                                                                                       |
+| `CHAMFER_NOT_3D`          | Chamfer result is not a 3D shape   | Check input shape type                                                                                                                               |
+| `SHELL_FAILED`            | Shell operation failed             | Check thickness vs geometry                                                                                                                          |
+| `SHELL_RESULT_NOT_3D`     | Shell result is not a 3D shape     | Check input shape type                                                                                                                               |
+| `SHELL_NO_EFFECT`         | Wall too thick, input handed back  | Use a thinner wall                                                                                                                                   |
+| `SHELL_INVALID_RESULT`    | Shell gave no usable hollow body   | Use a thinner wall; check `metadata.reason`                                                                                                          |
+| `OFFSET_INVALID_RESULT`   | Offset consumed or broke the body  | Use a smaller offset; check `metadata.reason`                                                                                                        |
+| `REMOVE_FACES_FAILED`     | removeFaces gave no valid solid    | Check the picked faces belong to the shape                                                                                                           |
+| `REMOVE_FACES_INCOMPLETE` | A picked face could not be removed | See `metadata.keptFaceIndexes`; remove the whole feature                                                                                             |
+| `MOVE_FACES_FAILED`       | moveFaces gave no valid solid      | Use a smaller distance; give tangent faces one distance                                                                                              |
+| `MOVE_FACES_NOT_3D`       | moveFaces result is not a 3D shape | Check input shape type                                                                                                                               |
+| `STRETCH_FAILED`          | stretch gave no valid solid        | Put the plane in a prism section; use a smaller distance                                                                                             |
+| `STRETCH_NOT_3D`          | stretch result is not a 3D shape   | Check input shape type                                                                                                                               |
+| `HEAL_SOLID_FAILED`       | Solid healing failed               | Shape may be too damaged                                                                                                                             |
+| `HEAL_FACE_FAILED`        | Face healing failed                | Shape may be too damaged                                                                                                                             |
+| `HEAL_WIRE_FAILED`        | Wire healing failed                | Shape may be too damaged                                                                                                                             |
+| `HEAL_RESULT_NOT_SOLID`   | Healed result is not a solid       | Check input is a solid                                                                                                                               |
+| `HEAL_RESULT_NOT_FACE`    | Healed result is not a face        | Check input is a face                                                                                                                                |
+| `HEAL_RESULT_NOT_WIRE`    | Healed result is not a wire        | Check input is a wire                                                                                                                                |
+| `HEAL_SOLID_INCOMPLETE`   | Healed result still invalid        | Shape may be too damaged to fix                                                                                                                      |
+| `HEAL_NO_EFFECT`          | Healing had no effect on shape     | Shape was invalid, healer failed                                                                                                                     |
 
 ### VALIDATION
 
@@ -105,28 +106,47 @@ Input validation errors.
 | `POLYGON_MIN_POINTS`          | Polygon requires 3+ points             | Provide at least 3 points               |
 | `UNKNOWN_PLANE`               | Unknown named plane                    | Use valid plane name (XY, YZ, ZX, etc.) |
 | `UNSUPPORTED_PROFILE`         | Extrusion profile not supported        | Use supported profile type              |
-| `INVALID_FILLET_RADIUS`       | Fillet radius must be positive         | Use a positive radius value             |
-| `INVALID_CHAMFER_DISTANCE`    | Chamfer distance must be positive      | Use a positive distance value           |
-| `INVALID_THICKNESS`           | Shell thickness must be positive       | Use a positive thickness value          |
-| `NO_EDGES`                    | No edges found for fillet/chamfer      | Ensure shape has edges                  |
+| `INVALID_FILLET_RADIUS`       | Number or pair <= 0 or not finite      | Finite radius > 0 (or one 0 in a pair)  |
+| `INVALID_CHAMFER_DISTANCE`    | Number or pair <= 0 or not finite      | Finite distance > 0 (in a pair, both)   |
+| `INVALID_THICKNESS`           | Shell wall is not positive and finite  | Use a positive, finite thickness        |
+| `THICKEN_INVALID_THICKNESS`   | The thicken thickness is not finite    | Give a finite thickness                 |
 | `INVALID_EDGE_SELECTION`      | Fillet/chamfer 2nd arg is not edges    | Call `fillet(shape, edges, radius)`     |
 | `NO_FACES`                    | No faces specified for shell           | Provide at least one face               |
 | `FACE_NOT_IN_SHAPE`           | A picked face belongs to another shape | Pick faces from the shape being edited  |
 | `ZERO_OFFSET`                 | Offset distance cannot be zero         | Use a non-zero offset value             |
+| `OFFSET_INVALID_DISTANCE`     | The offset distance is not finite      | Give a finite distance                  |
 | `MOVE_FACES_INVALID_DISTANCE` | A moveFaces distance is not finite     | Give each face a finite distance        |
 | `STRETCH_INVALID_DISTANCE`    | The stretch distance is not finite     | Give a finite distance                  |
+| `EXTRUDE_INVALID_VECTOR`      | Extrusion vector length is not finite  | Give a finite height or vector          |
+| `EXTRUDE_INVALID_END_FACTOR`  | The end factor is not finite           | Give a finite end factor                |
+| `REVOLVE_INVALID_ANGLE`       | The revolve angle is not finite        | Give a finite angle                     |
+| `REVOLVE_INVALID_AXIS`        | The axis or its point is not finite    | Give a finite axis and point            |
+| `DRILL_INVALID_DEPTH`         | The drill depth is NaN or -Infinity    | Give a finite depth, or leave it out    |
+| `DRILL_INVALID_AXIS`          | The drill axis or point is not finite  | Give a finite `axis` and `at`           |
 | `ZERO_LENGTH_EXTRUSION`       | Extrusion vector has zero length       | Use a non-zero extrusion vector         |
 | `ZERO_TWIST_ANGLE`            | Twist angle cannot be zero             | Use a non-zero angle                    |
+| `TWIST_INVALID_ANGLE`         | The twist angle is not finite          | Give a finite angle                     |
 | `LOFT_EMPTY`                  | Loft requires at least one wire        | Provide wire profiles                   |
 | `LOFT_INSUFFICIENT_SECTIONS`  | Loft got only one section              | Add a profile, a start or an end point  |
 | `NOT_A_SOLID`                 | Input shape is not a solid             | Provide a solid shape                   |
 | `NOT_A_FACE`                  | Input shape is not a face              | Provide a face shape                    |
 | `NOT_A_WIRE`                  | Input shape is not a wire              | Provide a wire shape                    |
-| `PATTERN_INVALID_COUNT`       | Pattern count must be at least 1       | Use count >= 1                          |
+| `PATTERN_INVALID_COUNT`       | Pattern count is < 1 or not finite     | Use a finite count >= 1                 |
 | `PATTERN_ZERO_DIRECTION`      | Pattern direction cannot be zero       | Provide non-zero direction vector       |
 | `PATTERN_ZERO_AXIS`           | Pattern axis cannot be zero            | Provide non-zero axis vector            |
+| `PATTERN_INVALID_DIRECTION`   | The pattern direction is not finite    | Give a finite direction vector          |
+| `PATTERN_INVALID_SPACING`     | The pattern spacing is not finite      | Give a finite spacing                   |
+| `PATTERN_INVALID_AXIS`        | The pattern axis/center is not finite  | Give a finite axis and center           |
+| `PATTERN_INVALID_ANGLE`       | The pattern angle is not finite        | Give a finite angle                     |
+| `THREAD_INVALID_TOOTH_WIDTH`  | `toothHalfWidth` is not finite         | Give a finite `toothHalfWidth`          |
+| `THREAD_INVALID_SECTIONS`     | `sectionsPerTurn` is not finite        | Give a finite `sectionsPerTurn`         |
+| `THREAD_TOO_MANY_SECTIONS`    | The sections reach the kernel's limit  | Use a larger `pitch`, in millimeters    |
 | `CAMERA_ZERO_DIRECTION`       | Camera direction is zero-length        | Provide non-zero direction vector       |
 | `WIRE_NOT_CLOSED`             | Wire does not form a closed loop       | Ensure start and end points coincide    |
+
+A fillet pair with one 0 passes the check for `INVALID_FILLET_RADIUS`, but not every kernel can build it. On occt-wasm, use `variableFillet()`. On brepkit, use brepkit-wasm 4.12.8 or later.
+
+The limit for `THREAD_TOO_MANY_SECTIONS` depends on the kernel. With a sharp crest, it is 19,000 sections on occt-wasm, 19,500 on occt, 400,000 on manifold and 500,000 on other kernels. With a flat crest, it is 14,500 on occt-wasm and occt, 325,000 on manifold and 400,000 on other kernels. Just below a limit, a thread can still run out of memory: the limits are measured in steps, and other shapes use the same memory.
 
 ### TYPE_CAST
 
@@ -149,9 +169,7 @@ Type conversion and shape casting errors.
 | `INTERSECT_NOT_3D`       | Intersect did not produce a 3D shape     | Check input shapes                 |
 | `FUSE_ALL_NOT_3D`        | fuseAll did not produce a 3D shape       | Check input shapes                 |
 | `CUT_ALL_NOT_3D`         | cutAll did not produce a 3D shape        | Check input shapes                 |
-| `SHELL_NOT_3D`           | Shell did not produce a 3D shape         | Check input shape                  |
 | `UNKNOWN_CURVE_TYPE`     | Unrecognized curve type                  | Check curve is valid               |
-| `UNKNOWN_SURFACE_TYPE`   | Unrecognized surface type                | Check surface is valid             |
 | `WELD_NOT_SHELL`         | Weld result is not a shell               | Check faces are compatible         |
 | `INTERPOLATE_MIN_POINTS` | Interpolation requires at least 2 points | Provide more points                |
 | `INTERPOLATE_NOT_EDGE`   | Interpolation did not produce an edge    | Check input points                 |
@@ -181,10 +199,10 @@ File import/export errors.
 | Code                   | Description                   | Recovery                          |
 | ---------------------- | ----------------------------- | --------------------------------- |
 | `STEP_EXPORT_FAILED`   | STEP file export failed       | Check shape is valid              |
-| `STEP_FILE_READ_ERROR` | Could not read STEP file      | Check file exists and is readable |
+| `STEP_FILE_READ_ERROR` | Exported STEP file unreadable | Read `error.cause` for the reason |
 | `STEP_IMPORT_FAILED`   | STEP file import failed       | Check file format                 |
 | `STL_EXPORT_FAILED`    | STL file export failed        | Check shape has valid mesh        |
-| `STL_FILE_READ_ERROR`  | Could not read STL file       | Check file exists and is readable |
+| `STL_FILE_READ_ERROR`  | Exported STL file unreadable  | Read `error.cause` for the reason |
 | `STL_IMPORT_FAILED`    | STL file import failed        | Check file format                 |
 | `IGES_EXPORT_FAILED`   | IGES file export failed       | Check shape is valid              |
 | `IGES_IMPORT_FAILED`   | IGES file import failed       | Check file format                 |
@@ -216,7 +234,7 @@ function myOperation(value: number): Result<number> {
 
 ## Debugging Tips
 
-1. **Check the error code first** - it identifies the failure category
+1. **Check the error code first** - it identifies the failure (`error.kind` gives the category)
 2. **Read the message** - it often contains specific details
 3. **Check the cause** - it may contain the underlying exception
 4. **Verify inputs** - most errors result from invalid inputs

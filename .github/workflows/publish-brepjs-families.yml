@@ -14,12 +14,14 @@ permissions:
 
 jobs:
   publish:
+    if: ${{ inputs.dry_run != true }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    environment: npm-publish
     permissions:
       contents: read
       id-token: write
-    steps:
+    steps: &steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Require main or the release tag
@@ -52,3 +54,10 @@ jobs:
       - name: Publish brepjs-families
         if: ${{ inputs.dry_run != true }}
         run: npm publish -w brepjs-families --provenance
+
+  # Same steps from any branch, with no environment and no OIDC token.
+  dry-run:
+    if: ${{ inputs.dry_run == true }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps: *steps

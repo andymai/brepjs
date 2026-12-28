@@ -291,6 +291,7 @@ export interface HelixOptions {
  * @param pitch  - Vertical distance per full turn.
  * @param height - Total height.
  * @param radius - Helix radius.
+ * @throws If `pitch` is 0.
  */
 export function helix(pitch: number, height: number, radius: number, options?: HelixOptions): Wire {
   return _makeHelix(
@@ -390,7 +391,9 @@ export function wire(listOfEdges: (Edge | Wire)[]): Result<Wire> {
  * @example
  * ```ts
  * const cw = unwrap(wireLoop([e1, e2, e3, e4]));
- * const f = unwrap(face(cw)); // ClosedWire accepted directly
+ * if (isPlanarWire(cw)) {
+ *   const f = unwrap(face(cw)); // face() takes a ClosedWire & PlanarWire
+ * }
  * ```
  */
 export function wireLoop(listOfEdges: (Edge | Wire)[]): Result<ClosedWire> {

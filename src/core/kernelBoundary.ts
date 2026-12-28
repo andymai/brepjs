@@ -2,8 +2,13 @@
  * Geometry boundary helpers — convert between Vec3 tuples and kernel geometry types.
  *
  * These functions create kernel-internal geometry objects (points, vectors,
- * directions, axes) from Vec3 tuples. They delegate to KernelAdapter methods
- * and are kernel-agnostic.
+ * directions, axes) from Vec3 tuples. They delegate to KernelAdapter methods,
+ * and the cleanup depends on the kernel:
+ * - occt: a `gp_*` object in WASM memory. The caller must call `delete()`.
+ * - occt-wasm: a plain object. Its `delete()` does nothing.
+ * - brepkit: a plain object with no `delete()`. A `DisposalScope` ignores that, but
+ *   `withKernelVec`, `withKernelPnt` and `withKernelDir` throw after `fn` runs.
+ * - manifold: each function that creates an object throws.
  */
 
 import type { Vec3 } from './types.js';
@@ -11,20 +16,20 @@ import type { KernelType } from '@/kernel/types.js';
 import { getKernel } from '@/kernel/index.js';
 
 // ---------------------------------------------------------------------------
-// Direct conversions (caller must delete)
+// Direct conversions
 // ---------------------------------------------------------------------------
 
-/** Convert Vec3 to a kernel 3D vector. Caller must call .delete() when done. */
+/** Convert Vec3 to a kernel 3D vector. On occt, the caller must delete it. */
 export function toKernelVec(v: Vec3): KernelType {
   return getKernel().createVector3d(v[0], v[1], v[2]);
 }
 
-/** Convert Vec3 to a kernel 3D point. Caller must call .delete() when done. */
+/** Convert Vec3 to a kernel 3D point. On occt, the caller must delete it. */
 export function toKernelPnt(v: Vec3): KernelType {
   return getKernel().createPoint3d(v[0], v[1], v[2]);
 }
 
-/** Convert Vec3 to a kernel 3D direction. Caller must call .delete() when done. */
+/** Convert Vec3 to a kernel 3D direction. On occt, the caller must delete it. */
 export function toKernelDir(v: Vec3): KernelType {
   return getKernel().createDirection3d(v[0], v[1], v[2]);
 }
@@ -56,10 +61,10 @@ export function fromKernelDir(ocDir: KernelType): Vec3 {
 }
 
 // ---------------------------------------------------------------------------
-// Scoped conversions (auto-cleanup)
+// Scoped conversions
 // ---------------------------------------------------------------------------
 
-/** Execute fn with a temporary kernel 3D vector, auto-deleted after. */
+/** Execute fn with a kernel 3D vector, then delete it. Throws on brepkit and manifold. */
 export function withKernelVec<T>(v: Vec3, fn: (ocVec: KernelType) => T): T {
   const ocVec = toKernelVec(v);
   try {
@@ -69,7 +74,7 @@ export function withKernelVec<T>(v: Vec3, fn: (ocVec: KernelType) => T): T {
   }
 }
 
-/** Execute fn with a temporary kernel 3D point, auto-deleted after. */
+/** Execute fn with a kernel 3D point, then delete it. Throws on brepkit and manifold. */
 export function withKernelPnt<T>(v: Vec3, fn: (ocPnt: KernelType) => T): T {
   const ocPnt = toKernelPnt(v);
   try {
@@ -79,7 +84,7 @@ export function withKernelPnt<T>(v: Vec3, fn: (ocPnt: KernelType) => T): T {
   }
 }
 
-/** Execute fn with a temporary kernel 3D direction, auto-deleted after. */
+/** Execute fn with a kernel 3D direction, then delete it. Throws on brepkit and manifold. */
 export function withKernelDir<T>(v: Vec3, fn: (ocDir: KernelType) => T): T {
   const ocDir = toKernelDir(v);
   try {
@@ -94,14 +99,14 @@ export function withKernelDir<T>(v: Vec3, fn: (ocDir: KernelType) => T): T {
 // ---------------------------------------------------------------------------
 
 /**
- * Create a kernel 3D axis-1 from point and direction. Caller must delete.
+ * Create a kernel 3D axis-1 from point and direction. On occt, the caller must delete it.
  */
 export function makeKernelAx1(center: Vec3, dir: Vec3): KernelType {
   return getKernel().createAxis1(center[0], center[1], center[2], dir[0], dir[1], dir[2]);
 }
 
 /**
- * Create a kernel 3D axis-2 from origin and z direction (+optional x direction). Caller must delete.
+ * Create a kernel 3D axis-2 from origin and z direction (+optional x direction). On occt, the caller must delete it.
  */
 export function makeKernelAx2(origin: Vec3, zDir: Vec3, xDir?: Vec3): KernelType {
   if (xDir) {
@@ -121,7 +126,7 @@ export function makeKernelAx2(origin: Vec3, zDir: Vec3, xDir?: Vec3): KernelType
 }
 
 /**
- * Create a kernel 3D axis-3 from origin, z direction, and optional x direction. Caller must delete.
+ * Create a kernel 3D axis-3 from origin, z direction, and optional x direction. On occt, the caller must delete it.
  */
 export function makeKernelAx3(origin: Vec3, zDir: Vec3, xDir?: Vec3): KernelType {
   if (xDir) {

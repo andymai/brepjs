@@ -4,7 +4,7 @@
  *
  * The walk consumes the blueprint's ORIGINAL curves (orientation-agnostic: a
  * curve may be stored reversed relative to path order). SVG-native types map
- * directly; anything else (bsplines, interpolations) is approximated per
+ * directly; anything else (bsplines, higher beziers) is approximated per
  * curve. Full closed circles/ellipses split analytically into two antipodal
  * halves — the shared approximation pass is not trusted for them (it splits
  * at a wrong parametric midpoint and reports trim bounds in a normalized
@@ -147,7 +147,7 @@ function openSegment(c: Curve2D, cur: Pt, to: Pt, reversed: boolean): Result<Seg
   return fail(`unsupported curve type: ${type}`);
 }
 
-const DIRECT_TYPES = new Set(['LINE', 'CIRCLE', 'BEZIER_CURVE', 'ELLIPSE']);
+const DIRECT_TYPES = new Set(['LINE', 'CIRCLE', 'ELLIPSE']);
 
 export interface BlueprintContourOptions {
   /** Approximation tolerance for non-SVG curves (bsplines). Default 1e-4. */

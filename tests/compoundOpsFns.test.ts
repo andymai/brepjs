@@ -7,6 +7,7 @@
 import { describe, expect, it, beforeAll } from 'vitest';
 import { initKernel } from './setup.js';
 import { skipIfDiverges } from './helpers/kernelDivergences.js';
+import { itRefusesNonFinite } from './helpers/refusedSize.js';
 import {
   box,
   drill,
@@ -32,6 +33,45 @@ import {
 beforeAll(async () => {
   await initKernel();
 }, 30000);
+
+describe('a size that is not finite', () => {
+  itRefusesNonFinite('drill point', ['makeCylinder'], 'DRILL_INVALID_AXIS', (x) =>
+    drill(box(50, 50, 20), { at: [x, 25], radius: 5 })
+  );
+  itRefusesNonFinite(
+    'drill axis',
+    ['makeCylinder'],
+    'DRILL_INVALID_AXIS',
+    (x) => drill(box(50, 50, 20), { at: [0, 25, 10], radius: 5, axis: [x, 0, 0], depth: 5 }),
+    [NaN, Infinity, -Infinity, 1e200]
+  );
+  itRefusesNonFinite('drill radius', ['makeCylinder'], 'DRILL_INVALID_RADIUS', (radius) =>
+    drill(box(50, 50, 20), { at: [25, 25], radius })
+  );
+  itRefusesNonFinite(
+    'drill depth',
+    ['makeCylinder'],
+    'DRILL_INVALID_DEPTH',
+    (depth) => drill(box(50, 50, 20), { at: [25, 25], radius: 5, depth }),
+    [NaN, -Infinity]
+  );
+  it.each([
+    ['+Z through', [5, 5, 0], [0, 0, 1], 10],
+    ['-Z through', [5, 5, 10], [0, 0, -1], 10],
+    ['-X from the inside', [4, 5, 5], [-1, 0, 0], 4],
+    ['+Z away from the shape', [5, 5, 20], [0, 0, 1], 0],
+  ] as const)('drill cuts an infinite depth from `at`: %s', (_, at, axis, cutLength) => {
+    using b = box(10, 10, 10);
+    using drilled = unwrap(drill(b, { at: [...at], axis: [...axis], radius: 1, depth: Infinity }));
+    expect(unwrap(measureVolume(drilled))).toBeCloseTo(1000 - Math.PI * cutLength, 2);
+  });
+  itRefusesNonFinite('pocket', ['extrude'], 'POCKET_INVALID_DEPTH', (depth) =>
+    pocket(box(50, 50, 20), { profile: drawRectangle(20, 10), depth })
+  );
+  itRefusesNonFinite('boss', ['extrude'], 'BOSS_INVALID_HEIGHT', (height) =>
+    boss(box(50, 50, 20), { profile: drawRectangle(20, 10), height })
+  );
+});
 
 // ---------------------------------------------------------------------------
 // drill

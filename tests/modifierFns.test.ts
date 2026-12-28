@@ -2,6 +2,7 @@
 import { describe, expect, it, beforeAll } from 'vitest';
 import { initKernel, currentKernel } from './setup.js';
 import { skipIfDiverges } from './helpers/kernelDivergences.js';
+import { itRefusesNonFinite } from './helpers/refusedSize.js';
 import {
   sketchRectangle,
   box,
@@ -22,6 +23,7 @@ import {
   chamfer,
   shell,
   offset,
+  offsetFace,
   draft,
   variableFillet,
   getKernel,
@@ -38,6 +40,7 @@ import {
   curveEndPoint,
   chamferWithEvolution,
   colorFaces,
+  filletWithEvolution,
   findFacesByTag,
   getFaceColor,
   getFaceOrigins,
@@ -68,6 +71,87 @@ function faceAtHeight(solid: Shape3D, z: number): Face {
   if (!face) throw new Error(`no planar face at z=${z}`);
   return face;
 }
+
+describe('a size that is not finite', () => {
+  let b: ValidSolid;
+  let face: Face;
+  let edge: Edge;
+  beforeAll(() => {
+    b = box(10, 10, 10);
+    face = getFaces(b)[0]!;
+    edge = getEdges(b)[0]!;
+  });
+
+  itRefusesNonFinite('shell', ['shell', 'shellWithHistory'], 'INVALID_THICKNESS', (t) =>
+    shell(b, [face], t)
+  );
+  itRefusesNonFinite('offset', ['offsetWithHistory'], 'OFFSET_INVALID_DISTANCE', (d) =>
+    offset(b, d)
+  );
+  itRefusesNonFinite('offsetFace', ['offset'], 'OFFSET_INVALID_DISTANCE', (d) =>
+    offsetFace(face, d)
+  );
+  itRefusesNonFinite('thicken', ['thickenWithHistory'], 'THICKEN_INVALID_THICKNESS', (t) =>
+    thicken(sketchRectangle(10, 10).face(), t)
+  );
+  itRefusesNonFinite('fillet', ['filletWithHistory'], 'INVALID_FILLET_RADIUS', (r) =>
+    fillet(b, [edge], r)
+  );
+  itRefusesNonFinite('fillet pair', ['filletWithHistory'], 'INVALID_FILLET_RADIUS', (r) =>
+    fillet(b, [edge], [1, r])
+  );
+  itRefusesNonFinite('chamfer', ['chamferWithHistory'], 'INVALID_CHAMFER_DISTANCE', (d) =>
+    chamfer(b, [edge], d)
+  );
+  itRefusesNonFinite('chamfer pair', ['chamferWithHistory'], 'INVALID_CHAMFER_DISTANCE', (d) =>
+    chamfer(b, [edge], [1, d])
+  );
+
+  type EdgeValue = number | [number, number] | null;
+  type RunPerEdge = (edges: Edge[], valueOf: (e: Edge) => EdgeValue) => Result<unknown>;
+  const perEdge: [name: string, code: string, noEdges: string, run: RunPerEdge][] = [
+    ['fillet', 'INVALID_FILLET_RADIUS', 'FILLET_NO_EDGES', (e, r) => fillet(b, e, r)],
+    [
+      'fillet without evolution',
+      'INVALID_FILLET_RADIUS',
+      'FILLET_NO_EDGES',
+      (e, r) => filletFn(b, e, r, { trackEvolution: false }),
+    ],
+    [
+      'filletWithEvolution',
+      'INVALID_FILLET_RADIUS',
+      'FILLET_NO_EDGES',
+      (e, r) => filletWithEvolution(b, e, r),
+    ],
+    ['chamfer', 'INVALID_CHAMFER_DISTANCE', 'CHAMFER_NO_EDGES', (e, d) => chamfer(b, e, d)],
+    [
+      'chamferWithEvolution',
+      'INVALID_CHAMFER_DISTANCE',
+      'CHAMFER_NO_EDGES',
+      (e, d) => chamferWithEvolution(b, e, d),
+    ],
+  ];
+  describe.each(perEdge)('from a callback of %s', (_, code, noEdges, run) => {
+    // The other edge keeps a valid value, so a call that leaves the bad edge out returns ok.
+    const onOneEdge = (value: EdgeValue) =>
+      run([edge, getEdges(b)[1]!], (e) => (e === edge ? value : 1));
+    const kernelMethods = ['fillet', 'filletWithHistory', 'chamferWithHistory'] as const;
+    itRefusesNonFinite('a number', [...kernelMethods], code, onOneEdge, [NaN, Infinity]);
+    itRefusesNonFinite('a pair', [...kernelMethods], code, (n) => onOneEdge([1, n]));
+
+    it('names the value', () => {
+      expect(unwrapErr(onOneEdge(NaN)).message).toContain('got NaN');
+      expect(unwrapErr(onOneEdge([1, NaN])).message).toContain('got [1, NaN]');
+    });
+
+    it.each<[EdgeValue]>([[0], [-1], [-Infinity], [null], [[-1, 1]]])(
+      'still leaves an edge out for %s',
+      (value) => {
+        expect(unwrapErr(run([edge], () => value)).code).toBe(noEdges);
+      }
+    );
+  });
+});
 
 describe('thicken', () => {
   it('thickens a planar face into a solid', () => {

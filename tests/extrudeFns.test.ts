@@ -1,6 +1,7 @@
 import { describe, expect, it, beforeAll, vi } from 'vitest';
 import { initKernel } from './setup.js';
 import { shouldSkipSuite, skipIfDiverges } from './helpers/kernelDivergences.js';
+import { itRefusesNonFinite } from './helpers/refusedSize.js';
 import {
   sketchRectangle,
   sketchCircle,
@@ -74,6 +75,55 @@ describe('extrudeFns', () => {
         expect(isOk(result)).toBe(true);
         expect(unwrap(measureVolume(unwrap(result)))).toBeCloseTo(Math.PI * 25 * 10, 0);
       }
+    );
+  });
+
+  describe('a size that is not finite', () => {
+    let face: ReturnType<ReturnType<typeof sketchRectangle>['face']>;
+    let closed: ClosedWire;
+    let open: Wire;
+    beforeAll(() => {
+      face = sketchRectangle(10, 10).face();
+      closed = castClosedWire(sketchRectangle(6, 6).wire.wrapped);
+      open = unwrap(wire([line([0, 0, 0], [5, 0, 0])]));
+    });
+
+    const VECTOR = 'EXTRUDE_INVALID_VECTOR';
+    itRefusesNonFinite('extrude', ['extrude'], VECTOR, (h) => extrude(face, h));
+    itRefusesNonFinite('extrude vector', ['extrude'], VECTOR, (x) => extrude(face, [x, 0, 5]));
+    itRefusesNonFinite('extrude wire', ['extrude'], VECTOR, (h) => extrude(open, h));
+    itRefusesNonFinite('extrudeAll', ['extrude', 'extrudeBatch'], VECTOR, (height) =>
+      extrudeAll([
+        { face, height: 5 },
+        { face, height },
+      ])
+    );
+    itRefusesNonFinite('complexExtrude', ['makeLineEdge'], VECTOR, (h) =>
+      complexExtrude(closed, [0, 0, 0], [0, 0, h])
+    );
+    itRefusesNonFinite('twistExtrude', ['makeLineEdge'], VECTOR, (h) =>
+      twistExtrude(closed, 90, [0, 0, 0], [0, 0, h])
+    );
+    itRefusesNonFinite('supportExtrude', ['makeLineEdge'], VECTOR, (h) =>
+      supportExtrude(closed, [0, 0, 0], [0, 0, h], face.wrapped)
+    );
+    itRefusesNonFinite('twist angle', ['makeLineEdge'], 'TWIST_INVALID_ANGLE', (angle) =>
+      twistExtrude(closed, angle, [0, 0, 0], [0, 0, 5])
+    );
+    itRefusesNonFinite('revolve', ['revolveVec'], 'REVOLVE_INVALID_ANGLE', (angle) =>
+      revolve(face, { angle })
+    );
+    itRefusesNonFinite('revolve axis', ['revolveVec'], 'REVOLVE_INVALID_AXIS', (x) =>
+      revolve(face, { axis: [x, 0, 0] })
+    );
+    itRefusesNonFinite('revolve point', ['revolveVec'], 'REVOLVE_INVALID_AXIS', (y) =>
+      revolve(face, { at: [0, y, 0] })
+    );
+    itRefusesNonFinite('end factor', ['makeLineEdge'], 'EXTRUDE_INVALID_END_FACTOR', (endFactor) =>
+      complexExtrude(closed, [0, 0, 0], [0, 0, 5], { profile: 'linear', endFactor })
+    );
+    itRefusesNonFinite('twisted factor', ['makeLineEdge'], 'EXTRUDE_INVALID_END_FACTOR', (f) =>
+      twistExtrude(closed, 90, [0, 0, 0], [0, 0, 5], { profile: 's-curve', endFactor: f })
     );
   });
 

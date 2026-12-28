@@ -179,8 +179,8 @@ export function offsetCurve2d(curve: Curve2dHandle, offset: number): Curve2dHand
     const [tx, ty] = bk2d.tangentCurve2d(c, t);
     const tLen = Math.sqrt(tx * tx + ty * ty);
     if (tLen > 1e-12) {
-      // Normal = perpendicular to tangent
-      poles.push([px - (ty / tLen) * offset, py + (tx / tLen) * offset]);
+      // A positive offset goes to the right of the curve, as in OCCT.
+      poles.push([px + (ty / tLen) * offset, py - (tx / tLen) * offset]);
     } else {
       poles.push([px, py]);
     }
