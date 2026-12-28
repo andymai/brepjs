@@ -49,17 +49,11 @@ interface Corner extends SkPoint2D {
   readonly spread: number;
 }
 
-interface WavefrontEvent {
-  /** The height from now to the event. */
-  readonly rise: number;
-  /** The index of the edge that ends or, for a split, of the reflex corner. */
-  readonly index: number;
-  /** For a split, how many edges after the reflex corner the edge is that it meets. */
-  readonly offset: number;
-}
-
-/** For each edge of a loop: the skeleton nodes above it, from the end of the edge to its start. */
-type Chains = Map<number, number[]>;
+/**
+ * `rise` is the height from now to the event. `index` is the edge that ends or, for a split, the
+ * reflex corner. For a split, `offset` tells how many edges after that corner the other edge is.
+ */
+type WavefrontEvent = Readonly<Record<'rise' | 'index' | 'offset', number>>;
 
 /** Array access with a cyclic index. */
 function cyclic<T>(items: readonly T[], i: number): T {
@@ -68,14 +62,12 @@ function cyclic<T>(items: readonly T[], i: number): T {
   return item;
 }
 
-function chainOf(chains: Chains, edge: number): number[] {
-  const chain = chains.get(edge);
-  if (!chain) throw new Error(`Edge ${edge} is not in the wavefront`);
-  return chain;
+function cross2(ax: number, ay: number, bx: number, by: number): number {
+  return ax * by - ay * bx;
 }
 
-function cross(a: SkPoint2D, b: SkPoint2D): number {
-  return a.x * b.y - a.y * b.x;
+function dot2(ax: number, ay: number, bx: number, by: number): number {
+  return ax * bx + ay * by;
 }
 
 function distance(a: SkPoint2D, b: SkPoint2D): number {
@@ -85,27 +77,27 @@ function distance(a: SkPoint2D, b: SkPoint2D): number {
 /** Measured from the first point, because far from the origin the products lose their precision. */
 function signedArea(poly: readonly SkPoint2D[]): number {
   const o = cyclic(poly, 0);
-  const local = poly.map((p) => ({ x: p.x - o.x, y: p.y - o.y }));
-  return local.reduce((sum, p, i) => sum + cross(p, cyclic(local, i + 1)), 0) / 2;
+  return poly.reduce((sum, p, i) => {
+    const q = cyclic(poly, i + 1);
+    return sum + cross2(p.x - o.x, p.y - o.y, q.x - o.x, q.y - o.y) / 2;
+  }, 0);
 }
 
 /** Steps of the height keep the position of a fast corner accurate. An absolute height does not. */
-function moved(c: Corner, rise: number): Corner {
-  if (rise === 0) return c;
-  return { ...c, x: c.x + c.vx * rise, y: c.y + c.vy * rise, spread: Infinity };
+function moved(c: Corner, rise: number): SkPoint2D {
+  return { x: c.x + c.vx * rise, y: c.y + c.vy * rise };
 }
 
 /** The distance from a to b along the unit direction d. */
 function along(d: SkPoint2D, a: SkPoint2D, b: SkPoint2D): number {
-  return d.x * (b.x - a.x) + d.y * (b.y - a.y);
+  return dot2(d.x, d.y, b.x - a.x, b.y - a.y);
 }
 
-/**
- * Moves the edges of a polygon inward at the same speed and records where they meet. The polygon
- * must be counterclockwise.
- */
+/** Moves the edges of a counterclockwise polygon inward and records where they meet. */
 class Wavefront {
   readonly nodes: SkeletonNode[] = [];
+  /** For each edge: the skeleton nodes above it, from the end of the edge to its start. */
+  private readonly above: number[][] = [];
   private readonly dirs: SkPoint2D[];
 
   constructor(
@@ -120,12 +112,10 @@ class Wavefront {
   }
 
   run(): SkeletonFace[] {
-    const chains = this.raise(
-      this.poly.map((p, i) => this.corner(i - 1, i, p, 0)),
-      0
-    );
+    const outline = this.poly.map((p, i) => this.corner(i - 1, i, p, 0));
+    this.raise(outline, 0);
     return this.poly.map((p, i) => {
-      const chain = chainOf(chains, i).filter((node, k, all) => node !== all[k - 1]);
+      const chain = cyclic(this.above, i).filter((node, k, all) => node !== all[k - 1]);
       const tops = chain.map((node) => cyclic(this.nodes, node));
       return {
         vertices: [p, cyclic(this.poly, i + 1), ...tops.map(({ x, y }) => ({ x, y }))],
@@ -137,14 +127,13 @@ class Wavefront {
   private corner(before: number, edge: number, p: SkPoint2D, h: number): Corner {
     const a = cyclic(this.dirs, before);
     const b = cyclic(this.dirs, edge);
-    const sin = cross(a, b);
-    const cos = a.x * b.x + a.y * b.y;
+    const sin = cross2(a.x, a.y, b.x, b.y);
+    const cos = dot2(a.x, a.y, b.x, b.y);
     const parallel = Math.abs(sin) < PARALLEL;
     // Both formulas give the same value. Each branch uses the one that keeps its precision.
     const slide = cos > 0 ? -sin / (1 + cos) : (cos - 1) / (parallel ? PARALLEL : sin);
     return {
-      x: p.x,
-      y: p.y,
+      ...p,
       edge,
       vx: slide * a.x - a.y,
       vy: slide * a.y + a.x,
@@ -161,16 +150,16 @@ class Wavefront {
   }
 
   /** Moves a loop up from the height h until nothing is left of it. */
-  private raise(loop: readonly Corner[], h: number): Chains {
+  private raise(loop: readonly Corner[], h: number): void {
     // Only a split is recursive. With a level for each edge that ends, a circle fills the memory.
     const joins: Array<{ before: number; gone: number; next: number; node: number }> = [];
     let offset = 0;
     while (loop.length > 2) {
-      const event = this.nextEvent(loop);
-      const risen = loop.map((c) => moved(c, event.rise));
-      loop = [...risen.slice(event.index), ...risen.slice(0, event.index)];
-      h += event.rise;
-      offset = event.offset;
+      const { rise, index, offset: hit } = this.nextEvent(loop);
+      loop = [...loop.slice(index), ...loop.slice(0, index)];
+      if (rise > 0) loop = loop.map((c) => ({ ...c, ...moved(c, rise), spread: Infinity }));
+      h += rise;
+      offset = hit;
       if (offset) break;
       // The first edge has no length left, so its two neighbors meet.
       const before = cyclic(loop, -1).edge;
@@ -180,36 +169,36 @@ class Wavefront {
       joins.push({ before, gone: gone.edge, next: next.edge, node: this.node(p, h) });
       loop = [this.corner(before, next.edge, p, h), ...loop.slice(2)];
     }
-    const chains = offset ? this.split(loop, h, offset) : this.close(loop, h);
+    if (offset) this.split(loop, h, offset);
+    else this.close(loop, h);
     for (const { before, gone, next, node } of joins.reverse()) {
-      chainOf(chains, before).unshift(node);
-      chainOf(chains, next).push(node);
-      chains.set(gone, [node]);
+      cyclic(this.above, before).unshift(node);
+      cyclic(this.above, next).push(node);
+      this.above[gone] = [node];
     }
-    return chains;
   }
 
   /** Ends a loop that has only two edges left. */
-  private close(loop: readonly Corner[], h: number): Chains {
+  private close(loop: readonly Corner[], h: number): void {
     // Two edges with opposite directions leave a ridge between two new corners. In all other cases
     // the two corners are one point, and a new corner is more accurate than one that moved.
     const fresh = loop.filter((c) => c.spread < Infinity);
     const nodes = loop.map((c) => this.node(fresh.length === 1 ? cyclic(fresh, 0) : c, h));
-    return new Map(loop.map((c, i) => [c.edge, [cyclic(nodes, i + 1), cyclic(nodes, i)]]));
+    loop.forEach((c, i) => (this.above[c.edge] = [cyclic(nodes, i + 1), cyclic(nodes, i)]));
   }
 
   /** The first corner of the loop is reflex and meets an edge, which cuts the loop in two. */
-  private split(loop: readonly Corner[], h: number, offset: number): Chains {
+  private split(loop: readonly Corner[], h: number, offset: number): void {
     const p = cyclic(loop, 0);
     const before = cyclic(loop, -1).edge;
     const hit = cyclic(loop, offset).edge;
     const node = this.node(p, h);
-    const first = this.raise([this.corner(hit, p.edge, p, h), ...loop.slice(1, offset + 1)], h);
-    const second = this.raise([this.corner(before, hit, p, h), ...loop.slice(offset + 1)], h);
-    chainOf(first, p.edge).push(node);
-    chainOf(second, before).unshift(node);
-    const chain = [...chainOf(second, hit), node, ...chainOf(first, hit)];
-    return new Map([...first, ...second, [hit, chain]]);
+    this.raise([this.corner(hit, p.edge, p, h), ...loop.slice(1, offset + 1)], h);
+    const first = cyclic(this.above, hit);
+    this.raise([this.corner(before, hit, p, h), ...loop.slice(offset + 1)], h);
+    this.above[hit] = [...cyclic(this.above, hit), node, ...first];
+    cyclic(this.above, p.edge).push(node);
+    cyclic(this.above, before).unshift(node);
   }
 
   private nextEvent(loop: readonly Corner[]): WavefrontEvent {
@@ -234,12 +223,13 @@ class Wavefront {
     loop.forEach((c, index) => {
       const next = cyclic(loop, index + 1);
       const d = cyclic(this.dirs, c.edge);
-      const shrink = d.x * (c.vx - next.vx) + d.y * (c.vy - next.vy);
+      const shrink = dot2(d.x, d.y, c.vx - next.vx, c.vy - next.vy);
       const rise = shrink > 0 ? cyclic(lengths, index) / shrink : Infinity;
       if (rise < event.rise) event = { rise, index, offset: 0 };
       for (let offset = 2; c.reflex && offset < loop.length - 2; offset++) {
         const start = cyclic(loop, index + offset);
-        const splitRise = this.splitRise(c, start, cyclic(loop, index + offset + 1));
+        const end = cyclic(loop, index + offset + 1);
+        const splitRise = this.splitRise(c, start, end, event.rise);
         if (splitRise < event.rise) event = { rise: splitRise, index, offset };
       }
     });
@@ -247,14 +237,14 @@ class Wavefront {
     return event;
   }
 
-  /** The height from now to the point where a reflex corner meets an edge, or Infinity. */
-  private splitRise(c: Corner, start: Corner, end: Corner): number {
+  /** The height from now to where a reflex corner meets an edge, or Infinity from the limit on. */
+  private splitRise(c: Corner, start: Corner, end: Corner, limit: number): number {
     const d = cyclic(this.dirs, start.edge);
     const inward = { x: -d.y, y: d.x };
     const gap = along(inward, start, c);
     const closing = 1 - inward.x * c.vx - inward.y * c.vy;
-    if (gap < -this.tolerance || closing < PARALLEL) return Infinity;
     const rise = Math.max(0, gap / closing);
+    if (gap < -this.tolerance || closing < PARALLEL || rise >= limit) return Infinity;
     const p = moved(c, rise);
     const inside =
       along(d, moved(start, rise), p) >= -this.tolerance &&
@@ -274,12 +264,17 @@ class Wavefront {
  * Returns an error if the areas of the faces do not add up to the area of the polygon.
  */
 export function computeStraightSkeleton(polygon: SkPoint2D[]): Result<StraightSkeleton> {
+  return joinedSkeleton(polygon, 3e-7);
+}
+
+/** The straight skeleton. Nodes that are nearer to one another than `join` become one node. */
+export function joinedSkeleton(polygon: SkPoint2D[], join: number): Result<StraightSkeleton> {
   if (polygon.length < 3) {
     return ok({ nodes: [], faces: [] });
   }
 
   try {
-    return ok(skeletonOf(polygon));
+    return ok(skeletonOf(polygon, join));
   } catch (e: unknown) {
     // Each split is one more level of recursion, so a long outline can fill the stack.
     const tooLong = e instanceof RangeError && 'The polygon has too many corners';
@@ -293,12 +288,10 @@ export function computeStraightSkeleton(polygon: SkPoint2D[]): Result<StraightSk
   }
 }
 
-function skeletonOf(polygon: SkPoint2D[]): StraightSkeleton {
+function skeletonOf(polygon: SkPoint2D[], join: number): StraightSkeleton {
   const area = signedArea(polygon);
   const size = Math.max(...polygon.map((p) => distance(p, cyclic(polygon, 0))));
-  // A kernel can refuse an edge shorter than 1e-7, and a face that is 1e-7 out of its plane. Both
-  // limits are absolute, so the distance at which nodes join does not increase with the size.
-  const tolerance = Math.max(Math.min(1e-7, 1e-6 * size), 1e-11 * size);
+  const tolerance = Math.max(Math.min(join, 1e-6 * size), 1e-11 * size);
   const poly = (area < 0 ? [...polygon].reverse() : polygon).filter(
     (p, i, all) => distance(p, cyclic(all, i + 1)) > tolerance
   );

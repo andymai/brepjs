@@ -17,10 +17,10 @@ import { vecDistance } from '@/core/vecOps.js';
 import type { PlanarWire, ValidSolid } from '@/core/validityTypes.js';
 import { type Result, ok, err } from '@/core/result.js';
 import { kernelError, BrepErrorCode } from '@/core/errors.js';
-import { getEdges } from '@/topology/shapeFns.js';
+import { getEdges, getFaces } from '@/topology/shapeFns.js';
 import { curveEndPoint, curveStartPoint } from '@/topology/curveFns.js';
 import { makePolygon } from '@/topology/surfaceBuilders.js';
-import { computeStraightSkeleton } from './straightSkeleton.js';
+import { joinedSkeleton } from './straightSkeleton.js';
 import type { SkPoint2D } from './straightSkeleton.js';
 
 // ---------------------------------------------------------------------------
@@ -90,7 +90,10 @@ export function roof(
       );
     }
 
-    const skeletonResult = computeStraightSkeleton(polygon);
+    const kernel = getKernel();
+    // The OCCT sewing leaves an edge shorter than 3e-7 open. brepkit joins such an edge, but it
+    // refuses a face that is more than 1e-7 out of its plane.
+    const skeletonResult = joinedSkeleton(polygon, kernel.kernelId === 'brepkit' ? 1e-7 : 3e-7);
     if (!skeletonResult.ok) return skeletonResult;
     const skeleton = skeletonResult.value;
     if (skeleton.faces.length === 0) {
@@ -99,7 +102,6 @@ export function roof(
       );
     }
 
-    const kernel = getKernel();
     using scope = new DisposalScope();
     const faces: KernelShape[] = [];
     for (const points of [
@@ -113,23 +115,24 @@ export function roof(
       faces.push(scope.register(face.value).wrapped);
     }
 
-    let solid = kernel.sewAndSolidify(faces, 1e-6);
-    // Faces that do not close give a shell or an invalid solid, without an exception.
-    const isClosed = () => kernel.shapeType(solid) === 'solid' && kernel.isValid(solid);
-    let valid = false;
+    const sewn = kernel.sewAndSolidify(faces, 1e-6);
+    let solid = createSolid(sewn);
+    let closed = false;
     try {
-      valid = isClosed();
-      // On a valid solid, fixShape can remove an edge shorter than 3e-7 and leave an open shell.
-      if (valid) return ok(createSolid(solid) as ValidSolid);
-      const fixed = kernel.fixShape(solid);
+      const fixed = kernel.fixShape(sewn);
       // fixShape returns a fresh slot on arena kernels; release the pre-fix solid.
-      if (fixed !== solid) kernel.dispose(solid);
-      solid = fixed;
-      valid = isClosed();
+      if (fixed !== sewn) {
+        solid[Symbol.dispose]();
+        solid = createSolid(fixed);
+      }
+      // isValid also accepts an open shell in a solid. In a closed one, two faces share each edge.
+      const sides = getFaces(solid).flatMap((face) => getEdges(face));
+      const shared = sides.length === 2 * getEdges(solid).length;
+      closed = shared && kernel.shapeType(fixed) === 'solid' && kernel.isValid(fixed);
     } finally {
-      if (!valid) kernel.dispose(solid);
+      if (!closed) solid[Symbol.dispose]();
     }
-    if (valid) return ok(createSolid(solid) as ValidSolid);
+    if (closed) return ok(solid as ValidSolid);
     return err(kernelError(BrepErrorCode.ROOF_FAILED, 'The roof faces do not close'));
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
