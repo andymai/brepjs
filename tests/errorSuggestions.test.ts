@@ -7,7 +7,7 @@
 
 import { globSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { describe, expect, it, beforeAll } from 'vitest';
+import { describe, expect, it, beforeAll, vi } from 'vitest';
 import { withoutKernel } from './helpers/refusedSize.js';
 import { currentKernel, initKernel } from './setup.js';
 import {
@@ -18,6 +18,7 @@ import {
   chamferWithEvolution,
   filletWithEvolution,
   getEdges,
+  getKernel,
   isErr,
   loft,
   line,
@@ -28,6 +29,7 @@ import {
 } from '@/index.js';
 import type { Result } from '@/index.js';
 import { getSuggestionForCode, kernelError, typeCastError } from '@/core/errors.js';
+import { UnsupportedKernelOperationError } from '@/kernel/unsupported.js';
 
 beforeAll(async () => {
   await initKernel();
@@ -134,10 +136,46 @@ describe('Error suggestions', () => {
         const error = unwrapErr(variableFillet(b, edge, radii));
         expect(error.code).toBe('UNSUPPORTED_CAPABILITY');
         expect(error.suggestion).toContain('one at param 0 and one at param 1');
-        expect(error.suggestion).toContain('give it one point');
+        expect(error.suggestion).toContain('one point for the same radius');
+        expect(error.suggestion).toContain('brepkit-wasm 4.6.9 or later');
         expect(error.suggestion).not.toContain('use variableFillet()');
       }
     );
+
+    it('does not ask variableFillet for the two points that an old kernel refuses', () => {
+      using b = box(10, 10, 10);
+      const [edge] = getEdges(b);
+      if (!edge) throw new Error('the box has no edge');
+      const spies = (['filletWithHistory', 'filletVariable'] as const).map((method) =>
+        vi.spyOn(getKernel(), method).mockImplementation(() => {
+          throw new UnsupportedKernelOperationError('needs a newer kernel');
+        })
+      );
+      try {
+        const error = unwrapErr(
+          variableFillet(b, edge, [
+            { param: 0, radius: 1 },
+            { param: 1, radius: 2 },
+          ])
+        );
+        expect(error.code).toBe('UNSUPPORTED_CAPABILITY');
+        expect(error.suggestion).not.toMatch(/two radius points|param/);
+        expect(error.suggestion).toContain('one radius point');
+        expect(error.suggestion).toContain('brepkit-wasm 4.6.9 or later');
+        for (const spy of spies) expect(spy).toHaveBeenCalledOnce();
+      } finally {
+        for (const spy of spies) spy.mockRestore();
+      }
+    });
+
+    it.each<[string, () => Result<unknown>]>([
+      ['fillet', () => fillet(box(10, 10, 10), [0, 0])],
+      ['filletWithEvolution', () => filletWithEvolution(box(10, 10, 10), undefined, [0, 0])],
+    ])('names the kernels that cannot build a %s pair with a 0', (_name, call) => {
+      const { suggestion } = unwrapErr(call());
+      expect(suggestion).toContain('variableFillet() on occt-wasm');
+      expect(suggestion).toContain('brepkit-wasm 4.12.8 or later');
+    });
   });
 
   describe('wrapper error includes suggestions', () => {

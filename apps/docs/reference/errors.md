@@ -77,9 +77,9 @@ The kernel couldn't build the fillet. Usually the radius is bigger than the loca
 
 ### `INVALID_FILLET_RADIUS`
 
-The radius is zero, negative, or not finite. A `[r1, r2]` pair gives this error when one value is negative or not finite, or when both are zero. A callback doesn't give this error: a return value of `0` or less leaves that edge out, and `NaN` gives `FILLET_FAILED`. A pair with one zero passes this check, but `fillet` on `occt-wasm` returns `UNSUPPORTED_CAPABILITY` for it.
+The radius is zero, negative, or not finite. A `[r1, r2]` pair gives this error when one value is negative or not finite, or when both are zero. A callback doesn't give this error: a return value of `0` or less leaves that edge out, and `NaN` gives `FILLET_FAILED`. For `NaN`, `occt-wasm` before 5.9 gives `UNSUPPORTED_CAPABILITY`, and `brepkit-wasm` before 4.12 can give that code or a solid. A pair with one zero passes this check, but `fillet` on `occt-wasm` returns `UNSUPPORTED_CAPABILITY` for it. On `brepkit`, use `brepkit-wasm` 4.12.8 or later for such a pair, because some earlier versions cannot build it.
 
-`INVALID_CHAMFER_DISTANCE` is the chamfer equivalent, but both values of a `[d1, d2]` pair must be greater than zero. This code also comes back when a chamfer callback returns plain distances for some edges and `{ distance, angle }` for others, since one chamfer can't mix the two.
+`INVALID_CHAMFER_DISTANCE` is the chamfer equivalent, but both values of a `[d1, d2]` pair must be greater than zero. This code also comes back when a chamfer callback returns plain distances for some edges and `{ distance, angle }` for others, since one chamfer can't mix the two. A chamfer callback that returns `NaN` gives `CHAMFER_FAILED`. It gives `UNSUPPORTED_CAPABILITY` on `occt-wasm` before 5.9, and on `brepkit` when another edge keeps a different distance.
 
 **Fix**: Pass a positive, finite radius or distance. For a mixed callback, chamfer the two groups of edges in separate calls.
 

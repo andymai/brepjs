@@ -290,8 +290,11 @@ export function intersectWithEvolution(
  * @param edges - Edges to fillet. Pass `undefined` to fillet all edges.
  * @param radius - Constant radius, variable radius `[r1, r2]`, or per-edge callback.
  * @returns Err `INVALID_FILLET_RADIUS` when a number or a pair is not positive and finite. A pair
- *   can have one 0. A callback that returns 0 or less leaves that edge out (`FILLET_NO_EDGES` if no
- *   edge is left), and one that returns NaN or Infinity gives `FILLET_FAILED`.
+ *   with one 0 passes this check, but occt-wasm and some brepkit-wasm versions before 4.12.8 cannot
+ *   build it. A callback that returns 0 or less leaves that edge out (`FILLET_NO_EDGES` if no edge is
+ *   left). One that returns NaN or Infinity gives `FILLET_FAILED`. Before occt-wasm 5.9, NaN or
+ *   different radii give `UNSUPPORTED_CAPABILITY`. Before brepkit-wasm 4.12, the result can be
+ *   `UNSUPPORTED_CAPABILITY` or a solid.
  */
 // brepjs-patterns-disable: max-function-lines
 export function filletWithEvolution(
@@ -399,8 +402,9 @@ export function filletWithEvolution(
  * @returns Err `UNSUPPORTED_CAPABILITY` when the kernel cannot build the
  *   distances asked for, `INVALID_CHAMFER_DISTANCE` when a number or a pair is not positive and
  *   finite. A callback that returns 0 or less leaves that edge out (`CHAMFER_NO_EDGES` if no edge is
- *   left), and one that returns NaN or Infinity gives `CHAMFER_FAILED`, or `UNSUPPORTED_CAPABILITY`
- *   on brepkit when it keeps another edge at a different distance.
+ *   left). One that returns NaN or Infinity gives `CHAMFER_FAILED`. It gives `UNSUPPORTED_CAPABILITY`
+ *   on brepkit when another edge keeps a different distance, and on occt-wasm before 5.9 for NaN or
+ *   different distances.
  */
 // brepjs-patterns-disable: max-function-lines
 export function chamferWithEvolution(
