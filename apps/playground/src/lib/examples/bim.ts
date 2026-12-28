@@ -2728,8 +2728,7 @@ function foundations({ pileLength = 8000, cutaway = true }: FoundationParams = {
     const toe = CUT_OFF - pileLength, gravel = STRATA[2]!.top;
     console.log('pile toe at ' + (toe / 1000).toFixed(1) + ' m: ' + (toe < gravel ? ((gravel - toe) / 1000).toFixed(1) + ' m into the dense gravel' : 'it does not reach the dense gravel'));
 
-    const shown = [...groups].map(([tint, solids]) => color(compound(solids), tint));
-    shown.push(...ground(piles, toe, cutaway, own));
+    const shown = [...[...groups].map(([tint, solids]) => color(compound(solids), tint)), ...ground(piles, toe, cutaway, own)];
     if (cutaway) {
       const bars = cage(GRID[2]!, GRID[0]!, toe, own);
       const kg = bars.cap.reduce((sum, s) => sum + unwrap(measureVolume(s)), 0) * STEEL, capM3 = (CAP.short * CAP.long * CAP.depth) / 1e9;
@@ -3304,8 +3303,8 @@ const facesUp = (r: number): boolean => r % 2 === 1; // rows A, C front -y. Rows
 
 // The model stays alive for the IFC file. Each temporary solid is freed, also when the build throws.
 async function hall({ perRow = 10, rackKW = 8, cutaway = true }: HallParams = {}) {
-  const model = new BimDocument(), owned: Body[] = [];
-  const own = <T extends Body>(s: T): T => { owned.push(s); return s; };
+  const model = new BimDocument(), owned: { delete(): void }[] = [];
+  const own = <T extends { delete(): void }>(s: T): T => { owned.push(s); return s; };
   try {
     model.init({ name: 'Data Hall 1', projectId: 'dc-hall-demo', crs: { name: 'EPSG:25832', eastings: 691000, northings: 5335000 } });
     const site = unwrap(authoring(model).addSite({ name: 'Campus' }));

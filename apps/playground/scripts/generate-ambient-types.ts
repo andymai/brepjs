@@ -2,9 +2,11 @@
  * Generates ambient type declarations for the playground Monaco editor.
  *
  * Parses a package's .d.ts files using ts.createSourceFile, recursively follows
- * barrel re-exports, and re-assembles exported declarations as ambient globals.
- * Runs once per package — the core `brepjs` library plus the satellite domain
- * packages (`brepjs-sheetmetal`, `brepjs-bim`) the playground worker exposes.
+ * barrel re-exports, and writes the declarations as a module with an export list.
+ * Runs once per package: the core `brepjs` library plus the satellite packages
+ * (`brepjs-sheetmetal`, `brepjs-bim`, `brepjs-families`) the playground worker exposes.
+ * For `brepjs`, `bundleTypes.ts` supplies the declarations, because internal
+ * names of its modules collide.
  *
  * For a satellite package, types it pulls from `brepjs` (e.g. `Result`, `Solid`)
  * can't be inlined, so the names actually referenced are re-emitted as a single
@@ -19,6 +21,7 @@ import ts from 'typescript';
 import { readFileSync, writeFileSync, appendFileSync, mkdirSync, existsSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { bundleTypes, type TypeScope } from './bundleTypes.ts';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -57,15 +60,24 @@ interface PackageConfig {
    * declaration extraction cannot represent at top level.
    */
   wrapNamespace?: string;
+  /** Declarations with resolved names. They replace the text extraction. */
+  bundle?: TypeScope;
 }
 
+const brepjsTypes = bundleTypes(resolve(NODE_MODULES, 'brepjs/dist/index.d.ts'), 'csg');
+
 const PACKAGES: PackageConfig[] = [
-  { name: 'brepjs', out: resolve(TYPES_DIR, 'brepjs-ambient.d.ts') },
+  {
+    name: 'brepjs',
+    out: resolve(TYPES_DIR, 'brepjs-ambient.d.ts'),
+    bundle: brepjsTypes.module,
+  },
   {
     name: 'brepjs',
     entry: 'dist/csg/index.d.ts',
     wrapNamespace: 'csg',
     out: resolve(TYPES_DIR, 'brepjs-ambient.d.ts'),
+    bundle: brepjsTypes.namespace,
   },
   {
     name: 'brepjs-sheetmetal',
@@ -87,24 +99,6 @@ const PACKAGES: PackageConfig[] = [
     crossImport: 'brepjs',
   },
 ];
-
-// ── Kernel types that should be replaced with `any` ──
-
-const KERNEL_TYPES = [
-  'TopoDS_Shape',
-  'OcShape',
-  'OcType',
-  'OpenCascadeInstance',
-  'OpenCascadeType',
-  'ShapesModule', // typeof ShapesModule leaks from initCast's import
-];
-const KERNEL_TYPE_RE = new RegExp(`\\b(${KERNEL_TYPES.join('|')})\\b`, 'g');
-
-// Modules whose exports are kept out of the playground ambient types. The
-// experimental implicit/SDF domain re-exports primitive names (`cylinder`,
-// `box`, `cone`, …) aliased as `sdfCylinder` etc.; emitting them would collide
-// with the core solid primitives of the same local name and overwrite them.
-const EXCLUDED_MODULE_RE = /(^|\/)implicit\//;
 
 function generatePackage(pkg: PackageConfig): void {
   const DIST = resolve(NODE_MODULES, pkg.name, 'dist');
@@ -376,7 +370,6 @@ function generatePackage(pkg: PackageConfig): void {
       stmt.exportClause &&
       ts.isNamedExports(stmt.exportClause)
     ) {
-      if (EXCLUDED_MODULE_RE.test(stmt.moduleSpecifier.text)) continue;
       if (isCrossImport(stmt.moduleSpecifier.text)) {
         for (const el of stmt.exportClause.elements) {
           crossImportCandidates.add(el.propertyName?.text ?? el.name.text);
@@ -431,6 +424,18 @@ function generatePackage(pkg: PackageConfig): void {
 
   function isTypeDeclText(text: string): boolean {
     return /^(export\s+)?(declare\s+)?(interface|type)\s/.test(text);
+  }
+
+  // An explicit export list keeps supporting declarations private and preserves type-only classes.
+  const exports =
+    pkg.bundle?.exports ??
+    [...moduleExports.values()]
+      .flat()
+      .map(({ exportedName, isType }) => (isType ? 'type ' : '') + exportedName);
+
+  if (pkg.bundle) {
+    moduleExports.clear();
+    for (const [name, text] of pkg.bundle.declarations) declarations.set(name, text);
   }
 
   for (const [filePath, entries] of moduleExports) {
@@ -595,54 +600,23 @@ function generatePackage(pkg: PackageConfig): void {
     output += aliases.join('\n');
   }
 
-  if (pkg.wrapNamespace) {
-    // Namespace members live inside `declare namespace`, an ambient context:
-    // `declare` is illegal there and visibility needs an explicit `export`.
-    output = output.replace(/^export declare /gm, 'export ');
-    output = output.replace(/^declare /gm, 'export ');
-    output = output.replace(
-      /^(abstract class|class|interface|enum|function|const|let|var)\b/gm,
-      'export $1'
-    );
-    output = output.replace(/^type(\s+\w+\b)/gm, 'export type$1');
-  } else {
-    output = output.replace(/^export declare /gm, 'declare ');
-    output = output.replace(/^export interface /gm, 'interface ');
-    output = output.replace(/^export type /gm, 'type ');
-    output = output.replace(/^export enum /gm, 'declare enum ');
-    output = output.replace(/^export const enum /gm, 'declare const enum ');
-    output = output.replace(/^export class /gm, 'declare class ');
-    output = output.replace(/^export abstract class /gm, 'declare abstract class ');
-    output = output.replace(/^export default /gm, 'declare ');
-    output = output.replace(/^export function /gm, 'declare function ');
-    output = output.replace(/^export const /gm, 'declare const ');
-  }
+  output = output.replace(/^export declare /gm, 'declare ');
+  output = output.replace(/^export interface /gm, 'interface ');
+  output = output.replace(/^export type /gm, 'type ');
+  output = output.replace(/^export enum /gm, 'declare enum ');
+  output = output.replace(/^export const enum /gm, 'declare const enum ');
+  output = output.replace(/^export class /gm, 'declare class ');
+  output = output.replace(/^export abstract class /gm, 'declare abstract class ');
+  output = output.replace(/^export default /gm, 'declare ');
+  output = output.replace(/^export function /gm, 'declare function ');
+  output = output.replace(/^export const /gm, 'declare const ');
+  // `declare` is illegal in a namespace that is ambient already.
+  if (pkg.wrapNamespace) output = output.replace(/^declare /gm, '');
 
   // Remove leftover import/export lines (the cross-package import is added back
   // below, after this strip, so it survives).
   output = output.replace(/^import\s.*$/gm, '');
   output = output.replace(/^export\s*\{\s*\}\s*;?\s*$/gm, '');
-
-  output = output.replace(KERNEL_TYPE_RE, 'any');
-
-  output = output.replace(/extends\s+Omit<(\w+),\s*'[^']*'(?:\s*\|\s*'[^']*')*>/g, 'extends $1');
-
-  // brepjs-only: stub internal base types referenced via `extends` but not
-  // exported, so Monaco doesn't error on the class declarations.
-  if (pkg.name === 'brepjs' && !pkg.wrapNamespace) {
-    const internalBaseStubs = [
-      '/** @internal */ declare abstract class Finder<Type, FilterType> {}',
-      '/** @internal */ declare abstract class Finder3d<Type> extends Finder<Type, AnyShape> {}',
-      '/** @internal */ interface BlueprintLike {}',
-      '/** @internal */ declare abstract class PhysicalProperties {}',
-    ];
-    for (const stub of [...internalBaseStubs].reverse()) {
-      const nameMatch = stub.match(/(?:class|interface)\s+(\w+)/);
-      if (nameMatch && !declarations.has(nameMatch[1])) {
-        output = stub + '\n' + output;
-      }
-    }
-  }
 
   output = output.replace(/\n{3,}/g, '\n\n');
   output = output.trim();
@@ -659,8 +633,10 @@ function generatePackage(pkg: PackageConfig): void {
 
   // ── Step 4: Write output ──
 
+  const exportList = `export {\n${exports.map((name) => `  ${name},\n`).join('')}};`;
+
   if (pkg.wrapNamespace) {
-    const indented = output
+    const indented = `${output}\n\n${exportList}`
       .split('\n')
       .map((line) => (line.length > 0 ? '  ' + line : line))
       .join('\n');
@@ -704,10 +680,6 @@ function generatePackage(pkg: PackageConfig): void {
       if (needed.size)
         output = `import type { ${[...needed].join(', ')} } from '${bimModule(entry)}';\n` + output;
     }
-    // An explicit export list keeps supporting declarations private and preserves type-only classes.
-    const exports = [...moduleExports.values()]
-      .flat()
-      .map(({ exportedName, isType }) => (isType ? 'type ' : '') + exportedName);
     if (familyTypeImports.size)
       output =
         `import type { ${[...familyTypeImports].join(', ')} } from 'brepjs-families';\n` + output;
@@ -716,7 +688,7 @@ function generatePackage(pkg: PackageConfig): void {
     else appendFileSync(OUT, block);
     return;
   }
-  const final = header + output + '\n';
+  const final = `${header}${output}\n\n${exportList}\n`;
 
   mkdirSync(dirname(OUT), { recursive: true });
   writeFileSync(OUT, final, 'utf-8');
