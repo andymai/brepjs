@@ -21,6 +21,7 @@ import { makeKernel2DOps } from './kernel2dOps.js';
 import { makeConstraintSketchOps } from './constraintSketchOps.js';
 import { makeProjectionOps } from './projectionOps.js';
 import { asManifoldShape, brepCache, resolveOcct } from './meshHandle.js';
+import { withVersion3Functions } from './moduleCompat.js';
 
 function makeCoreOps(
   _module: ManifoldModule
@@ -82,11 +83,7 @@ export class ManifoldAdapter {
     tessellationModel: 'build-time',
   };
 
-  /**
-   * Map a quality level to Manifold's global tessellation. Clearing the segment
-   * count and driving by an angle bound makes it radius-adaptive (a small sphere
-   * still gets enough facets).
-   */
+  /** Map a quality level to the smallest angle between two segments of a circle. */
   setQuality(level: QualityLevel): void {
     const m = this.oc as {
       setCircularSegments?: (n: number) => void;
@@ -98,7 +95,8 @@ export class ManifoldAdapter {
     m.setMinCircularAngle?.(MIN_CIRCULAR_ANGLE_DEG[level]);
   }
 
-  constructor(module: ManifoldModule) {
+  constructor(manifoldModule: ManifoldModule) {
+    const module = withVersion3Functions(manifoldModule);
     this.oc = module;
     Object.assign(
       this,

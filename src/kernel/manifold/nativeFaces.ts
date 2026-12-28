@@ -1,8 +1,8 @@
 /**
  * Native B-rep-like face extraction from a Manifold mesh — no OCCT replay.
  *
- * Manifold tags every triangle with a `faceID` (coplanar triangles share one)
- * and maintains it through booleans, plus `runOriginalID` recording which
+ * Every triangle has a `faceID` (coplanar triangles share one, see
+ * {@link ./coplanarFaces.js}), plus `runOriginalID` recording which
  * construction op each triangle came from. Grouping triangles by `faceID`
  * recovers planar faces with stable identity and provenance, so `faceFinder`
  * predicates (parallelTo / atDistance / ofSurfaceType) can run against native
@@ -24,7 +24,7 @@ type Vec3 = [number, number, number];
 
 export interface NativeFace {
   readonly __nativeFace: true;
-  /** manifold faceID (stable through booleans). */
+  /** faceID of the triangles, unique only in this mesh. */
   readonly faceId: number;
   /** runOriginalID of the construction op these triangles came from (provenance). */
   readonly originId: number;
@@ -41,9 +41,9 @@ export interface NativeFace {
   readonly tris: Float32Array;
 }
 
-interface ManifoldMesh {
+export interface ManifoldMesh {
   readonly numProp: number;
-  readonly vertProperties: Float32Array;
+  readonly vertProperties: Float32Array | Float64Array;
   readonly triVerts: Uint32Array;
   readonly faceID?: Uint32Array;
   readonly runOriginalID?: Uint32Array;
@@ -51,7 +51,7 @@ interface ManifoldMesh {
 }
 
 /** runOriginalID for a triangle index, via the runIndex run boundaries. */
-function originOfTri(mesh: ManifoldMesh, triIndex: number): number {
+export function originOfTri(mesh: ManifoldMesh, triIndex: number): number {
   const { runIndex, runOriginalID } = mesh;
   if (!runIndex || !runOriginalID) return 0;
   const vertPos = triIndex * 3;

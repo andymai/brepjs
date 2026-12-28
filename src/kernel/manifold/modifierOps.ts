@@ -6,6 +6,7 @@ import type { ManifoldShape, ManifoldSolid } from './meshHandle.js';
 import { cloneSolid, nodeOf, unwrap, wrap } from './meshHandle.js';
 import { makeNode } from './opGraph.js';
 import { orientPositive } from './approximations.js';
+import { withOwnId } from './moduleCompat.js';
 
 const ROUNDING_BALL_SEGMENTS = 16;
 
@@ -26,7 +27,7 @@ function approxFilletMesh(
   ) {
     return cloneSolid(solid);
   }
-  return solid.minkowskiDifference(ball).minkowskiSum(ball);
+  return withOwnId(solid.minkowskiDifference(ball).minkowskiSum(ball));
 }
 
 // Offset the surface outward (distance > 0) or inward (distance < 0) via a
@@ -40,10 +41,12 @@ function approxOffsetMesh(
   const ball = roundingBall(module, Math.abs(distance));
   if (ball === undefined) return cloneSolid(solid);
   if (distance > 0) {
-    return typeof solid?.minkowskiSum === 'function' ? solid.minkowskiSum(ball) : cloneSolid(solid);
+    return typeof solid?.minkowskiSum === 'function'
+      ? withOwnId(solid.minkowskiSum(ball))
+      : cloneSolid(solid);
   }
   return typeof solid?.minkowskiDifference === 'function'
-    ? solid.minkowskiDifference(ball)
+    ? withOwnId(solid.minkowskiDifference(ball))
     : cloneSolid(solid);
 }
 

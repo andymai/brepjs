@@ -13,6 +13,22 @@ registered `occt` kernel on demand. Shapes whose history is tainted by a raw
 mesh (imported geometry or a mesh-level boolean) cannot be replayed; for those,
 B-rep export degrades to a **faceted approximation with a `console.warn`**.
 
+## Versions of `manifold-3d`
+
+The caller loads `manifold-3d` and gives the module to `initFromManifold()`, so the
+adapter supports version 3 and version 4. The operations use the functions of
+version 3. For a version 4 module, [`moduleCompat.ts`](./moduleCompat.ts) and
+[`coplanarFaces.ts`](./coplanarFaces.ts) supply what version 4 changed:
+
+- **Circular quality.** Version 4 has no quality setting for the full module. The
+  adapter keeps the setting and gives it to each `cylinder`, `sphere` and `revolve`.
+- **IDs.** In version 4, a new solid has the ID 0, so the mesh of a boolean cannot
+  tell its inputs apart. Each new solid gets an ID of its own. Use `withOwnId()` for
+  the result of a method that makes a new solid, such as `minkowskiSum`.
+- **Mesh input.** Version 4 keeps triangles without an area. The adapter removes them.
+- **Face IDs.** Version 4 does not write the `faceID` of coplanar triangles. Read a
+  mesh for faces, edges or vertices with `meshWithFaces()`.
+
 ## Op-support matrix
 
 | Category                                                                                                                   | Strategy                                               | Notes                                                                                                                                      |

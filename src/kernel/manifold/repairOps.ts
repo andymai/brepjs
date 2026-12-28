@@ -14,17 +14,15 @@ import type { KernelShape } from '@/kernel/types.js';
 import type { ManifoldModule } from './helpers.js';
 import type { ManifoldShape } from './meshHandle.js';
 
-function isWellFormed(shape: KernelShape): boolean {
+export function isWellFormed(shape: KernelShape): boolean {
   const ms = shape as ManifoldShape | null;
   const solid = ms?.manifold;
   if (!solid) return false;
-  if (typeof solid.isEmpty === 'function' && solid.isEmpty()) return false;
-  if (typeof solid.status === 'function') {
-    const status = solid.status();
-    const code = typeof status === 'number' ? status : Number(status?.value ?? status);
-    if (!Number.isNaN(code) && code !== 0) return false;
-  }
-  return true;
+  // In manifold-3d 4, isEmpty() throws for a solid with an error. In version 3, that
+  // solid is empty, and the first releases have a status that is not a string.
+  const status: unknown = solid.status?.();
+  if (typeof status === 'string' && status !== 'NoError') return false;
+  return !solid.isEmpty?.();
 }
 
 export function makeRepairOps(_module: ManifoldModule): KernelRepairOps {
