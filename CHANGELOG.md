@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.33.10](https://github.com/andymai/brepjs/compare/brepjs-v20.33.9...brepjs-v20.33.10) (2026-12-28)
+
+
+### Bug Fixes
+
+* correct the suggestions of fillet, chamfer and variableFillet ([#2945](https://github.com/andymai/brepjs/issues/2945)) ([c5a4a6e](https://github.com/andymai/brepjs/commit/c5a4a6e5c983fa0dbb5d59f11ff94fd11a527ae3))
+
 ## [20.33.9](https://github.com/andymai/brepjs/compare/brepjs-v20.33.8...brepjs-v20.33.9) (2026-12-28)
 
 
