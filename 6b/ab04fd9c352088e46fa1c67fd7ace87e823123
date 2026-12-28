@@ -1,0 +1,23 @@
+tests/sketcher3d.test.ts
+  s_19e0a98654abb2::t_275d8881052724 263
+tests/sketcher2d.test.ts
+  s_19e0a98654abb2::t_275d8881052724 1,660-661,713,721-722,803-812,814,818,825,831,839,851,858,869,885,890-891,897,912
+tests/wasmArenaDisposal.test.ts
+  s_19e0a98654abb2::t_275d8881052724 1715-1716
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6bab04fd9c352088e46fa1c67fd7ace87e823123",
+  "prompts": {},
+  "sessions": {
+    "s_19e0a98654abb2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3d82c573-9ac1-4dc8-90ba-71489bf811e9",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
