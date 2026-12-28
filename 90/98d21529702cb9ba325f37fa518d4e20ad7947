@@ -1,0 +1,37 @@
+apps/docs/agent/cli.md
+  s_e567dc39c04b0a::t_6b7d0a32aa9191 14-24
+packages/brepjs-cad/README.md
+  s_e567dc39c04b0a::t_6b7d0a32aa9191 70
+packages/brepjs-cad/src/export3dm/export3dm.ts
+  s_e567dc39c04b0a::t_6b7d0a32aa9191 44,47
+packages/create-brepjs/templates/README.md
+  s_e567dc39c04b0a::t_6b7d0a32aa9191 10
+packages/create-brepjs/templates/CLAUDE.md
+  s_e567dc39c04b0a::t_6b7d0a32aa9191 10
+packages/brepjs-cad/skills/brepjs-implement/references/families-bim.md
+  s_e567dc39c04b0a::t_6b7d0a32aa9191 119
+packages/create-brepjs/templates/AGENTS.md
+  s_e567dc39c04b0a::t_6b7d0a32aa9191 10
+packages/brepjs-cad/src/cli/main.ts
+  s_e567dc39c04b0a::t_6b7d0a32aa9191 458
+packages/brepjs-cad/tests/export3dm.test.ts
+  s_e567dc39c04b0a::t_adf8e44b025b10 149
+  s_e567dc39c04b0a::t_4bd81a2ccd2a40 138,145
+  s_e567dc39c04b0a::t_76672417afb294 130-137,139-144,146-148
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9098d21529702cb9ba325f37fa518d4e20ad7947",
+  "prompts": {},
+  "sessions": {
+    "s_e567dc39c04b0a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e37e16a3-42d8-4b07-91cf-13dc920cc609",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
