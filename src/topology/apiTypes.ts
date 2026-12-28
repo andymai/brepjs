@@ -144,7 +144,7 @@ export interface DrillOptions {
   at: Vec2 | Vec3;
   /** Hole radius. */
   radius: number;
-  /** Hole depth. Omit for through-all (computed from bounds). */
+  /** Hole depth. Omit for through-all (computed from bounds). `Infinity` cuts from `at` onwards. */
   depth?: number;
   /** Drill axis direction. Default: [0, 0, 1] (Z). */
   axis?: Vec3;

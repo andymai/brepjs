@@ -28,7 +28,12 @@ import {
   BrepErrorCode,
 } from '@/core/errors.js';
 import { refuseNonFinite, refuseNonFiniteVector } from '@/core/sizeChecks.js';
-import { buildLawFromProfile, type ExtrusionProfile, type SweepOptions } from './extrudeUtils.js';
+import {
+  buildLawFromProfile,
+  refuseNonFiniteEndFactor,
+  type ExtrusionProfile,
+  type SweepOptions,
+} from './extrudeUtils.js';
 
 // Re-export types from consolidated modules
 export type { ExtrusionProfile, SweepOptions } from './extrudeUtils.js';
@@ -313,8 +318,9 @@ export function supportExtrude(
  * @param profileShape - Optional scaling profile applied along the extrusion.
  * @param shellMode - When `true`, return `[shell, startWire, endWire]` instead of a solid.
  * @returns `Result` containing the extruded shape, or a shell tuple in shell mode; Err
- *   `EXTRUDE_INVALID_VECTOR` when the length of `normal` is not finite, and
- *   `UNSUPPORTED_CAPABILITY` for a profile on a kernel without a scaling-law sweep (brepkit).
+ *   `EXTRUDE_INVALID_VECTOR` or `EXTRUDE_INVALID_END_FACTOR` when the length of `normal` or the end
+ *   factor is not finite, and `UNSUPPORTED_CAPABILITY` for a profile on a kernel without a
+ *   scaling-law sweep (brepkit).
  */
 export function complexExtrude(
   wire: ClosedWire<Dimension>,
@@ -352,7 +358,8 @@ export function complexExtrude(
       validationError('ZERO_LENGTH_EXTRUSION', 'Extrusion vector cannot have zero length')
     );
   }
-  const vectorErr = refuseNonFiniteVector(normal, 'complexExtrude');
+  const vectorErr =
+    refuseNonFiniteVector(normal, 'complexExtrude') ?? refuseNonFiniteEndFactor(profileShape);
   if (vectorErr) return vectorErr;
   const endPoint = vecAdd(center, normal);
   // sweep is immutable and does not consume the spine — dispose it on every exit.
@@ -380,9 +387,9 @@ export function complexExtrude(
  * @param profileShape - Optional scaling profile applied along the extrusion.
  * @param shellMode - When `true`, return `[shell, startWire, endWire]` instead of a solid.
  * @returns `Result` containing the twisted extruded shape, or a shell tuple in shell mode;
- *   Err `TWIST_INVALID_ANGLE` or `EXTRUDE_INVALID_VECTOR` when the angle or the length of `normal`
- *   is not finite, and `UNSUPPORTED_CAPABILITY` for a profile on a kernel without a scaling-law
- *   sweep (brepkit).
+ *   Err `TWIST_INVALID_ANGLE`, `EXTRUDE_INVALID_VECTOR` or `EXTRUDE_INVALID_END_FACTOR` when the
+ *   angle, the length of `normal` or the end factor is not finite, and `UNSUPPORTED_CAPABILITY` for
+ *   a profile on a kernel without a scaling-law sweep (brepkit).
  */
 export function twistExtrude(
   wire: ClosedWire<Dimension>,
@@ -429,7 +436,8 @@ export function twistExtrude(
       validationError('ZERO_LENGTH_EXTRUSION', 'Extrusion vector cannot have zero length')
     );
   }
-  const vectorErr = refuseNonFiniteVector(normal, 'twistExtrude');
+  const vectorErr =
+    refuseNonFiniteVector(normal, 'twistExtrude') ?? refuseNonFiniteEndFactor(profileShape);
   if (vectorErr) return vectorErr;
 
   const endPoint = vecAdd(center, normal);
