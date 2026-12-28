@@ -223,7 +223,7 @@ function extrudeOpenTopShell(
   const t = Math.abs(thickness);
   try {
     const cs = new module.CrossSection([outline.map((q) => [q[0], q[1]] as [number, number])]);
-    const inner = cs.offset(-t);
+    const inner = cs.offset(-t, undefined, undefined, module.circularQuality);
     if (typeof inner.isEmpty === 'function' && inner.isEmpty()) return undefined;
     const cavity = module.Manifold.extrude(inner, length) as {
       rotate(r: Vec3): unknown;

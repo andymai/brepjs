@@ -4,8 +4,6 @@
 import type { ManifoldModule } from './helpers.js';
 import type { ManifoldSolid } from './meshHandle.js';
 
-type Factory = (...args: unknown[]) => ManifoldSolid;
-
 function replaceSolid(solid: ManifoldSolid, next: ManifoldSolid): ManifoldSolid {
   solid.delete();
   return next;
@@ -31,8 +29,8 @@ export function withVersion3Functions(module: ManifoldModule): ManifoldModule {
   Version3Manifold.prototype = Manifold.prototype;
 
   const factory =
-    (name: string, segmentsAt?: number): Factory =>
-    (...args) => {
+    (name: string, segmentsAt?: number) =>
+    (...args: unknown[]): ManifoldSolid => {
       if (segmentsAt !== undefined) args[segmentsAt] ||= quality;
       return withOwnId(Manifold[name](...args));
     };
@@ -47,9 +45,14 @@ export function withVersion3Functions(module: ManifoldModule): ManifoldModule {
       revolve: factory('revolve', 1),
       hull: factory('hull'),
     }),
+    // An operation passes this to `CrossSection.offset`. In version 3, it is undefined.
+    circularQuality: quality,
     getCircularSegments: (radius: number) => module.segmentsFor(radius, quality),
     setCircularSegments: (segments: number) => (quality.segments = segments),
     setMinCircularAngle: (degrees: number) => (quality.minAngle = degrees),
     setMinCircularEdgeLength: (length: number) => (quality.minEdgeLength = length),
+    // A value of 0 selects the default.
+    resetToCircularDefaults: () =>
+      Object.assign(quality, { segments: 0, minAngle: 0, minEdgeLength: 0 }),
   });
 }

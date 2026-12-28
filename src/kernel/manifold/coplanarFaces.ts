@@ -3,7 +3,7 @@
 
 import { type Vec3, cross, dot, length3, sub } from './approximations.js';
 import type { ManifoldSolid } from './meshHandle.js';
-import { type ManifoldMesh, originOfTri } from './nativeFaces.js';
+import type { ManifoldMesh } from './nativeFaces.js';
 import { isWellFormed } from './repairOps.js';
 
 const nextInTriangle = (h: number): number => (h % 3 === 2 ? h - 2 : h + 1);
@@ -22,19 +22,21 @@ function pairedEdges(triVerts: Uint32Array): Int32Array {
 function coplanarFaceIds(mesh: ManifoldMesh, tolerance: number): Uint32Array {
   const { triVerts, vertProperties, numProp } = mesh;
   const pairs = pairedEdges(triVerts);
-  const triangleCount = triVerts.length / 3;
+  const origins = new Uint32Array(triVerts.length / 3);
+  mesh.runOriginalID?.forEach((id, run) => {
+    origins.fill(id, (mesh.runIndex?.[run] ?? 0) / 3, (mesh.runIndex?.[run + 1] ?? Infinity) / 3);
+  });
   const point = (h: number): Vec3 => {
     const v = (triVerts[h] ?? 0) * numProp;
     return [vertProperties[v] ?? 0, vertProperties[v + 1] ?? 0, vertProperties[v + 2] ?? 0];
   };
-  const triangles = Array.from({ length: triangleCount }, (_, triangle) => {
+  const triangles = Array.from(origins, (origin, triangle) => {
     const base = point(triangle * 3);
     const normal = cross(sub(point(triangle * 3 + 1), base), sub(point(triangle * 3 + 2), base));
-    const origin = originOfTri(mesh, triangle);
     return { triangle, origin, base, normal, size: length3(normal) };
   });
 
-  const ids = new Uint32Array(triangleCount);
+  const ids = new Uint32Array(origins.length);
   const largestFirst = [...triangles].sort((a, b) => b.size - a.size);
   for (const { triangle: seed, origin, base, normal, size } of largestFirst) {
     if (ids[seed] !== 0) continue;

@@ -16,17 +16,12 @@ B-rep export degrades to a **faceted approximation with a `console.warn`**.
 ## Versions of `manifold-3d`
 
 The caller loads `manifold-3d` and gives the module to `initFromManifold()`, so the
-adapter supports version 3 and version 4. The operations use the functions of
-version 3. For a version 4 module, [`moduleCompat.ts`](./moduleCompat.ts) and
-[`coplanarFaces.ts`](./coplanarFaces.ts) supply what version 4 changed:
-
-- **Circular quality.** Version 4 has no quality setting for the full module. The
-  adapter keeps the setting and gives it to each `cylinder`, `sphere` and `revolve`.
-- **IDs.** In version 4, a new solid has the ID 0, so a boolean cannot tell its inputs
-  apart. Each new solid gets its own ID. Use `withOwnId()` for a result of `minkowskiSum`.
-- **Mesh input.** Version 4 keeps triangles without an area. The adapter removes them.
-- **Face IDs.** Version 4 does not write the `faceID` of coplanar triangles. Read a
-  mesh for faces, edges or vertices with `meshWithFaces()`.
+adapter supports version 3 and version 4. The operations use the functions of version 3.
+[`moduleCompat.ts`](./moduleCompat.ts) adds them to a version 4 module: the circular
+quality of the module, an ID for each new solid, and a mesh input without triangles that
+have no area. Use `withOwnId()` for a solid from a method such as `minkowskiSum`, and
+[`meshWithFaces()`](./coplanarFaces.ts) to read faces, edges or vertices, because
+version 4 writes no `faceID`.
 
 ## Op-support matrix
 

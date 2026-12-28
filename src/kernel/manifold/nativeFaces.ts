@@ -51,7 +51,7 @@ export interface ManifoldMesh {
 }
 
 /** runOriginalID for a triangle index, via the runIndex run boundaries. */
-export function originOfTri(mesh: ManifoldMesh, triIndex: number): number {
+function originOfTri(mesh: ManifoldMesh, triIndex: number): number {
   const { runIndex, runOriginalID } = mesh;
   if (!runIndex || !runOriginalID) return 0;
   const vertPos = triIndex * 3;
