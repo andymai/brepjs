@@ -404,7 +404,7 @@ See [Memory Management](./memory-management.md) for full patterns.
 
 ### TypeScript errors with `using` syntax
 
-You need TypeScript 5.2 or later and `"lib": ["ES2022", "ESNext.Disposable"]` in your tsconfig.json. If you have TypeScript 5.0 or 5.1, use `withScope()` instead. See [Memory Management](./memory-management.md#typescript-50-and-51) for the settings.
+You need TypeScript 5.2 or later and `"lib": ["ES2022", "ESNext.Disposable"]` in your tsconfig.json. If you have TypeScript 5.0 or 5.1, remove `ESNext.Disposable` from `lib` and use `withScope()` instead. See [Memory Management](./memory-management.md#typescript-50-and-51) for the settings.
 
 ## Next steps
 

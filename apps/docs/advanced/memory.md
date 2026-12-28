@@ -86,7 +86,7 @@ try {
 
 `scope.track(shape)` registers the shape for cleanup; `scope[Symbol.dispose]()` releases everything in reverse order of registration. The reverse order matters because shape A may depend on shape B (e.g. an edge handle from a face).
 
-The shorthand `withScope` also works with TypeScript 5.0 and 5.1, which do not know `Symbol.dispose`. Set `skipLibCheck: true` there:
+The shorthand `withScope` also works with TypeScript 5.0 and 5.1, which do not know `Symbol.dispose`. With these versions, set `skipLibCheck: true` and remove `ESNext.Disposable` from `lib`:
 
 ```typescript
 import { withScope, box, sphere, fuse, measureVolume, unwrap } from 'brepjs/quick';
