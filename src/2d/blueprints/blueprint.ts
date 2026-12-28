@@ -20,6 +20,8 @@ import {
   samePoint,
   isPoint2D,
   approximateAsSvgCompatibleCurve,
+  crossProduct2d,
+  subtract2d,
 } from '@/2d/lib/index.js';
 import type { AnyShape, ClosedWire, Dimension, Face, PlanarWire, Wire } from '@/core/shapeTypes.js';
 import { createWire } from '@/core/shapeTypes.js';
@@ -486,4 +488,24 @@ export default class Blueprint implements DrawingInterface {
     }
     return false;
   }
+}
+
+/** Whether two outlines cross, each read as a polygon. Outlines that only touch do not cross. */
+export function outlinesCross(first: Blueprint, second: Blueprint): boolean {
+  if (first.boundingBox.isOut(second.boundingBox)) return false;
+  const splits = (from: Point2D, to: Point2D, a: Point2D, b: Point2D) => {
+    const along = subtract2d(to, from);
+    const tolerance = 1e-9 * Math.hypot(...along);
+    const sideA = crossProduct2d(along, subtract2d(a, from));
+    const sideB = crossProduct2d(along, subtract2d(b, from));
+    return Math.min(sideA, sideB) < -tolerance && Math.max(sideA, sideB) > tolerance;
+  };
+  const others = pointsAlong(second.curves, 1);
+  return pointsAlong(first.curves, 1).some((a, i, points) => {
+    const b = getAtOrThrow(points, (i + 1) % points.length);
+    return others.some((c, j) => {
+      const d = getAtOrThrow(others, (j + 1) % others.length);
+      return splits(a, b, c, d) && splits(c, d, a, b);
+    });
+  });
 }

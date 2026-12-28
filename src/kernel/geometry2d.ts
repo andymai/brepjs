@@ -1356,6 +1356,13 @@ function intersectCrossingCircles(
   return results;
 }
 
+function longestStep(points: { x: number; y: number }[]): number {
+  return points.reduce((longest, p, i) => {
+    const q = points[i - 1] ?? p;
+    return Math.max(longest, Math.hypot(p.x - q.x, p.y - q.y));
+  }, 0);
+}
+
 /**
  * Numerical intersection via sampling + Newton refinement.
  * Samples both curves densely, finds close point pairs, refines with Newton.
@@ -1385,7 +1392,9 @@ function numericalIntersect(
   }
 
   // Pre-compute segment bounds for curve2 (avoids recomputing N times in inner loop)
-  const crossTol = Math.max(tolerance * 100, 0.5);
+  // The samples around a crossing are at most one step of each curve apart.
+  const step = Math.max(longestStep(pts1), longestStep(pts2));
+  const crossTol = Math.max(tolerance * 100, Math.min(0.5, 2 * step));
   const seg2Bounds = new Float64Array(N * 6); // xmin, xmax, ymin, ymax, tmid, _pad per segment
   for (let j = 0; j < N; j++) {
     /* eslint-disable @typescript-eslint/no-non-null-assertion -- known array index */
