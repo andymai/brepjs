@@ -7223,6 +7223,8 @@ interface StraightSkeleton {
  * Compute the straight skeleton of a simple polygon.
  * The polygon vertices must define a simple (non-self-intersecting) polygon.
  * They will be reordered to CCW if necessary.
+ *
+ * @returns The skeleton, or an error if its faces do not cover the polygon exactly once.
  */
 declare function computeStraightSkeleton(polygon: SkPoint2D[]): Result<StraightSkeleton>;
 

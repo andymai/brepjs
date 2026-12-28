@@ -80,6 +80,7 @@ import {
   sketchRoundedRectangle,
   drawCircle,
   section,
+  outerWire,
   roof,
   surfaceFromGrid,
   createCamera,
@@ -1569,6 +1570,31 @@ describe.skipIf(!isOcctWasm)('occt-wasm arena disposal', () => {
         }
       }
     );
+
+    it('roof leaks nothing when its faces do not close', () => {
+      const kernel = getKernel();
+      const sewAndSolidify = kernel.sewAndSolidify.bind(kernel);
+      const open = vi
+        .spyOn(kernel, 'sewAndSolidify')
+        .mockImplementation((faces, tolerance) => sewAndSolidify(faces.slice(1), tolerance));
+      try {
+        using f = unwrap(
+          polygon([
+            [0, 0, 0],
+            [10, 0, 0],
+            [10, 20, 0],
+          ])
+        );
+        const w = unwrap(closedWire(outerWire(f))) as ClosedWire & PlanarWire;
+        expect(
+          perIterationLeak(() => {
+            expect(isErr(roof(w))).toBe(true);
+          })
+        ).toBe(0);
+      } finally {
+        open.mockRestore();
+      }
+    });
   });
 
   describe('compound-op + sweep-variant + blueprint-sketch ops leak nothing', () => {
