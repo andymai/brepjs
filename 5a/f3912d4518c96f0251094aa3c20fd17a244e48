@@ -1,0 +1,33 @@
+tests/sketcher3d.test.ts
+  s_19e0a98654abb2::t_513a23e8b4ba80 277-279
+src/2d/blueprints/baseSketcher2d.ts
+  s_19e0a98654abb2::t_513a23e8b4ba80 5,13,59-64,75
+tests/sketcher2d.test.ts
+  s_19e0a98654abb2::t_ef2f21da74dd6e 855
+  s_19e0a98654abb2::t_513a23e8b4ba80 740-742,851-854,856-860,879
+  s_1c7c1647a75cf4::t_4f1cc4457af961 861-863,880-881
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5af3912d4518c96f0251094aa3c20fd17a244e48",
+  "prompts": {},
+  "sessions": {
+    "s_19e0a98654abb2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3d82c573-9ac1-4dc8-90ba-71489bf811e9",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    },
+    "s_1c7c1647a75cf4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b1ab6cdd-a952-488c-b86d-345998c9b4de",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
