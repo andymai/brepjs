@@ -1,0 +1,27 @@
+src/kernel/manifold/curveDesc.ts
+  s_19e0a98654abb2::t_96230eaf766211 16,78-91
+src/kernel/manifold/modifierOps.ts
+  s_19e0a98654abb2::t_26b2d94e0bfb14 8,124-130,132,135-141,356-358,361
+src/kernel/manifold/replay.ts
+  s_19e0a98654abb2::t_9ed6544bc1bceb 24,336
+src/kernel/manifold/topologyOps.ts
+  s_19e0a98654abb2::t_314545be865d8f 113-116
+tests/manifoldAlone.test.ts
+  s_19e0a98654abb2::t_490e769afc6bb4 4-5,7-14,29-35,62-143
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5a55a7a817930d9bff9ba91140a55e4f8f92653b",
+  "prompts": {},
+  "sessions": {
+    "s_19e0a98654abb2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3d82c573-9ac1-4dc8-90ba-71489bf811e9",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
