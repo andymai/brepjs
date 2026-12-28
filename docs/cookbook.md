@@ -29,13 +29,13 @@ console.log('Volume:', shape(part).volume(), 'mm³');
 Load an STL, measure it, re-export as STEP.
 
 ```typescript
-import { importSTL, isSolid, shape, exportSTEP, unwrap } from 'brepjs/quick';
+import { importSTL, isShape3D, measureVolume, measureArea, exportSTEP, unwrap } from 'brepjs/quick';
 
 const mesh = unwrap(await importSTL(stlBlob));
-if (!isSolid(mesh)) throw new Error('The STL is not one closed solid');
+if (!isShape3D(mesh)) throw new Error('The STL is not a 3D shape');
 
-console.log(`Volume: ${shape(mesh).volume().toFixed(2)} mm³`);
-console.log(`Surface area: ${shape(mesh).area().toFixed(2)} mm²`);
+console.log(`Volume: ${unwrap(measureVolume(mesh)).toFixed(2)} mm³`);
+console.log(`Surface area: ${unwrap(measureArea(mesh)).toFixed(2)} mm²`);
 
 const stepBlob = unwrap(exportSTEP(mesh));
 ```

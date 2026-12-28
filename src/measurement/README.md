@@ -61,9 +61,12 @@ When measuring distance from one reference shape to many targets, use the reusab
 
 ```typescript
 const query = unwrap(createDistanceQuery(referenceShape));
-const d1 = unwrap(query.distanceTo(target1));
-const d2 = unwrap(query.distanceTo(target2));
-query.dispose(); // Clean up
+try {
+  const d1 = unwrap(query.distanceTo(target1));
+  const d2 = unwrap(query.distanceTo(target2));
+} finally {
+  query.dispose(); // Clean up, also when a call fails
+}
 ```
 
 ## Gotchas
