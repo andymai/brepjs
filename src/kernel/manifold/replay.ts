@@ -21,6 +21,7 @@
 import type { KernelAdapter } from '@/kernel/interfaces/index.js';
 import type { KernelShape, KernelType } from '@/kernel/types.js';
 import type { OpNode } from './opGraph.js';
+import { wireSides } from './curveDesc.js';
 
 type Vec2 = readonly [number, number];
 type Vec3 = readonly [number, number, number];
@@ -332,15 +333,7 @@ const HANDLERS: Readonly<Record<string, ReplayHandler>> = {
     return t.makeLineEdge([a[0], a[1], a[2]], [b[0], b[1], b[2]]);
   },
   profileWire: (t, p) => {
-    const ring = (p['ring'] as Array<readonly [number, number, number]> | undefined) ?? [];
-    const edges: KernelShape[] = [];
-    // An open wire goes back to its first point only when its ends meet.
-    const count = p['closed'] === false && !p['endsMeet'] ? ring.length - 1 : ring.length;
-    for (let i = 0; i < count; i++) {
-      const a = ring[i] ?? [0, 0, 0];
-      const b = ring[(i + 1) % ring.length] ?? a;
-      edges.push(t.makeLineEdge([a[0], a[1], a[2]], [b[0], b[1], b[2]]));
-    }
+    const edges = wireSides(p).map(([a, b]) => t.makeLineEdge(a, b));
     const wire = t.makeWire(edges);
     for (const e of edges) t.dispose(e);
     return wire;

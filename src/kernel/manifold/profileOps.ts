@@ -193,7 +193,7 @@ interface Chain {
 }
 
 /** What a wire node records. The ring does not have its start point again at its end. */
-interface WireParams {
+export interface WireParams {
   ring?: Pts;
   closed?: boolean;
   gaps?: number[];
