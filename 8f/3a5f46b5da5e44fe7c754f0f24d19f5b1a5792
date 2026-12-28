@@ -1,0 +1,19 @@
+src/text/textBlueprints.ts
+  s_c1caa1584aa85c::t_ff5d0857f2fcea 1-2,20
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8f3a5f46b5da5e44fe7c754f0f24d19f5b1a5792",
+  "prompts": {},
+  "sessions": {
+    "s_c1caa1584aa85c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957996d5-7d00-489b-86c7-5e652a1fecb5",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
