@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.33.11](https://github.com/andymai/brepjs/compare/brepjs-v20.33.10...brepjs-v20.33.11) (2026-12-28)
+
+
+### Bug Fixes
+
+* return an error when a fillet or chamfer callback gives a value that is not finite ([#2949](https://github.com/andymai/brepjs/issues/2949)) ([94d776e](https://github.com/andymai/brepjs/commit/94d776ebdb5ae7fa333b3ac5a878e459cb3bd662))
+
 ## [20.33.10](https://github.com/andymai/brepjs/compare/brepjs-v20.33.9...brepjs-v20.33.10) (2026-12-28)
 
 
