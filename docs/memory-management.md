@@ -25,10 +25,10 @@ All shape handles, `Blueprint`, `Curve2D`, and `BoundingBox2d` implement `Symbol
 
 ### Requirements
 
-- TypeScript 5.9+ with `"lib": ["ES2022", "ESNext.Disposable"]`
-- Node.js 20+ or modern browsers
+- TypeScript 5.2 or later with `"lib": ["ES2022", "ESNext.Disposable"]`
+- Node.js 24 or later, or a modern browser
 
-> **Note:** TypeScript 5.9 is required for proper `using` syntax support in brepjs v4.0.0+.
+> **Note:** TypeScript 5.0 and 5.1 do not support `using`. See [TypeScript 5.0 and 5.1](#typescript-50-and-51). Older versions do not work with brepjs.
 
 ### Polyfill
 
@@ -107,7 +107,23 @@ The table gives the first version with full support, from [MDN](https://develope
 | Firefox      | 141                     | 79                     |
 | Safari       | 27.3                    | 14.1                   |
 
-If your compiler does not support `using`, call `scope[Symbol.dispose]()` on a `DisposalScope` in a `finally` block.
+### TypeScript 5.0 and 5.1
+
+These versions do not support `using`, and their standard library has no `Symbol.dispose`. Do these steps:
+
+1. Set `"skipLibCheck": true` in `tsconfig.json`.
+2. Remove `"ESNext.Disposable"` from `lib`.
+3. Use `withScope()`. It disposes of the registered objects when the callback returns or throws.
+
+```typescript
+import { withScope, box, cylinder, cut, unwrap } from 'brepjs';
+
+const part = withScope((scope) => {
+  const b = scope.register(box(10, 10, 10));
+  const hole = scope.register(cylinder(2, 15));
+  return unwrap(cut(b, hole));
+});
+```
 
 ### Checking Support
 

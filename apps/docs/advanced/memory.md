@@ -67,7 +67,7 @@ console.log(unionWithTemp(box(10, 10, 10), sphere(5)).toFixed(2));
 
 ### 3. `DisposalScope`: manual scoping
 
-When you can't use `using` (older TS, environments where the keyword isn't supported, or you need to dispose multiple shapes together):
+When you can't use `using` (environments where the keyword isn't supported, or you need to dispose multiple shapes together):
 
 ```typescript
 import { DisposalScope, box, sphere, fuse, unwrap } from 'brepjs/quick';
@@ -86,7 +86,7 @@ try {
 
 `scope.track(shape)` registers the shape for cleanup; `scope[Symbol.dispose]()` releases everything in reverse order of registration. The reverse order matters because shape A may depend on shape B (e.g. an edge handle from a face).
 
-The shorthand `withScope`:
+The shorthand `withScope` also works with TypeScript 5.0 and 5.1, which do not know `Symbol.dispose`. Set `skipLibCheck: true` there:
 
 ```typescript
 import { withScope, box, sphere, fuse, measureVolume, unwrap } from 'brepjs/quick';

@@ -39,11 +39,11 @@ Breaking changes ship under conventional commit prefix `feat!:` or `fix!:` and a
 | Node.js 24+                                               | Supported (CI tested)                                                           |
 | Modern browsers (Chrome 114+, Firefox 121+, Safari 17.2+) | Supported                                                                       |
 | Cloudflare Workers / Deno                                 | Untested but expected to work, WASM-only                                        |
-| TypeScript 5.9+                                           | Recommended (for `using` syntax and stricter branded types)                     |
-| TypeScript 5.0+                                           | Supported with workarounds (use `DisposalScope` instead of `using`)             |
+| TypeScript 5.2+                                           | Supported                                                                       |
+| TypeScript 5.0 and 5.1                                    | Supported with `withScope()` instead of `using`, and `skipLibCheck: true`       |
 | Server-side rendering                                     | Client-only; see [Compatibility](../integration/compatibility) for SSR patterns |
 
-The `using` keyword (TypeScript 5.2+) is the recommended way to manage WASM resources. `DisposalScope` is the manual fallback.
+The `using` keyword (TypeScript 5.2+) is the recommended way to manage WASM resources. `withScope()` is the fallback for TypeScript 5.0 and 5.1. Older versions do not work.
 
 ## Kernel compatibility
 
