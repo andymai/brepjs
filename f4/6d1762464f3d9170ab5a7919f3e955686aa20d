@@ -1,0 +1,41 @@
+src/topology/modifierFns.ts
+  s_39d8b230a826f1::t_66aa98b191a9f8 50-55,127-128,130-134,140-141,146,148-151,158-159,164,173,341-348,460-461,598,626-632
+  s_39d8b230a826f1::t_d108fc0545f55d 129
+tests/modifierFns.test.ts
+  s_39d8b230a826f1::t_5eda4dcba97519 43,109-147,149-153
+  s_39d8b230a826f1::t_6bd2cbac13a7af 148
+tests/patterns.test.ts
+  s_39d8b230a826f1::t_5eda4dcba97519 18-20,83-94
+  s_39d8b230a826f1::t_d6446d315f0ad7 95
+src/topology/api.ts
+  s_39d8b230a826f1::t_66aa98b191a9f8 324-325,327-328,350
+  s_39d8b230a826f1::t_6bd2cbac13a7af 349
+apps/docs/reference/errors.md
+  s_39d8b230a826f1::t_d67e0d024fc443 82
+  s_39d8b230a826f1::t_b75c77ae44b3f8 80
+src/topology/chamferAngleFns.ts
+  s_39d8b230a826f1::t_66aa98b191a9f8 26,46,50,58,167
+tests/chamferAngle.test.ts
+  s_39d8b230a826f1::t_2bcb88ce6156be 7,29-30,285-289,291-302
+  s_39d8b230a826f1::t_5eda4dcba97519 4,284,290,303-309,315-318
+  s_39d8b230a826f1::t_6bd2cbac13a7af 310-314
+  s_39d8b230a826f1::t_4f3d0ff1f84fbb 319-320
+src/topology/evolutionFns.ts
+  s_39d8b230a826f1::t_66aa98b191a9f8 33,107,109-112,119-120,125,131,301-302,353-360,417,460-466
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f46d1762464f3d9170ab5a7919f3e955686aa20d",
+  "prompts": {},
+  "sessions": {
+    "s_39d8b230a826f1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d3ddcac5-e62f-419f-9e8b-1e065ba734c3",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
