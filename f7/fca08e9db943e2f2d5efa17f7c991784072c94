@@ -1,0 +1,21 @@
+packages/brepjs-cad/src/export3dm/export3dm.ts
+  s_e567dc39c04b0a::t_f682d99204e97d 69,104-110
+packages/brepjs-cad/tests/export3dm.test.ts
+  s_e567dc39c04b0a::t_e189ea7442b281 120-129
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f7fca08e9db943e2f2d5efa17f7c991784072c94",
+  "prompts": {},
+  "sessions": {
+    "s_e567dc39c04b0a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e37e16a3-42d8-4b07-91cf-13dc920cc609",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
