@@ -300,7 +300,8 @@ export function intersectWithEvolution(
  *   with one 0 passes this check, but occt-wasm and some brepkit-wasm versions before 4.12.8 cannot
  *   build it. A callback that returns 0 or less leaves that edge out (`FILLET_NO_EDGES` if no edge is
  *   left). One that returns another value that is not finite gives `INVALID_FILLET_RADIUS`. Different
- *   radii need occt-wasm 5.9 or later, or brepkit-wasm 4.6.9 or later.
+ *   radii give `UNSUPPORTED_CAPABILITY` on occt-wasm before 5.9, and on some brepkit-wasm versions
+ *   before 4.6.9.
  */
 // brepjs-patterns-disable: max-function-lines
 export function filletWithEvolution(
