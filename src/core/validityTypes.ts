@@ -4,8 +4,7 @@
  * Phantom types that encode topological invariants as type-level brands.
  * Smart constructors check the invariant at runtime; type guards narrow in-place.
  * A brand on its own does not prove that a check ran: many functions only set it.
- * On manifold the wire checks are weak: an open wire can pass `isClosedWire()`,
- * and a wire that is not planar can pass `isPlanarWire()`.
+ * On manifold, a wire that is not planar can pass `isPlanarWire()`.
  *
  * - ClosedWire<D>: wire forms a closed loop
  * - OrientedFace<D>: face has consistent normal orientation

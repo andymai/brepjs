@@ -713,7 +713,7 @@ it.each([5e-8, 5e-7])('a rounded closing corner takes in a gap of %d', (gap) => 
 });
 
 it('closeWithCustomCorner() keeps the line that a callback puts across a small gap', () => {
-  const outline = new BlueprintSketcher([5, 0])
+  using outline = new BlueprintSketcher([5, 0])
     .lineTo([10, 0])
     .lineTo([10, 5])
     .lineTo([0, 5])
