@@ -136,7 +136,7 @@ export { booleans, isQueueEmpty };
 export { __valid } from 'brepjs';
 // @ts-expect-error -- The base type of the parameter types is private.
 export type { ParamDefBase } from 'brepjs';
-// @ts-expect-error -- The base type of the finders is private.
+// @ts-expect-error -- brepjs has no type with this name.
 export type { Finder } from 'brepjs';
 // @ts-expect-error -- The base type of the nodes is private in the namespace.
 export type NodeBase = csg.IRNodeBase;

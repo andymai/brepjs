@@ -2,9 +2,9 @@
  * Generates ambient type declarations for the playground Monaco editor.
  *
  * Parses a package's .d.ts files using ts.createSourceFile, recursively follows
- * barrel re-exports, and re-assembles exported declarations as ambient globals.
- * Runs once per package — the core `brepjs` library plus the satellite domain
- * packages (`brepjs-sheetmetal`, `brepjs-bim`) the playground worker exposes.
+ * barrel re-exports, and writes the declarations as a module with an export list.
+ * Runs once per package: the core `brepjs` library plus the satellite packages
+ * (`brepjs-sheetmetal`, `brepjs-bim`, `brepjs-families`) the playground worker exposes.
  * For `brepjs`, `bundleTypes.ts` supplies the declarations, because internal
  * names of its modules collide.
  *
@@ -617,8 +617,6 @@ function generatePackage(pkg: PackageConfig): void {
   // below, after this strip, so it survives).
   output = output.replace(/^import\s.*$/gm, '');
   output = output.replace(/^export\s*\{\s*\}\s*;?\s*$/gm, '');
-
-  output = output.replace(/extends\s+Omit<(\w+),\s*'[^']*'(?:\s*\|\s*'[^']*')*>/g, 'extends $1');
 
   output = output.replace(/\n{3,}/g, '\n\n');
   output = output.trim();

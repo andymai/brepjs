@@ -2013,10 +2013,19 @@ declare const BrepErrorCode: {
     readonly POLYGON_MIN_POINTS: "POLYGON_MIN_POINTS";
     readonly ZERO_LENGTH_EXTRUSION: "ZERO_LENGTH_EXTRUSION";
     readonly EXTRUDE_INVALID_VECTOR: "EXTRUDE_INVALID_VECTOR";
+    readonly EXTRUDE_INVALID_END_FACTOR: "EXTRUDE_INVALID_END_FACTOR";
     readonly ZERO_TWIST_ANGLE: "ZERO_TWIST_ANGLE";
     readonly TWIST_INVALID_ANGLE: "TWIST_INVALID_ANGLE";
     readonly REVOLVE_INVALID_ANGLE: "REVOLVE_INVALID_ANGLE";
+    readonly REVOLVE_INVALID_AXIS: "REVOLVE_INVALID_AXIS";
     readonly DRILL_INVALID_DEPTH: "DRILL_INVALID_DEPTH";
+    readonly DRILL_INVALID_AXIS: "DRILL_INVALID_AXIS";
+    readonly PATTERN_INVALID_DIRECTION: "PATTERN_INVALID_DIRECTION";
+    readonly PATTERN_INVALID_SPACING: "PATTERN_INVALID_SPACING";
+    readonly PATTERN_INVALID_AXIS: "PATTERN_INVALID_AXIS";
+    readonly PATTERN_INVALID_ANGLE: "PATTERN_INVALID_ANGLE";
+    readonly THREAD_INVALID_TOOTH_WIDTH: "THREAD_INVALID_TOOTH_WIDTH";
+    readonly THREAD_INVALID_SECTIONS: "THREAD_INVALID_SECTIONS";
     readonly LOFT_EMPTY: "LOFT_EMPTY";
     readonly LOFT_INSUFFICIENT_SECTIONS: "LOFT_INSUFFICIENT_SECTIONS";
     readonly UNSUPPORTED_PROFILE: "UNSUPPORTED_PROFILE";
@@ -7041,8 +7050,9 @@ declare function supportExtrude(wire: ClosedWire<Dimension>, center: Vec3, norma
  * @param profileShape - Optional scaling profile applied along the extrusion.
  * @param shellMode - When `true`, return `[shell, startWire, endWire]` instead of a solid.
  * @returns `Result` containing the extruded shape, or a shell tuple in shell mode; Err
- *   `EXTRUDE_INVALID_VECTOR` when the length of `normal` is not finite, and
- *   `UNSUPPORTED_CAPABILITY` for a profile on a kernel without a scaling-law sweep (brepkit).
+ *   `EXTRUDE_INVALID_VECTOR` or `EXTRUDE_INVALID_END_FACTOR` when the length of `normal` or the end
+ *   factor is not finite, and `UNSUPPORTED_CAPABILITY` for a profile on a kernel without a
+ *   scaling-law sweep (brepkit).
  */
 declare function complexExtrude(wire: ClosedWire<Dimension>, center: Vec3, normal: Vec3, profileShape?: ExtrusionProfile, shellMode?: false): Result<Shape3D>;
 /** Complex extrusion in shell mode, returning `[shell, startWire, endWire]`. */
@@ -7064,9 +7074,9 @@ declare function complexExtrude(wire: ClosedWire<Dimension>, center: Vec3, norma
  * @param profileShape - Optional scaling profile applied along the extrusion.
  * @param shellMode - When `true`, return `[shell, startWire, endWire]` instead of a solid.
  * @returns `Result` containing the twisted extruded shape, or a shell tuple in shell mode;
- *   Err `TWIST_INVALID_ANGLE` or `EXTRUDE_INVALID_VECTOR` when the angle or the length of `normal`
- *   is not finite, and `UNSUPPORTED_CAPABILITY` for a profile on a kernel without a scaling-law
- *   sweep (brepkit).
+ *   Err `TWIST_INVALID_ANGLE`, `EXTRUDE_INVALID_VECTOR` or `EXTRUDE_INVALID_END_FACTOR` when the
+ *   angle, the length of `normal` or the end factor is not finite, and `UNSUPPORTED_CAPABILITY` for
+ *   a profile on a kernel without a scaling-law sweep (brepkit).
  */
 declare function twistExtrude(wire: ClosedWire<Dimension>, angleDegrees: number, center: Vec3, normal: Vec3, profileShape?: ExtrusionProfile, shellMode?: false): Result<Shape3D>;
 /** Twisted extrusion in shell mode, returning `[shell, startWire, endWire]`. */
@@ -7264,7 +7274,8 @@ type SupportedUnit = 'M' | 'CM' | 'MM' | 'INCH' | 'FT' | 'm' | 'mm' | 'cm' | 'in
  * @param count - Total number of copies (including the original)
  * @param spacing - Distance between each copy along the direction
  * @param options - Boolean options for the fuse operation
- * @returns Fused shape of all copies
+ * @returns Fused shape of all copies, or Err `PATTERN_INVALID_COUNT`, `PATTERN_INVALID_DIRECTION`
+ *   or `PATTERN_INVALID_SPACING` when a value is not finite.
  */
 declare function linearPattern(shape: Shape3D, direction: Vec3, count: number, spacing: number, options?: BooleanOptions): Result<Shape3D>;
 
@@ -7282,7 +7293,8 @@ declare function linearPattern(shape: Shape3D, direction: Vec3, count: number, s
  * @param fullAngle - Angle in degrees the copies span (default: 360)
  * @param center - Center point of rotation (default: [0,0,0])
  * @param options - Boolean options for the fuse operation
- * @returns Fused shape of all copies
+ * @returns Fused shape of all copies, or Err `PATTERN_INVALID_COUNT`, `PATTERN_INVALID_AXIS` (the
+ *   axis or the center) or `PATTERN_INVALID_ANGLE` when a value is not finite.
  */
 declare function circularPattern(shape: Shape3D, axis: Vec3, count: number, fullAngle?: number, center?: Vec3, options?: BooleanOptions): Result<Shape3D>;
 
@@ -7297,7 +7309,8 @@ declare function circularPattern(shape: Shape3D, axis: Vec3, count: number, full
  * @param spacingX - Distance between copies along directionX
  * @param spacingY - Distance between copies along directionY
  * @param options - Boolean options for the fuse operation (used in fallback path)
- * @returns Compound shape containing all copies, or fused result
+ * @returns Compound shape containing all copies, or fused result, or Err `PATTERN_INVALID_COUNT`,
+ *   `PATTERN_INVALID_DIRECTION` or `PATTERN_INVALID_SPACING` when a value is not finite.
  */
 declare function gridPattern(shape: Shape3D, directionX: Vec3, directionY: Vec3, countX: number, countY: number, spacingX: number, spacingY: number, options?: BooleanOptions): Result<Shape3D>;
 
@@ -8633,7 +8646,7 @@ interface DrillOptions {
     at: Vec2 | Vec3;
     /** Hole radius. */
     radius: number;
-    /** Hole depth. Omit for through-all (computed from bounds). */
+    /** Hole depth. Omit for through-all (computed from bounds). `Infinity` cuts from `at` onwards. */
     depth?: number;
     /** Drill axis direction. Default: [0, 0, 1] (Z). */
     axis?: Vec3;
@@ -9266,7 +9279,8 @@ interface ThreadOptions {
  * Build a helical screw-thread ridge by lofting rotated tooth sections.
  *
  * @param options - {@link ThreadOptions}.
- * @returns `Result` with the thread-ridge solid, or an error.
+ * @returns `Result` with the thread-ridge solid, or an error with a `THREAD_` code when an option
+ *   is out of its range or not finite.
  *
  * @example External thread (Ø12 rod, 2.5 mm pitch):
  * ```ts
@@ -11490,9 +11504,11 @@ declare function intersect<T extends Shape3D>(a: Shapeable<T>, b: Shapeable<Shap
  *
  * Creates a cylinder at the specified position and cuts it from the shape.
  * If no depth is given, cuts all the way through (computed from bounding box).
+ * A depth of Infinity cuts from `at` to the end of the shape.
  *
  * @returns Err `DRILL_INVALID_RADIUS` when the radius is not positive and
- *   finite, `DRILL_INVALID_DEPTH` when the depth is NaN or -Infinity.
+ *   finite, `DRILL_INVALID_DEPTH` when the depth is NaN or -Infinity,
+ *   `DRILL_INVALID_AXIS` when a value of `at` or the length of `axis` is not finite.
  */
 declare function drill<T extends Shape3D>(shape: Shapeable<T>, options: DrillOptions): Result<T>;
 
@@ -11528,6 +11544,9 @@ declare function mirrorJoin<T extends Shape3D>(shape: Shapeable<T>, options?: Mi
  *
  * Replicates the shape along two directions with specified counts and spacings,
  * then fuses all copies into a single shape.
+ *
+ * @returns Err `PATTERN_INVALID_COUNT`, `PATTERN_INVALID_DIRECTION` or
+ *   `PATTERN_INVALID_SPACING` when a value is not finite.
  */
 declare function rectangularPattern<T extends Shape3D>(shape: Shapeable<T>, options: RectangularPatternOptions): Result<T>;
 

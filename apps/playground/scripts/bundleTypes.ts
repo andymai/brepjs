@@ -35,7 +35,11 @@ export function bundleTypes(
     types: [],
   });
   const checker = program.getTypeChecker();
-  const dist = `${dirname(entry)}/`;
+  const entryFile = program.getSourceFile(entry);
+  const root = entryFile && checker.getSymbolAtLocation(entryFile);
+  if (!root) throw new Error(`Missing ${entry}. Build the package first.`);
+  // On Windows, `entry` has backslashes, but TypeScript writes each file name with slashes.
+  const dist = `${dirname(entryFile.fileName)}/`;
   const outer: TypeScope = { declarations: new Map(), exports: [] };
   const inner: TypeScope = { declarations: new Map(), exports: [] };
   const names = new Map<ts.Symbol, string>();
@@ -112,13 +116,6 @@ export function bundleTypes(
     return (text + source.slice(position, statement.end)).trim();
   }
 
-  function moduleOf(file: string): ts.Symbol {
-    const source = program.getSourceFile(file);
-    const symbol = source && checker.getSymbolAtLocation(source);
-    if (!symbol) throw new Error(`Missing ${file}. Build the package first.`);
-    return symbol;
-  }
-
   function isTypeOnly(symbol: ts.Symbol): boolean {
     for (let link = symbol; link.flags & ts.SymbolFlags.Alias;) {
       if (link.declarations?.some(ts.isTypeOnlyImportOrExportDeclaration)) return true;
@@ -146,7 +143,7 @@ export function bundleTypes(
   }
 
   // The exports select their names first, so a private declaration gets the suffix.
-  outer.exports.push(...exportList(moduleOf(entry)));
+  outer.exports.push(...exportList(root));
   const own = barrels.get(namespace);
   if (!own) throw new Error(`${entry} has no namespace "${namespace}".`);
   inner.exports.push(...exportList(own));
