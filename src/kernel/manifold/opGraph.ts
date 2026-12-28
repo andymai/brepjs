@@ -35,6 +35,8 @@ export interface OpNode {
   readonly params: Readonly<Record<string, unknown>>;
   readonly inputs: readonly OpNode[];
   readonly replayable: boolean;
+  /** The largest tolerance of a raw mesh in the history. `simplify()` uses it. */
+  readonly meshTolerance: number;
 }
 
 export function makeNode(
@@ -43,5 +45,6 @@ export function makeNode(
   inputs: readonly OpNode[]
 ): OpNode {
   const replayable = opIsReplayable(op) && inputs.every((input) => input.replayable);
-  return { op, params, inputs, replayable };
+  const meshTolerance = inputs.reduce((max, input) => Math.max(max, input.meshTolerance), 0);
+  return { op, params, inputs, replayable, meshTolerance };
 }

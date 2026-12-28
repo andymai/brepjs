@@ -21,6 +21,7 @@ import { makeKernel2DOps } from './kernel2dOps.js';
 import { makeConstraintSketchOps } from './constraintSketchOps.js';
 import { makeProjectionOps } from './projectionOps.js';
 import { asManifoldShape, brepCache, resolveOcct } from './meshHandle.js';
+import { withVersion3Functions } from './moduleCompat.js';
 
 function makeCoreOps(
   _module: ManifoldModule
@@ -99,6 +100,7 @@ export class ManifoldAdapter {
   }
 
   constructor(module: ManifoldModule) {
+    module = withVersion3Functions(module);
     this.oc = module;
     Object.assign(
       this,
