@@ -1,0 +1,76 @@
+src/topology/shapeRef/refResolveFns.ts
+  s_19e0a98654abb2::t_cf991fe511cf11 14,102-105
+  s_19e0a98654abb2::t_dc73f202351839 106-107
+src/2d/curves.ts
+  s_19e0a98654abb2::t_0e72c3efb877d9 181,184
+  s_19e0a98654abb2::t_eb28ceec14e841 136,180,182-183,185-186
+src/csg/evaluators/chamfer.ts
+  s_19e0a98654abb2::t_cf991fe511cf11 2,30-41
+src/operations/sweepFns.ts
+  s_19e0a98654abb2::t_cf991fe511cf11 667-675
+src/csg/evaluators/fillet.ts
+  s_19e0a98654abb2::t_cf991fe511cf11 2,27-38
+src/topology/booleanFns.ts
+  s_19e0a98654abb2::t_cf991fe511cf11 6,1074-1075,1077,1080,1092
+src/topology/shapeRef/derivedFaceRefFns.ts
+  s_19e0a98654abb2::t_cf991fe511cf11 18,20,116
+src/kernel/occtWasm/occtWasmAdapter.ts
+  s_19e0a98654abb2::t_cf991fe511cf11 1299
+src/kernel/occtWasm/evolutionOps.ts
+  s_19e0a98654abb2::t_cf991fe511cf11 741,750-751,753-756
+tests/wasmArenaDisposal.test.ts
+  s_19e0a98654abb2::t_2f10b20b41e5f9 146,148,158,741-744,746-766,768-809,811-830,835-880,884-897,899-913
+  s_19e0a98654abb2::t_c9abf89b1df44c 831-834
+  s_19e0a98654abb2::t_cf991fe511cf11 140-145,147,149-157,159-160,162,745,767,810,881-883,898,914-916
+  s_9c6ed041e0e91b::t_8720622aabbd40 917-920
+src/kernel/occtWasm/sweepOps.ts
+  s_19e0a98654abb2::t_cf991fe511cf11 79,81-84,87
+src/kernel/occtWasm/constructionOps.ts
+  s_19e0a98654abb2::t_cf991fe511cf11 523
+src/sketching/sketches.ts
+  s_19e0a98654abb2::t_cf991fe511cf11 8,99-100
+src/topology/shapeRef/vertexRefFns.ts
+  s_19e0a98654abb2::t_cf991fe511cf11 36-37,58-60,135-138
+src/2d/blueprints/blueprint.ts
+  s_19e0a98654abb2::t_cf991fe511cf11 328-331,333,361
+src/topology/topologyQueryFns.ts
+  s_19e0a98654abb2::t_cf991fe511cf11 257-274,279,286,293,300,305,310,315
+src/sketching/cannedSketches.ts
+  s_19e0a98654abb2::t_cf991fe511cf11 234-235
+src/operations/loftFns.ts
+  s_19e0a98654abb2::t_cf991fe511cf11 147-149
+src/topology/shapeRef/roleLookup.ts
+  s_19e0a98654abb2::t_cf991fe511cf11 8,12,23-25,35
+src/topology/shapeRef/edgeRefFns.ts
+  s_19e0a98654abb2::t_cf991fe511cf11 13,15,29,33,39-41,70,138-141
+src/sketching/sketcher.ts
+  s_19e0a98654abb2::t_9eb8e3fa24eeed 109,120
+src/topology/faceFns.ts
+  s_19e0a98654abb2::t_1a176b4bf178a4 11,240-247
+src/topology/surfaceBuilders.ts
+  s_19e0a98654abb2::t_b4969c9a28fc39 132
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "69ac3312a38cebf9d09503fbc4f1f9afa36ab835",
+  "prompts": {},
+  "sessions": {
+    "s_19e0a98654abb2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3d82c573-9ac1-4dc8-90ba-71489bf811e9",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    },
+    "s_9c6ed041e0e91b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5ffa12e6-47fc-4669-8230-cf63b1ffff1d",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
