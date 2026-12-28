@@ -1,0 +1,26 @@
+packages/brepjs-bim/src/familiesAdapter.ts
+  s_fa9b6f26eb988d::t_c5fc2a27d23d38 620-625
+packages/brepjs-bim/tests/familiesOpeningCutter.test.ts
+  s_fa9b6f26eb988d::t_8e1bd8e3a8b082 1445,1517-1530,1532-1535,1537-1540,1542-1544,1546-1549,1552-1554,1556-1557
+  s_fa9b6f26eb988d::t_caaad7255ca50e 1446-1470
+  s_fa9b6f26eb988d::t_1443cdf1576ebb 1409-1410,1531,1536,1541,1545,1550-1551,1555,1575,1579-1582
+packages/brepjs-bim/src/familiesOpeningCutter.ts
+  s_fa9b6f26eb988d::t_b9d7624225925d 152,169,171-180,183-186,189-194,197-198,200,202
+  s_fa9b6f26eb988d::t_c5fc2a27d23d38 153-160,165-166,170,181-182,187-188,195-196
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "07639e1e3332b9d48422661e45909c03da966c08",
+  "prompts": {},
+  "sessions": {
+    "s_fa9b6f26eb988d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f4e236e1-3146-4f78-bb47-28795663f250",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
