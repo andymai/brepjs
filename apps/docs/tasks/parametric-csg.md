@@ -113,17 +113,17 @@ In a live-preview UI, this is the difference between "drag the wall slider → e
 
 ## Step 5: Unrelated env keys are free
 
-The evaluator projects the env to only the keys a node actually depends on, so you can stuff debug tags, UI state, or anything else into the env without invalidating anything:
+The evaluator projects the env to only the keys a node actually depends on. You can keep other numbers or vectors in the env, such as the index of the last slider that the user moved, and they invalidate nothing:
 
 ```typescript
-ev.evaluate(tree, { L: 42, W: 42, H: 30, wall: 1.2, sliderTouched: 'L' });
+ev.evaluate(tree, { L: 42, W: 42, H: 30, wall: 1.2, sliderTouched: 0 });
 ev.resetStats();
-ev.evaluate(tree, { L: 42, W: 42, H: 30, wall: 1.2, sliderTouched: 'wall' });
+ev.evaluate(tree, { L: 42, W: 42, H: 30, wall: 1.2, sliderTouched: 3 });
 ev.cacheStats();
 // { hits: 1, misses: 0, entries: 11 }
 ```
 
-No node has `sliderTouched` in its `freeParams`, so no cache key changes; the root `Cut` hits and its subtree is never revisited. Wire the env directly to your application state; no filtering required.
+No node has `sliderTouched` in its `freeParams`, so no cache key changes; the root `Cut` hits and its subtree is never revisited. Wire the env directly to the numbers and vectors in your application state; no filtering required.
 
 ## When you don't need the cache across calls
 

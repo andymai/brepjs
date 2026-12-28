@@ -1,6 +1,6 @@
 # Cookbook
 
-21 recipes for common CAD workflows. All examples use `shape()` and `brepjs/quick`.
+21 recipes for common CAD workflows. All examples use `brepjs/quick`, and most of them use `shape()`.
 
 ```typescript
 import { box, cylinder, sphere, shape /* ... */ } from 'brepjs/quick';

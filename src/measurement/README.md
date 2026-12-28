@@ -11,18 +11,18 @@
 
 ## API (`measureFns.ts`)
 
-All functions return plain numbers or objects; no memory management needed.
+Each function returns a `Result`. Its value is a plain number or object and needs no memory management, except a distance query: call its `dispose()`.
 
-| Function                  | Input                | Output                       | Use Case                  |
-| ------------------------- | -------------------- | ---------------------------- | ------------------------- |
-| `measureVolume(shape)`    | `Shape3D`            | `number`                     | Quick volume measurement  |
-| `measureArea(shape)`      | `Face \| Shape3D`    | `number`                     | Quick surface area        |
-| `measureLength(shape)`    | `AnyShape`           | `number`                     | Quick arc length          |
-| `measureDistance(s1, s2)` | `AnyShape, AnyShape` | `number`                     | One-time distance query   |
-| `createDistanceQuery(s)`  | `AnyShape`           | `{distanceTo, dispose}`      | Reusable distance queries |
-| `measureVolumeProps(s)`   | `Shape3D`            | `{mass, centerOfMass: Vec3}` | Volume + center of mass   |
-| `measureSurfaceProps(s)`  | `Face \| Shape3D`    | `{mass, centerOfMass: Vec3}` | Area + center of mass     |
-| `measureLinearProps(s)`   | `AnyShape`           | `{mass, centerOfMass: Vec3}` | Length + center of mass   |
+| Function                  | Input                | Output                               | Use Case                  |
+| ------------------------- | -------------------- | ------------------------------------ | ------------------------- |
+| `measureVolume(shape)`    | `Shape3D`            | `Result<number>`                     | Quick volume measurement  |
+| `measureArea(shape)`      | `Face \| Shape3D`    | `Result<number>`                     | Quick surface area        |
+| `measureLength(shape)`    | `AnyShape`           | `Result<number>`                     | Quick arc length          |
+| `measureDistance(s1, s2)` | `AnyShape, AnyShape` | `Result<number>`                     | One-time distance query   |
+| `createDistanceQuery(s)`  | `AnyShape`           | `Result<{distanceTo, dispose}>`      | Reusable distance queries |
+| `measureVolumeProps(s)`   | `Shape3D`            | `Result<{mass, centerOfMass: Vec3}>` | Volume + center of mass   |
+| `measureSurfaceProps(s)`  | `Face \| Shape3D`    | `Result<{mass, centerOfMass: Vec3}>` | Area + center of mass     |
+| `measureLinearProps(s)`   | `AnyShape`           | `Result<{mass, centerOfMass: Vec3}>` | Length + center of mass   |
 
 ## Principal Bounding Box (`principalBoxFns.ts`)
 
@@ -60,15 +60,15 @@ This is **not** physical mass. For actual mass, multiply by material density.
 When measuring distance from one reference shape to many targets, use the reusable API:
 
 ```typescript
-const query = createDistanceQuery(referenceShape);
-const d1 = query.distanceTo(target1);
-const d2 = query.distanceTo(target2);
+const query = unwrap(createDistanceQuery(referenceShape));
+const d1 = unwrap(query.distanceTo(target1));
+const d2 = unwrap(query.distanceTo(target2));
 query.dispose(); // Clean up
 ```
 
 ## Gotchas
 
-1. **Stateless**: No `.delete()` required; all cleanup happens internally
+1. **Stateless**: No `.delete()` required; only a distance query needs a `dispose()`
 2. **Reusable queries are faster**: `createDistanceQuery()` loads reference shape once, then measures against many targets efficiently
 3. **"Mass" is not mass**: The `mass` field represents geometric properties (volume/area/length), not actual mass. Multiply by density if needed.
 4. **Center of mass from geometry**: Computed from shape geometry, not physical distribution
