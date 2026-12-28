@@ -10,7 +10,7 @@ Pick an init style, run `npm install`, and you are modelling. The first call to 
 ## Prerequisites
 
 - Node.js 24+ or a modern browser with WASM support
-- TypeScript 5.9+ recommended (for the `using` keyword and stricter branded types). 5.0+ works with `DisposalScope` as the fallback.
+- TypeScript 5.2 or later. With 5.0 or 5.1, use `withScope()` instead of `using`, and set `skipLibCheck: true`. Older versions do not work.
 
 ## Install
 

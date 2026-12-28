@@ -5,7 +5,7 @@ Build your first 3D part, from `npm install` to exported STEP file.
 ## Prerequisites
 
 - Node.js 24+ (or a modern browser with WASM support)
-- TypeScript 5.9+ (recommended, for `using` syntax and strict branded types)
+- TypeScript 5.2 or later. With 5.0 or 5.1, use `withScope()` instead of `using`, and set `"skipLibCheck": true`. Older versions do not work.
 
 ## Step 1: Install
 
@@ -404,7 +404,7 @@ See [Memory Management](./memory-management.md) for full patterns.
 
 ### TypeScript errors with `using` syntax
 
-You need TypeScript 5.9+ and `"lib": ["ES2022", "ESNext.Disposable"]` in your tsconfig.json. If you can't upgrade, use `DisposalScope` instead - see [Memory Management](./memory-management.md).
+You need TypeScript 5.2 or later and `"lib": ["ES2022", "ESNext.Disposable"]` in your tsconfig.json. If you have TypeScript 5.0 or 5.1, remove `ESNext.Disposable` from `lib` and use `withScope()` instead. See [Memory Management](./memory-management.md#typescript-50-and-51) for the settings.
 
 ## Next steps
 

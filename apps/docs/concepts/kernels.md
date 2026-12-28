@@ -20,7 +20,7 @@ occt-wasm (OpenCascade compiled to WebAssembly) is the default kernel. `brepjs-o
 `init()` does not load Manifold. Mesh booleans run on Manifold, and exact operations such as STEP export run on an OpenCascade kernel, so you register both. Use this order:
 
 1. Register an OpenCascade kernel, for example with `await init()` and `occt-wasm` installed. It becomes the default kernel, because it is the first one registered.
-2. Load the `manifold-3d` module, call `setup()` on it, and then call `initFromManifold(module)`. Without `setup()`, the first shape operation throws.
+2. Load the `manifold-3d` module (version 3 or 4), call `setup()` on it, and then call `initFromManifold(module)`. Without `setup()`, the first shape operation throws.
 3. Create and export the Manifold shapes inside `withKernel('manifold', ...)`.
 
 If you register only Manifold, `exportSTEP` returns an error. A later `init()` call does not help, because it loads nothing after a kernel is registered.

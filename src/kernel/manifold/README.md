@@ -13,6 +13,9 @@ registered `occt` kernel on demand. Shapes whose history is tainted by a raw
 mesh (imported geometry or a mesh-level boolean) cannot be replayed; for those,
 B-rep export degrades to a **faceted approximation with a `console.warn`**.
 
+The adapter supports versions 3 and 4. `moduleCompat.ts` adds the functions of version 3 to
+version 4. Use `withOwnId()` for a solid from `minkowskiSum`, and `meshWithFaces()` to read faces.
+
 ## Op-support matrix
 
 | Category                                                                                                                   | Strategy                                               | Notes                                                                                                                                      |

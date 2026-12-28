@@ -51,6 +51,10 @@ export const divergences: DivergenceMap = {
       kind: 'skip',
       reason: 'manifold gives an empty solid for a square below the X axis, also with one loop.',
     },
+    'textCrossingOutlines.a parabola': {
+      kind: 'skip',
+      reason: 'Manifold makes flat facets from a curve, so the volume is not exact.',
+    },
     // checkBoolean.test.ts
     'checkBoolean.notValid': {
       kind: 'not-implemented',
@@ -769,6 +773,10 @@ export const divergences: DivergenceMap = {
     'svgImport.separateLoops': {
       kind: 'skip',
       reason: 'opencascade.js cannot put separate loops in one wire.',
+    },
+    'textCrossingOutlines.opposite directions': {
+      kind: 'skip',
+      reason: 'opencascade.js makes a cut that is not valid if two solids share only an edge.',
     },
     // booleanFns.test.ts
     'booleanFns.kernelFailure': {

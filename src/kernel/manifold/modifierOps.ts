@@ -6,6 +6,7 @@ import type { ManifoldShape, ManifoldSolid } from './meshHandle.js';
 import { cloneSolid, nodeOf, unwrap, wrap } from './meshHandle.js';
 import { makeNode } from './opGraph.js';
 import { orientPositive } from './approximations.js';
+import { withOwnId } from './moduleCompat.js';
 
 const ROUNDING_BALL_SEGMENTS = 16;
 
@@ -26,7 +27,10 @@ function approxFilletMesh(
   ) {
     return cloneSolid(solid);
   }
-  return solid.minkowskiDifference(ball).minkowskiSum(ball);
+  const inner = solid.minkowskiDifference(ball);
+  const rounded = withOwnId(inner.minkowskiSum(ball));
+  [inner, ball].forEach((used) => used.delete());
+  return rounded;
 }
 
 // Offset the surface outward (distance > 0) or inward (distance < 0) via a
@@ -39,12 +43,9 @@ function approxOffsetMesh(
   if (distance === 0) return cloneSolid(solid);
   const ball = roundingBall(module, Math.abs(distance));
   if (ball === undefined) return cloneSolid(solid);
-  if (distance > 0) {
-    return typeof solid?.minkowskiSum === 'function' ? solid.minkowskiSum(ball) : cloneSolid(solid);
-  }
-  return typeof solid?.minkowskiDifference === 'function'
-    ? solid.minkowskiDifference(ball)
-    : cloneSolid(solid);
+  const result = distance > 0 ? solid?.minkowskiSum?.(ball) : solid?.minkowskiDifference?.(ball);
+  ball.delete();
+  return result ? withOwnId(result) : cloneSolid(solid);
 }
 
 // Hollow the solid (subtract an inward offset). `keepSolid` instead grows it
@@ -220,7 +221,7 @@ function extrudeOpenTopShell(
   const t = Math.abs(thickness);
   try {
     const cs = new module.CrossSection([outline.map((q) => [q[0], q[1]] as [number, number])]);
-    const inner = cs.offset(-t);
+    const inner = cs.offset(-t, undefined, undefined, module.circularQuality);
     if (typeof inner.isEmpty === 'function' && inner.isEmpty()) return undefined;
     const cavity = module.Manifold.extrude(inner, length) as {
       rotate(r: Vec3): unknown;
@@ -313,7 +314,9 @@ function defeature(shape: KernelShape, faces: readonly KernelShape[]): ManifoldS
 function simplify(shape: KernelShape): ManifoldShape {
   const input = asShape(shape);
   const solid = unwrap(input);
-  const simplified = typeof solid?.simplify === 'function' ? solid.simplify() : cloneSolid(solid);
+  // Version 3 keeps the tolerance of a raw mesh in the solid, and version 4 does not.
+  const tolerance = typeof solid?.getMesh64 === 'function' ? nodeOf(input).meshTolerance : 0;
+  const simplified = solid?.simplify?.(tolerance) ?? cloneSolid(solid);
   return wrap(simplified, makeNode('simplify', {}, [nodeOf(input)]));
 }
 

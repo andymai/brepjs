@@ -12,6 +12,7 @@ import {
   wrap,
 } from './meshHandle.js';
 import { makeNode } from './opGraph.js';
+import { meshWithFaces } from './coplanarFaces.js';
 import { replay } from './replay.js';
 import { extractFaces } from './nativeFaces.js';
 import { extractEdges, extractVertices } from './nativeEdges.js';
@@ -113,7 +114,7 @@ function iterShapes(shape: KernelShape, type: ShapeType): KernelShape[] {
   if (type === 'vertex') {
     const solid = unwrap(s);
     if (solid && typeof solid.getMesh === 'function') {
-      return extractVertices(solid.getMesh()).map((v, index) => ({
+      return extractVertices(meshWithFaces(solid)).map((v, index) => ({
         ...v,
         __manifoldSub: true,
         index,
@@ -132,7 +133,7 @@ function iterShapes(shape: KernelShape, type: ShapeType): KernelShape[] {
   if (type === 'face') {
     const solid = unwrap(s);
     if (solid && typeof solid.getMesh === 'function') {
-      return extractFaces(solid.getMesh()).map((f, index) => ({
+      return extractFaces(meshWithFaces(solid)).map((f, index) => ({
         ...f,
         __manifoldSub: true,
         index,
@@ -147,7 +148,7 @@ function iterShapes(shape: KernelShape, type: ShapeType): KernelShape[] {
   if (type === 'edge') {
     const solid = unwrap(s);
     if (solid && typeof solid.getMesh === 'function') {
-      return extractEdges(solid.getMesh()).map((e, index) => ({
+      return extractEdges(meshWithFaces(solid)).map((e, index) => ({
         ...e,
         __manifoldSub: true,
         index,

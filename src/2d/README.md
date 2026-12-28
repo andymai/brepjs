@@ -58,6 +58,7 @@ graph TB
 | `CompoundBlueprint.ts` | Outer contour + inner holes representation                                                                                                                                        |
 | `Blueprints.ts`        | Collection of independent blueprints                                                                                                                                              |
 | `boolean2D.ts`         | `fuse2D()`, `cut2D()`, `intersect2D()`: 2D boolean operations                                                                                                                     |
+| `fillNonzero.ts`       | `fillNonzero()`: the outlines of the area that a set of outlines fills by the nonzero rule. Text uses it for outlines that cross                                                  |
 | `cannedBlueprints.ts`  | Pre-built shapes: `roundedRectangleBlueprint()`, `polysidesBlueprint()`                                                                                                           |
 | `offset.ts`            | Blueprint offsetting operations                                                                                                                                                   |
 | `customCorners.ts`     | Fillet/chamfer operations on blueprints                                                                                                                                           |

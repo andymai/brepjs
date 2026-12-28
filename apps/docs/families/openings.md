@@ -73,6 +73,58 @@ graph LR
 - The **filler sits at `/fill`** under the opening and keeps its own props: `width`, `height`, materials, ratings.
 - Slot keys follow the same rules as child keys: explicit key if given, index fallback if not, duplicates throw, and an unkeyed slot marks the opening `keyed: false`, which an [IFC export](/families/ifc-export) will refuse.
 
+## Independent opening cutters
+
+By default, a `role: 'fill'` family cuts its host with its own rendered geometry. When the structural hole should differ from the fill solid — for example, a thinner window frame centred inside a thicker wall, or a rough opening larger than the frame — pass an `opening(props)` cutter renderer alongside `role: 'fill'`:
+
+<!-- @run-test -->
+
+```typescript
+const RoughWindow = family<{
+  readonly width: number;
+  readonly height: number;
+  readonly depth: number;
+  readonly wallThickness: number;
+  readonly margin: number;
+  readonly at: readonly [number, number];
+}>(
+  'RoughWindow',
+  (p) =>
+    el('Box', {
+      size: [p.width, p.depth, p.height],
+      transform: [tTranslate([p.at[0], (p.wallThickness - p.depth) / 2, p.at[1]])],
+    }),
+  {
+    role: 'fill',
+    archetype: 'window',
+    opening: (p) =>
+      el('Box', {
+        size: [p.width + 2 * p.margin, p.wallThickness, p.height + 2 * p.margin],
+        transform: [tTranslate([p.at[0] - p.margin, 0, p.at[1] - p.margin])],
+      }),
+  }
+);
+
+const insulatedWall = VoidedWall({
+  key: 'insulated',
+  voids: [
+    RoughWindow({
+      key: 'w1',
+      width: 1000,
+      height: 1000,
+      depth: 120,
+      wallThickness: 200,
+      margin: 100,
+      at: [1500, 900],
+    }),
+  ],
+});
+```
+
+Like the fill itself, the cutter is authored in the host's local frame and must resolve to a single geometric intrinsic (or an empty `Group` for no cut). Resolution cuts the host and builds the synthesized `Opening` from the cutter while keeping the fill's own geometry untouched on `/fill`.
+
+In `brepjs-bim`, `familiesToBim` derives the exported `IfcOpeningElement` (and cuts recipe walls) directly from that cutter while keeping the filler at its authored position — so the viewport, recipe-wall IFC, and retained-wall IFC stay aligned, including when the rough opening is larger or offset from the frame. Because IFC wall openings are rectangular through-cuts, `familiesToBim` requires a wall-aligned, full-thickness rectangular `Box` cutter; empty `Group`, partial-depth, non-rectangular, or tilted cutters return a clear export error instead of silently diverging. The cutter may overshoot the wall on any side: the export clips the opening to the wall.
+
 ## Transforms carry openings
 
 Desugaring order is voids first, then `fuse`, then the host `transform`. Openings and fills are cut in the host's **local frame** and then carried by the host's transform, so this wall and its doorway move as one:

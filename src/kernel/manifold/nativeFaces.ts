@@ -2,7 +2,7 @@
  * Native B-rep-like face extraction from a Manifold mesh — no OCCT replay.
  *
  * Manifold tags every triangle with a `faceID` (coplanar triangles share one)
- * and maintains it through booleans, plus `runOriginalID` recording which
+ * and `coplanarFaces.ts` does it for version 4, plus `runOriginalID` recording which
  * construction op each triangle came from. Grouping triangles by `faceID`
  * recovers planar faces with stable identity and provenance, so `faceFinder`
  * predicates (parallelTo / atDistance / ofSurfaceType) can run against native
@@ -24,7 +24,7 @@ type Vec3 = [number, number, number];
 
 export interface NativeFace {
   readonly __nativeFace: true;
-  /** manifold faceID (stable through booleans). */
+  /** faceID of the triangles, unique only in this mesh. */
   readonly faceId: number;
   /** runOriginalID of the construction op these triangles came from (provenance). */
   readonly originId: number;
@@ -41,27 +41,23 @@ export interface NativeFace {
   readonly tris: Float32Array;
 }
 
-interface ManifoldMesh {
+export interface ManifoldMesh {
   readonly numProp: number;
-  readonly vertProperties: Float32Array;
+  readonly vertProperties: Float32Array | Float64Array;
   readonly triVerts: Uint32Array;
   readonly faceID?: Uint32Array;
   readonly runOriginalID?: Uint32Array;
   readonly runIndex?: Uint32Array;
 }
 
-/** runOriginalID for a triangle index, via the runIndex run boundaries. */
-function originOfTri(mesh: ManifoldMesh, triIndex: number): number {
+/** runOriginalID of each triangle, via the runIndex run boundaries. */
+export function originsOfTriangles(mesh: ManifoldMesh): Uint32Array {
   const { runIndex, runOriginalID } = mesh;
-  if (!runIndex || !runOriginalID) return 0;
-  const vertPos = triIndex * 3;
-  // runIndex is sorted; find the run whose [start,end) contains vertPos.
-  for (let r = 0; r < runOriginalID.length; r++) {
-    const start = runIndex[r] ?? 0;
-    const end = runIndex[r + 1] ?? Number.MAX_SAFE_INTEGER;
-    if (vertPos >= start && vertPos < end) return runOriginalID[r] ?? 0;
-  }
-  return 0;
+  const origins = new Uint32Array(mesh.triVerts.length / 3);
+  runOriginalID?.forEach((id, run) => {
+    origins.fill(id, (runIndex?.[run] ?? 0) / 3, (runIndex?.[run + 1] ?? Infinity) / 3);
+  });
+  return origins;
 }
 
 /**
@@ -75,6 +71,7 @@ export function extractFaces(meshUnknown: unknown): NativeFace[] {
   const stride = mesh.numProp || 3;
   const faceID = mesh.faceID;
   const triCount = tv.length / 3;
+  const origins = originsOfTriangles(mesh);
 
   const pos = (vi: number): Vec3 => {
     const o = vi * stride;
@@ -155,7 +152,7 @@ export function extractFaces(meshUnknown: unknown): NativeFace[] {
     faces.push({
       __nativeFace: true,
       faceId,
-      originId: originOfTri(mesh, tris[0] ?? 0),
+      originId: origins[tris[0] ?? 0] ?? 0,
       normal,
       center,
       area,

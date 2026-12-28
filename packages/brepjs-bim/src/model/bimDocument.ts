@@ -19,7 +19,7 @@ import type { RecordRef } from '../identity/recordRef.js';
 import { recordCounter, ordinalOf } from '../identity/recordRef.js';
 import type { BimError } from '../errors/bimError.js';
 import { specError } from '../errors/bimError.js';
-import type { AnyBimElement, BimElement } from '../types/bimTypes.js';
+import type { AnyBimElement, BimElement, WallOpeningSpec } from '../types/bimTypes.js';
 import type { BimTreeNode, BimTreeSummary } from './treeSummary.js';
 import type {
   BimRelationship,
@@ -119,10 +119,13 @@ export interface ElementIdentityOptions {
 }
 
 /** Identity options for adders that create TWO elements: `stableKey` names
- *  the filler (door/window), `openingStableKey` the synthesized opening. */
+ *  the filler (door/window), `openingStableKey` the synthesized opening.
+ *  Pass `opening` when the wall's structural opening differs from the filler's
+ *  own aperture (for example, a larger or offset rough opening). */
 export interface OpeningIdentityOptions extends ElementIdentityOptions {
   readonly openingStableKey?: string | undefined;
   readonly solids?: NonEmpty<ValidSolid>;
+  readonly opening?: WallOpeningSpec | undefined;
 }
 export const prepareRecords = Symbol('prepareRecords');
 export interface AuthoredBodyInput extends OccurrenceSemantics {

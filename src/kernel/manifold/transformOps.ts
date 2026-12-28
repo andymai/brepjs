@@ -310,7 +310,9 @@ function applyMatrix(
     return transformProfileNode(input, matrix, input);
   }
   const next = solid.transform(matrix);
-  return wrap(next, makeNode(op, params, [input]));
+  const stretch = Math.max(...[0, 4, 8].map((i) => Math.hypot(...matrix.slice(i, i + 3))));
+  const meshTolerance = stretch * input.meshTolerance;
+  return wrap(next, { ...makeNode(op, params, [input]), meshTolerance });
 }
 
 export function translate(shape: KernelShape, x: number, y: number, z: number): KernelShape {

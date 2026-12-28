@@ -399,6 +399,14 @@ describe('organiseBlueprints', () => {
     expect(organiseBlueprints([rect(30, 30), rect(10, 10)])).toBeDefined();
     expect(organiseBlueprints([rect(10, 10), rect(10, 10, 100, 100)])).toBeDefined();
   });
+
+  it.each(['012', '021', '102', '120', '201', '210'])('finds both holes in order %s', (order) => {
+    const outlines = [rect(5, 10), rect(3, 3, 0, -2.5), rect(3, 3, 0, 2.5)];
+    const ordered = Array.from(order).flatMap((i) => outlines[Number(i)] ?? []);
+    const [plate, other] = organiseBlueprints([...ordered, rect(1, 1, 9, 0)]).blueprints;
+    expect(plate).toHaveProperty('blueprints.length', 3);
+    expect(other).toBeInstanceOf(Blueprint);
+  });
 });
 
 describe('boolean2D with compound types', () => {
