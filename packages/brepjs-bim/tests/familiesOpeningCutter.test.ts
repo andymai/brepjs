@@ -1406,6 +1406,8 @@ describe('wall opening cutter alignment (#2845)', () => {
     readonly move: readonly [number, number, number];
     /** Without a cutter, the solid of the fill cuts the wall. */
     readonly hasCutter: boolean;
+    /** Extra width of the cutter on each side of the filler. */
+    readonly sideGap?: number;
     readonly expected: readonly [number, number];
   }
 
@@ -1436,6 +1438,32 @@ describe('wall opening cutter alignment (#2845)', () => {
       archetype: 'door',
       size: [900, 2100],
       node: csg.translate(csg.box(900, 50, 2090), [0, 75, 10]),
+      move: [1000, 0, 0],
+      hasCutter: true,
+      expected: [1000, 0],
+    },
+    {
+      // The leaf turns on its hinge at x 1000, to x [100, 1000]: full size, but beside the opening.
+      label: 'a door leaf with a handle, open by 180 degrees',
+      archetype: 'door',
+      size: [900, 2100],
+      node: csg.rotate(
+        csg.fuse(csg.box(900, 50, 2100), csg.translate(csg.box(20, 60, 120), [50, 50, 1000])),
+        180
+      ),
+      move: [1000, 0, 0],
+      hasCutter: true,
+      expected: [1000, 0],
+    },
+    {
+      // Leaf at x [1000 + 900, 1900 + 900]: full size, but beside the opening.
+      label: 'a glazed door leaf, slid open by its width',
+      archetype: 'door',
+      size: [900, 2100],
+      node: csg.translate(
+        csg.cut(csg.box(900, 50, 2100), csg.translate(csg.box(700, 50, 1800), [100, 0, 200])),
+        [900, 75, 0]
+      ),
       move: [1000, 0, 0],
       hasCutter: true,
       expected: [1000, 0],
@@ -1487,6 +1515,47 @@ describe('wall opening cutter alignment (#2845)', () => {
       expected: [1500, 900],
     },
     {
+      // Outer box at x [2000 - 500, 2000 + 500], z [1500 - 600, 1500 + 600].
+      label: 'a frame that starts at its centre',
+      archetype: 'window',
+      size: [1000, 1200],
+      node: csg.translate(
+        csg.cut(csg.box(1000, 60, 1200), csg.translate(csg.box(900, 60, 1100), [50, 0, 50])),
+        [-500, 0, -600]
+      ),
+      move: [2000, 0, 1500],
+      hasCutter: true,
+      expected: [1500, 900],
+    },
+    {
+      // The tool is a box of the full size too, at x 1500 + 200 = 1700, inside the opening.
+      label: 'a window cut by a tool of its own size',
+      archetype: 'window',
+      size: [1000, 1200],
+      node: csg.translate(
+        csg.cut(csg.box(1000, 60, 1200), csg.translate(csg.box(1000, 60, 1200), [200, 0, 0])),
+        [-500, 0, -600]
+      ),
+      move: [2000, 0, 1500],
+      hasCutter: true,
+      sideGap: 200,
+      expected: [1500, 900],
+    },
+    {
+      // Boxes at x 1500 - 200 = 1300 and x 1500 + 200 = 1700, both inside the opening.
+      label: 'two boxes of the full size at different positions',
+      archetype: 'window',
+      size: [1000, 1200],
+      node: csg.fuse(
+        csg.translate(csg.box(1000, 60, 1200), [-200, 0, 0]),
+        csg.translate(csg.box(1000, 60, 1200), [200, 60, 0])
+      ),
+      move: [1500, 0, 900],
+      hasCutter: true,
+      sideGap: 200,
+      expected: [1500, 900],
+    },
+    {
       label: 'a window moved only in its geometry',
       archetype: 'window',
       size: [1000, 1200],
@@ -1503,10 +1572,14 @@ describe('wall opening cutter alignment (#2845)', () => {
       node,
       move,
       hasCutter,
+      sideGap = 0,
       expected: [along, floor],
     }) => {
       const cutter = () =>
-        el('Box', { size: [width, 200, height], transform: [tTranslate([along, 0, floor])] });
+        el('Box', {
+          size: [width + 2 * sideGap, 200, height],
+          transform: [tTranslate([along - sideGap, 0, floor])],
+        });
       const Fill = family<{ readonly width: number; readonly height: number }>(
         'Fill',
         () => el('Geometry', { node, transform: [tTranslate(move)] }),

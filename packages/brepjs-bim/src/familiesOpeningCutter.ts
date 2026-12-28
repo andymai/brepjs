@@ -149,45 +149,57 @@ export function extractWallOpeningSpec(
 
 /**
  * Derive a fill element's host-local offsets along the wall's length and
- * height axes. When the solid of the fill is a rectangular box as wide and as
- * high as the fill's `width` and `height` props, its corner gives the offsets,
- * so IR transforms (`csg.translate`, `csg.rotate`) and offset extrusions count.
- * Any other solid (an open leaf, a round window, a frame with a sill) does not
- * locate the filler, and the offsets come from `fill.localTransforms` alone.
+ * height axes. A box in the solid of the fill locates the filler when it is as
+ * wide and as high as the fill's `width` and `height` props and lies inside
+ * `opening`, so IR transforms (`csg.translate`, `csg.rotate`) and offset
+ * extrusions count. When no box qualifies (a round window, an open leaf beside
+ * its opening), or when several do at different positions, the offsets come from
+ * `fill.localTransforms` alone.
+ *
+ * Limit: when a leaf is drawn open and the opening holds it in both positions,
+ * the offsets are those of the open leaf.
  */
 export function extractWallFillerOffsets(
   fill: ResolvedElement,
   axisX: Vec3,
-  axisZ: Vec3
+  axisZ: Vec3,
+  opening: WallOpeningSpec
 ): { readonly offsetAlongWall: number; readonly offsetFromFloor: number } {
   const localFrame = requireFrame(frameFromOps(fill.localTransforms));
-  if (fill.localGeometry !== undefined) {
-    const unwrapped = unwrapIrNode(fill.localGeometry);
-    if (unwrapped !== null) {
-      const totalFrame = frameMul(localFrame, unwrapped.frame);
-      if (totalFrame.ok) {
-        const rawCuboid = extractBaseCuboid(unwrapped.base);
-        if (rawCuboid !== null) {
-          const cuboid = transformCuboid(rawCuboid, totalFrame.value);
-          const along = projectCuboid(cuboid, axisX);
-          const vertical = projectCuboid(cuboid, axisZ);
-          const same = (i: Interval, size: unknown): boolean =>
-            typeof size === 'number' && Math.abs(i.max - i.min - size) <= THICKNESS_TOLERANCE_MM;
-          if (same(along, fill.props['width']) && same(vertical, fill.props['height'])) {
-            return {
-              offsetAlongWall: snapZero(along.min),
-              offsetFromFloor: snapZero(vertical.min),
-            };
-          }
-        }
-      }
+  const origin = frameOrigin(localFrame);
+  const [along, vertical] = fillerBoxCorner(fill, localFrame, axisX, axisZ, opening) ?? [
+    vecDot(origin, axisX),
+    vecDot(origin, axisZ),
+  ];
+  return { offsetAlongWall: snapZero(along), offsetFromFloor: snapZero(vertical) };
+}
+
+function fillerBoxCorner(
+  fill: ResolvedElement,
+  localFrame: RigidFrame,
+  axisX: Vec3,
+  axisZ: Vec3,
+  opening: WallOpeningSpec
+): readonly [number, number] | undefined {
+  if (fill.localGeometry === undefined) return undefined;
+  const same = (a: number, b: unknown): boolean =>
+    typeof b === 'number' && Math.abs(a - b) <= THICKNESS_TOLERANCE_MM;
+  const inside = (i: Interval, min: number, size: number): boolean =>
+    i.min >= min - THICKNESS_TOLERANCE_MM && i.max <= min + size + THICKNESS_TOLERANCE_MM;
+  let found: readonly [number, number] | undefined;
+  for (const cuboid of solidCuboids(fill.localGeometry, localFrame)) {
+    const along = projectCuboid(cuboid, axisX);
+    const vertical = projectCuboid(cuboid, axisZ);
+    if (!same(along.max - along.min, fill.props['width'])) continue;
+    if (!same(vertical.max - vertical.min, fill.props['height'])) continue;
+    if (!inside(along, opening.offsetAlongWall, opening.width)) continue;
+    if (!inside(vertical, opening.offsetFromFloor, opening.height)) continue;
+    if (found !== undefined && !(same(along.min, found[0]) && same(vertical.min, found[1]))) {
+      return undefined;
     }
+    found ??= [along.min, vertical.min];
   }
-  const delta = frameOrigin(localFrame);
-  return {
-    offsetAlongWall: snapZero(vecDot(delta, axisX)),
-    offsetFromFloor: snapZero(vecDot(delta, axisZ)),
-  };
+  return found;
 }
 
 function unsupportedCutter(opening: ResolvedElement, detail: string): Result<never, BimError> {

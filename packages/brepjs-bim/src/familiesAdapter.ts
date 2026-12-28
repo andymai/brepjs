@@ -617,7 +617,12 @@ function addOpenings(
     if (!keyed.ok) return keyed;
     const openingSpec = extractWallOpeningSpec({ host, opening, wall });
     if (!openingSpec.ok) return openingSpec;
-    const { offsetAlongWall, offsetFromFloor } = extractWallFillerOffsets(fill, axisX, axisZ);
+    const { offsetAlongWall, offsetFromFloor } = extractWallFillerOffsets(
+      fill,
+      axisX,
+      axisZ,
+      openingSpec.value
+    );
 
     const input = {
       materialName: SPEC_DEFAULTS.materialName,
