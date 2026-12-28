@@ -9,6 +9,9 @@
 import { describe, it, beforeAll, expect, vi } from 'vitest';
 import { initKernel, initOCCT } from './setup.js';
 import { getKernel } from '@/kernel/index.js';
+import type { KernelShape } from '@/kernel/types.js';
+import { DisposalScope } from '@/core/disposal.js';
+import { getAtOrThrow } from '@/utils/arrayAccess.js';
 import { withKernel, extrude, polygon, measureVolume, unwrap, isErr } from '@/index.js';
 
 let haveManifold = false;
@@ -139,18 +142,18 @@ it('joins edges at either end, and keeps each edge of a wire with a gap', () => 
       [0, 1, 0],
     ];
     const sides = square.map((p, i) => k.makeLineEdge(p, square[(i + 1) % 4] as Pt));
-    const gapFirst = k.makeWire([sides[0], sides[2], sides[3]]);
+    const withGap = k.makeWire([sides[0], sides[2]]);
     try {
-      expect([loop, gapFirst].map((wire) => k.curveIsClosed(wire))).toEqual([true, false]);
+      expect([loop, withGap].map((wire) => k.curveIsClosed(wire))).toEqual([true, false]);
       expect(k.iterShapes(loop, 'edge')).toHaveLength(3);
       const face = k.makeFace(loop);
       const prism = k.extrude(face, [0.8, -0.6, 0], 5);
       expect(k.volume(prism)).toBeCloseTo(250, 6);
       for (const shape of [face, prism]) k.dispose(shape);
-      // Three sides, and the line across the gap.
-      expect(k.iterShapes(gapFirst, 'edge')).toHaveLength(4);
+      // Two sides, and the line across the gap.
+      expect(k.iterShapes(withGap, 'edge')).toHaveLength(3);
     } finally {
-      for (const shape of [...edges, ...sides, loop, gapFirst]) k.dispose(shape);
+      for (const shape of [...edges, ...sides, loop, withGap]) k.dispose(shape);
     }
   });
 });
@@ -180,6 +183,142 @@ it('joins the edges of a wire in any order', () => {
     } finally {
       for (const shape of [...sides, ...loops]) k.dispose(shape);
     }
+  });
+});
+
+const SQUARE: Pt[] = [
+  [0, 0, 0],
+  [10, 0, 0],
+  [10, 20, 0],
+  [0, 20, 0],
+];
+// Two squares of 1 mm² that share the corner (1, 1).
+const STEPS: Pt[] = [
+  [0, 0, 0],
+  [1, 0, 0],
+  [1, 1, 0],
+  [2, 1, 0],
+  [2, 2, 0],
+  [1, 2, 0],
+  [1, 1, 0],
+  [0, 1, 0],
+];
+
+function sideOf(corners: Pt[], side: number, isBackwards = false): KernelShape {
+  const ends: [Pt, Pt] = [
+    getAtOrThrow(corners, side),
+    getAtOrThrow(corners, (side + 1) % corners.length),
+  ];
+  return getKernel().makeLineEdge(...((isBackwards ? ends.reverse() : ends) as [Pt, Pt]));
+}
+
+/** The area that a wire bounds, or `undefined` when the wire is open. Disposes the wire. */
+function boundedArea(outline: KernelShape): number | undefined {
+  const k = getKernel();
+  using scope = new DisposalScope();
+  const own = (shape: KernelShape): KernelShape => {
+    scope.register({
+      delete: () => {
+        k.dispose(shape);
+      },
+    });
+    return shape;
+  };
+  own(outline);
+  if (!k.curveIsClosed(outline)) return undefined;
+  return k.volume(own(k.extrude(own(k.makeFace(outline)), [0, 0, 1], 1)));
+}
+
+function areaOfSides(corners: Pt[], order: number[], backwards: number[] = []): number | undefined {
+  const k = getKernel();
+  const sides = order.map((side) => sideOf(corners, side, backwards.includes(side)));
+  const area = boundedArea(k.makeWire(sides));
+  for (const side of sides) k.dispose(side);
+  return area;
+}
+
+function permutations(items: number[]): number[][] {
+  if (items.length === 0) return [[]];
+  return items.flatMap((item) =>
+    permutations(items.filter((other) => other !== item)).map((rest) => [item, ...rest])
+  );
+}
+
+it.each([
+  ['at its end', 3],
+  ['between two sides', 1],
+])('takes an outline with a gap %s that close() leaves', (_name, sideWithGap) => {
+  if (!haveManifold) return;
+  withKernel('manifold', () => {
+    const k = getKernel();
+    const closed = [1e-6, 3e-6].map((gap) => {
+      const sides = SQUARE.map((from, i) => {
+        const [x, y, z] = SQUARE[(i + 1) % 4] as Pt;
+        return k.makeLineEdge(from, i === sideWithGap ? [x + gap, y + gap, z] : [x, y, z]);
+      });
+      const wire = k.makeWire(sides);
+      const isClosed = k.curveIsClosed(wire);
+      for (const shape of [...sides, wire]) k.dispose(shape);
+      return isClosed;
+    });
+    expect(closed).toEqual([true, false]);
+  });
+});
+
+it('joins the sides of a square in each order and each direction', () => {
+  if (!haveManifold) return;
+  withKernel('manifold', () => {
+    for (const order of permutations([0, 1, 2, 3])) {
+      for (let directions = 0; directions < 16; directions++) {
+        const backwards = order.filter((side) => directions & (1 << side));
+        expect(areaOfSides(SQUARE, order, backwards)).toBeCloseTo(200, 6);
+      }
+    }
+  });
+});
+
+it.each<[string, number[], number[], number | undefined]>([
+  ['the order of the outline', [0, 1, 2, 3, 4, 5, 6, 7], [], 2],
+  ['the order of the outline, the first side backwards', [0, 1, 2, 3, 4, 5, 6, 7], [0, 1, 5], 2],
+  ['an order that joins', [0, 1, 6, 7, 2, 3, 4, 5], [], 2],
+  ['a mixed order', [5, 1, 0, 3, 2, 4, 7, 6], [], 2],
+  ['a mixed order and two directions', [5, 1, 0, 3, 2, 4, 7, 6], [2, 6], undefined],
+])(
+  'gives the exact area or no face for an outline that touches itself: %s',
+  (_name, order, backwards, area) => {
+    if (!haveManifold) return;
+    withKernel('manifold', () => {
+      const measured = areaOfSides(STEPS, order, backwards);
+      if (area === undefined) expect(measured).toBeUndefined();
+      else expect(measured).toBeCloseTo(area, 6);
+    });
+  }
+);
+
+it('uses the pieces of a wire with a gap, also after a move', () => {
+  if (!haveManifold) return;
+  withKernel('manifold', () => {
+    const k = getKernel();
+    const sides = SQUARE.map((_, side) => sideOf(SQUARE, side));
+    const twoSides = k.makeWire([sides[0], sides[2]]);
+    const far = k.translate(twoSides, 5, 0, 0);
+    const back = k.translate(far, -5, 0, 0);
+    for (const piece of [twoSides, back]) {
+      expect(boundedArea(k.makeWireFromMixed([piece, sides[1], sides[3]]))).toBeCloseTo(200, 6);
+    }
+    for (const shape of [...sides, twoSides, far, back]) k.dispose(shape);
+  });
+});
+
+it('gives an open path the direction of its sides', () => {
+  if (!haveManifold) return;
+  withKernel('manifold', () => {
+    const k = getKernel();
+    const sides = [1, 2, 0].map((side) => sideOf(SQUARE, side));
+    const path = k.makeWire(sides);
+    const ends = k.curveParameters(path).map((param) => k.curvePointAtParam(path, param));
+    expect(ends).toEqual([SQUARE[0], SQUARE[3]]);
+    for (const shape of [...sides, path]) k.dispose(shape);
   });
 });
 

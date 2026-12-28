@@ -58,6 +58,8 @@ function segmentCountOf(module: ManifoldModule): SegmentCount {
 
 const ZERO3: Vec3 = [0, 0, 0];
 const EPS_JOIN = 1e-6;
+/** `close()` adds no line for a gap of 1e-6 on each axis, so a closed outline can have such a gap. */
+const MAX_CLOSED_GAP = 2e-6;
 
 type Pts = Vec3[];
 
@@ -171,38 +173,97 @@ function coincident(a: Vec3, b: Vec3): boolean {
   return length3(sub(a, b)) < EPS_JOIN;
 }
 
+function hasGap(from: Vec3, to: Vec3): boolean {
+  return length3(sub(from, to)) > MAX_CLOSED_GAP;
+}
+
+function endOf(pts: Pts): Vec3 {
+  return at3(pts, pts.length - 1);
+}
+
 function touches(pts: Pts, p: Vec3): boolean {
-  return coincident(at3(pts, 0), p) || coincident(at3(pts, pts.length - 1), p);
+  return coincident(at3(pts, 0), p) || coincident(endOf(pts), p);
+}
+
+interface Chain {
+  path: Pts;
+  /** The index in `path` of each point that a gap separates from the point before it. */
+  gaps: number[];
+}
+
+/** Chain edge polylines head-to-tail in the given order (flipping as needed). */
+function chainInOrder([first = [], ...rest]: Pts[]): Chain {
+  const path = [...first];
+  const gaps: number[] = [];
+  for (const pts of rest) {
+    const end = endOf(path);
+    const startsAtEnd = coincident(at3(pts, 0), end);
+    const flips = !startsAtEnd && coincident(endOf(pts), end);
+    const next = flips ? [...pts].reverse() : pts;
+    if (hasGap(end, at3(next, 0))) gaps.push(path.length);
+    path.push(...next.slice(startsAtEnd || flips ? 1 : 0));
+  }
+  return { path, gaps };
 }
 
 /**
- * Chain edge polylines head-to-tail into one path (flipping as needed). The edges can come in any
- * order. `joined` says if each one starts where the last one ends, `endsMeet` if the path ends at
- * its start point. `ring` is the path without that second start point.
+ * Put edge polylines in an order in which each one starts where the last one ends (flipping as
+ * needed). A path that comes back to a corner takes in the loops that it left out there. At a corner
+ * with a choice, only the given directions say which side is the inside, so a flip gives no order.
  */
-function chainEdges(edgePts: Pts[]): { path: Pts; ring: Pts; joined: boolean; endsMeet: boolean } {
-  const [first, ...rest] = edgePts.filter((pts) => pts.length > 0);
-  if (!first) return { path: [], ring: [], joined: true, endsMeet: false };
-  const path: Pts = [...first];
-  const second = rest[0];
-  if (second && !touches(second, at3(path, path.length - 1)) && touches(second, at3(path, 0))) {
-    path.reverse();
+function joinOrder(edgePts: Pts[]): Pts[] | undefined {
+  const isLoose = (p: Vec3, own: number): boolean =>
+    edgePts.every((pts, i) => i === own || !touches(pts, p));
+  const looseStart = edgePts.findIndex((pts, i) => isLoose(at3(pts, 0), i));
+  const looseEnd = edgePts.findIndex((pts, i) => isLoose(endOf(pts), i));
+  let flips = looseStart < 0 && looseEnd >= 0;
+  let choices = false;
+  const first = Math.max(flips ? looseEnd : looseStart, 0);
+  const rest = edgePts.filter((_, i) => i !== first);
+  const trail = edgePts.slice(first, first + 1).map((pts) => (flips ? [...pts].reverse() : pts));
+  const order: Pts[] = [];
+  for (let last = trail.at(-1); last; last = trail.at(-1)) {
+    const end = endOf(last);
+    const joining = rest.filter((pts) => touches(pts, end));
+    const straight = joining.find((pts) => coincident(at3(pts, 0), end));
+    const next = straight ?? joining[0];
+    if (!next) {
+      order.unshift(last);
+      trail.pop();
+      continue;
+    }
+    choices ||= joining.length > 1;
+    flips ||= !straight;
+    rest.splice(rest.indexOf(next), 1);
+    trail.push(straight ?? [...next].reverse());
   }
-  let joined = true;
-  while (rest.length > 0) {
-    const end = at3(path, path.length - 1);
-    const next = Math.max(
-      rest.findIndex((pts) => touches(pts, end)),
-      0
-    );
-    let [pts = []] = rest.splice(next, 1);
-    if (!coincident(at3(pts, 0), end) && touches(pts, end)) pts = [...pts].reverse();
-    const startSame = coincident(at3(pts, 0), end);
-    joined &&= startSame;
-    for (let k = startSame ? 1 : 0; k < pts.length; k++) path.push(at3(pts, k));
-  }
-  const endsMeet = path.length > 1 && coincident(at3(path, 0), at3(path, path.length - 1));
-  return { path, ring: endsMeet ? path.slice(0, -1) : path, joined, endsMeet };
+  return rest.length > 0 || (flips && choices) ? undefined : order;
+}
+
+/** The chain without a gap that a flip of the first polyline or another order gives. */
+function joinedChain(edgePts: Pts[]): Chain | undefined {
+  const [first = [], ...rest] = edgePts;
+  const flipped = chainInOrder([[...first].reverse(), ...rest]);
+  if (flipped.gaps.length === 0) return flipped;
+  const order = joinOrder(edgePts);
+  return order && chainInOrder(order);
+}
+
+/**
+ * Chain edge polylines into one path. `ring` is the path without a second start point, `closed` says
+ * if the path has no gap and ends at its start point.
+ */
+function chainEdges(edgePts: Pts[]): Chain & { ring: Pts; closed: boolean } {
+  const pieces = edgePts.filter((pts) => pts.length > 0);
+  const given = chainInOrder(pieces);
+  const { path, gaps } = given.gaps.length === 0 ? given : (joinedChain(pieces) ?? given);
+  const endsMeet = path.length > 1 && coincident(at3(path, 0), endOf(path));
+  return {
+    path,
+    gaps,
+    ring: endsMeet ? path.slice(0, -1) : path,
+    closed: path.length > 1 && gaps.length === 0 && !hasGap(at3(path, 0), endOf(path)),
+  };
 }
 
 /** Project a planar 3D ring onto its own plane → 2D outline + world frame. */
@@ -322,17 +383,21 @@ export function makeProfileBuilders(module: ManifoldModule): ProfileBuilders {
 
   // Edge/wire handles carry `pts`/`ring`; OCCT shapes (2D-delegated blueprint
   // path) are discretized via the registered OCCT kernel.
-  function ringOrPts(shape: KernelShape): Pts {
+  function polylinesOf(shape: KernelShape): Pts[] {
     const ms = asManifoldShape(shape);
     if (ms) {
-      const params = (ms.node as { params?: { ring?: Pts; pts?: Pts; closed?: boolean } }).params;
+      const params = (
+        ms.node as { params?: { ring?: Pts; pts?: Pts; closed?: boolean; gaps?: number[] } }
+      ).params;
       const ring = params?.ring;
-      if (!ring) return params?.pts ?? [];
+      if (!ring) return [params?.pts ?? []];
       // A closed wire does not store its start point again.
-      return params.closed ? [...ring, ...ring.slice(0, 1)] : ring;
+      if (params.closed) return [[...ring, ...ring.slice(0, 1)]];
+      const starts = [0, ...(params.gaps ?? [])];
+      return starts.map((start, i) => ring.slice(start, starts[i + 1]));
     }
     const occt = resolveOcct();
-    return occt ? sampleOcctEdge(occt, shape) : [];
+    return occt ? [sampleOcctEdge(occt, shape)] : [];
   }
 
   function inputNodes(items: KernelShape[]): OpNode[] {
@@ -344,15 +409,9 @@ export function makeProfileBuilders(module: ManifoldModule): ProfileBuilders {
     return nodes;
   }
 
-  function wireHasGap(shape: KernelShape): boolean {
-    const node = asManifoldShape(shape)?.node as { params?: { hasGap?: boolean } } | undefined;
-    return node?.params?.hasGap === true;
-  }
-
   function wireFrom(items: KernelShape[]): KernelShape {
-    const { path, ring, joined, endsMeet } = chainEdges(items.map((e) => ringOrPts(e)));
-    // The path does not show a gap in a wire that is a piece of this one.
-    const hasGap = !joined || items.some(wireHasGap);
+    const { path, gaps, ring, closed } = chainEdges(items.flatMap((e) => polylinesOf(e)));
+    const hasGap = gaps.length > 0;
     // Record the projected 2D outline + frame on the wire too, so loft/sweep
     // (which read profileCrossSection from a wire, not a face) work directly.
     const frame = ring.length >= 3 ? frameFromRing(ring) : undefined;
@@ -361,12 +420,7 @@ export function makeProfileBuilders(module: ManifoldModule): ProfileBuilders {
       makeNode(
         'profileWire',
         // Only a closed wire has an edge from its last point back to its first.
-        {
-          ring: hasGap ? path : ring,
-          closed: endsMeet && !hasGap,
-          ...(hasGap && { hasGap }),
-          ...frame,
-        },
+        { ring: hasGap ? path : ring, closed, ...(hasGap && { gaps }), ...frame },
         inputNodes(items)
       )
     ) as KernelShape;
