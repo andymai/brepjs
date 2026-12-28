@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.199.8](https://github.com/andymai/brepjs/compare/brepjs-cad-v0.199.7...brepjs-cad-v0.199.8) (2026-12-28)
+
+
+### Bug Fixes
+
+* correct the suggestions of fillet, chamfer and variableFillet ([#2945](https://github.com/andymai/brepjs/issues/2945)) ([c5a4a6e](https://github.com/andymai/brepjs/commit/c5a4a6e5c983fa0dbb5d59f11ff94fd11a527ae3))
+
 ## [0.199.7](https://github.com/andymai/brepjs/compare/brepjs-cad-v0.199.6...brepjs-cad-v0.199.7) (2026-12-28)
 
 
