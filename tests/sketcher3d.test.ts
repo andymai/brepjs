@@ -274,7 +274,9 @@ describe('Sketcher 3D', () => {
     it('takes an open outline of a compound sketch', () => {
       const rod = new Sketcher('XZ').hLine(10).vLine(10).hLine(-10).done();
       const groove = new Sketcher('XZ').movePointerTo([4, 2]).hLine(2).vLine(2).hLine(-2).close();
-      expectSolid(new CompoundSketch([rod, groove]).revolve(), 960 * Math.PI);
+      const holed = new CompoundSketch([rod, groove]);
+      expectSolid(holed.revolve(), 960 * Math.PI);
+      holed.delete();
     });
 
     it.each<[string, (pen: Sketcher) => Sketcher]>([

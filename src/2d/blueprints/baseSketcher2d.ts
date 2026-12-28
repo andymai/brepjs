@@ -2,6 +2,7 @@ import { DEG2RAD, RAD2DEG } from '@/core/constants.js';
 import { getKernel } from '@/kernel/index.js';
 import { bug } from '@/core/errors.js';
 import {
+  angle2d,
   chamferCurves,
   Curve2D,
   dogboneFilletCurves,
@@ -9,6 +10,7 @@ import {
   normalize2d,
   polarAngle2d,
   samePoint,
+  subtract2d,
   distance2d,
   polarToCartesian,
   make2dSegmentCurve,
@@ -54,12 +56,12 @@ const KERNEL_JOIN = 9e-8;
 /** A copy of `curve` that is turned and scaled about its start, so that it ends at `end`. */
 function turnedToEndAt(curve: Curve2D, end: Point2D): Curve2D {
   const kernel = getKernel();
-  const [x, y] = curve.firstPoint;
-  const [fromX, fromY] = [curve.lastPoint[0] - x, curve.lastPoint[1] - y];
-  const [toX, toY] = [end[0] - x, end[1] - y];
-  const angle = Math.atan2(fromX * toY - fromY * toX, fromX * toX + fromY * toY);
-  const factor = Math.hypot(toX, toY) / (Math.hypot(fromX, fromY) || 1);
-  using turned = new Curve2D(kernel.rotateCurve2d(curve.wrapped, angle, x, y));
+  const start = curve.firstPoint;
+  const [x, y] = start;
+  const from = subtract2d(curve.lastPoint, start);
+  const to = subtract2d(end, start);
+  const factor = distance2d(to) / (distance2d(from) || 1);
+  using turned = new Curve2D(kernel.rotateCurve2d(curve.wrapped, angle2d(from, to), x, y));
   return new Curve2D(kernel.scaleCurve2d(turned.wrapped, factor, x, y));
 }
 
@@ -70,6 +72,7 @@ function withEndAt(curve: Curve2D, end: Point2D): Curve2D[] {
   const chord = distance2d(firstPoint, lastPoint);
   if (distance2d(firstPoint, curve.value(middle)) <= chord) return [turnedToEndAt(curve, end)];
   // A turn moves the far side of a curve that almost closes too much, so only its second half turns.
+  // The kernel joins the smallest gaps, and then a split only adds a face to each extrusion.
   if (distance2d(lastPoint, end) <= KERNEL_JOIN) return [curve];
   const [half, otherHalf] = curve.splitAt([middle]);
   if (!half || !otherHalf) return [turnedToEndAt(curve, end)];

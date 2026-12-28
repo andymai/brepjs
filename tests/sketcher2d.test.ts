@@ -737,7 +737,9 @@ describe('FaceSketcher', () => {
       .lineTo([0.8, 0.8])
       .lineTo([0.2, 0.8])
       .lineTo([0.2, 0.2 + gap]);
-    expect(curveIsClosed(pen.close().wire)).toBe(true);
+    const sketch = pen.close();
+    expect(curveIsClosed(sketch.wire)).toBe(true);
+    sketch.delete();
   });
 
   it('a face on the side of a cylinder leaves its outline as it was', () => {
@@ -846,6 +848,19 @@ describe('an outline that ends a small gap from its start', () => {
     expect(plateVolume(loop)).toBeCloseTo(75 * Math.PI, 4);
   });
 
+  it.each([
+    [0, 1],
+    [5e-8, 1],
+    [5e-7, 2],
+  ])(
+    'splits a curve that almost meets itself only when the kernel does not join it: gap %d',
+    (gap, count) => {
+      const loop = draw([0, 0]).cubicBezierCurveTo([0, gap], [10, -5], [10, 5]).close();
+      expect(loop.blueprint.curves).toHaveLength(count);
+      expect(plateVolume(loop)).toBeCloseTo(45, 4);
+    }
+  );
+
   it('closes interpolated points', () => {
     const points: Point2D[] = [
       [0, 0],
@@ -861,8 +876,9 @@ describe('an outline that ends a small gap from its start', () => {
   });
 
   it('done() leaves the gap open', () => {
-    const { wire: path } = plate.line([0, 5e-7]).done().sketchOnPlane('XY') as Sketch;
-    expect(curveIsClosed(path)).toBe(false);
+    const sketch = plate.line([0, 5e-7]).done().sketchOnPlane('XY') as Sketch;
+    expect(curveIsClosed(sketch.wire)).toBe(false);
+    sketch.delete();
   });
 
   it('a corner callback can put a line across the gap', () => {
