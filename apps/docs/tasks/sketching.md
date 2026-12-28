@@ -237,7 +237,7 @@ The `Sketcher` constructor accepts a plane name (`'XY'`) or a `Plane`; to sketch
 
 ### Close every sketch before extruding
 
-On the OCCT kernels, `.extrude()` on an open sketch can give an invalid solid and no error. The function `extrude` accepts an open `Wire` and gives a `Shell`, not a solid. Forgetting `.close()` is the most common Sketcher mistake. The compiler does not catch it: `.done()` also returns a `Sketch` with `.extrude`.
+`.face()` and a straight `.extrude()` on an open sketch throw `WIRE_NOT_CLOSED`. A twist or a taper of an open sketch gives a sheet, not a solid. `.revolve()` accepts an open sketch when both of its ends lie on the axis: it closes the outline along the axis. The function `extrude` accepts an open `Wire` and gives a `Shell`, not a solid. Forgetting `.close()` is the most common Sketcher mistake. The compiler does not catch it: `.done()` also returns a `Sketch` with `.extrude`.
 
 ### Don't intersect with yourself
 

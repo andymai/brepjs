@@ -2329,6 +2329,26 @@ describe.skipIf(!isOcctWasm)('occt-wasm arena disposal', () => {
       ).toBe(0);
     });
 
+    it('a revolution or a refusal of an open half section leaks nothing', () => {
+      const open = () => new Sketcher('XZ').hLine(5).vLine(5).hLine(-5).done();
+      const groove = () => sketchCircle(1, { plane: 'XZ', origin: [2.5, 0, 2.5] });
+      expect(
+        perIterationLeak(() => {
+          open().revolve()[Symbol.dispose]();
+          const holed = new CompoundSketch([open(), groove()]);
+          holed.revolve()[Symbol.dispose]();
+          holed.delete();
+        })
+      ).toBe(0);
+      const sketch = open();
+      expect(
+        perIterationLeak(() => {
+          expect(() => sketch.revolve([1, 0, 0])).toThrow('WIRE_NOT_CLOSED');
+        })
+      ).toBe(0);
+      sketch.delete();
+    });
+
     it('Sketch.loftWith leaks nothing', () => {
       expect(
         perIterationLeak(() => {

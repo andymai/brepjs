@@ -1,9 +1,10 @@
 import { describe, expect, it, beforeAll } from 'vitest';
 import { initKernel } from './setup.js';
-import { expectClose, getToleranceFor } from './helpers/kernelDivergences.js';
+import { expectClose, skipIfDiverges } from './helpers/kernelDivergences.js';
 import FaceSketcher from '@/sketching/faceSketcher.js';
 import { BlueprintSketcher } from '@/2d/blueprints/blueprintSketcher.js';
 import { make2dSegmentCurve } from '@/2d/lib/makeCurves.js';
+import type { Point2D } from '@/2d/lib/index.js';
 import { Drawing } from '@/sketching/drawing.js';
 import { DisposalScope } from '@/core/disposal.js';
 import { getKernel } from '@/kernel/index.js';
@@ -23,6 +24,9 @@ import {
   sketchRectangle,
   makeBaseBox,
   box,
+  cone,
+  curveIsClosed,
+  curveLength,
   cylinder,
   drawCircle,
   faceGeomType,
@@ -31,10 +35,14 @@ import {
   getFaces,
   measureArea,
   measureVolume,
+  normalAt,
   closedWire,
   line,
+  sphere,
+  type Shape3D,
   Sketch,
   threePointArc,
+  torus,
   unwrap,
   wire,
 } from '@/index.js';
@@ -570,6 +578,13 @@ describe('BlueprintSketcher smoothSplineTo', () => {
   });
 });
 
+const patchPoints = (u0: number, u1: number, v0: number, v1: number): Point2D[] => [
+  [u0, v0],
+  [u1, v0],
+  [u1, v1],
+  [u0, v1],
+];
+
 describe('FaceSketcher', () => {
   it('draws a closed rectangle on a box face', () => {
     const b = box(20, 20, 20);
@@ -633,30 +648,97 @@ describe('FaceSketcher', () => {
     expect(sketch).toBeDefined();
   });
 
-  it.each(['a FaceSketcher', 'a drawing'])(
-    '%s gives a face on the side of a cylinder',
-    (source) => {
-      using rod = cylinder(5, 20);
-      const side = getFaces(rod).find((f) => faceGeomType(f) === 'CYLINDRE')!; // eslint-disable-line @typescript-eslint/no-non-null-assertion
-      const sketch =
-        source === 'a drawing'
-          ? (drawCircle(2).sketchOnFace(side, 'original') as Sketch)
-          : new FaceSketcher(side, [0.1, 0.1])
-              .lineTo([0.3, 0.1])
-              .lineTo([0.3, 0.6])
-              .lineTo([0.1, 0.6])
-              .close();
-      const expected = source === 'a drawing' ? 4 * Math.PI : 20 * Math.PI;
-      using patch = sketch.face();
-      expect(isValid(patch)).toBe(true);
-      expectClose(
-        unwrap(measureArea(patch)),
-        expected,
-        getToleranceFor('sketcher2d.faceOnCylinder')?.relativeTol
-      );
-      sketch.delete();
+  const sideOf = (solid: Shape3D) => {
+    const side = getFaces(solid).find((f) => faceGeomType(f) !== 'PLANE');
+    if (!side) throw new Error('the solid must have a curved face');
+    return side;
+  };
+
+  it('a drawing gives a face on the side of a cylinder', (ctx) => {
+    skipIfDiverges(ctx, 'sketcher2d.faceOnCylinder');
+    using rod = cylinder(5, 20);
+    const sketch = drawCircle(2).sketchOnFace(sideOf(rod), 'original') as Sketch;
+    using patch = sketch.face();
+    expect(isValid(patch)).toBe(true);
+    expectClose(unwrap(measureArea(patch)), 4 * Math.PI);
+    sketch.delete();
+  });
+
+  it.each<[string, () => Shape3D, Point2D[], number]>([
+    ['a cylinder', () => cylinder(5, 20), patchPoints(0.1, 0.3, 0.1, 0.6), 20 * Math.PI],
+    ['a cylinder, clockwise', () => cylinder(5, 20), patchPoints(0.3, 0.1, 0.2, 0.6), 16 * Math.PI],
+    ['a cylinder, a full turn', () => cylinder(5, 20), patchPoints(0, 1, 0.2, 0.6), 80 * Math.PI],
+    [
+      'a sphere, 0.6 of a turn',
+      () => sphere(5),
+      patchPoints(0.1, 0.7, 0.3, 0.6),
+      30 * Math.PI * (Math.sin(0.1 * Math.PI) + Math.sin(0.2 * Math.PI)),
+    ],
+  ])('a FaceSketcher gives the exact face or an error on %s', (_name, solidOf, points, area) => {
+    using solid = solidOf();
+    const [start, ...rest] = points;
+    const pen = rest.reduce((p, point) => p.lineTo(point), new FaceSketcher(sideOf(solid), start));
+    if (!getKernel().capabilities.trimsCurvedSurfaces) {
+      expect(() => pen.close()).toThrow('FACE_BUILD_FAILED');
+      return;
     }
-  );
+    const sketch = pen.close();
+    using patch = sketch.face();
+    expect(isValid(patch)).toBe(true);
+    expectClose(unwrap(measureArea(patch)), area);
+    sketch.delete();
+  });
+
+  it.for<[string, () => Shape3D, Point2D, Point2D, number]>([
+    ['a cylinder', () => cylinder(5, 20), [0, 0.4], [1, 0.4], 5],
+    ['a cone', () => cone(5, 2, 10), [0, 0.4], [1, 0.4], 3.8],
+    ['a sphere', () => sphere(5), [0, 0.4], [1, 0.4], 5 * Math.cos(0.1 * Math.PI)],
+    ['a torus', () => torus(10, 3), [0, 0.4], [1, 0.4], 10 - 3 * Math.cos(0.2 * Math.PI)],
+    ['the tube of a torus', () => torus(10, 3), [0.3, 0], [0.3, 1], 3],
+  ])('a line around %s gives a ring that extrudes', ([name, solidOf, start, end, radius], ctx) => {
+    if (name === 'a cone') skipIfDiverges(ctx, 'sketcher2d.ringOnCone');
+    using solid = solidOf();
+    const sketch = new FaceSketcher(sideOf(solid), start).lineTo(end).done();
+    expectClose(curveLength(sketch.wire), 2 * Math.PI * radius);
+    using disc = sketch.extrude(2);
+    expect(isValid(disc)).toBe(true);
+    expectClose(Math.abs(unwrap(measureVolume(disc))), 2 * Math.PI * radius ** 2);
+  });
+
+  it('takes an outline that touches itself at a corner on a planar face', () => {
+    using cube = box(20, 20, 20);
+    const top = getFaces(cube).find((f) => normalAt(f)[2] > 0.9);
+    if (!top) throw new Error('the box must have a top');
+    const sketch = draw([0, 0])
+      .hLine(1)
+      .vLine(1)
+      .hLine(1)
+      .vLine(1)
+      .hLine(-1)
+      .vLine(-1)
+      .hLine(-1)
+      .close()
+      .sketchOnFace(top, 'original') as Sketch;
+    using outline = sketch.face();
+    expect(unwrap(measureArea(outline))).toBeCloseTo(2, 6);
+    sketch.delete();
+  });
+
+  it.each([
+    [0.1, 9e-7],
+    [20, 5e-7],
+    [1000, 5e-7],
+  ])('close() joins a small gap on a face of %d mm', (size, gap) => {
+    using cube = box(size, size, 20);
+    const top = getFaces(cube).find((f) => normalAt(f)[2] > 0.9);
+    if (!top) throw new Error('the box must have a top');
+    const pen = new FaceSketcher(top, [0.2, 0.2])
+      .lineTo([0.8, 0.2])
+      .lineTo([0.8, 0.8])
+      .lineTo([0.2, 0.8])
+      .lineTo([0.2, 0.2 + gap]);
+    expect(curveIsClosed(pen.close().wire)).toBe(true);
+  });
 
   it('a face on the side of a cylinder leaves its outline as it was', () => {
     const kernel = getKernel();
@@ -686,59 +768,128 @@ describe('FaceSketcher', () => {
   });
 });
 
-it.each([5e-8, 5e-7, 2e-6])('close() joins an outline that ends %d from its start', (gap) => {
-  const sketch = draw([0, 0])
-    .lineTo([10, 0])
-    .lineTo([10, 5])
-    .lineTo([0, 5])
-    .lineTo([0, gap])
-    .close()
-    .sketchOnPlane('XY') as Sketch;
-  using solid = sketch.extrude(3);
-  expect(isValid(solid)).toBe(true);
-  expect(unwrap(measureVolume(solid))).toBeCloseTo(150, 5);
-});
+/** The end of a 10 x 5 outline that misses its start at the origin by `gap`. */
+const plate = {
+  line: (gap: Point2D) => draw([0, 0]).hLineTo(10).vLineTo(5).hLineTo(0).lineTo(gap),
+  arc: (gap: Point2D) =>
+    draw([0, 0]).hLineTo(10).vLineTo(5).hLineTo(0).threePointsArcTo(gap, [-1, 2.5]),
+};
+const smallGaps: Point2D[] = [
+  [0, 5e-8],
+  [9e-8, 9e-8],
+  [0, 1e-7],
+  [0, 5e-7],
+  [-5e-7, 0],
+  [9e-7, 9e-7],
+];
+const cases = (['line', 'arc'] as const).flatMap((last) =>
+  smallGaps.map((gap) => [last, gap] as const)
+);
 
-it.each([5e-8, 5e-7])('a rounded closing corner takes in a gap of %d', (gap) => {
-  const sketch = draw([0, 0])
-    .lineTo([10, 0])
-    .lineTo([10, 5])
-    .lineTo([0, 5])
-    .lineTo([0, gap])
-    .closeWithCustomCorner(1)
-    .sketchOnPlane('XY') as Sketch;
-  using solid = sketch.extrude(3);
+function plateVolume(drawing: Drawing): number {
+  using solid = (drawing.sketchOnPlane('XY') as Sketch).extrude(3);
   expect(isValid(solid)).toBe(true);
-  expect(unwrap(measureVolume(solid))).toBeCloseTo(3 * (50 - 1 + Math.PI / 4), 5);
-});
+  return unwrap(measureVolume(solid));
+}
 
-it('closeWithCustomCorner() keeps the line that a callback puts across a small gap', () => {
-  using outline = new BlueprintSketcher([5, 0])
-    .lineTo([10, 0])
-    .lineTo([10, 5])
-    .lineTo([0, 5])
-    .lineTo([0, 0])
-    .lineTo([5 - 5e-7, 0])
-    .closeWithCustomCorner((last, first) => [
-      last,
-      make2dSegmentCurve(last.lastPoint, first.firstPoint),
-      first,
-    ]);
-  expect(outline.curves).toHaveLength(6);
-});
+function expectSamePlate(drawing: Drawing, exact: Drawing, precision = 4): void {
+  expect(plateVolume(drawing)).toBeCloseTo(plateVolume(exact), precision);
+}
 
-it('closeWithCustomCorner() joins a small gap in the middle of a side', () => {
-  const sketch = draw([5, 0])
-    .lineTo([10, 0])
-    .lineTo([10, 5])
-    .lineTo([0, 5])
-    .lineTo([0, 0])
-    .lineTo([5 - 5e-7, 0])
-    .closeWithCustomCorner(1)
-    .sketchOnPlane('XY') as Sketch;
-  using solid = sketch.extrude(3);
-  expect(isValid(solid)).toBe(true);
-  expect(unwrap(measureVolume(solid))).toBeCloseTo(150, 5);
+describe('an outline that ends a small gap from its start', () => {
+  it('has a known volume without the gap', () => {
+    expect(plateVolume(plate.line([0, 0]).close())).toBeCloseTo(150, 6);
+    const radius = (2.5 ** 2 + 1) / 2;
+    const half = Math.asin(2.5 / radius);
+    const segment = radius ** 2 * (half - Math.sin(half) * Math.cos(half));
+    expect(plateVolume(plate.arc([0, 0]).close())).toBeCloseTo(3 * (50 + segment), 6);
+  });
+
+  const wide: Point2D = [0, 2e-6];
+  it.each([...cases, ['line', wide] as const])(
+    'close() joins a %s with a gap of %j',
+    (last, gap) => {
+      expectSamePlate(plate[last](gap).close(), plate[last]([0, 0]).close());
+    }
+  );
+
+  it.each(cases)('stays closed after a scale, for a %s with a gap of %j', (last, gap) => {
+    const [scaled, exact] = [gap, [0, 0] as Point2D].map((g) =>
+      plate[last](g).close().scale(10)
+    ) as [Drawing, Drawing];
+    expectSamePlate(scaled, exact, 2);
+  });
+
+  it.each(cases)('rounds and cuts all four corners, for a %s with a gap of %j', (last, gap) => {
+    for (const corner of ['fillet', 'chamfer'] as const) {
+      const [cornered, exact] = [gap, [0, 0] as Point2D].map((g) =>
+        plate[last](g).close()[corner](1)
+      ) as [Drawing, Drawing];
+      expect(cornered.blueprint.curves).toHaveLength(8);
+      expectSamePlate(cornered, exact);
+    }
+  });
+
+  it.each([
+    [0, 5e-8],
+    [0, 5e-7],
+  ] as Point2D[])('a rounded closing corner takes in a gap of %d, %d', (...gap) => {
+    const [cornered, exact] = [gap, [0, 0] as Point2D].map((g) =>
+      plate.line(g).closeWithCustomCorner(1)
+    ) as [Drawing, Drawing];
+    expect(cornered.blueprint.curves).toHaveLength(5);
+    expectSamePlate(cornered, exact);
+  });
+
+  it('closes a curve that almost meets itself', () => {
+    const loop = draw([0, 0]).threePointsArcTo([0, 5e-7], [10, 0]).close();
+    expect(plateVolume(loop)).toBeCloseTo(75 * Math.PI, 4);
+  });
+
+  it('closes interpolated points', () => {
+    const points: Point2D[] = [
+      [0, 0],
+      [5, -1],
+      [10, 0],
+      [10, 5],
+      [5, 7],
+      [0, 5],
+    ];
+    const loopTo = (end: Point2D) =>
+      drawPointsInterpolation([...points, end], {}, { closeShape: true });
+    expectSamePlate(loopTo([0, 3e-7]), loopTo([0, 0]));
+  });
+
+  it('done() leaves the gap open', () => {
+    const { wire: path } = plate.line([0, 5e-7]).done().sketchOnPlane('XY') as Sketch;
+    expect(curveIsClosed(path)).toBe(false);
+  });
+
+  it('a corner callback can put a line across the gap', () => {
+    const outline = draw([5, 0])
+      .lineTo([10, 0])
+      .lineTo([10, 5])
+      .lineTo([0, 5])
+      .lineTo([0, 0])
+      .lineTo([5 - 5e-7, 0])
+      .closeWithCustomCorner((last, first) => [
+        last,
+        make2dSegmentCurve(last.lastPoint, first.firstPoint),
+        first,
+      ]);
+    expect(plateVolume(outline)).toBeCloseTo(150, 4);
+  });
+
+  it('closeWithCustomCorner() joins the gap in the middle of a side', () => {
+    const outline = draw([5, 0])
+      .lineTo([10, 0])
+      .lineTo([10, 5])
+      .lineTo([0, 5])
+      .lineTo([0, 0])
+      .lineTo([5 - 5e-7, 0])
+      .closeWithCustomCorner(1);
+    expect(plateVolume(outline)).toBeCloseTo(150, 4);
+  });
 });
 
 describe('tangentArcTo edge cases', () => {

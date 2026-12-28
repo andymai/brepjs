@@ -17,13 +17,10 @@ import {
   make2dBezierCurve,
 } from '@/2d/lib/index.js';
 import type { Point2D } from '@/2d/lib/index.js';
-import { PRECISION_POINT } from '@/2d/lib/precision.js';
+import { PRECISION_INTERSECTION } from '@/2d/lib/precision.js';
 import { defaultsSplineOptions } from './genericSketcher.js';
 import type { SplineOptions } from './genericSketcher.js';
 import { normalizeEllipseRadii, makeEllipseArcFromSvgParams } from './ellipseUtils.js';
-
-/** The kernels join two edge ends that are at most this far apart. */
-const JOIN_PRECISION = 1e-7;
 
 const cornerModeFns = {
   chamfer: chamferCurves,
@@ -49,6 +46,35 @@ function buildCornerFunction(
   if (typeof radius === 'function') return radius;
   const makeFn = cornerModeFns[mode];
   return (first: Curve2D, second: Curve2D) => makeFn(first, second, radius);
+}
+
+/** The kernels join two ends that are at most 1e-7 apart. This leaves room for rounding. */
+const KERNEL_JOIN = 9e-8;
+
+/** A copy of `curve` that is turned and scaled about its start, so that it ends at `end`. */
+function turnedToEndAt(curve: Curve2D, end: Point2D): Curve2D {
+  const kernel = getKernel();
+  const [x, y] = curve.firstPoint;
+  const [fromX, fromY] = [curve.lastPoint[0] - x, curve.lastPoint[1] - y];
+  const [toX, toY] = [end[0] - x, end[1] - y];
+  const angle = Math.atan2(fromX * toY - fromY * toX, fromX * toX + fromY * toY);
+  const factor = Math.hypot(toX, toY) / (Math.hypot(fromX, fromY) || 1);
+  using turned = new Curve2D(kernel.rotateCurve2d(curve.wrapped, angle, x, y));
+  return new Curve2D(kernel.scaleCurve2d(turned.wrapped, factor, x, y));
+}
+
+/** The curves that take the place of `curve`, so that its end moves the small distance to `end`. */
+function withEndAt(curve: Curve2D, end: Point2D): Curve2D[] {
+  const { firstPoint, lastPoint } = curve;
+  const middle = (curve.firstParameter + curve.lastParameter) / 2;
+  const chord = distance2d(firstPoint, lastPoint);
+  if (distance2d(firstPoint, curve.value(middle)) <= chord) return [turnedToEndAt(curve, end)];
+  // A turn moves the far side of a curve that almost closes too much, so only its second half turns.
+  if (distance2d(lastPoint, end) <= KERNEL_JOIN) return [curve];
+  const [half, otherHalf] = curve.splitAt([middle]);
+  if (!half || !otherHalf) return [turnedToEndAt(curve, end)];
+  using consumed = otherHalf;
+  return [half, turnedToEndAt(consumed, end)];
 }
 
 /**
@@ -454,27 +480,24 @@ export class BaseSketcher2d {
 
     const cornered = buildCornerFunction(radius, mode)(previousCurve, curve);
     disposeConsumedCurves([previousCurve, curve], cornered);
-    const hasNoCorner =
-      cornered.length === 2 && cornered[0] === previousCurve && cornered[1] === curve;
-    if (hasNoCorner && !samePoint(this.pointer, this.firstPoint, JOIN_PRECISION)) {
-      cornered.splice(1, 0, make2dSegmentCurve(previousCurve.lastPoint, curve.firstPoint));
-    }
     this.pendingCurves.push(...cornered);
   }
 
-  protected _closeSketch(precision = JOIN_PRECISION): void {
-    if (!samePoint(this.pointer, this.firstPoint, precision)) {
+  /** @param joinsEnds - `false` leaves a small gap for the corner function of the caller to fill. */
+  protected _closeSketch(joinsEnds = true): void {
+    if (!samePoint(this.pointer, this.firstPoint)) {
       this.lineTo(this.firstPoint);
+      return;
     }
-  }
-
-  protected _closeWithCustomCorner(
-    radius: number | ((f: Curve2D, s: Curve2D) => Curve2D[]),
-    mode: 'fillet' | 'chamfer' | 'dogbone'
-  ): void {
-    // A corner cuts both curves back, so a line across a small gap is only in its way.
-    this._closeSketch(radius ? PRECISION_POINT : JOIN_PRECISION);
-    this._customCornerLastWithFirst(radius, mode);
+    if (!joinsEnds) return;
+    // One point for this library can be two points for a kernel, or after a scale.
+    const [first, last] = [this.pendingCurves[0], this._lastCurve()];
+    if (!first || !last) return;
+    if (distance2d(last.lastPoint, first.firstPoint) <= PRECISION_INTERSECTION) return;
+    const joined = withEndAt(last, first.firstPoint);
+    this.pendingCurves.splice(-1, 1, ...joined);
+    disposeConsumedCurves([last], joined);
+    this.pointer = this.firstPoint;
   }
 
   protected _closeWithMirror(): void {

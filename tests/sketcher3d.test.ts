@@ -11,8 +11,14 @@ import {
   makeBaseBox,
   measureVolume,
   measureArea,
+  draw,
   isShell,
+  isValid,
   face,
+  type AnyShape,
+  type Drawing,
+  type DrawingPen,
+  type Shape3D,
   unwrap,
   unwrapErr,
 } from '@/index.js';
@@ -212,16 +218,74 @@ describe('Sketcher 3D', () => {
   it.each<[string, (sketch: Sketch) => unknown]>([
     ['face()', (sketch) => sketch.face()],
     ['extrude()', (sketch) => sketch.extrude(5)],
-    ['a twisted extrude()', (sketch) => sketch.extrude(5, { twistAngle: 30 })],
-    [
-      'a tapered extrude()',
-      (sketch) => sketch.extrude(5, { extrusionProfile: { profile: 'linear', endFactor: 0.5 } }),
-    ],
     ['revolve()', (sketch) => sketch.revolve()],
   ])('%s refuses an open sketch', (_name, run) => {
     const sketch = new Sketcher('XZ').movePointerTo([5, 0]).hLine(10).vLine(10).done();
     expect(() => run(sketch)).toThrow('WIRE_NOT_CLOSED');
     sketch.delete();
+  });
+
+  it.for<[string, Parameters<Sketch['extrude']>[1], number]>([
+    ['a twist', { twistAngle: 30 }, 116.0559],
+    ['a taper', { extrusionProfile: { profile: 'linear', endFactor: 0.5 } }, 90.533],
+  ])('%s of an open sketch gives a sheet', ([, config, area], ctx) => {
+    skipIfDiverges(ctx, 'sketcher3d.openOutlineSheet');
+    const open = () => new Sketcher().hLine(10).vLine(10).done();
+    using sheet = open().extrude(5, config);
+    using batch = new Sketches([open(), open()]).extrude(5, config);
+    for (const [shape, count] of [
+      [sheet, 1],
+      [batch, 2],
+    ] as const) {
+      expect(isValid(shape)).toBe(true);
+      expect(unwrap(measureArea(shape))).toBeCloseTo(count * area, 3);
+    }
+  });
+
+  describe('revolve() of an open half section', () => {
+    type Pen = Sketcher | DrawingPen;
+    const halfSections: [string, (pen: Pen) => Pen, number][] = [
+      ['a cylinder', (pen) => pen.hLine(10).vLine(10).hLine(-10), 1000 * Math.PI],
+      ['a cone', (pen) => pen.hLine(10).lineTo([0, 10]), (1000 * Math.PI) / 3],
+      ['a sphere', (pen) => pen.threePointsArcTo([0, 10], [5, 5]), (500 * Math.PI) / 3],
+    ];
+    const expectSolid = (solid: AnyShape, volume: number) => {
+      expect(isValid(solid)).toBe(true);
+      expect(Math.abs(unwrap(measureVolume(solid as Shape3D))) / volume).toBeCloseTo(1, 2);
+      solid[Symbol.dispose]();
+    };
+
+    it.each(halfSections)(
+      'gives %s from a sketch, a drawing and a batch',
+      (_name, path, volume) => {
+        const sketch = (x = 0) => path(new Sketcher('XZ', [x, 0, 0])).done() as Sketch;
+        expectSolid(sketch().revolve(), volume);
+        const drawing = path(draw()).done() as Drawing;
+        expectSolid(drawing.sketchOnPlane('XZ').revolve(), volume);
+        expectSolid(new Sketches([sketch(), sketch(50)]).revolve(), 2 * volume);
+      }
+    );
+
+    it('takes an axis and an origin', () => {
+      const sketch = new Sketcher('XY').movePointerTo([3, 7]).vLine(4).hLine(9).vLine(-4).done();
+      expectSolid(sketch.revolve([1, 0, 0], { origin: [-20, 7, 0] }), 144 * Math.PI);
+    });
+
+    it('takes an open outline of a compound sketch', () => {
+      const rod = new Sketcher('XZ').hLine(10).vLine(10).hLine(-10).done();
+      const groove = new Sketcher('XZ').movePointerTo([4, 2]).hLine(2).vLine(2).hLine(-2).close();
+      expectSolid(new CompoundSketch([rod, groove]).revolve(), 960 * Math.PI);
+    });
+
+    it.each<[string, (pen: Sketcher) => Sketcher]>([
+      ['only one end on the axis', (pen) => pen.hLine(10).vLine(10)],
+      ['only a line on the axis', (pen) => pen.vLine(10)],
+    ])('refuses an outline with %s', (_name, path) => {
+      const sketch = path(new Sketcher('XZ')).done();
+      expect(() => sketch.revolve()).toThrow('WIRE_NOT_CLOSED');
+      expect(() => new Sketches([sketch]).revolve()).toThrow('WIRE_NOT_CLOSED');
+      sketch.delete();
+    });
   });
 
   it('loftWith() refuses an open sketch and leaves every profile as it was', () => {

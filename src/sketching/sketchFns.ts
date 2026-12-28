@@ -9,8 +9,10 @@ import type { Plane } from '@/core/planeTypes.js';
 import { createPlane } from '@/core/planeOps.js';
 import {
   addHolesInFace,
+  assembleWire,
   makeCompound,
   makeFace,
+  makeLine,
   makeNewFaceWithinFace,
   makeSolid,
 } from '@/topology/shapeHelpers.js';
@@ -19,7 +21,8 @@ import { copyShape } from '@/topology/cast.js';
 import { cutAll } from '@/topology/booleanFns.js';
 import { openWireError } from '@/topology/surfaceBuilders.js';
 import { toVec3, type Vec3, type PointInput } from '@/core/types.js';
-import { vecScale, vecNormalize, vecCross } from '@/core/vecOps.js';
+import { vecScale, vecNormalize, vecCross, vecLength, vecSub } from '@/core/vecOps.js';
+import { DisposalScope } from '@/core/disposal.js';
 import { extrude, revolve } from '@/operations/extrudeFns.js';
 import { sweep, complexExtrude, twistExtrude } from '@/operations/sweepFns.js';
 import { firstOrThrow, getAtOrThrow } from '@/utils/arrayAccess.js';
@@ -38,9 +41,15 @@ import type {
   PlanarWire,
 } from '@/core/shapeTypes.js';
 import { createFace, createWire } from '@/core/shapeTypes.js';
-import type { PlanarFace } from '@/core/validityTypes.js';
+import { isClosedWire, type PlanarFace } from '@/core/validityTypes.js';
 import type { SketchData } from '@/2d/blueprints/lib.js';
-import { curveStartPoint, curveTangentAt } from '@/topology/curveFns.js';
+import { getEdges } from '@/topology/topologyQueryFns.js';
+import {
+  curveEndPoint,
+  curvePointAt,
+  curveStartPoint,
+  curveTangentAt,
+} from '@/topology/curveFns.js';
 import Sketch, { type SketchInterface } from './sketch.js';
 import CompoundSketch from './compoundSketch.js';
 
@@ -99,6 +108,59 @@ export function requireClosed(sketches: ReadonlyArray<Sketch | CompoundSketch>):
   if (openWire) unwrap(err(openWire));
 }
 
+/** A point this close to the axis of a revolution lies on it. */
+const ON_AXIS = 1e-7;
+
+function revolutionAxisOf(
+  sketch: Sketch | CompoundSketch,
+  revolutionAxis?: PointInput,
+  origin?: PointInput
+): { center: Vec3; dir: Vec3 } {
+  const { defaultOrigin } = sketch instanceof Sketch ? sketch : sketch.outerSketch;
+  return {
+    center: origin ? toVec3(origin) : defaultOrigin,
+    dir: revolutionAxis ? toVec3(revolutionAxis) : [0, 0, 1],
+  };
+}
+
+/** Says if both ends of the outline lie on the axis, but not the whole outline. */
+function meetsAxisAtEnds(wire: Wire, center: Vec3, dir: Vec3): boolean {
+  const unit = vecNormalize(dir);
+  const isOnAxis = (p: Vec3): boolean => vecLength(vecCross(vecSub(p, center), unit)) <= ON_AXIS;
+  if (!isOnAxis(curveStartPoint(wire)) || !isOnAxis(curveEndPoint(wire))) return false;
+  return !getEdges(wire).every((edge) => isOnAxis(curvePointAt(edge)));
+}
+
+/**
+ * Throw `WIRE_NOT_CLOSED` for an outline that a revolution does not close. An open outline with
+ * both ends on the axis is the usual half section of a turned part.
+ */
+export function requireRevolvable(
+  sketches: ReadonlyArray<Sketch | CompoundSketch>,
+  revolutionAxis?: PointInput,
+  origin?: PointInput
+): void {
+  for (const sketch of sketches) {
+    const { center, dir } = revolutionAxisOf(sketch, revolutionAxis, origin);
+    const outlines = sketch instanceof Sketch ? [sketch] : sketch.sketches;
+    requireClosed(outlines.filter((s) => !meetsAxisAtEnds(s.wire, center, dir)));
+  }
+}
+
+/**
+ * The sketch, or a copy that a line along the axis closes when the outline is open and both of its
+ * ends lie on the axis. `scope` owns the copy.
+ */
+function closedAlongAxis(sketch: Sketch, center: Vec3, dir: Vec3, scope: DisposalScope): Sketch {
+  if (isClosedWire(sketch.wire) || !meetsAxisAtEnds(sketch.wire, center, dir)) return sketch;
+  using line = makeLine(curveEndPoint(sketch.wire), curveStartPoint(sketch.wire));
+  const closedWire = unwrap(assembleWire([sketch.wire, line])) as ClosedWire & PlanarWire;
+  const { defaultOrigin, defaultDirection, baseFace } = sketch;
+  const closed = scope.register(new Sketch(closedWire, { defaultOrigin, defaultDirection }));
+  if (baseFace) closed.baseFace = baseFace;
+  return closed;
+}
+
 /** Build a face from a sketch's closed planar wire. */
 export function sketchFace(sketch: Sketch): OrientedFace & PlanarFace {
   let face: Face;
@@ -135,10 +197,9 @@ export function sketchRevolve(
     if (sketch instanceof CompoundSketch) sketch.delete();
     return solid;
   }
-  const { origin } = config;
-  using face = unwrap(makeFace(sketch.wire));
-  const center: Vec3 = origin ? toVec3(origin) : sketch.defaultOrigin;
-  const dir: Vec3 = revolutionAxis ? toVec3(revolutionAxis) : [0, 0, 1];
+  using scope = new DisposalScope();
+  const { center, dir } = revolutionAxisOf(sketch, revolutionAxis, config.origin);
+  using face = unwrap(makeFace(closedAlongAxis(sketch, center, dir, scope).wire));
   const solid = unwrap(revolve(face, center, dir));
   sketch.delete();
   return solid;
@@ -181,7 +242,6 @@ export function sketchExtrude(
     if (sketch instanceof CompoundSketch) sketch.delete();
     return solid;
   }
-  requireClosed([sketch]);
   const { extrusionDirection, extrusionProfile, twistAngle, origin } = config;
   assertFiniteExtrusion(extrusionDistance, twistAngle);
   const direction: Vec3 = extrusionDirection ? toVec3(extrusionDirection) : sketch.defaultDirection;
@@ -301,7 +361,6 @@ const holedSweptSolid = (
   sketches: Sketch[],
   solidGenerator: (sketch: Sketch) => Result<Shape3D>
 ): Shape3D => {
-  requireClosed(sketches);
   const outer = unwrap(solidGenerator(firstOrThrow(sketches)));
   const holes = sketches.slice(1).map((s) => unwrap(solidGenerator(s)));
   if (holes.length === 0) return outer;
@@ -394,9 +453,10 @@ export function compoundSketchRevolve(
   revolutionAxis?: PointInput,
   { origin }: { origin?: PointInput } = {}
 ): Shape3D {
-  const center = origin ? toVec3(origin) : sketch.outerSketch.defaultOrigin;
-  const dir = revolutionAxis ? toVec3(revolutionAxis) : ([0, 0, 1] as Vec3);
-  using face = compoundSketchFace(sketch);
+  using scope = new DisposalScope();
+  const { center, dir } = revolutionAxisOf(sketch, revolutionAxis, origin);
+  const outlines = sketch.sketches.map((s) => closedAlongAxis(s, center, dir, scope));
+  using face = compoundSketchFace(new CompoundSketch(outlines));
   return unwrap(revolve(face, center, dir));
 }
 

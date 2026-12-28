@@ -129,7 +129,7 @@ A `chamfer` callback returned `{ distance, angle, face }` with a face the edge d
 
 ### `WIRE_NOT_CLOSED`
 
-`wireLoop` assembled a wire whose start and end points don't coincide, or a face got an open outline. A sketch that ends with `done()` stays open, so `face()`, `extrude()`, `revolve()` and `loftWith()` give this error for it.
+`wireLoop` assembled a wire whose start and end points don't coincide, or a face got an open outline. A sketch that ends with `done()` stays open, so `face()`, `extrude()`, `revolve()` and `loftWith()` give this error for it. Three calls accept an open sketch: `revolve()` when both ends lie on the axis, `extrude()` with a twist or a taper, and `loftWith()` when it makes a shell.
 
 **Fix**: Close the loop: add the missing edge, check the endpoints match, or end the sketch with `close()`.
 

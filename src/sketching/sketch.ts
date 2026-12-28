@@ -23,6 +23,8 @@ export interface SketchInterface {
   /**
    * Revolves the drawing on an axis (defined by its direction and an origin
    * (defaults to the sketch origin)
+   *
+   * An open outline must have both of its ends on the axis.
    */
   revolve(revolutionAxis?: PointInput, config?: { origin?: PointInput }): Shape3D;
   /**
@@ -195,6 +197,9 @@ export default class Sketch implements SketchInterface {
   /**
    * Revolves the drawing on an axis (defined by its direction and an origin
    * (defaults to the sketch origin)
+   *
+   * An open outline must have both of its ends on the axis. A line along the
+   * axis then closes it.
    *
    * @remarks Consumes the sketch — calling this twice throws on the second call.
    */

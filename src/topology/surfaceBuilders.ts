@@ -116,7 +116,7 @@ export function fill<D extends Dimension = '3D'>(
 export function makeNewFaceWithinFace(originFace: Face, wire: ClosedWire): OrientedFace {
   const kernel = getKernel();
   const face = kernel.makeFaceOnSurface(originFace.wrapped, wire.wrapped);
-  if (kernel.isValid(face)) return createFace(face) as OrientedFace;
+  if (isPlanarFace(originFace) || kernel.isValid(face)) return createFace(face) as OrientedFace;
   kernel.dispose(face);
   // On a curved surface the face has no area until the wire has curves in the
   // parameters of that surface. The kernel writes them into the edges, so it gets a copy.

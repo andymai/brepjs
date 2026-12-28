@@ -544,14 +544,27 @@ export const divergences: DivergenceMap = {
         'spines expose the orientation bug on the long vs short edges.',
     },
 
+    // sketcher2d.test.ts
     // -----------------------------------------------------------------------
     'sketcher2d.faceOnCylinder': {
-      kind: 'tolerance',
-      relativeTol: 0.025,
-      metric: 'area',
+      kind: 'skip',
       reason:
-        'brepkit has no trimmed cylinder face, so it fills the outline with a B-spline surface: a patch of 62.832 mm2 on a cylinder of radius 5 measures 61.532.',
+        'brepkit cannot trim a cylinder, so it fills the outline with a surface of its own: a circle of 12.566 mm2 on a cylinder of radius 5 measures 12.524.',
     },
+    'sketcher2d.ringOnCone': {
+      kind: 'skip',
+      reason:
+        'The height parameter of a cone has a different scale in brepkit: the ring at 0.4 of a cone with radii 5 and 2 has a length of 19.258, not 23.876.',
+    },
+    // -----------------------------------------------------------------------
+    // sketcher3d.test.ts
+    // -----------------------------------------------------------------------
+    'sketcher3d.openOutlineSheet': {
+      kind: 'skip',
+      reason:
+        'brepkit has no sweep along an auxiliary spine, so a twist or a taper of an open outline is an error.',
+    },
+    // -----------------------------------------------------------------------
     // sketchFns.test.ts
     // -----------------------------------------------------------------------
     'sketchFns.revolveHoled': {

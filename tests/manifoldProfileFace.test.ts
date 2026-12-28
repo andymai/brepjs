@@ -155,6 +155,34 @@ it('joins edges at either end, and keeps each edge of a wire with a gap', () => 
   });
 });
 
+it('joins the edges of a wire in any order', () => {
+  if (!haveManifold) return;
+  withKernel('manifold', () => {
+    const k = getKernel();
+    const corners: Pt[] = [
+      [0, 0, 0],
+      [10, 0, 0],
+      [10, 20, 0],
+      [0, 20, 0],
+    ];
+    const sides = corners.map((p, i) => k.makeLineEdge(p, corners[(i + 1) % 4] as Pt));
+    const mixed = [sides[1], sides[2], sides[0], sides[3]];
+    const loops = [k.makeWire(mixed), k.makeWireFromMixed(mixed)];
+    try {
+      for (const loop of loops) {
+        expect(k.curveIsClosed(loop)).toBe(true);
+        expect(k.iterShapes(loop, 'edge')).toHaveLength(4);
+        const face = k.makeFace(loop);
+        const prism = k.extrude(face, [0, 0, 1], 1);
+        expect(k.volume(prism)).toBeCloseTo(200, 6);
+        for (const shape of [face, prism]) k.dispose(shape);
+      }
+    } finally {
+      for (const shape of [...sides, ...loops]) k.dispose(shape);
+    }
+  });
+});
+
 it('closes an outline with a very flat arc', () => {
   if (!haveManifold) return;
   withKernel('manifold', () => {

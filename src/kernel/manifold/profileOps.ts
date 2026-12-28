@@ -171,27 +171,32 @@ function coincident(a: Vec3, b: Vec3): boolean {
   return length3(sub(a, b)) < EPS_JOIN;
 }
 
+function touches(pts: Pts, p: Vec3): boolean {
+  return coincident(at3(pts, 0), p) || coincident(at3(pts, pts.length - 1), p);
+}
+
 /**
- * Chain edge polylines head-to-tail into one path (flipping as needed). `joined` says if each one
- * starts where the last one ends, `endsMeet` if the path ends at its start point. `ring` is the
- * path without that second start point.
+ * Chain edge polylines head-to-tail into one path (flipping as needed). The edges can come in any
+ * order. `joined` says if each one starts where the last one ends, `endsMeet` if the path ends at
+ * its start point. `ring` is the path without that second start point.
  */
 function chainEdges(edgePts: Pts[]): { path: Pts; ring: Pts; joined: boolean; endsMeet: boolean } {
   const [first, ...rest] = edgePts.filter((pts) => pts.length > 0);
   if (!first) return { path: [], ring: [], joined: true, endsMeet: false };
   const path: Pts = [...first];
   const second = rest[0];
-  if (second) {
-    const ends = [at3(second, 0), at3(second, second.length - 1)];
-    const meets = (p: Vec3): boolean => ends.some((end) => coincident(end, p));
-    if (!meets(at3(path, path.length - 1)) && meets(at3(path, 0))) path.reverse();
+  if (second && !touches(second, at3(path, path.length - 1)) && touches(second, at3(path, 0))) {
+    path.reverse();
   }
   let joined = true;
-  for (let pts of rest) {
+  while (rest.length > 0) {
     const end = at3(path, path.length - 1);
-    const startsAtEnd = coincident(at3(pts, 0), end);
-    const endsAtEnd = coincident(at3(pts, pts.length - 1), end);
-    if (!startsAtEnd && endsAtEnd) pts = [...pts].reverse();
+    const next = Math.max(
+      rest.findIndex((pts) => touches(pts, end)),
+      0
+    );
+    let [pts = []] = rest.splice(next, 1);
+    if (!coincident(at3(pts, 0), end) && touches(pts, end)) pts = [...pts].reverse();
     const startSame = coincident(at3(pts, 0), end);
     joined &&= startSame;
     for (let k = startSame ? 1 : 0; k < pts.length; k++) path.push(at3(pts, k));
