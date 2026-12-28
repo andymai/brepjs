@@ -313,7 +313,9 @@ describe('chamfer() with { distance, angle } per edge', () => {
     it.each<[string, unknown, DistAngle]>([
       ['[1, NaN]', [1, NaN], near],
       ['[1, -Infinity]', [1, -Infinity], near],
-      ['a string', '1', near],
+      ["'1'", '1', near],
+      ["'-1'", '-1', near],
+      ['false', false, near],
       ['undefined', undefined, near],
       ['{ distance: NaN }', 1, { distance: NaN, angle: 45 }],
     ])('does not leave an edge out for %s in a mixed callback', (_, plain, distAngle) => {
