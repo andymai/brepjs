@@ -1,0 +1,28 @@
+src/operations/threadFns.ts
+  s_c543549c002823::t_3e9f5209702ca3 24-26,29-31,37,89-94
+apps/playground/src/types/brepjs-ambient.d.ts
+  s_c543549c002823::t_154434e40fccb3 9291-9296
+tests/threadFns.test.ts
+  s_c543549c002823::t_f8b3ddda11a647 57-63,65-88,91-92
+docs/errors.md
+  s_c543549c002823::t_3e9f5209702ca3 143,149
+apps/docs/reference/errors.md
+  s_c543549c002823::t_3e9f5209702ca3 174,178-180,183
+  s_c543549c002823::t_cbd3876db67cf0 184
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9f2a42ffa7559a8bb3900fd718eb159a0b651558",
+  "prompts": {},
+  "sessions": {
+    "s_c543549c002823": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7ec8326f-9e7c-49e6-8180-3938a166d65b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
