@@ -1,6 +1,6 @@
 {
   "name": "create-brepjs",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "description": "Scaffold a brepjs + brepjs-families project (npm create brepjs)",
   "keywords": [
     "cad",
