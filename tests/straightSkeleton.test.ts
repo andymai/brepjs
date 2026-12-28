@@ -3,10 +3,7 @@ import { computeStraightSkeleton } from '@/operations/straightSkeleton.js';
 import { unwrap } from '@/index.js';
 
 const points = (text: string) =>
-  text.split(' ').map((pair) => {
-    const [x = NaN, y = NaN] = pair.split(',').map(Number);
-    return { x, y };
-  });
+  Array.from(text.matchAll(/(\S+),(\S+)/g), ([, x, y]) => ({ x: Number(x), y: Number(y) }));
 
 describe('computeStraightSkeleton', () => {
   it.each([
