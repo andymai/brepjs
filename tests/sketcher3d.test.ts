@@ -260,7 +260,7 @@ describe('Sketcher 3D', () => {
       (_name, path, volume) => {
         const sketch = (x = 0) => path(new Sketcher('XZ', [x, 0, 0])).done() as Sketch;
         expectSolid(sketch().revolve(), volume);
-        const drawing = path(draw()).done() as Drawing;
+        using drawing = path(draw()).done() as Drawing;
         expectSolid(drawing.sketchOnPlane('XZ').revolve(), volume);
         expectSolid(new Sketches([sketch(), sketch(50)]).revolve(), 2 * volume);
       }

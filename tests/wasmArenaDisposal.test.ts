@@ -1712,7 +1712,8 @@ describe.skipIf(!isOcctWasm)('occt-wasm arena disposal', () => {
       using rod = cylinder(5, 20);
       const side = getFaces(rod).find((f) => faceGeomType(f) === 'CYLINDRE');
       if (!side) throw new Error('cylinder must have a side');
-      const sketch = drawCircle(2).sketchOnFace(side, 'original') as Sketch;
+      using circle = drawCircle(2);
+      const sketch = circle.sketchOnFace(side, 'original') as Sketch;
       expect(
         perIterationLeak(() => {
           sketch.face()[Symbol.dispose]();
