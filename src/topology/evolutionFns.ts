@@ -30,6 +30,7 @@ import {
   isFilletRadiusPair,
   FILLET_PAIR_HINT,
   FILLET_PAIR_MESSAGE,
+  refuseNonFiniteEdgeValue,
   runMoveFaces,
   runStretch,
 } from './modifierFns.js';
@@ -103,25 +104,31 @@ type KernelHashCallback<V> = (ocShape: KernelShape) => V;
 function resolveEdgeCallback(
   selectedEdges: ReadonlyArray<Edge>,
   callbackFn: (edge: Edge) => number | [number, number] | null,
+  code: string,
   isValidPair: (pair: readonly [number, number]) => boolean = ([a, b]) => a > 0 && b > 0
-): { edges: Edge[]; kernelParam: KernelHashCallback<number | [number, number]> } | null {
+): Result<{
+  edges: Edge[];
+  kernelParam: KernelHashCallback<number | [number, number]>;
+} | null> {
   const filteredEdges: Edge[] = [];
   const hashToValue = new Map<number, number | [number, number]>();
 
   for (const edge of selectedEdges) {
     const val = callbackFn(edge) ?? 0;
     if (typeof val === 'number' && val <= 0) continue;
+    const valueErr = refuseNonFiniteEdgeValue(val, code);
+    if (valueErr) return valueErr;
     if (Array.isArray(val) && !isValidPair(val)) continue;
     filteredEdges.push(edge);
     hashToValue.set(getKernel().hashCode(edge.wrapped, HASH_CODE_MAX), val);
   }
-  if (filteredEdges.length === 0) return null;
+  if (filteredEdges.length === 0) return ok(null);
 
   const kernelParam: KernelHashCallback<number | [number, number]> = (ocEdge) => {
     const v = hashToValue.get(getKernel().hashCode(ocEdge, HASH_CODE_MAX));
     return v ?? 1;
   };
-  return { edges: filteredEdges, kernelParam };
+  return ok({ edges: filteredEdges, kernelParam });
 }
 
 // ---------------------------------------------------------------------------
@@ -291,7 +298,8 @@ export function intersectWithEvolution(
  * @param radius - Constant radius, variable radius `[r1, r2]`, or per-edge callback.
  * @returns Err `INVALID_FILLET_RADIUS` when a number or a pair is not positive and finite. A pair
  *   can have one 0. A callback that returns 0 or less leaves that edge out (`FILLET_NO_EDGES` if no
- *   edge is left), and one that returns NaN or Infinity gives `FILLET_FAILED`.
+ *   edge is left), and one that returns another value that is not finite gives
+ *   `INVALID_FILLET_RADIUS`.
  */
 // brepjs-patterns-disable: max-function-lines
 export function filletWithEvolution(
@@ -342,7 +350,14 @@ export function filletWithEvolution(
     let kernelRadius: number | [number, number] | KernelHashCallback<number | [number, number]>;
 
     if (typeof radius === 'function') {
-      const resolved = resolveEdgeCallback(selectedEdges, radius, isFilletRadiusPair);
+      const resolution = resolveEdgeCallback(
+        selectedEdges,
+        radius,
+        BrepErrorCode.INVALID_FILLET_RADIUS,
+        isFilletRadiusPair
+      );
+      if (isErr(resolution)) return resolution;
+      const resolved = resolution.value;
       if (!resolved) {
         return err(
           validationError(
@@ -399,7 +414,7 @@ export function filletWithEvolution(
  * @returns Err `UNSUPPORTED_CAPABILITY` when the kernel cannot build the
  *   distances asked for, `INVALID_CHAMFER_DISTANCE` when a number or a pair is not positive and
  *   finite. A callback that returns 0 or less leaves that edge out (`CHAMFER_NO_EDGES` if no edge is
- *   left), and one that returns NaN or Infinity gives `CHAMFER_FAILED`.
+ *   left), and one that returns another value that is not finite gives `INVALID_CHAMFER_DISTANCE`.
  */
 // brepjs-patterns-disable: max-function-lines
 export function chamferWithEvolution(
@@ -442,7 +457,13 @@ export function chamferWithEvolution(
     let kernelDistance: number | [number, number] | KernelHashCallback<number | [number, number]>;
 
     if (typeof distance === 'function') {
-      const resolved = resolveEdgeCallback(selectedEdges, distance);
+      const resolution = resolveEdgeCallback(
+        selectedEdges,
+        distance,
+        BrepErrorCode.INVALID_CHAMFER_DISTANCE
+      );
+      if (isErr(resolution)) return resolution;
+      const resolved = resolution.value;
       if (!resolved) {
         return err(
           validationError(

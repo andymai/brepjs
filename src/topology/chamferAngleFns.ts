@@ -23,6 +23,7 @@ import {
   isShape3D,
 } from '@/core/shapeTypes.js';
 import { HASH_CODE_MAX } from '@/core/constants.js';
+import { isPositiveSize } from '@/core/sizeChecks.js';
 import { downcast } from './cast.js';
 import { facesOfEdge } from './adjacencyFns.js';
 import { isSameShape } from './shapeFns.js';
@@ -42,11 +43,11 @@ import {
 } from '@/core/errors.js';
 
 function validateDistAngle(distance: number, angleDeg: number): Err<BrepError> | undefined {
-  if (distance <= 0) {
+  if (!isPositiveSize(distance)) {
     return err(
       validationError(
         'CHAMFER_ANGLE_BAD_DISTANCE',
-        `distance must be positive, got ${distance}`,
+        `distance must be positive and finite, got ${distance}`,
         undefined,
         {
           distance,
@@ -54,7 +55,7 @@ function validateDistAngle(distance: number, angleDeg: number): Err<BrepError> |
       )
     );
   }
-  if (angleDeg <= 0 || angleDeg >= 90) {
+  if (!(angleDeg > 0 && angleDeg < 90)) {
     return err(
       validationError(
         'CHAMFER_ANGLE_BAD_ANGLE',
@@ -163,7 +164,7 @@ function castChamferResult(input: Shape3D, { raw, evolution }: BuiltChamfer): Re
  *
  * @param shape   - The 3D shape to chamfer.
  * @param edges   - Edges to chamfer (must not be empty).
- * @param distance - Chamfer distance along the face (must be positive).
+ * @param distance - Chamfer distance along the face (must be positive and finite).
  * @param angleDeg - Chamfer angle in degrees (must be in range (0, 90)).
  * @returns Ok with the chamfered shape, or Err on invalid input or kernel
  *   failure. A kernel without a distance-angle chamfer returns

@@ -40,6 +40,7 @@ import {
   curveEndPoint,
   chamferWithEvolution,
   colorFaces,
+  filletWithEvolution,
   findFacesByTag,
   getFaceColor,
   getFaceOrigins,
@@ -105,6 +106,51 @@ describe('a size that is not finite', () => {
   itRefusesNonFinite('chamfer pair', ['chamferWithHistory'], 'INVALID_CHAMFER_DISTANCE', (d) =>
     chamfer(b, [edge], [1, d])
   );
+
+  type EdgeValue = number | [number, number] | null;
+  type RunPerEdge = (edges: Edge[], valueOf: (e: Edge) => EdgeValue) => Result<unknown>;
+  const perEdge: [name: string, code: string, noEdges: string, run: RunPerEdge][] = [
+    ['fillet', 'INVALID_FILLET_RADIUS', 'FILLET_NO_EDGES', (e, r) => fillet(b, e, r)],
+    [
+      'fillet without evolution',
+      'INVALID_FILLET_RADIUS',
+      'FILLET_NO_EDGES',
+      (e, r) => filletFn(b, e, r, { trackEvolution: false }),
+    ],
+    [
+      'filletWithEvolution',
+      'INVALID_FILLET_RADIUS',
+      'FILLET_NO_EDGES',
+      (e, r) => filletWithEvolution(b, e, r),
+    ],
+    ['chamfer', 'INVALID_CHAMFER_DISTANCE', 'CHAMFER_NO_EDGES', (e, d) => chamfer(b, e, d)],
+    [
+      'chamferWithEvolution',
+      'INVALID_CHAMFER_DISTANCE',
+      'CHAMFER_NO_EDGES',
+      (e, d) => chamferWithEvolution(b, e, d),
+    ],
+  ];
+  describe.each(perEdge)('from a callback of %s', (_, code, noEdges, run) => {
+    // The other edge keeps a valid value, so a call that leaves the bad edge out returns ok.
+    const onOneEdge = (value: EdgeValue) =>
+      run([edge, getEdges(b)[1]!], (e) => (e === edge ? value : 1));
+    const kernelMethods = ['fillet', 'filletWithHistory', 'chamferWithHistory'] as const;
+    itRefusesNonFinite('a number', [...kernelMethods], code, onOneEdge, [NaN, Infinity]);
+    itRefusesNonFinite('a pair', [...kernelMethods], code, (n) => onOneEdge([1, n]));
+
+    it('names the value', () => {
+      expect(unwrapErr(onOneEdge(NaN)).message).toContain('got NaN');
+      expect(unwrapErr(onOneEdge([1, NaN])).message).toContain('got [1, NaN]');
+    });
+
+    it.each<[EdgeValue]>([[0], [-1], [-Infinity], [null], [[-1, 1]]])(
+      'still leaves an edge out for %s',
+      (value) => {
+        expect(unwrapErr(run([edge], () => value)).code).toBe(noEdges);
+      }
+    );
+  });
 });
 
 describe('thicken', () => {

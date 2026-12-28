@@ -77,9 +77,9 @@ The kernel couldn't build the fillet. Usually the radius is bigger than the loca
 
 ### `INVALID_FILLET_RADIUS`
 
-The radius is zero, negative, or not finite. A `[r1, r2]` pair gives this error when one value is negative or not finite, or when both are zero. A callback doesn't give this error: a return value of `0` or less leaves that edge out, and `NaN` gives `FILLET_FAILED`. A pair with one zero passes this check, but `fillet` on `occt-wasm` returns `UNSUPPORTED_CAPABILITY` for it.
+The radius is zero, negative, or not finite. A `[r1, r2]` pair gives this error when one value is negative or not finite, or when both are zero. A callback gives this error only for `NaN`, `Infinity`, or a pair with a value that is not finite. A return value of `null`, `0`, or less leaves that edge out. A pair with one zero passes this check, but `fillet` on `occt-wasm` returns `UNSUPPORTED_CAPABILITY` for it.
 
-`INVALID_CHAMFER_DISTANCE` is the chamfer equivalent, but both values of a `[d1, d2]` pair must be greater than zero. This code also comes back when a chamfer callback returns plain distances for some edges and `{ distance, angle }` for others, since one chamfer can't mix the two.
+`INVALID_CHAMFER_DISTANCE` is the chamfer equivalent, but both values of a `[d1, d2]` pair must be greater than zero. This code also comes back when a chamfer callback returns plain distances for some edges and `{ distance, angle }` for others, since one chamfer can't mix the two. For `{ distance, angle }`, the codes are `CHAMFER_ANGLE_BAD_DISTANCE` and `CHAMFER_ANGLE_BAD_ANGLE`.
 
 **Fix**: Pass a positive radius or distance. For a mixed callback, chamfer the two groups of edges in separate calls.
 
