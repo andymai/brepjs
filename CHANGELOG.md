@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.33.13](https://github.com/andymai/brepjs/compare/brepjs-v20.33.12...brepjs-v20.33.13) (2026-12-28)
+
+
+### Bug Fixes
+
+* return an error when a thread has too many sections to build ([#2954](https://github.com/andymai/brepjs/issues/2954)) ([d9ed53e](https://github.com/andymai/brepjs/commit/d9ed53ec7f55813ee70818c5408312a20cf23772))
+
 ## [20.33.12](https://github.com/andymai/brepjs/compare/brepjs-v20.33.11...brepjs-v20.33.12) (2026-12-28)
 
 
