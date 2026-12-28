@@ -1,0 +1,33 @@
+src/sketching/drawingFactories.ts
+  s_19e0a98654abb2::t_9485aa4c40af65 136-141
+apps/playground/src/types/brepjs-ambient.d.ts
+  s_19e0a98654abb2::t_73adc75cd081ba 4011
+src/sketching/sketcher.ts
+  s_19e0a98654abb2::t_58592362683d6b 141
+src/sketching/faceSketcher.ts
+  s_19e0a98654abb2::t_58592362683d6b 126
+src/2d/blueprints/baseSketcher2d.ts
+  s_19e0a98654abb2::t_58592362683d6b 456
+src/sketching/drawingPen.ts
+  s_19e0a98654abb2::t_58592362683d6b 51
+tests/sketcher2d.test.ts
+  s_19e0a98654abb2::t_9485aa4c40af65 1
+src/2d/blueprints/blueprintSketcher.ts
+  s_19e0a98654abb2::t_58592362683d6b 51
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "201271c2d529a890c9d0ef2173c5e45af45eef82",
+  "prompts": {},
+  "sessions": {
+    "s_19e0a98654abb2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3d82c573-9ac1-4dc8-90ba-71489bf811e9",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}

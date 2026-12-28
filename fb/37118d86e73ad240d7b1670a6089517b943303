@@ -1,0 +1,35 @@
+docs/kernel-conformance.md
+  s_16e4c3aefa66e5::t_bc8353123050cc 62-63,130
+tests/sketcher2d.test.ts
+  s_16e4c3aefa66e5::t_9ac24dbce6329a 622-623
+  s_16e4c3aefa66e5::t_2baacaee91bad3 622-623
+  s_16e4c3aefa66e5::t_78b5b66afd6fb2 622-623
+tests/helpers/kernelDivergences.ts
+  s_19e0a98654abb2::t_faf53bd8274e06 48,50,728,730
+src/sketching/sketchFns.ts
+  s_19e0a98654abb2::t_2c675e6bbb64da 40
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fb37118d86e73ad240d7b1670a6089517b943303",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    },
+    "s_19e0a98654abb2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3d82c573-9ac1-4dc8-90ba-71489bf811e9",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}

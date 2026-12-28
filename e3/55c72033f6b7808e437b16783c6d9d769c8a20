@@ -1,0 +1,72 @@
+src/2d/blueprints/baseSketcher2d.ts
+  s_19e0a98654abb2::t_b09834625dd758 457
+src/2d/blueprints/blueprintSketcher.ts
+  s_19e0a98654abb2::t_b09834625dd758 52
+src/sketching/sketcher.ts
+  s_19e0a98654abb2::t_bb0009727fd5ba 142
+src/sketching/sketch.ts
+  s_19e0a98654abb2::t_3b18b7c528d99e 26-27,201-203
+src/kernel/capabilities.ts
+  s_19e0a98654abb2::t_40dabc19ce774b 58-63,83
+apps/docs/tasks/sketching.md
+  s_19e0a98654abb2::t_333443786b0679 240
+tests/manifoldProfileFace.test.ts
+  s_19e0a98654abb2::t_333443786b0679 176-203
+src/sketching/faceSketcher.ts
+  s_19e0a98654abb2::t_40dabc19ce774b 77-88,98-100
+  s_19e0a98654abb2::t_bb0009727fd5ba 4-5,7,140
+src/sketching/sketches.ts
+  s_19e0a98654abb2::t_40dabc19ce774b 13,121-123,133
+src/sketching/sketchFns.ts
+  s_19e0a98654abb2::t_40dabc19ce774b 12,15,25,111-113,120-125,131-132,135,142-152,154-156,158-165,167-170,173-176,213-215,469-472
+  s_19e0a98654abb2::t_8feb8599afd73e 47-48,50-52,134
+  s_19e0a98654abb2::t_8f552b0cafa1db 46,49,136
+src/topology/surfaceBuilders.ts
+  s_19e0a98654abb2::t_40dabc19ce774b 146
+tests/wasmArenaDisposal.test.ts
+  s_19e0a98654abb2::t_333443786b0679 2341-2348,2350-2360
+  s_19e0a98654abb2::t_5c46dd346069d8 2349
+tests/sketcher3d.test.ts
+  s_19e0a98654abb2::t_333443786b0679 14,16,18-20,23,231-232,235-255,257-262,264,266,268-278,319-323,328-334
+  s_19e0a98654abb2::t_82732e4f3100d6 230,233-234
+  s_19e0a98654abb2::t_b8b5d7cbbc8b77 263,267,335
+  s_19e0a98654abb2::t_513a23e8b4ba80 279-281
+apps/docs/reference/errors.md
+  s_19e0a98654abb2::t_333443786b0679 132
+src/kernel/manifold/profileOps.ts
+  s_19e0a98654abb2::t_890e18b69ae50f 185,221-222
+tests/helpers/kernelDivergences.ts
+  s_19e0a98654abb2::t_2a26754b1b30b6 558,561-574,576,583
+src/sketching/drawingPen.ts
+  s_19e0a98654abb2::t_b09834625dd758 52
+tests/sketcher2d.test.ts
+  s_19e0a98654abb2::t_2a26754b1b30b6 6,26,27,36,39-40,43,579-585,649-657,660-682,684-690,692-696,699-710,712-718,721-725,754,775,788-789,804-805,816
+  s_19e0a98654abb2::t_82732e4f3100d6 691,697-698
+  s_1c7c1647a75cf4::t_4f1cc4457af961 775
+apps/playground/src/types/brepjs-ambient.d.ts
+  s_19e0a98654abb2::t_4c15da47d82ea5 216-221,4364-4365,10797-10798,10920-10925,10935-10937
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e355c72033f6b7808e437b16783c6d9d769c8a20",
+  "prompts": {},
+  "sessions": {
+    "s_19e0a98654abb2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3d82c573-9ac1-4dc8-90ba-71489bf811e9",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    },
+    "s_1c7c1647a75cf4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b1ab6cdd-a952-488c-b86d-345998c9b4de",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}

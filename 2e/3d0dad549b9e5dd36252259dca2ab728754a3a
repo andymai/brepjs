@@ -1,0 +1,58 @@
+tests/sketcher3d.test.ts
+  s_19e0a98654abb2::t_275d8881052724 265
+tests/sketcher2d.test.ts
+  s_19e0a98654abb2::t_275d8881052724 658-659,711,719-720
+  s_19e0a98654abb2::t_98c0fd7ceddf0b 769-771
+tests/wasmArenaDisposal.test.ts
+  s_19e0a98654abb2::t_275d8881052724 1723-1724
+src/sketching/sketchFns.ts
+  s_19e0a98654abb2::t_fd8f2a3e7a86dc 133,137-138,153,157,171-172
+  s_19e0a98654abb2::t_39fcd808661076 24
+tests/helpers/kernelDivergences.ts
+  s_19e0a98654abb2::t_edba18676cc630 762-765
+tests/svgImport.test.ts
+  s_19e0a98654abb2::t_edba18676cc630 7,12,18,337-344,347-348,350,352-353
+  s_19e0a98654abb2::t_6ab15381f6cf41 354-355
+  s_19e0a98654abb2::t_2e50e2bb28903f 322-324
+  s_19e0a98654abb2::t_98c0fd7ceddf0b 345-346,349,351
+src/kernel/manifold/profileOps.ts
+  s_19e0a98654abb2::t_c10eaff2dd0470 272,277,280
+  s_19e0a98654abb2::t_bedf962add9337 173-174
+  s_19e0a98654abb2::t_39fcd808661076 195-203,266-271,275-276,279,403,406-407,423-424,430
+  s_19e0a98654abb2::t_d09b407b6f6719 228,254,259-260
+  s_19e0a98654abb2::t_90bb48d086f8ee 257,263
+src/kernel/manifold/replay.ts
+  s_19e0a98654abb2::t_c10eaff2dd0470 337
+  s_19e0a98654abb2::t_39fcd808661076 338
+tests/manifoldProfileFace.test.ts
+  s_19e0a98654abb2::t_edba18676cc630 17,26,304-314,316-317
+  s_19e0a98654abb2::t_45a5ea0306b004 318-320
+  s_19e0a98654abb2::t_0275995aef9b06 20-21,27-28,333-340,345-346,351,356,359,363,366-372
+  s_19e0a98654abb2::t_3bc94c6e87697f 341-344,347-350,352-355,357-358,360-362,364-365,373-380,382-386
+  s_19e0a98654abb2::t_dabcc7aef3592f 387
+  s_19e0a98654abb2::t_98c0fd7ceddf0b 315,381
+src/kernel/manifold/sweepOps.ts
+  s_19e0a98654abb2::t_5d5264353a2699 342-348
+src/kernel/occt/geometryQueryOps.ts
+  s_19e0a98654abb2::t_3bc94c6e87697f 209,221,428-433
+docs/kernel-conformance.md
+  s_19e0a98654abb2::t_bc7f9e59ef4d49 3
+.size-limit.json
+  s_19e0a98654abb2::t_34227458ad3ae1 2
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2e3d0dad549b9e5dd36252259dca2ab728754a3a",
+  "prompts": {},
+  "sessions": {
+    "s_19e0a98654abb2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3d82c573-9ac1-4dc8-90ba-71489bf811e9",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
