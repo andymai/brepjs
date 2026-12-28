@@ -1,9 +1,10 @@
 import type { KernelModifierOps } from '@/kernel/interfaces/modifierOps.js';
 import type { KernelShape } from '@/kernel/types.js';
+import { UnsupportedKernelOperationError } from '@/kernel/unsupported.js';
 import type { ManifoldModule } from './helpers.js';
 import { notImplemented } from './helpers.js';
 import type { ManifoldShape, ManifoldSolid } from './meshHandle.js';
-import { cloneSolid, nodeOf, unwrap, wrap } from './meshHandle.js';
+import { asManifoldShape, cloneSolid, nodeOf, unwrap, wrap } from './meshHandle.js';
 import { makeNode } from './opGraph.js';
 import { orientPositive } from './approximations.js';
 import { withOwnId } from './moduleCompat.js';
@@ -122,6 +123,12 @@ function readWitness(handle: KernelShape): Vec3 | undefined {
 function describeSelection(handles: readonly KernelShape[]): Selection {
   const count = handles.length;
   if (count === 0) return { kind: 'all', count };
+  // Only an edge of a wire is a sub-shape with a node, and only without OCCT.
+  if (handles.some((handle) => asManifoldShape(handle) && '__manifoldSub' in handle)) {
+    throw new UnsupportedKernelOperationError(
+      'manifold: the edge of a wire selects no part of a solid; no B-rep kernel registered'
+    );
+  }
 
   const points: Vec3[] = [];
   for (const handle of handles) {

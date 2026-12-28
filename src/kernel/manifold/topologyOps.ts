@@ -10,8 +10,10 @@ import {
   resolveOcct,
   unwrap,
   wrap,
+  type ManifoldShape,
 } from './meshHandle.js';
 import { makeNode } from './opGraph.js';
+import { sidesWithoutOcct } from './curveDesc.js';
 import { meshWithFaces } from './coplanarFaces.js';
 import { replay } from './replay.js';
 import { extractFaces } from './nativeFaces.js';
@@ -88,7 +90,7 @@ function isSame(a: KernelShape, b: KernelShape): boolean {
 
 function hashCode(shape: KernelShape, upperBound: number): number {
   const ms = asManifoldShape(shape);
-  if (!ms) return 0;
+  if (!ms || isSubShape(shape)) return 0;
   // No per-node cache: occt.hashCode depends on upperBound (a node-keyed cache
   // returns a stale out-of-range value when the bound changes). The expensive
   // replay is already memoized in brepCache via brepOf.
@@ -104,6 +106,16 @@ function isNull(shape: KernelShape): boolean {
   // zero-volume solid, matching OCCT — so measureVolume returns 0 instead of
   // throwing NULL_SHAPE_INPUT.
   return !unwrap(s);
+}
+
+function edgesWithoutOcct(wire: ManifoldShape): KernelShape[] {
+  return sidesWithoutOcct(wire).map((curve, index) => ({
+    ...wrap(unwrap(wire), makeNode('profileEdge', { pts: [curve.p1, curve.p2], curve }, [])),
+    __manifoldSub: true,
+    index,
+    parent: wire.node,
+    subType: 'edge' as const,
+  }));
 }
 
 function iterShapes(shape: KernelShape, type: ShapeType): KernelShape[] {
@@ -162,7 +174,7 @@ function iterShapes(shape: KernelShape, type: ShapeType): KernelShape[] {
   // sub-shape as a witness carrying its OCCT shape + bounding box.
   if (!s.node.replayable) return [];
   const occt = resolveOcct();
-  if (!occt) return [];
+  if (!occt) return type === 'edge' ? edgesWithoutOcct(s) : [];
   const brep =
     brepCache.get(s.node) ??
     (() => {

@@ -12,7 +12,8 @@
  */
 
 import type { KernelShape } from '@/kernel/types.js';
-import { asManifoldShape } from './meshHandle.js';
+import { asManifoldShape, resolveOcct } from './meshHandle.js';
+import type { WireParams } from './profileOps.js';
 
 type Vec3 = [number, number, number];
 type RVec3 = readonly [number, number, number];
@@ -67,6 +68,15 @@ export function descOf(shape: KernelShape): CurveDesc | undefined {
   if (!ms) return undefined;
   const node = ms.node as { op?: string; params?: { curve?: CurveDesc } };
   return node.op === 'profileEdge' ? node.params?.curve : undefined;
+}
+
+/** The sides of a profile wire, the same as in its OCCT replay. Empty when OCCT can replay it. */
+export function sidesWithoutOcct(shape: KernelShape): Array<Extract<CurveDesc, { k: 'line' }>> {
+  const node = asManifoldShape(shape)?.node;
+  if (node?.op !== 'profileWire' || resolveOcct()) return [];
+  const { ring = [], closed, endsMeet = closed } = node.params as WireParams;
+  const corners = endsMeet ? [...ring, ...ring.slice(0, 1)] : ring;
+  return corners.slice(1).map((p2, i) => ({ k: 'line', p1: corners[i] ?? p2, p2 }));
 }
 
 export function descType(d: CurveDesc): string {

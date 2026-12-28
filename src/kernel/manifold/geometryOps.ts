@@ -23,6 +23,7 @@ import { replay } from './replay.js';
 import { isNativeFace } from './nativeFaces.js';
 import { isNativeEdge, isNativeVertex, edgePointAt, edgeTangentAt } from './nativeEdges.js';
 import {
+  type CurveDesc,
   descOf,
   descType,
   descBounds,
@@ -31,6 +32,7 @@ import {
   descIsClosed,
   descIsPeriodic,
   descPeriod,
+  sidesWithoutOcct,
 } from './curveDesc.js';
 
 type Vec3 = [number, number, number];
@@ -113,6 +115,13 @@ function profileWireIsClosed(shape: KernelShape): boolean | undefined {
   return node?.op === 'profileWire' ? node.params?.closed : undefined;
 }
 
+// Each side of a wire has a parameter range of 1, as in its OCCT replay.
+function pointOnSides(sides: CurveDesc[], param: number): Vec3 | undefined {
+  const i = Math.max(0, Math.min(Math.floor(param), sides.length - 1));
+  const side = sides[i];
+  return side && descPointAt(side, (param - i) * descBounds(side).last);
+}
+
 // brepjs-patterns-disable: max-function-lines
 export function makeGeometryOps(_module: ManifoldModule): KernelCurveOps & KernelSurfaceOps {
   return {
@@ -129,6 +138,8 @@ export function makeGeometryOps(_module: ManifoldModule): KernelCurveOps & Kerne
         const b = descBounds(d);
         return [b.first, b.last];
       }
+      const sides = sidesWithoutOcct(shape);
+      if (sides.length > 0) return [0, sides.length];
       return isNativeEdge(shape)
         ? [0, shape.length]
         : viaOcct(shape, (s, occt) => occt.curveParameters(s));
@@ -136,9 +147,11 @@ export function makeGeometryOps(_module: ManifoldModule): KernelCurveOps & Kerne
     curvePointAtParam: (shape, param) => {
       const d = descOf(shape);
       if (d) return descPointAt(d, param);
-      return isNativeEdge(shape)
-        ? edgePointAt(shape, param)
-        : viaOcct(shape, (s, occt) => occt.curvePointAtParam(s, param));
+      if (isNativeEdge(shape)) return edgePointAt(shape, param);
+      return (
+        pointOnSides(sidesWithoutOcct(shape), param) ??
+        viaOcct(shape, (s, occt) => occt.curvePointAtParam(s, param))
+      );
     },
     curveTangent: (shape, param) => {
       const d = descOf(shape);
