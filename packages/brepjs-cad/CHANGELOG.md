@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.199.7](https://github.com/andymai/brepjs/compare/brepjs-cad-v0.199.6...brepjs-cad-v0.199.7) (2026-12-28)
+
+
+### Bug Fixes
+
+* return an error when a pattern, thread or revolve gets a value that is not finite ([#2944](https://github.com/andymai/brepjs/issues/2944)) ([2e6f766](https://github.com/andymai/brepjs/commit/2e6f766490d17754674da05e742aedd78c22cb0c))
+
 ## [0.199.6](https://github.com/andymai/brepjs/compare/brepjs-cad-v0.199.5...brepjs-cad-v0.199.6) (2026-12-27)
 
 
