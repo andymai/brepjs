@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.33.8](https://github.com/andymai/brepjs/compare/brepjs-v20.33.7...brepjs-v20.33.8) (2026-12-28)
+
+
+### Bug Fixes
+
+* return an error when a pattern, thread or revolve gets a value that is not finite ([#2944](https://github.com/andymai/brepjs/issues/2944)) ([2e6f766](https://github.com/andymai/brepjs/commit/2e6f766490d17754674da05e742aedd78c22cb0c))
+
 ## [20.33.7](https://github.com/andymai/brepjs/compare/brepjs-v20.33.6...brepjs-v20.33.7) (2026-12-27)
 
 
