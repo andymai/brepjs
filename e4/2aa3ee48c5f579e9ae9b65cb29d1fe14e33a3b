@@ -1,0 +1,25 @@
+tests/straightSkeleton.test.ts
+  s_c26302deffad7d::t_b83f46f24a99e7 6
+src/operations/roofFns.ts
+  s_c26302deffad7d::t_b83f46f24a99e7 106-107,117,131-132,138-139,144-146
+tests/roof.test.ts
+  s_c26302deffad7d::t_b83f46f24a99e7 31,33,53-56,82,87,89,97-98
+  s_c26302deffad7d::t_4800e83da22c43 25,86
+  s_c26302deffad7d::t_f898568115f242 36-37,57,63,66,81,83
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e42aa3ee48c5f579e9ae9b65cb29d1fe14e33a3b",
+  "prompts": {},
+  "sessions": {
+    "s_c26302deffad7d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e5c0c021-41c0-485d-8faf-24ed3a75babc",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
