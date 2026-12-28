@@ -84,8 +84,7 @@ function gableRoof(
 
 // Hip: a hip roof over a rectangle is a convex solid, so the convex hull of the
 // four base corners plus the two ridge endpoints reconstructs it exactly as a
-// genuine closed solid. (Core roof() returns an open shell under occt-wasm, so
-// it is not usable for a measurable IfcRoof body.) The ridge runs along the
+// genuine closed solid. The ridge runs along the
 // longer side, inset from each end by half the shorter side; a square footprint
 // collapses the ridge to a single apex (a pyramid), still a valid hull.
 function hipRoof(

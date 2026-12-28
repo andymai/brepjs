@@ -9,16 +9,16 @@
 import { getKernel } from '@/kernel/index.js';
 import type { KernelShape } from '@/kernel/types.js';
 import type { ClosedWire, Dimension, Wire } from '@/core/shapeTypes.js';
-import { createSolid, disposeResultShape, isSolid } from '@/core/shapeTypes.js';
+import { createSolid } from '@/core/shapeTypes.js';
 import { DEG2RAD } from '@/core/constants.js';
 import { DisposalScope } from '@/core/disposal.js';
 import type { Vec3 } from '@/core/types.js';
+import { vecDistance } from '@/core/vecOps.js';
 import type { PlanarWire, ValidSolid } from '@/core/validityTypes.js';
-import { isValidSolid } from '@/core/validityTypes.js';
 import { type Result, ok, err } from '@/core/result.js';
 import { kernelError, BrepErrorCode } from '@/core/errors.js';
 import { getEdges } from '@/topology/shapeFns.js';
-import { curveStartPoint } from '@/topology/curveFns.js';
+import { curveEndPoint, curveStartPoint } from '@/topology/curveFns.js';
 import { makePolygon } from '@/topology/surfaceBuilders.js';
 import { computeStraightSkeleton } from './straightSkeleton.js';
 import type { SkPoint2D } from './straightSkeleton.js';
@@ -36,25 +36,28 @@ export interface RoofOptions {
 // Helpers
 // ---------------------------------------------------------------------------
 
+/** The corners of a closed wire. Its edges can have any order and any direction. */
 function extractPolygon(w: Wire<Dimension>): SkPoint2D[] {
-  const edges = getEdges(w);
-  const pts = edges.map((e) => {
-    const pt = curveStartPoint(e);
-    return { x: pt[0], y: pt[1] };
-  });
-  // Strip duplicate closing vertex if present
-  const first = pts[0];
-  const last = pts[pts.length - 1];
-  if (
-    pts.length > 1 &&
-    first &&
-    last &&
-    Math.abs(first.x - last.x) < 1e-10 &&
-    Math.abs(first.y - last.y) < 1e-10
-  ) {
-    pts.pop();
+  const rest = getEdges(w).map((e): [Vec3, Vec3] => [curveStartPoint(e), curveEndPoint(e)]);
+  const length = rest.reduce((sum, [a, b]) => sum + vecDistance(a, b), 0);
+  const corners: SkPoint2D[] = [];
+  const start: Vec3 = rest[0]?.[0] ?? [0, 0, 0];
+  let at = start;
+  let gaps = 0;
+  while (rest.length > 0) {
+    const steps = rest.map(([a, b]) => {
+      const [near, far] = vecDistance(at, a) <= vecDistance(at, b) ? [a, b] : [b, a];
+      return { near, far, gap: vecDistance(at, near) };
+    });
+    const step = steps.reduce((best, other) => (other.gap < best.gap ? other : best));
+    rest.splice(steps.indexOf(step), 1);
+    corners.push({ x: step.near[0], y: step.near[1] });
+    gaps += step.gap;
+    at = step.far;
   }
-  return pts;
+  gaps += vecDistance(at, start);
+  if (gaps > 1e-5 * length) throw new Error('The edges of the wire do not form one closed loop');
+  return corners;
 }
 
 // ---------------------------------------------------------------------------
@@ -114,31 +117,20 @@ export function roof(
       faces.push(scope.register(face.value).wrapped);
     }
 
-    let solid: KernelShape;
+    let solid = kernel.sewAndSolidify(faces, 1e-6);
+    let valid = false;
     try {
-      solid = kernel.sewAndSolidify(faces, 1e-6);
       const fixed = kernel.fixShape(solid);
       // fixShape returns a fresh slot on arena kernels; release the pre-fix solid.
       if (fixed !== solid) kernel.dispose(solid);
-      const result = createSolid(fixed);
+      solid = fixed;
       // Faces that do not close give a shell or an invalid solid, without an exception.
-      if (isSolid(result) && isValidSolid(result)) return ok(result);
-      disposeResultShape(result);
-      return err(kernelError(BrepErrorCode.ROOF_FAILED, 'The roof faces do not close'));
-    } catch (solidifyErr) {
-      if (solid) kernel.dispose(solid);
-      try {
-        const sewn = createSolid(kernel.sew(faces, 1e-6));
-        // sew() doesn't guarantee a valid solid — validate before branding
-        if (isValidSolid(sewn)) return ok(sewn);
-        disposeResultShape(sewn);
-        return err(
-          kernelError(BrepErrorCode.ROOF_FAILED, 'Sew fallback produced invalid solid', solidifyErr)
-        );
-      } catch (sewErr) {
-        return err(kernelError(BrepErrorCode.ROOF_FAILED, 'Failed to sew roof faces', sewErr));
-      }
+      valid = kernel.shapeType(solid) === 'solid' && kernel.isValid(solid);
+    } finally {
+      if (!valid) kernel.dispose(solid);
     }
+    if (valid) return ok(createSolid(solid) as ValidSolid);
+    return err(kernelError(BrepErrorCode.ROOF_FAILED, 'The roof faces do not close'));
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     return err(kernelError(BrepErrorCode.ROOF_FAILED, `Roof generation failed: ${msg}`, e));

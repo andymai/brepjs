@@ -80,7 +80,6 @@ import {
   sketchRoundedRectangle,
   drawCircle,
   section,
-  outerWire,
   roof,
   surfaceFromGrid,
   createCamera,
@@ -1468,8 +1467,8 @@ describe.skipIf(!isOcctWasm)('occt-wasm arena disposal', () => {
   });
 
   describe('section / roof shed their JS-side intermediates', () => {
-    // section's cutting-plane face (4 edges + wire + face) and roof's tooth
-    // triangles are all disposed. The former +1/call residual was a downcast
+    // section's cutting-plane face (4 edges + wire + face) and the planar
+    // faces of roof are all disposed. The former +1/call residual was a downcast
     // artifact: occt-wasm <=3.6 duplicated a slot on the identity downcast in
     // castResultShape, orphaning the pre-downcast source. occt-wasm >=3.7 returns
     // the same slot on an identity downcast, so nothing is orphaned — 0/call.
@@ -1540,13 +1539,19 @@ describe.skipIf(!isOcctWasm)('occt-wasm arena disposal', () => {
       ).toBe(0);
     });
 
-    it.each(['sewAndSolidify', 'fixShape'] as const)(
-      'roof leaks nothing when %s and the sew fallback fail',
-      (step) => {
+    it.each([
+      ['sewAndSolidify', 'throws'],
+      ['fixShape', 'throws'],
+      ['isValid', 'throws'],
+      ['isValid', false],
+      ['shapeType', 'shell'],
+    ] as const)(
+      'roof leaks nothing and returns an error when the kernel operation %s gives this: %s',
+      (step, result) => {
         const failing = vi.spyOn(getKernel(), step).mockImplementation(() => {
-          throw new Error('no solid');
+          if (result === 'throws') throw new Error('no solid');
+          return result as never;
         });
-        const isValidSpy = vi.spyOn(getKernel(), 'isValid').mockReturnValue(false);
         try {
           expect(
             perIterationLeak(() => {
@@ -1565,36 +1570,10 @@ describe.skipIf(!isOcctWasm)('occt-wasm arena disposal', () => {
             })
           ).toBe(0);
         } finally {
-          isValidSpy.mockRestore();
           failing.mockRestore();
         }
       }
     );
-
-    it('roof leaks nothing when its faces do not close', () => {
-      const kernel = getKernel();
-      const sewAndSolidify = kernel.sewAndSolidify.bind(kernel);
-      const open = vi
-        .spyOn(kernel, 'sewAndSolidify')
-        .mockImplementation((faces, tolerance) => sewAndSolidify(faces.slice(1), tolerance));
-      try {
-        using f = unwrap(
-          polygon([
-            [0, 0, 0],
-            [10, 0, 0],
-            [10, 20, 0],
-          ])
-        );
-        const w = unwrap(closedWire(outerWire(f))) as ClosedWire & PlanarWire;
-        expect(
-          perIterationLeak(() => {
-            expect(isErr(roof(w))).toBe(true);
-          })
-        ).toBe(0);
-      } finally {
-        open.mockRestore();
-      }
-    });
   });
 
   describe('compound-op + sweep-variant + blueprint-sketch ops leak nothing', () => {

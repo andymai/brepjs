@@ -1,11 +1,11 @@
 import { describe, expect, it, beforeAll } from 'vitest';
 import { initKernel } from './setup.js';
-import { polygon, outerWire, measureVolume, roof, isValid } from '@/index.js';
+import { polygon, outerWire, measureVolume, roof, isValid, getFaces, normalAt } from '@/index.js';
 import type { ClosedWire, Dimension } from '@/core/shapeTypes.js';
 import type { PlanarWire } from '@/core/validityTypes.js';
 import { unwrap } from '@/core/result.js';
 import { makeLine } from '@/topology/curveBuilders.js';
-import { wire } from '@/topology/primitiveFns.js';
+import { box, wire } from '@/topology/primitiveFns.js';
 
 type RoofWire = ClosedWire<Dimension> & PlanarWire<Dimension>;
 type Corners = Array<[number, number]>;
@@ -26,6 +26,10 @@ const regularVolume = (n: number): number =>
 /** The volume of a hip roof of 45 degrees on a rectangle, with w <= d. */
 const hipVolume = (w: number, d: number): number => (w * w * (3 * d - w)) / 12;
 
+const ROUNDED_RECTANGLE = '0,0 19696.16,3472.96 17959.67,13321.04 -1736.48,9848.08';
+const ROUNDED_CROSS =
+  '-0.161,2.996 -0.375,6.99 -3.371,6.829 -3.531,9.825 -7.526,9.611 -7.365,6.615 -10.361,6.454 -10.146,2.46 -7.151,2.621 -6.99,-0.375 -2.996,-0.161 -3.156,2.835';
+
 /** Each footprint with the volume of its roof at 45 degrees. */
 const footprints: Array<[string, Corners, number]> = [
   ['square', corners('0,0 10,0 10,10 0,10'), hipVolume(10, 10)],
@@ -45,10 +49,23 @@ const footprints: Array<[string, Corners, number]> = [
   // at x > 8. The triangle gives 73.5 * 3.5 / 3. In the tip, the section at x has the base
   // Y = (42 - 3 * x) / 4 and the area 2 * Y * Y / 9, so the tip gives 9.
   ['notched rectangle', corners('0,0 16,0 16,10.5 8,4.5 0,10.5'), 2 * ((73.5 * 3.5) / 3 - 9)],
+  // Turned and then rounded, so no two edges are quite parallel. The cross is two hip roofs of
+  // 10 x 4, as in the L shape.
+  ['rounded rectangle', corners(ROUNDED_RECTANGLE), hipVolume(1e4, 2e4)],
+  ['rounded cross', corners(ROUNDED_CROSS), 2 * hipVolume(4, 10) - hipVolume(4, 4)],
 ];
 
-function roofWire(footprint: Corners): RoofWire {
-  return outerWire(unwrap(polygon(footprint.map(([x, y]) => [x, y, 0])))) as RoofWire;
+const roofWire = (footprint: Corners): RoofWire =>
+  outerWire(unwrap(polygon(footprint.map(([x, y]) => [x, y, 0])))) as RoofWire;
+
+/** Compares the roof of a wire with the volume that a slope of 45 degrees gives. */
+function expectRoof(w: RoofWire, volume: number, digits = 9): void {
+  for (const angle of [30, 60]) {
+    const solid = unwrap(roof(w, { angle }));
+    const measured = unwrap(measureVolume(solid)) / Math.tan((angle * Math.PI) / 180);
+    expect(measured / volume).toBeCloseTo(1, digits);
+    expect(isValid(solid)).toBe(true);
+  }
 }
 
 beforeAll(async () => {
@@ -56,15 +73,24 @@ beforeAll(async () => {
 }, 30000);
 
 describe('roof', () => {
-  it.each(footprints)('has the correct volume: %s', (_name, footprint, volume) => {
-    for (const points of [footprint, [...footprint].reverse()]) {
-      for (const angle of [30, 60]) {
-        const solid = unwrap(roof(roofWire(points), { angle }));
-        const expected = volume * Math.tan((angle * Math.PI) / 180);
-        expect(unwrap(measureVolume(solid))).toBeCloseTo(expected, 6);
-        expect(isValid(solid)).toBe(true);
-      }
-    }
+  it.each(footprints)('has the correct volume: %s', (name, footprint, volume) => {
+    const digits = name.startsWith('rounded') ? 4 : 9;
+    expectRoof(roofWire(footprint), volume, digits);
+    expectRoof(roofWire([...footprint].reverse()), volume, digits);
+  });
+
+  it('reads the corners of a wire with reversed edges', () => {
+    const flat = getFaces(box(20, 10, 5)).filter((f) => Math.abs(normalAt(f)[2]) > 0.5);
+    expect(flat).toHaveLength(2);
+    for (const f of flat) expectRoof(outerWire(f) as RoofWire, hipVolume(10, 20));
+    const sides = [
+      makeLine([0, 0, 0], [10, 0, 0]),
+      makeLine([10, 10, 0], [10, 0, 0]),
+      makeLine([10, 10, 0], [0, 10, 0]),
+      makeLine([0, 10, 0], [0, 0, 0]),
+    ];
+    expectRoof(unwrap(wire(sides)) as RoofWire, hipVolume(10, 10));
+    expect(roof(unwrap(wire(sides.slice(1))) as RoofWire).ok).toBe(false);
   });
 
   it('creates a roof from a rectangular wire', () => {

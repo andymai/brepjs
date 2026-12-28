@@ -133,11 +133,6 @@
       "fingerprint": "src/kernel/manifold/sweepOps.ts|max-function-lines|sweepFamilyEntries|#0"
     },
     {
-      "file": "src/operations/straightSkeleton.ts",
-      "rule": "max-function-lines",
-      "fingerprint": "src/operations/straightSkeleton.ts|max-function-lines|computeStraightSkeletonImpl|#0"
-    },
-    {
       "file": "src/topology/metadata/originTrackingFns.ts",
       "rule": "max-nesting-depth",
       "fingerprint": "src/topology/metadata/originTrackingFns.ts|max-nesting-depth|propagateOriginsByHash/if@5|#0"

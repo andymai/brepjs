@@ -9,25 +9,17 @@ const points = (text: string) =>
   });
 
 describe('computeStraightSkeleton', () => {
-  it.each<[string, string, Array<[number, number, number]>]>([
-    ['square', '0,0 10,0 10,10 0,10', [[5, 5, 5]]],
-    // prettier-ignore
-    ['rectangle', '0,0 20,0 20,10 0,10', [[5, 5, 5], [15, 5, 5]]],
-    // prettier-ignore
-    ['L shape', '0,0 12,0 12,4 4,4 4,12 0,12', [[2, 2, 2], [2, 10, 2], [10, 2, 2]]],
-    // prettier-ignore
-    ['split', '0,0 16,0 16,10.5 8,4.5 0,10.5', [[3.5, 3.5, 3.5], [8, 2, 2], [12.5, 3.5, 3.5]]],
+  it.each([
+    ['square', '0,0 10,0 10,10 0,10', '5,5,5'],
+    ['rectangle', '0,0 20,0 20,10 0,10', '15,5,5 5,5,5'],
+    ['L shape', '0,0 12,0 12,4 4,4 4,12 0,12', '10,2,2 2,10,2 2,2,2'],
+    ['split', '0,0 16,0 16,10.5 8,4.5 0,10.5', '12.5,3.5,3.5 3.5,3.5,3.5 8,2,2'],
   ])('puts each node at its correct height: %s', (_name, text, expected) => {
     for (const polygon of [points(text), points(text).reverse()]) {
       const { nodes, faces } = unwrap(computeStraightSkeleton(polygon));
-      const found = [...nodes].sort((a, b) => a.x - b.x || a.y - b.y);
+      const found = nodes.map((n) => [n.x, n.y, n.height].map((v) => +v.toFixed(9)).join());
+      expect(found.sort().join(' ')).toBe(expected);
       expect(faces).toHaveLength(polygon.length);
-      expect(found).toHaveLength(expected.length);
-      expected.forEach(([x, y, height], i) => {
-        expect(found[i]?.x).toBeCloseTo(x, 9);
-        expect(found[i]?.y).toBeCloseTo(y, 9);
-        expect(found[i]?.height).toBeCloseTo(height, 9);
-      });
     }
   });
 
