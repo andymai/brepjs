@@ -85,7 +85,7 @@ export function isFilletRadiusPair([start, end]: ValuePair): boolean {
 export const FILLET_PAIR_MESSAGE =
   'Fillet radii must be finite and not negative, and one must be positive';
 export const FILLET_PAIR_HINT =
-  'Give two finite radii greater than 0. For a radius that runs to 0 at one end, use variableFillet() on occt-wasm, and brepkit-wasm 4.12.8 or later on brepkit.';
+  'Give two finite radii. No radius can be negative, and one must be greater than 0. For a radius that runs to 0 at one end, use variableFillet() on occt-wasm, and brepkit-wasm 4.12.8 or later on brepkit.';
 
 /**
  * Validate that a scalar is positive and that an `[a, b]` pair passes

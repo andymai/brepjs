@@ -106,7 +106,7 @@ Input validation errors.
 | `POLYGON_MIN_POINTS`          | Polygon requires 3+ points             | Provide at least 3 points               |
 | `UNKNOWN_PLANE`               | Unknown named plane                    | Use valid plane name (XY, YZ, ZX, etc.) |
 | `UNSUPPORTED_PROFILE`         | Extrusion profile not supported        | Use supported profile type              |
-| `INVALID_FILLET_RADIUS`       | Number or pair <= 0 or not finite      | Use a finite radius > 0                 |
+| `INVALID_FILLET_RADIUS`       | Number or pair <= 0 or not finite      | Finite radius > 0 (or one 0 in a pair)  |
 | `INVALID_CHAMFER_DISTANCE`    | Number or pair <= 0 or not finite      | Finite distance > 0 (in a pair, both)   |
 | `INVALID_THICKNESS`           | Shell wall is not positive and finite  | Use a positive, finite thickness        |
 | `THICKEN_INVALID_THICKNESS`   | The thicken thickness is not finite    | Give a finite thickness                 |
@@ -142,6 +142,8 @@ Input validation errors.
 | `THREAD_INVALID_SECTIONS`     | `sectionsPerTurn` is not finite        | Give a finite `sectionsPerTurn`         |
 | `CAMERA_ZERO_DIRECTION`       | Camera direction is zero-length        | Provide non-zero direction vector       |
 | `WIRE_NOT_CLOSED`             | Wire does not form a closed loop       | Ensure start and end points coincide    |
+
+A fillet pair with one 0 passes the check for `INVALID_FILLET_RADIUS`, but not every kernel can build it. On occt-wasm, use `variableFillet()`. On brepkit, use brepkit-wasm 4.12.8 or later.
 
 ### TYPE_CAST
 

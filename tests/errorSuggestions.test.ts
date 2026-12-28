@@ -171,8 +171,9 @@ describe('Error suggestions', () => {
     it.each<[string, () => Result<unknown>]>([
       ['fillet', () => fillet(box(10, 10, 10), [0, 0])],
       ['filletWithEvolution', () => filletWithEvolution(box(10, 10, 10), undefined, [0, 0])],
-    ])('names the kernels that cannot build a %s pair with a 0', (_name, call) => {
+    ])('gives the rule for a %s pair with a 0', (_name, call) => {
       const { suggestion } = unwrapErr(call());
+      expect(suggestion).toContain('No radius can be negative, and one must be greater than 0');
       expect(suggestion).toContain('variableFillet() on occt-wasm');
       expect(suggestion).toContain('brepkit-wasm 4.12.8 or later');
     });
