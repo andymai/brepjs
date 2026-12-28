@@ -99,8 +99,8 @@ export class ManifoldAdapter {
     m.setMinCircularAngle?.(MIN_CIRCULAR_ANGLE_DEG[level]);
   }
 
-  constructor(manifoldModule: ManifoldModule) {
-    const module = withVersion3Functions(manifoldModule);
+  constructor(module: ManifoldModule) {
+    module = withVersion3Functions(module);
     this.oc = module;
     Object.assign(
       this,

@@ -3,17 +3,17 @@
 
 import { type Vec3, cross, dot, length3, sub } from './approximations.js';
 import type { ManifoldSolid } from './meshHandle.js';
-import type { ManifoldMesh } from './nativeFaces.js';
+import { type ManifoldMesh, originsOfTriangles } from './nativeFaces.js';
 import { isWellFormed } from './repairOps.js';
 
-const nextInTriangle = (h: number): number => (h % 3 === 2 ? h - 2 : h + 1);
+export const nextInTriangle = (h: number): number => (h % 3 === 2 ? h - 2 : h + 1);
 
 // For each edge of a triangle, the same edge of the adjacent triangle, or -1.
 function pairedEdges(triVerts: Uint32Array): Int32Array {
-  const byEnds = new Map<string, number>();
+  const byEnds = new Map<number, number>();
   const end = (h: number): number => triVerts[nextInTriangle(h)] ?? 0;
-  triVerts.forEach((start, h) => byEnds.set(`${start},${end(h)}`, h));
-  return Int32Array.from(triVerts, (start, h) => byEnds.get(`${end(h)},${start}`) ?? -1);
+  triVerts.forEach((start, h) => byEnds.set(start * 2 ** 26 + end(h), h));
+  return Int32Array.from(triVerts, (start, h) => byEnds.get(end(h) * 2 ** 26 + start) ?? -1);
 }
 
 // Connected triangles of one input solid get the same ID when all their vertices are
@@ -22,21 +22,17 @@ function pairedEdges(triVerts: Uint32Array): Int32Array {
 function coplanarFaceIds(mesh: ManifoldMesh, tolerance: number): Uint32Array {
   const { triVerts, vertProperties, numProp } = mesh;
   const pairs = pairedEdges(triVerts);
-  const origins = new Uint32Array(triVerts.length / 3);
-  mesh.runOriginalID?.forEach((id, run) => {
-    origins.fill(id, (mesh.runIndex?.[run] ?? 0) / 3, (mesh.runIndex?.[run + 1] ?? Infinity) / 3);
-  });
   const point = (h: number): Vec3 => {
     const v = (triVerts[h] ?? 0) * numProp;
     return [vertProperties[v] ?? 0, vertProperties[v + 1] ?? 0, vertProperties[v + 2] ?? 0];
   };
-  const triangles = Array.from(origins, (origin, triangle) => {
+  const triangles = Array.from(originsOfTriangles(mesh), (origin, triangle) => {
     const base = point(triangle * 3);
     const normal = cross(sub(point(triangle * 3 + 1), base), sub(point(triangle * 3 + 2), base));
     return { triangle, origin, base, normal, size: length3(normal) };
   });
 
-  const ids = new Uint32Array(origins.length);
+  const ids = new Uint32Array(triangles.length);
   const largestFirst = [...triangles].sort((a, b) => b.size - a.size);
   for (const { triangle: seed, origin, base, normal, size } of largestFirst) {
     if (ids[seed] !== 0) continue;
@@ -66,5 +62,5 @@ export function meshWithFaces(solid: ManifoldSolid): ManifoldMesh {
   const mesh: ManifoldMesh = solid.getMesh64();
   const { min, max } = solid.boundingBox() as { min: number[]; max: number[] };
   const scale = Math.max(...[...min, ...max].map(Math.abs));
-  return { ...mesh, faceID: coplanarFaceIds(mesh, solid.getPrecision() * scale) };
+  return { ...mesh, faceID: coplanarFaceIds(mesh, 2 ** -23 * scale) };
 }

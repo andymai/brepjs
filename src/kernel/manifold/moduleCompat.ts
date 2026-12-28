@@ -1,30 +1,57 @@
 // The adapter uses the functions of manifold-3d 3. This file adds them to a version 4
 // module. The README of this directory gives the reason for each one.
 
+import { nextInTriangle } from './coplanarFaces.js';
 import type { ManifoldModule } from './helpers.js';
 import type { ManifoldSolid } from './meshHandle.js';
+import type { ManifoldMesh } from './nativeFaces.js';
 
-function replaceSolid(solid: ManifoldSolid, next: ManifoldSolid): ManifoldSolid {
+// Version 3 gives each new solid an ID of its own and a precision of 1e-12. Version 4 gives
+// the ID 0, which hides the inputs of a boolean, and 1.2e-7, which loses thin parts.
+export function withOwnId(solid: ManifoldSolid): ManifoldSolid {
+  if (typeof solid.getMesh64 !== 'function') return solid;
+  const original = solid.asOriginal();
+  const result = original.withPrecision(1e-12);
   solid.delete();
-  return next;
+  original.delete();
+  return result;
 }
 
-// Version 3 gives each new solid an ID of its own. Version 4 gives 0, so the mesh of a
-// boolean cannot tell the inputs apart.
-export function withOwnId(solid: ManifoldSolid): ManifoldSolid {
-  return typeof solid.getMesh64 === 'function' ? replaceSolid(solid, solid.asOriginal()) : solid;
+// Version 3 drops a triangle with two corners at one place. Version 4 drops it only when
+// the two corners have the same index.
+function withMergedCorners(mesh: ManifoldMesh): ManifoldMesh {
+  const { triVerts, vertProperties, numProp } = mesh;
+  let scale = 0;
+  for (const x of vertProperties) scale = Math.max(scale, Math.abs(x));
+  const isEqual = (a = NaN, b = NaN): boolean => Math.abs(a - b) <= 1e-12 * scale;
+  const isSamePlace = (a: number, b: number): boolean =>
+    [0, 1, 2].every((axis) => isEqual(vertProperties[a + axis], vertProperties[b + axis]));
+
+  const merged = new Map<number, number>();
+  const target = (v: number): number => {
+    let end = v;
+    for (let next = merged.get(end); next !== undefined; next = merged.get(end)) end = next;
+    return end;
+  };
+  triVerts.forEach((v, h) => {
+    const a = target(v);
+    const b = target(triVerts[nextInTriangle(h)] ?? v);
+    if (a === b || !isSamePlace(a * numProp, b * numProp)) return;
+    merged.set(Math.max(a, b), Math.min(a, b));
+  });
+  return Object.assign(Object.create(mesh), { triVerts: triVerts.map(target) });
 }
 
 export function withVersion3Functions(module: ManifoldModule): ManifoldModule {
   if (typeof module.getCircularSegments === 'function') return module;
 
   const { Manifold } = module;
-  const quality: { segments?: number; minAngle?: number; minEdgeLength?: number } = {};
+  const defaults = { segments: 0, minAngle: 0, minEdgeLength: 0 };
+  const quality = { ...defaults };
 
   // Works with and without `new`, because it returns an object.
-  function Version3Manifold(mesh: unknown): ManifoldSolid {
-    const solid = new Manifold(mesh);
-    return withOwnId(replaceSolid(solid, solid.removeDegenerates()));
+  function Version3Manifold(mesh: ManifoldMesh): ManifoldSolid {
+    return withOwnId(new Manifold(withMergedCorners(mesh)));
   }
   Version3Manifold.prototype = Manifold.prototype;
 
@@ -48,11 +75,10 @@ export function withVersion3Functions(module: ManifoldModule): ManifoldModule {
     // An operation passes this to `CrossSection.offset`. In version 3, it is undefined.
     circularQuality: quality,
     getCircularSegments: (radius: number) => module.segmentsFor(radius, quality),
-    setCircularSegments: (segments: number) => (quality.segments = segments),
-    setMinCircularAngle: (degrees: number) => (quality.minAngle = degrees),
-    setMinCircularEdgeLength: (length: number) => (quality.minEdgeLength = length),
-    // A value of 0 selects the default.
-    resetToCircularDefaults: () =>
-      Object.assign(quality, { segments: 0, minAngle: 0, minEdgeLength: 0 }),
+    // As in version 3, a setter ignores a value that is not possible.
+    setCircularSegments: (x: number) => (x === 0 || x >= 3) && (quality.segments = x),
+    setMinCircularAngle: (x: number) => x > 0 && (quality.minAngle = x),
+    setMinCircularEdgeLength: (x: number) => x > 0 && (quality.minEdgeLength = x),
+    resetToCircularDefaults: () => Object.assign(quality, defaults),
   });
 }

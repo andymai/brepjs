@@ -2,45 +2,28 @@
 // The first group runs on the installed version 4 of manifold-3d. The second group runs on
 // small stand-ins for versions 3 and 4, because the caller of brepjs can load each of them.
 import { describe, it, beforeAll, expect, vi } from 'vitest';
+import { initManifold } from 'brepjs-manifold';
 import { initKernel } from './setup.js';
-import {
-  box,
-  cut,
-  cylinder,
-  extrude,
-  faceFinder,
-  fillet,
-  fuse,
-  getEdges,
-  getFaces,
-  getKernel,
-  isValid,
-  mesh,
-  offset,
-  polygon,
-  shell,
-  torus,
-  translate,
-  unwrap,
-  validSolid,
-  withKernel,
-  withQuality,
-} from '@/index.js';
-import type { QualityLevel, Shape3D, ValidSolid, Vec3 } from '@/index.js';
+import * as brepjs from '@/index.js';
+import { box, fuse, getFaces, getKernel, mesh, translate, unwrap, withKernel } from '@/index.js';
+import { type Vec3, skinRings } from '@/kernel/manifold/approximations.js';
 import { meshWithFaces } from '@/kernel/manifold/coplanarFaces.js';
 import { withOwnId, withVersion3Functions } from '@/kernel/manifold/moduleCompat.js';
 import { isWellFormed } from '@/kernel/manifold/repairOps.js';
 
-const at = (x: number, y: number): Vec3 => [x, y, 0];
+const profile = (...points: [number, number][]) =>
+  unwrap(brepjs.polygon(points.map(([x, y]): Vec3 => [x, y, 0])));
+const itOnManifold = (name: string, run: () => unknown) => {
+  it(name, () => withKernel('manifold', run));
+};
+const square = () => profile([5, 0], [15, 0], [15, 10], [5, 10]);
 
 describe('manifold-3d 4', () => {
-  beforeAll(async () => {
-    await initKernel('manifold');
-  }, 60_000);
+  beforeAll(() => initKernel('manifold'), 60_000);
 
   it.each([
-    { name: 'a pocket', op: cut, size: [20, 10, 10], at: [10, 10, 5], faces: 11 },
-    { name: 'a slot', op: cut, size: [20, 40, 10], at: [10, -5, 5], faces: 10 },
+    { name: 'a pocket', op: brepjs.cut, size: [20, 10, 10], at: [10, 10, 5], faces: 11 },
+    { name: 'a slot', op: brepjs.cut, size: [20, 40, 10], at: [10, -5, 5], faces: 10 },
     { name: 'a separate box', op: fuse, size: [9, 9, 9], at: [50, 0, 0], faces: 12 },
     { name: 'a flush box', op: fuse, size: [40, 30, 10], at: [40, 0, 0], faces: 10 },
   ] as const)('finds each planar face of a box with $name', ({ op, size, at, faces }) => {
@@ -53,20 +36,37 @@ describe('manifold-3d 4', () => {
     });
   });
 
-  it('finds the flat faces of a cylinder, and of a thin plate far from the origin', () => {
-    withKernel('manifold', () => {
-      using round = cylinder(5, 10);
-      expect(getFaces(round)).toHaveLength(512 + 2);
-      using plate = box(100, 100, 0.05);
-      using moved = translate(plate, [1e6, 0, 0]);
-      expect(getFaces(moved)).toHaveLength(6);
-    });
+  itOnManifold('finds the two flat faces of a cylinder', () => {
+    using round = brepjs.cylinder(5, 10);
+    expect(getFaces(round)).toHaveLength(512 + 2);
   });
 
-  it.each<{ name: string; build: (blank: ValidSolid) => Shape3D }>([
+  itOnManifold('keeps a thin plate far from the origin', () => {
+    using blank = box(100, 100, 0.1);
+    using plate = translate(blank, [1e6, 0, 0]);
+    expect(getFaces(plate)).toHaveLength(6);
+    using block = box(10, 10, 10);
+    using placed = translate(block, [1e6, 0, 0]);
+    using fused = unwrap(fuse(plate, placed));
+    expect(unwrap(brepjs.measureVolume(fused))).toBeCloseTo(1990, 3);
+  });
+
+  it('drops only the triangles of an import that have two corners at one place', () => {
+    const ring = (z: number): Vec3[] =>
+      [0, 10, 10, 0].map((x, i) => [1e5 + x * 0.6 - z * 0.8, i < 2 ? 0 : 10, x * 0.8 + z * 0.6]);
+    const solid = skinRings(getKernel('manifold').oc, [0, 3, 3, 10].map(ring));
+    expect(solid.numTri()).toBe(2 + 8 + 8 + 2);
+    expect(new Set(meshWithFaces(solid).faceID).size).toBe(6);
+    solid.delete();
+  });
+
+  it.each<{ name: string; build: (blank: brepjs.ValidSolid) => brepjs.Shape3D }>([
     { name: 'a box', build: () => box(10, 10, 10) },
-    { name: 'an offset box', build: (blank) => unwrap(offset(blank, 1)) },
-    { name: 'a box with fillets', build: (blank) => unwrap(fillet(blank, 1)) },
+    { name: 'an extruded square', build: () => unwrap(brepjs.extrude(square(), 10)) },
+    { name: 'a hull', build: (blank) => unwrap(brepjs.hull([blank])) },
+    { name: 'a box with an offset', build: (blank) => unwrap(brepjs.offset(blank, 1)) },
+    { name: 'a box with an inward offset', build: (blank) => unwrap(brepjs.offset(blank, -1)) },
+    { name: 'a box with fillets', build: (blank) => unwrap(brepjs.fillet(blank, 1)) },
   ])('gives each input of a fuse its own face group when the input is $name', ({ build }) => {
     withKernel('manifold', () => {
       using blank = box(10, 10, 10);
@@ -80,21 +80,22 @@ describe('manifold-3d 4', () => {
   });
 
   it.each([
-    { name: 'cylinder', build: () => cylinder(5, 10) },
-    { name: 'torus', build: () => torus(10, 5) },
+    { name: 'cylinder', build: () => brepjs.cylinder(5, 10) },
+    { name: 'torus', build: () => brepjs.torus(10, 5) },
+    { name: 'revolved square', build: () => unwrap(brepjs.revolve(square(), { axis: [0, 1, 0] })) },
     {
       name: 'shell with a concave corner',
       build: () => {
-        using profile = unwrap(polygon([at(0, 0), at(40, 0), at(10, 10), at(0, 40)]));
-        using solid = unwrap(validSolid(unwrap(extrude(profile, 12))));
-        const top = faceFinder().parallelTo('Z').atDistance(12, [0, 0, 0]).findAll(solid);
-        return unwrap(shell(solid, top, 3));
+        const outline = profile([0, 0], [40, 0], [10, 10], [0, 40]);
+        using solid = unwrap(brepjs.validSolid(unwrap(brepjs.extrude(outline, 12))));
+        const top = brepjs.faceFinder().parallelTo('Z').atDistance(12, [0, 0, 0]).findAll(solid);
+        return unwrap(brepjs.shell(solid, top, 3));
       },
     },
   ])('applies the quality level to a $name', ({ build }) => {
     withKernel('manifold', () => {
-      const triangles = (level: QualityLevel): number =>
-        withQuality(level, () => {
+      const triangles = (level: brepjs.QualityLevel): number =>
+        brepjs.withQuality(level, () => {
           using shape = build();
           return mesh(shape, { cache: false }).triangles.length;
         });
@@ -102,39 +103,41 @@ describe('manifold-3d 4', () => {
     });
   });
 
-  it('runs a boolean on two meshes', () => {
-    withKernel('manifold', () => {
-      using solid = box(10, 10, 10);
-      const { vertices, triangles } = mesh(solid, { cache: false });
-      const input = [Array.from(vertices), Array.from(triangles)] as const;
-      const result = getKernel().meshBoolean(...input, ...input, 'fuse', 1e-6);
-      expect(result.triangles.length / 3).toBe(12);
-    });
+  itOnManifold('runs a boolean on two meshes', () => {
+    const points = [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1];
+    const triangles = [0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3];
+    const result = getKernel().meshBoolean(points, triangles, points, triangles, 'fuse', 1e-6);
+    expect(result.triangles).toHaveLength(12);
   });
 
-  it('reports a solid with an error as not valid, and does not throw', () => {
-    withKernel('manifold', () => {
-      using good = box(1, 1, 1);
-      using bad = translate(good, [Number.NaN, 0, 0]);
-      expect(isValid(bad)).toBe(false);
-      expect(getFaces(bad)).toEqual([]);
-      expect(getEdges(bad)).toEqual([]);
-      const report = getKernel().checkBoolean(good.wrapped, bad.wrapped, 'fuse');
-      expect(report.issues.map((issue) => issue.operand)).toEqual(['tool']);
-    });
+  itOnManifold('reports a solid with an error as not valid, and does not throw', () => {
+    using good = box(1, 1, 1);
+    using bad = translate(good, [Number.NaN, 0, 0]);
+    expect(brepjs.isValid(bad)).toBe(false);
+    expect([getFaces(bad), brepjs.getEdges(bad)]).toEqual([[], []]);
+    const [a, b] = [good.wrapped, bad.wrapped];
+    expect(getKernel().checkBoolean(a, b, 'fuse').issues).toMatchObject([{ operand: 'tool' }]);
+    expect(getKernel().checkBoolean(b, a, 'fuse').issues).toMatchObject([{ operand: 'base' }]);
+  });
+
+  it('keeps the quality for each adapter, and ignores a value that is not possible', async () => {
+    const first = withVersion3Functions(await initManifold());
+    const second = withVersion3Functions(await initManifold());
+    expect(withVersion3Functions(first)).toBe(first);
+    first.setMinCircularEdgeLength(0.1);
+    first.setMinCircularAngle(30);
+    first.setMinCircularEdgeLength(0);
+    first.setMinCircularAngle(0);
+    first.setCircularSegments(2);
+    expect([first, second].map((module) => module.getCircularSegments(0.5))).toEqual([12, 4]);
+    expect([0, 16].map((count) => first.Manifold.sphere(5, count).numTri())).toEqual([72, 128]);
+    first.resetToCircularDefaults();
+    expect(first.getCircularSegments(0.5)).toBe(4);
   });
 });
 
 describe('differences between manifold-3d 3 and 4', () => {
-  const stubSolid = (methods: object = {}) => ({ delete: vi.fn(), ...methods });
-
-  function version4Module() {
-    const solid = stubSolid({ getMesh64: vi.fn(), asOriginal: () => stubSolid() });
-    const sphere = vi.fn((_radius: number, _quality: unknown) => solid);
-    const segmentsFor = (_radius: number, quality: { minAngle?: number }) =>
-      360 / (quality.minAngle || 10);
-    return { segmentsFor, Manifold: Object.assign(vi.fn(), { sphere }) };
-  }
+  const stubSolid = (methods: object) => ({ delete: vi.fn(), ...methods });
 
   it('uses a version 3 module and its solids as they are', () => {
     const module = { getCircularSegments: () => 36 };
@@ -145,35 +148,12 @@ describe('differences between manifold-3d 3 and 4', () => {
     expect(solid.delete).not.toHaveBeenCalled();
   });
 
-  it('keeps the quality of a version 4 module, and can reset it', () => {
-    const module = version4Module();
-    const first = withVersion3Functions(module);
-    const second = withVersion3Functions(version4Module());
-    expect(withVersion3Functions(first)).toBe(first);
-    first.setMinCircularAngle(30);
-    expect(first.getCircularSegments(5)).toBe(12);
-    expect(second.getCircularSegments(5)).toBe(36);
-
-    first.Manifold.sphere(5, 0);
-    first.Manifold.sphere(5, 16);
-    const qualities = module.Manifold.sphere.mock.calls.map(([, quality]) => quality);
-    expect(qualities).toEqual([{ minAngle: 30 }, 16]);
-    first.resetToCircularDefaults();
-    expect(first.getCircularSegments(5)).toBe(36);
-  });
-
-  it('cleans up a version 4 mesh import, and frees the solids in between', () => {
-    const tracked = stubSolid();
-    const cleaned = stubSolid({ getMesh64: vi.fn(), asOriginal: () => tracked });
-    const imported = stubSolid({ removeDegenerates: () => cleaned });
-    const { Manifold } = withVersion3Functions({
-      Manifold: function Manifold() {
-        return imported;
-      },
-    });
-    expect(new Manifold({})).toBe(tracked);
-    const solids = [imported, cleaned, tracked];
-    expect(solids.map((solid) => solid.delete.mock.calls.length)).toEqual([1, 1, 0]);
+  it('frees the version 4 solids that a new solid replaces', () => {
+    const last = stubSolid({});
+    const original = stubSolid({ withPrecision: () => last });
+    const first = stubSolid({ getMesh64: vi.fn(), asOriginal: () => original });
+    expect(withOwnId(first)).toBe(last);
+    expect([first, original, last].map((s) => s.delete.mock.calls.length)).toEqual([1, 1, 0]);
   });
 
   it('reads the status of the first version 3 releases, which is an enum object', () => {
