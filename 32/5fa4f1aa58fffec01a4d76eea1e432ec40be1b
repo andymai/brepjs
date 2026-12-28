@@ -1,0 +1,28 @@
+tests/wasmArenaDisposal.test.ts
+  s_c26302deffad7d::t_10d033009d5c46 1543-1556,1575
+src/operations/straightSkeleton.ts
+  s_c26302deffad7d::t_c7ec7f5e7097ac 299,301
+  s_c26302deffad7d::t_2b2d11bb87404a 177
+src/operations/roofFns.ts
+  s_c26302deffad7d::t_10d033009d5c46 123,128
+  s_c26302deffad7d::t_4c085999edd203 112
+  s_c26302deffad7d::t_c7ec7f5e7097ac 117-118,121-122
+tests/straightSkeleton.test.ts
+  s_c26302deffad7d::t_2b2d11bb87404a 27-28
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "325fa4f1aa58fffec01a4d76eea1e432ec40be1b",
+  "prompts": {},
+  "sessions": {
+    "s_c26302deffad7d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e5c0c021-41c0-485d-8faf-24ed3a75babc",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
