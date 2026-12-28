@@ -14,6 +14,10 @@ const LAYER_COLORS: readonly { r: number; g: number; b: number; a: number }[] = 
   { r: 92, g: 184, b: 186, a: 255 },
 ];
 
+// The Rhino 8 format. rhino3dm writes its own major version by default, and Rhino opens only
+// its own version and earlier ones.
+const FILE_VERSION = 8;
+
 export interface Export3dmResult {
   readonly elements: number;
   readonly failed: readonly string[];
@@ -60,6 +64,7 @@ export async function export3dm(entryPath: string, outPath: string): Promise<Exp
   const { nodes, tree } = await evaluateElements(entryPath);
   const rh = await rhino3dm();
   const doc = new rh.File3dm();
+  const writeOptions = new rh.File3dmWriteOptions();
   try {
     const layerIndexByName = new Map<string, number>();
     const identities = identityByKeyPath(tree);
@@ -74,22 +79,41 @@ export async function export3dm(entryPath: string, outPath: string): Promise<Exp
       let layerIndex = layerIndexByName.get(layerName);
       if (layerIndex === undefined) {
         const color = LAYER_COLORS[layerIndexByName.size % LAYER_COLORS.length];
-        layerIndex = doc.layers().addLayer(layerName, color ?? { r: 128, g: 128, b: 128, a: 255 });
+        layerIndex = doc.layers.addLayer(layerName, color ?? { r: 128, g: 128, b: 128, a: 255 });
         layerIndexByName.set(layerName, layerIndex);
       }
       addElementMesh(rh, doc, node.mesh.value, keyPath, layerIndex);
       elements += 1;
     }
-    const bytes = doc.toByteArray();
+    writeOptions.version = FILE_VERSION;
+    const bytes = doc.toByteArray(writeOptions);
     mkdirSync(dirname(outPath), { recursive: true });
     writeFileSync(outPath, bytes);
     return { elements, failed };
+  } catch (e) {
+    throw toError(rh, e);
   } finally {
+    release(writeOptions);
     release(doc);
   }
 }
 
 type RhinoModule = Awaited<ReturnType<typeof rhino3dm>>;
+
+interface ExceptionHelpers {
+  getExceptionMessage(e: unknown): [type: string, message: string];
+  decrementExceptionRefcount(e: unknown): void;
+}
+
+// A C++ failure arrives as a WebAssembly.Exception: not an Error, and without a message.
+// The typings do not declare the helpers that read it and free it.
+function toError(rh: RhinoModule, e: unknown): unknown {
+  if (!(e instanceof WebAssembly.Exception)) return e;
+  const helpers = rh as RhinoModule & ExceptionHelpers;
+  const [type, message] = helpers.getExceptionMessage(e);
+  helpers.decrementExceptionRefcount(e);
+  return new Error(message || type);
+}
 
 function addElementMesh(
   rh: RhinoModule,
@@ -104,25 +128,26 @@ function addElementMesh(
   let normals: unknown;
   let faces: unknown;
   try {
-    const v = mesh.vertices();
+    const v = mesh.vertices;
     vertices = v;
     for (let i = 0; i + 2 < m.vertices.length; i += 3) {
       v.add(m.vertices[i] ?? 0, m.vertices[i + 1] ?? 0, m.vertices[i + 2] ?? 0);
     }
-    const n = mesh.normals();
+    const n = mesh.normals;
     normals = n;
     for (let i = 0; i + 2 < m.normals.length; i += 3) {
       n.add(m.normals[i] ?? 0, m.normals[i + 1] ?? 0, m.normals[i + 2] ?? 0);
     }
-    const f = mesh.faces();
+    n.unitizeNormals();
+    const f = mesh.faces;
     faces = f;
     for (let i = 0; i + 2 < m.triangles.length; i += 3) {
-      f.addTriFace(m.triangles[i] ?? 0, m.triangles[i + 1] ?? 0, m.triangles[i + 2] ?? 0);
+      f.addFace(m.triangles[i] ?? 0, m.triangles[i + 1] ?? 0, m.triangles[i + 2] ?? 0);
     }
     attrs.name = keyPath;
     attrs.layerIndex = layerIndex;
     // addMesh(mesh) has no attributes overload — the generic add carries them.
-    doc.objects().add(mesh, attrs);
+    doc.objects.add(mesh, attrs);
   } finally {
     // The doc copied what it needs; the staging wasm objects are freed on every
     // path, including a throw mid-construction.
