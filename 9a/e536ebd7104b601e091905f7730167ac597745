@@ -1,0 +1,79 @@
+.release-please-manifest.json
+  s_c26302deffad7d::t_9bc9058f0cd83d 2
+src/topology/modifierFns.ts
+  s_c26302deffad7d::t_9bc9058f0cd83d 40,197-199,1214-1217
+src/kernel/manifold/booleanOps.ts
+  s_c26302deffad7d::t_9bc9058f0cd83d 23,156,159
+src/kernel/manifold/nativeFaces.ts
+  s_c26302deffad7d::t_9bc9058f0cd83d 5,27,44,46,53-54,56-60,74,155
+src/kernel/manifold/transformOps.ts
+  s_c26302deffad7d::t_9bc9058f0cd83d 313-315
+tests/helpers/kernelInit.ts
+  s_c26302deffad7d::t_9bc9058f0cd83d 11,54
+src/topology/evolutionFns.ts
+  s_c26302deffad7d::t_9bc9058f0cd83d 13,15-18,45-46,68-77,117-125,137-139,161-165,172,180,190-192,214-218,225,233,243-245,267-271,278,286,305,338-340,397,423,456-458,503,525-526,557,580,601
+src/kernel/manifold/README.md
+  s_c26302deffad7d::t_9bc9058f0cd83d 16-18
+package.json
+  s_c26302deffad7d::t_9bc9058f0cd83d 3
+src/kernel/manifold/opGraph.ts
+  s_c26302deffad7d::t_9bc9058f0cd83d 38-39,48-49
+src/kernel/manifold/repairOps.ts
+  s_c26302deffad7d::t_9bc9058f0cd83d 17,23-24,28-29
+src/kernel/manifold/topologyOps.ts
+  s_c26302deffad7d::t_9bc9058f0cd83d 15,117,136,151
+src/topology/booleanFns.ts
+  s_c26302deffad7d::t_9bc9058f0cd83d 25-26,75-76,137-138,140,143-144,157-172,178,182-190,195
+tests/evolutionFns.test.ts
+  s_c26302deffad7d::t_9bc9058f0cd83d 1,3,7-10,20-22,30-32,323-447
+  s_c26302deffad7d::t_73bf227ce68a02 448
+tests/manifoldVersions.test.ts
+  s_c26302deffad7d::t_9bc9058f0cd83d 1-152
+src/kernel/manifold/modifierOps.ts
+  s_c26302deffad7d::t_9bc9058f0cd83d 9,30-33,46-48,224,317-319
+tests/apiCastResolve.test.ts
+  s_c26302deffad7d::t_9bc9058f0cd83d 6,8,28-34
+  s_c26302deffad7d::t_6fbfb47098ee4a 35
+src/kernel/manifold/moduleCompat.ts
+  s_c26302deffad7d::t_9bc9058f0cd83d 1-85
+src/kernel/manifold/coplanarFaces.ts
+  s_c26302deffad7d::t_9bc9058f0cd83d 1-65
+tests/booleanFns.test.ts
+  s_c26302deffad7d::t_9bc9058f0cd83d 812-813,817,819,832-837
+src/core/disposal.ts
+  s_c26302deffad7d::t_9bc9058f0cd83d 154-162,198,200
+docs/kernel-swap.md
+  s_c26302deffad7d::t_9bc9058f0cd83d 8
+CHANGELOG.md
+  s_c26302deffad7d::t_9bc9058f0cd83d 3-16
+src/core/shapeTypes.ts
+  s_c26302deffad7d::t_9bc9058f0cd83d 284
+src/kernel/manifold/ioOps.ts
+  s_c26302deffad7d::t_9bc9058f0cd83d 17,184-185
+apps/docs/concepts/kernels.md
+  s_c26302deffad7d::t_9bc9058f0cd83d 23
+apps/playground/src/types/brepjs-ambient.d.ts
+  s_c26302deffad7d::t_9bc9058f0cd83d 6306-6308,6320-6322,6334-6336,6353,6369,6381-6382,6396,6410
+src/kernel/manifold/manifoldAdapter.ts
+  s_c26302deffad7d::t_9bc9058f0cd83d 24,103
+packages/brepjs-manifold/package.json
+  s_c26302deffad7d::t_9bc9058f0cd83d 28
+package-lock.json
+  s_c26302deffad7d::t_562cdf1f97c482 3,9,1382,2163,2176,2199,2219,2242,2259,2276,2293,2310,2327,2344,2361,2378,2395,2412,2435,2458,2481,2504,2527,2550,2573,2593,2613,2633,2653,2673,8636,10728,10747-10749,10751-10754,12321,12385,13058,15063
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9ae536ebd7104b601e091905f7730167ac597745",
+  "prompts": {},
+  "sessions": {
+    "s_c26302deffad7d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e5c0c021-41c0-485d-8faf-24ed3a75babc",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
