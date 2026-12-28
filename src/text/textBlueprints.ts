@@ -1,4 +1,5 @@
-import { crossProduct2d, dotProduct2d, samePoint, type Point2D } from '@/2d/lib/index.js';
+import type { Point2D } from '@/2d/lib/index.js';
+import { crossProduct2d, dotProduct2d, samePoint, subtract2d } from '@/2d/lib/index.js';
 import type Blueprints from '@/2d/blueprints/blueprints.js';
 import { bug } from '@/core/errors.js';
 import { fillNonzero } from '@/2d/blueprints/fillNonzero.js';
@@ -16,7 +17,7 @@ type DrawCommand = Exclude<OpenTypePathCommand, { type: 'Z' }>;
 function withoutSpikes(outline: OpenTypePathCommand[]): OpenTypePathCommand[] {
   // The outline as a ring: each command draws the curve that ends at its point.
   const ring = outline.filter((command): command is DrawCommand => command.type !== 'Z');
-  const step = (from: DrawCommand, to: DrawCommand): Point2D => [to.x - from.x, to.y - from.y];
+  const step = (from: DrawCommand, to: DrawCommand) => subtract2d([to.x, to.y], [from.x, from.y]);
   const [start, last] = [ring.shift(), ring.at(-1)];
   if (!start || !last) return [];
   if (!samePoint(step(last, start), [0, 0])) ring.push({ ...start, type: 'L' });
