@@ -10,7 +10,8 @@ const rect = (x0: number, y0: number, x1: number, y1: number) =>
 const hole = (x0: number, y0: number, x1: number, y1: number) => rect(x1, y0, x0, y1);
 const ring = rect(0, 0, 6, 6) + hole(1, 1, 5, 5);
 
-const letters: [description: string, outlines: string, area: number, blueprints: number][] = [
+// Name, outlines, area and number of blueprints. The font size is 10 and startX is 0 if not given.
+const letters: [string, string, number, number, number?, number?][] = [
   ['a bar across a hole', ring + rect(0.5, 2.5, 5.5, 3.5), 24, 1],
   ['a bar that shares a side with a hole', ring + rect(1, 2.5, 5.5, 3.5), 24, 1],
   ['a ring after its hole', hole(1, 1, 5, 5) + rect(0, 0, 6, 6) + rect(-0.5, 2.5, 6.5, 3.5), 25, 1],
@@ -27,6 +28,8 @@ const letters: [description: string, outlines: string, area: number, blueprints:
   ['a line that goes back', 'M0 0L0 6L6.1 6L6 6L6 0Z', 36, 1],
   ['a line that goes back to its start', 'M0 0L4 0L4 4L5 4L4 4L0 4Z', 16, 1],
   ['a line that goes back at the end', 'M6 6L6 0L0 0L0 6L6.1 6Z', 36, 1],
+  ['a tiny corner', rect(0, 0, 4, 4) + 'M-2 0.01L-2 2L2.01 2L2.01 -0.01Z', 20, 1, 0.2],
+  ['a far position', rect(0, 0, 4, 4) + 'M-1 1L0.83 2.83L3 2.83L3 1Z', 16.5, 1, 10, 1e6],
 ];
 
 function fontBytes(): ArrayBuffer {
@@ -57,14 +60,15 @@ function fontBytes(): ArrayBuffer {
 
 const config = { fontSize: 10, fontFamily: 'crossing' };
 
-function expectArea(text: string, area: number) {
-  using letter = sketchText(text, config).extrude(1);
+function expectArea(text: string, area: number, fontSize = 10, startX = 0) {
+  const scale = (fontSize / 10) ** 2;
+  using letter = sketchText(text, { ...config, fontSize, startX }).extrude(1);
   expect(isValid(letter)).toBe(true);
-  expect(unwrap(measureVolume(letter))).toBeCloseTo(area, 6);
-  using plate = box(60, 60, 1, { at: [0, 0, 0.5] });
+  expect(unwrap(measureVolume(letter))).toBeCloseTo(area * scale, 6);
+  using plate = box(6 * fontSize, 6 * fontSize, 1, { at: [startX, 0, 0.5] });
   using engraved = unwrap(cut(plate, letter));
   expect(isValid(engraved)).toBe(true);
-  expect(unwrap(measureVolume(engraved))).toBeCloseTo(3600 - area, 6);
+  expect(unwrap(measureVolume(engraved))).toBeCloseTo((3600 - area) * scale, 6);
 }
 
 describe('text with outlines that cross', () => {
@@ -73,11 +77,11 @@ describe('text with outlines that cross', () => {
     unwrap(await loadFont(fontBytes(), 'crossing'));
   }, 30000);
 
-  it.for(letters)('fills %s by the nonzero rule', ([description, , area, blueprints], ctx) => {
-    skipIfDiverges(ctx, `textCrossingOutlines.${description}`);
-    const text = String.fromCharCode(65 + letters.findIndex(([name]) => name === description));
+  it.for(letters)('fills %s by the nonzero rule', ([name, , area, blueprints, ...place], ctx) => {
+    skipIfDiverges(ctx, `textCrossingOutlines.${name}`);
+    const text = String.fromCharCode(65 + letters.findIndex(([other]) => other === name));
     expect(textBlueprints(text, config).blueprints).toHaveLength(blueprints);
-    expectArea(text, area);
+    expectArea(text, area, ...place);
   });
 
   it('joins two letters that cross, and keeps the hole of each', () => {

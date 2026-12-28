@@ -1,4 +1,4 @@
-import { unwrap } from '@/core/result.js';
+import { unwrapOr } from '@/core/result.js';
 import type { BoundingBox2d, Curve2D, Point2D } from '@/2d/lib/index.js';
 import {
   add2d,
@@ -13,15 +13,11 @@ import {
 import { PRECISION_INTERSECTION, PRECISION_OFFSET, PRECISION_POINT } from '@/2d/lib/precision.js';
 import Blueprint from './blueprint.js';
 
+/** Whether the kernel joins two ends. It leaves a wire open if the distance is larger than 1e-7. */
+const isJoined = (a: Point2D, b: Point2D) => samePoint(a, b, PRECISION_OFFSET * 10);
+
 /** A step along a curve, which stays within `gap` of the line from `start` to `end`. */
-interface Step {
-  curve: Curve2D;
-  from: number;
-  to: number;
-  start: Point2D;
-  end: Point2D;
-  gap: number;
-}
+type Step = { curve: Curve2D; from: number; to: number; start: Point2D; end: Point2D; gap: number };
 
 /** How many times an outline goes around the points on each side of a piece. */
 type Winding = [left: number, right: number];
@@ -60,7 +56,7 @@ function stepsAlong(curve: Curve2D, first: number, last: number): Step[] {
 /** Whether one step is fully beside, before or after the other one. */
 function isApart({ start, end, gap }: Step, other: Step): boolean {
   const line = subtract2d(end, start);
-  const limit = (gap + other.gap + PRECISION_INTERSECTION) * Math.hypot(...line);
+  const limit = (gap + other.gap + PRECISION_INTERSECTION) * distance2d(line);
   const isOutside = (measure: typeof dotProduct2d, length: number) => {
     const values = [other.start, other.end].map((p) => measure(line, subtract2d(p, start)));
     return values.every((v) => v < -limit) || values.every((v) => v > length + limit);
@@ -69,12 +65,14 @@ function isApart({ start, end, gap }: Step, other: Step): boolean {
 }
 
 /** The points where two curves can meet. The search goes on in each two steps that are near. */
-function* meetings(first: Step[], second: Step[]): Generator<Point2D> {
+function* meetings(first: Step[], second: Step[], before = Infinity): Generator<Point2D> {
   for (const a of first) {
     for (const b of second) {
       if (isApart(a, b) || isApart(b, a)) continue;
-      if (a.gap + b.gap > PRECISION_INTERSECTION / 10) {
-        yield* meetings(stepsAlong(a.curve, a.from, a.to), stepsAlong(b.curve, b.from, b.to));
+      const gap = a.gap + b.gap;
+      // At large coordinates, a rounding error stays in the gap, and more steps do not help.
+      if (gap > PRECISION_INTERSECTION / 10 && gap < before / 4) {
+        yield* meetings(stepsAlong(a.curve, a.from, a.to), stepsAlong(b.curve, b.from, b.to), gap);
         continue;
       }
       const other = subtract2d(b.end, b.start);
@@ -85,14 +83,21 @@ function* meetings(first: Step[], second: Step[]): Generator<Point2D> {
   }
 }
 
+/** The parameter of a point, or NaN if the point is not on the curve. */
+function parameterOf(curve: Curve2D, point: Point2D): number {
+  // At an end, the exact parameter makes sure that a cut leaves no very short piece.
+  if (samePoint(point, curve.firstPoint, PRECISION_OFFSET)) return curve.firstParameter;
+  if (samePoint(point, curve.lastPoint, PRECISION_OFFSET)) return curve.lastParameter;
+  return unwrapOr(curve.parameter(point, PRECISION_OFFSET), NaN);
+}
+
 /** The points where two curves meet. Where they run together, only the ends of that part. */
 function contactsOf(a: Curve2D, b: Curve2D, places: Generator<Point2D>): Point2D[] {
   let place = places.next();
   if (place.done) return [];
-  const isOnBoth = (p: Point2D) => [a, b].every((c) => c.distanceFrom(p) < PRECISION_OFFSET);
+  const isOnBoth = (p: Point2D) => [a, b].every((c) => !isNaN(parameterOf(c, p)));
   const runTogether = (p: Point2D, q: Point2D) => {
-    const from = unwrap(a.parameter(p, PRECISION_OFFSET));
-    const to = unwrap(a.parameter(q, PRECISION_OFFSET));
+    const [from, to] = [parameterOf(a, p), parameterOf(a, q)];
     return [0.3, 0.6].every((f) => isOnBoth(a.value(from + f * (to - from))));
   };
   const found = [a.firstPoint, a.lastPoint, b.firstPoint, b.lastPoint].filter(isOnBoth);
@@ -102,14 +107,6 @@ function contactsOf(a: Curve2D, b: Curve2D, places: Generator<Point2D>): Point2D
     if (isOnBoth(p) && !found.some((q) => runTogether(p, q))) found.push(p);
   }
   return found;
-}
-
-/** The pieces of a curve between the points. */
-function cutAt(curve: Curve2D, points: Point2D[] = []): Curve2D[] {
-  if (!points.length) return [curve];
-  const parameters = points.map((point) => unwrap(curve.parameter(point, PRECISION_OFFSET)));
-  const all = curve.splitAt(parameters, PRECISION_INTERSECTION / 1000);
-  return all.filter((c) => [c.firstPoint, c.lastPoint].some((p) => !samePoint(p, pointAt(c, 0.5))));
 }
 
 /** The winding of an outline on the left and on the right of the middle of a piece. */
@@ -128,7 +125,7 @@ function windingsAt(piece: Curve2D, outline: Step[]): Winding {
       if (isLeft(curve.value(half)) === side) to = half;
       else from = half;
     }
-    const distance = dotProduct2d(ray, subtract2d(curve.value(to), middle)) / Math.hypot(x, y);
+    const distance = dotProduct2d(ray, subtract2d(curve.value(to), middle)) / distance2d(ray);
     if (distance > PRECISION_OFFSET) left += side ? 1 : -1;
     if (distance > -PRECISION_OFFSET) right += side ? 1 : -1;
   });
@@ -157,13 +154,13 @@ function loopsOf(edges: Curve2D[]): Blueprint[] | null {
       unused.delete(edge);
       path.push(edge);
       const end: Point2D = edge.lastPoint;
-      const visited = path.findIndex((curve) => samePoint(curve.firstPoint, end));
+      const visited = path.findIndex((curve) => isJoined(curve.firstPoint, end));
       if (visited >= 0) loops.push(new Blueprint(path.splice(visited)));
       if (!path.length) break;
       // The filled area is counterclockwise from the way back, up to the next edge.
       const back = polarAngle2d(end, pointAt(edge, 0.98)) - 4 * Math.PI;
       const turn = (c: Curve2D) => (polarAngle2d(end, pointAt(c, 0.02)) - back) % (2 * Math.PI);
-      const next = [...unused].filter((curve) => samePoint(curve.firstPoint, end));
+      const next = [...unused].filter((curve) => isJoined(curve.firstPoint, end));
       edge = next.sort((a, b) => turn(a) - turn(b))[0];
     }
     if (path.length) return null;
@@ -174,10 +171,12 @@ function loopsOf(edges: Curve2D[]): Blueprint[] | null {
 /**
  * The outlines of the area that `outlines` fill by the nonzero rule, which fonts use. Outlines
  * that only touch, or that are fully inside each other, come back unchanged. But an outline that
- * touches inside the filled area goes. Each curve must run along its outline.
+ * touches inside the filled area goes. Each curve must run along its outline. This function
+ * deletes the curves of `outlines` that the result does not use.
  */
 export function fillNonzero(outlines: Blueprint[]): Blueprint[] {
-  const cuts = new Map(outlines.flatMap(({ curves }) => curves.map((c) => [c, [] as Point2D[]])));
+  // The parameters where each curve is cut. The first one makes no cut, but `splitAt` needs one.
+  const cuts = new Map(outlines.flatMap((o) => o.curves.map((c) => [c, [c.firstParameter]])));
   const traces = new Map<Curve2D, Step[]>();
   const traceOf = (c: Curve2D) => {
     const trace = traces.get(c) ?? stepsAlong(c, c.firstParameter, c.lastParameter);
@@ -187,7 +186,7 @@ export function fillNonzero(outlines: Blueprint[]): Blueprint[] {
   const addContacts = (a: Curve2D, b: Curve2D) => {
     if (!isNear(a.boundingBox, b.boundingBox)) return;
     const contacts = contactsOf(a, b, meetings(traceOf(a), traceOf(b)));
-    for (const curve of [a, b]) cuts.get(curve)?.push(...contacts);
+    for (const c of [a, b]) cuts.get(c)?.push(...contacts.map((p) => parameterOf(c, p)));
   };
   outlines.forEach((first, i) => {
     first.curves.forEach((a, n) => {
@@ -199,7 +198,8 @@ export function fillNonzero(outlines: Blueprint[]): Blueprint[] {
       for (const a of first.curves) for (const b of second.curves) addContacts(a, b);
     }
   });
-  if ([...cuts.values()].every((points) => !points.length)) return outlines;
+  const isCut = (curve: Curve2D) => (cuts.get(curve)?.length ?? 0) > 1;
+  if (![...cuts.keys()].some(isCut)) return outlines;
 
   const pieceOf = (curve: Curve2D): Piece => {
     const windings = outlines.map(({ boundingBox: box, curves }): Winding =>
@@ -207,11 +207,14 @@ export function fillNonzero(outlines: Blueprint[]): Blueprint[] {
     );
     return { curve, windings, sum: windings.reduce((a, b) => add2d(a, b), [0, 0]) };
   };
-  const pieces = outlines.map((o) => o.curves.flatMap((c) => cutAt(c, cuts.get(c))).map(pieceOf));
+  const cut = (c: Curve2D) => c.splitAt(cuts.get(c) ?? [], PRECISION_INTERSECTION / 1000);
+  const parts = outlines.map(({ curves }) => curves.flatMap(cut));
+  const hasLength = (c: Curve2D) =>
+    ![c.lastPoint, pointAt(c, 0.5)].every((p) => isJoined(p, c.firstPoint));
+  const pieces = parts.map((own) => own.filter(hasLength).map(pieceOf));
   // An outline overlaps another one that is on the inner side of a piece, but not around each piece.
   const isOverlap = pieces.some((own, i) => {
-    const isTouching = outlines[i]?.curves.some((curve) => cuts.get(curve)?.length);
-    if (isTouching && own.every(({ sum }) => sum.every(Boolean))) return true;
+    if (outlines[i]?.curves.some(isCut) && own.every(({ sum }) => sum.every(Boolean))) return true;
     return outlines.some((_, j) => {
       if (i === j) return new Set(own.map(({ windings: w }) => String(w[i]))).size > 1;
       const isInner = own.some(({ windings: w }) => w[j]?.[w[i]?.[0] ? 0 : 1]);
@@ -220,8 +223,8 @@ export function fillNonzero(outlines: Blueprint[]): Blueprint[] {
   });
   const edges = isOverlap ? pieces.flatMap(edgesOf) : [];
   const filled = (isOverlap && loopsOf(edges)) || outlines;
-  const kept = new Set([...cuts.keys(), ...filled.flatMap(({ curves }) => curves)]);
-  for (const curve of [...edges, ...pieces.flat().map((piece) => piece.curve)])
+  const kept = new Set(filled.flatMap(({ curves }) => curves));
+  for (const curve of [...cuts.keys(), ...parts.flat(), ...edges])
     if (!kept.has(curve)) curve.delete();
   return filled;
 }
