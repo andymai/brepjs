@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.33.19](https://github.com/andymai/brepjs/compare/brepjs-v20.33.18...brepjs-v20.33.19) (2026-12-29)
+
+
+### Bug Fixes
+
+* **topology:** free the shapes that brepjs makes and does not return ([#3034](https://github.com/andymai/brepjs/issues/3034)) ([c8f375a](https://github.com/andymai/brepjs/commit/c8f375a1908d14b0a31b2134ee63dc281ae38c3b))
+
 ## [20.33.18](https://github.com/andymai/brepjs/compare/brepjs-v20.33.17...brepjs-v20.33.18) (2026-12-28)
 
 
