@@ -17,7 +17,7 @@ Sketcher / sketchCircle / drawRectangle  →  Sketch (a wire on a plane)
                                         Solid
 ```
 
-In this model, a sketch is a wire on a plane. From a closed sketch you build a solid by extruding (linear), revolving (around an axis), lofting (between profiles), or sweeping (along a path).
+In this model, a sketch is a wire on a plane. From a closed sketch you build a solid by extruding (linear), revolving (around an axis), or lofting (between profiles). For a sweep, call `sweepSketch()` on the sketch that is the path. The path can be open. The function that you pass gives the profile, and a closed profile gives a solid.
 
 ## Canned profiles
 
