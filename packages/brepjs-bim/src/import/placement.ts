@@ -19,15 +19,6 @@ export interface WorldPlacement {
   readonly axisZ: Vec3;
 }
 
-/** Georeferencing offset recovered from IfcMapConversion, in millimetres. */
-export interface Georef {
-  readonly eastings: number;
-  readonly northings: number;
-  readonly orthogonalHeight: number;
-  /** Rotation of true north relative to model +X, in radians. */
-  readonly rotation: number;
-}
-
 /**
  * Metres-per-file-unit length scale read from the IfcUnitAssignment's
  * LENGTHUNIT. Multiply a file-unit length by this to get metres, then by 1000
@@ -259,29 +250,6 @@ export function readAxis2Placement3D(
   if (x === null) return null;
   const frame = frameFromPlacement({ origin: originMm, axisX: x, axisZ: z });
   return frame.ok ? frame.value.matrix : null;
-}
-
-/**
- * Reads the IfcMapConversion georeferencing offset (Eastings/Northings/
- * OrthogonalHeight, scaled to mm) and true-north rotation. Returns null when
- * the model carries no IfcMapConversion. Use this to recenter far-from-origin
- * coordinates: subtract the offset to bring geometry near the origin.
- */
-export function readGeoref(reader: SpfReader, scale: number): Georef | null {
-  const conversions = reader.getLinesOfType(WebIFC.IFCMAPCONVERSION);
-  const conversionId = conversions[0];
-  if (conversionId === undefined) return null;
-  const conv = reader.getLine<Record<string, unknown>>(conversionId);
-  if (conv === null) return null;
-
-  const eastings = (numericValue(conv['Eastings']) ?? 0) * scale * 1000;
-  const northings = (numericValue(conv['Northings']) ?? 0) * scale * 1000;
-  const orthogonalHeight = (numericValue(conv['OrthogonalHeight']) ?? 0) * scale * 1000;
-  const abscissa = numericValue(conv['XAxisAbscissa']);
-  const ordinate = numericValue(conv['XAxisOrdinate']);
-  const rotation = abscissa !== null && ordinate !== null ? Math.atan2(ordinate, abscissa) : 0;
-
-  return { eastings, northings, orthogonalHeight, rotation };
 }
 
 // --- matrix / vector helpers ------------------------------------------------

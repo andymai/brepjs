@@ -2,7 +2,6 @@ import { authoring } from '../src/model/authoring.js';
 import { frameFromMatrix, decomposeFrame, IDENTITY_FRAME } from '../src/placementFrame.js';
 import { unwrap } from 'brepjs';
 import { describe, it, expect, beforeAll } from 'vitest';
-import * as WebIFC from 'web-ifc';
 import { initKernel } from '../../../tests/setup.js';
 import { BimDocument } from '../src/model/bimDocument.js';
 import { toIfc } from '../src/serialize/toIfc.js';
@@ -11,7 +10,6 @@ import {
   readLengthScale,
   composeWorldPlacement,
   composeWorldMatrix,
-  readGeoref,
 } from '../src/import/placement.js';
 
 beforeAll(async () => {
@@ -213,19 +211,6 @@ describe('placement round-trip', () => {
       for (let i = 0; i < 16; i++) {
         expect(matrix[i]).toBeCloseTo(id[i] ?? 0, 6);
       }
-    } finally {
-      reader.close();
-    }
-  });
-});
-
-describe('readGeoref', () => {
-  it('returns null when no IfcMapConversion/IfcProjectedCRS is present', async () => {
-    const { model } = buildPlacedModel();
-    const reader = await openReader(await bytesFor(model));
-    try {
-      expect(reader.getLinesOfType(WebIFC.IFCMAPCONVERSION).length).toBe(0);
-      expect(readGeoref(reader, readLengthScale(reader))).toBeNull();
     } finally {
       reader.close();
     }

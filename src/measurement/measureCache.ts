@@ -24,7 +24,7 @@ export interface MeasurementValueMap {
 /** Valid measurement cache keys. */
 export type MeasurementKey = keyof MeasurementValueMap;
 
-let cache = new WeakMap<object, Map<MeasurementKey, MeasurementValueMap[MeasurementKey]>>();
+const cache = new WeakMap<object, Map<MeasurementKey, MeasurementValueMap[MeasurementKey]>>();
 
 export function getCachedMeasurement<K extends MeasurementKey>(
   shape: object,
@@ -44,12 +44,4 @@ export function setCachedMeasurement<K extends MeasurementKey>(
     cache.set(shape, map);
   }
   map.set(key, value);
-}
-
-export function clearMeasurementCache(shape?: object): void {
-  if (shape) {
-    cache.delete(shape);
-  } else {
-    cache = new WeakMap();
-  }
 }

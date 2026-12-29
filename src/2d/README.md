@@ -43,7 +43,7 @@ graph TB
 | `makeCurves.ts`       | Curve factories: segment, 3-point arc, tangent arc, circle, ellipse, ellipse arc, Bezier, interpolated B-spline                                                    |
 | `intersections.ts`    | `intersectCurves()`, `selfIntersections()`                                                                                                                         |
 | `offset.ts`           | `make2dOffset(curve, offset)`                                                                                                                                      |
-| `definitions.ts`      | `Point2D`, `Matrix2X2` types                                                                                                                                       |
+| `definitions.ts`      | `Point2D` type                                                                                                                                                     |
 | `vectorOperations.ts` | 2D vector math utilities                                                                                                                                           |
 | `BoundingBox2d.ts`    | 2D bounding box representation. Implements `Symbol.dispose`.                                                                                                       |
 | `stitching.ts`        | `stitchCurves()` connects curves into continuous paths                                                                                                             |
