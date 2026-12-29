@@ -76,13 +76,15 @@ function splitShellWires(
   k: OcctKernelWasm,
   result: KernelShape
 ): { shape: KernelShape; firstShape: KernelShape; lastShape: KernelShape } {
-  const edges = k.getSubShapes(unwrap(result), 'wire');
+  const wires = k.getSubShapes(unwrap(result), 'wire');
   try {
-    const firstWire = edges.size() > 0 ? wrapResult(k, edges.get(0)) : result;
-    const lastWire = edges.size() > 1 ? wrapResult(k, edges.get(edges.size() - 1)) : result;
+    const last = wires.size() - 1;
+    for (let i = 1; i < last; i++) k.release(wires.get(i));
+    const firstWire = last >= 0 ? wrapResult(k, wires.get(0)) : result;
+    const lastWire = last > 0 ? wrapResult(k, wires.get(last)) : result;
     return { shape: result, firstShape: firstWire, lastShape: lastWire };
   } finally {
-    edges.delete();
+    wires.delete();
   }
 }
 

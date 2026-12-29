@@ -10,9 +10,9 @@
 
 import type { Edge, Shape3D } from '@/core/shapeTypes.js';
 import { getHashCode } from '@/topology/shapeFns.js';
-import { facesOfEdge, sharedEdges, verticesOfEdge } from '@/topology/adjacencyFns.js';
+import { facesOfEdge, sharedEdges } from '@/topology/adjacencyFns.js';
 import { measureLength } from '@/measurement/measureFns.js';
-import { distance, facesForRole, roleOfFace, vertexCentroid } from './roleLookup.js';
+import { distance, endpointCentroid, facesForRole, roleOfFace } from './roleLookup.js';
 import type {
   EdgeHint,
   EdgeRef,
@@ -26,16 +26,19 @@ function captureEdgeHint(edge: Edge): EdgeHint {
   return {
     entityType: 'edge',
     length: lengthResult.ok ? lengthResult.value : undefined,
-    midpoint: vertexCentroid(verticesOfEdge(edge)),
+    midpoint: endpointCentroid(edge),
   };
 }
 
+/** The edges with distinct hashes; each duplicate is freed. */
 function dedupeEdges(edges: readonly Edge[]): Edge[] {
   const seen = new Set<number>();
   const out: Edge[] = [];
   for (const e of edges) {
     const h = getHashCode(e);
-    if (!seen.has(h)) {
+    if (seen.has(h)) {
+      e[Symbol.dispose]();
+    } else {
       seen.add(h);
       out.push(e);
     }
@@ -64,7 +67,7 @@ function bestByHint(candidates: readonly Edge[], hint: EdgeHint): Edge | undefin
       if (len.ok) score += Math.abs(len.value - hint.length);
     }
     if (hint.midpoint !== undefined) {
-      const mid = vertexCentroid(verticesOfEdge(edge));
+      const mid = endpointCentroid(edge);
       if (mid !== undefined) score += distance(hint.midpoint, mid);
     }
     if (score < bestScore) {
@@ -132,7 +135,10 @@ export function resolveEdgeRef(
   }
   if (unique.length > 1) {
     const best = bestByHint(unique, ref.hint);
-    if (best !== undefined) return { edge: best, confidence: 'geometric-fallback' };
+    if (best !== undefined) {
+      for (const edge of unique) if (edge !== best) edge[Symbol.dispose]();
+      return { edge: best, confidence: 'geometric-fallback' };
+    }
     return { ref, reason: 'ambiguous', candidates: unique };
   }
   return { ref, reason: 'not-found' };

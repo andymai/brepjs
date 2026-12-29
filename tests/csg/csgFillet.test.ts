@@ -6,6 +6,7 @@
 
 import { describe, expect, it, beforeAll } from 'vitest';
 import { initKernel, currentKernel } from '../setup.js';
+import { skipIfDiverges } from '../helpers/kernelDivergences.js';
 import {
   box,
   compound,
@@ -19,11 +20,11 @@ import {
   Evaluator,
   CSG_VERSION,
 } from '@/csg/index.js';
-import { isOk, unwrap, measureVolume, getEdges } from '@/index.js';
+import { isOk, unwrap, unwrapErr, measureLength, measureVolume, getEdges } from '@/index.js';
 import { assignRoles } from '@/topology/shapeRef/shapeRefFns.js';
 import { createEdgeRef } from '@/topology/shapeRef/edgeRefFns.js';
 import type { EdgeRef, RoleTable } from '@/topology/shapeRef/shapeRefTypes.js';
-import { isShape3D, type AnyShape, type Dimension } from '@/core/shapeTypes.js';
+import { isShape3D, type AnyShape, type Dimension, type Edge } from '@/core/shapeTypes.js';
 
 beforeAll(async () => {
   await initKernel();
@@ -72,6 +73,17 @@ describe('Fillet node', () => {
     const r = ev.evaluate(node, { w: 100 });
     expect(isOk(r)).toBe(true);
     expect(vol(unwrap(r))).toBeCloseTo(filletedVol(100, 40, 30, 5), -1);
+  });
+
+  itBrep('the edge in the error of a failed fillet still works', (ctx) => {
+    skipIfDiverges(ctx, 'modifierFns.edgeTreatmentFailedEdges');
+    using ev = new Evaluator();
+    const ref = topFrontEdgeRef(ev, 100, 30, { w: 100 });
+    const error = unwrapErr(ev.evaluate(fillet(box(20, 20, 2), ref, 3)));
+    expect(error.code).toBe('FILLET_FAILED');
+    const failed = error.metadata?.['failedEdges'] as Edge[];
+    expect(failed.map((edge) => unwrap(measureLength(edge)))).toEqual([expect.closeTo(20, 6)]);
+    for (const edge of failed) edge[Symbol.dispose]();
   });
 
   itBrep('cache is sound: pure hit on same env, re-target on upstream edit', () => {

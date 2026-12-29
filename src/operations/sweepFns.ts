@@ -664,8 +664,15 @@ export function guidedSweep(
       ...(tolerance !== undefined ? { tolerance, boundTolerance: tolerance } : {}),
     });
 
-    const ocShape =
-      typeof sweepResult === 'object' && 'shape' in sweepResult ? sweepResult.shape : sweepResult;
+    let ocShape = sweepResult;
+    if (typeof sweepResult === 'object' && 'shape' in sweepResult) {
+      ocShape = sweepResult.shape;
+      // A kernel can return the shell or the caller's profile in place of an end wire.
+      const { firstShape, lastShape } = sweepResult;
+      for (const end of new Set([firstShape, lastShape])) {
+        if (end !== ocShape && end !== profile.wrapped) kernel.dispose(end);
+      }
+    }
 
     const result = castResultShape(ocShape);
     if (!isShape3D(result)) {

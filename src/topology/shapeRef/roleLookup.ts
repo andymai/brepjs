@@ -5,10 +5,11 @@
  * deliberately math-free `vec3.ts` is reserved for hot kernel loops.)
  */
 
-import type { Face, Shape3D, Vertex } from '@/core/shapeTypes.js';
+import type { Edge, Face, Shape3D } from '@/core/shapeTypes.js';
 import type { Vec3 } from '@/core/types.js';
 import { getFaces, vertexPosition } from '@/topology/topologyQueryFns.js';
 import { getHashCode } from '@/topology/shapeFns.js';
+import { verticesOfEdge } from '@/topology/adjacencyFns.js';
 import type { RoleTable } from './shapeRefTypes.js';
 
 /** Euclidean distance between two points. */
@@ -19,8 +20,9 @@ export function distance(a: Vec3, b: Vec3): number {
   return Math.sqrt(dx * dx + dy * dy + dz * dz);
 }
 
-/** Mean of a set of vertices' positions (e.g. an edge's endpoints). */
-export function vertexCentroid(verts: readonly Vertex[]): Vec3 | undefined {
+/** Mean position of an edge's end vertices, or undefined for an edge without vertices. */
+export function endpointCentroid(edge: Edge): Vec3 | undefined {
+  const verts = verticesOfEdge(edge);
   if (verts.length === 0) return undefined;
   let x = 0;
   let y = 0;
@@ -30,6 +32,7 @@ export function vertexCentroid(verts: readonly Vertex[]): Vec3 | undefined {
     x += p[0];
     y += p[1];
     z += p[2];
+    v[Symbol.dispose]();
   }
   const n = verts.length;
   return [x / n, y / n, z / n];

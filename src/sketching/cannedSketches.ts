@@ -231,7 +231,8 @@ export const polysideInnerRadius = (
 export const sketchFaceOffset = (face: Face, offset: number): Sketch => {
   const defaultOrigin: [number, number, number] = [...faceCenter(face)];
   const defaultDirection: [number, number, number] = [...normalAt(face)];
-  const wire = unwrap(offsetWire2D(outerWire(face), offset));
+  using outer = outerWire(face);
+  const wire = unwrap(offsetWire2D(outer, offset));
 
   const sketch = new Sketch(wire as ClosedWire & PlanarWire, { defaultOrigin, defaultDirection });
 

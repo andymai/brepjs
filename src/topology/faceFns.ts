@@ -8,10 +8,9 @@ import type { SurfaceType as KernelSurfaceType } from '@/kernel/index.js';
 import type { Vec3, PointInput } from '@/core/types.js';
 import { toVec3 } from '@/core/types.js';
 import type { ClosedWire, Dimension, Face } from '@/core/shapeTypes.js';
-import { castShape } from '@/core/shapeTypes.js';
+import { castResultShapeWithKnownType, castShape } from '@/core/shapeTypes.js';
 import { type Result, ok, err, unwrap } from '@/core/result.js';
 import { typeCastError } from '@/core/errors.js';
-import { iterTopo, downcast } from './cast.js';
 import { getCachedSurfaceType } from './topologyQueryFns.js';
 
 // ---------------------------------------------------------------------------
@@ -238,10 +237,12 @@ export function removeHolesFromFace<D extends Dimension = '3D'>(face: Face<D>): 
 
 /** Get the inner wires (holes) of a face. Hole boundaries are always closed. */
 export function innerWires<D extends Dimension = '3D'>(face: Face<D>): ClosedWire<D>[] {
-  const outer = outerWire(face);
-  const allWires = Array.from(iterTopo(face.wrapped, 'wire')).map(
-    (w) => castShape(unwrap(downcast(w))) as ClosedWire<D>
-  );
-  const result = allWires.filter((w) => !getKernel().isSame(w.wrapped, outer.wrapped));
-  return result;
+  const kernel = getKernel();
+  using outer = outerWire(face);
+  const holes: ClosedWire<D>[] = [];
+  for (const wire of kernel.iterShapes(face.wrapped, 'wire')) {
+    if (kernel.isSame(wire, outer.wrapped)) kernel.dispose(wire);
+    else holes.push(castResultShapeWithKnownType<D>(wire, 'wire') as ClosedWire<D>);
+  }
+  return holes;
 }

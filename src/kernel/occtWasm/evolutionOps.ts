@@ -738,8 +738,7 @@ export function stretchFaceWithHistory(
 
 export function applyComposedTransformWithHistory(
   transformFn: (shape: KernelShape, trsf: KernelType) => KernelShape,
-  iterShapesFn: (shape: KernelShape, type: 'face') => KernelShape[],
-  hashCodeFn: (shape: KernelShape, upperBound: number) => number,
+  faceHashesFn: (shape: KernelShape, upperBound: number) => number[],
   shape: KernelShape,
   transformHandle: KernelType,
   inputFaceHashes: number[],
@@ -748,17 +747,13 @@ export function applyComposedTransformWithHistory(
   const result = transformFn(shape, transformHandle);
 
   // Synthesize per-face evolution by pairing input/output by iteration index.
-  // Affine transforms preserve topology; iterShapes(..., 'face') is order-stable.
-  const outFaces = iterShapesFn(result, 'face');
+  // Affine transforms preserve topology, so the faces keep their order.
+  const outHashes = faceHashesFn(result, hashUpperBound);
   const modified = new Map<number, number[]>();
-  const limit = Math.min(inputFaceHashes.length, outFaces.length);
-  for (let i = 0; i < limit; i++) {
-    const outFace = outFaces[i];
-    const inHash = inputFaceHashes[i];
-    if (outFace !== undefined && inHash !== undefined) {
-      modified.set(inHash, [hashCodeFn(outFace, hashUpperBound)]);
-    }
-  }
+  inputFaceHashes.forEach((inHash, i) => {
+    const outHash = outHashes[i];
+    if (outHash !== undefined) modified.set(inHash, [outHash]);
+  });
   return {
     shape: result,
     evolution: { modified, generated: new Map(), deleted: new Set() },

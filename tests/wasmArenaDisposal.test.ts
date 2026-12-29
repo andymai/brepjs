@@ -137,7 +137,28 @@ import {
   materialize,
   split,
   booleanPipeline,
+  addHoles,
+  assignRoles,
+  composeTransforms,
+  createDerivedFaceRef,
+  createEdgeRef,
+  createVertexRef,
+  fill,
+  innerWires,
+  iterEdges,
+  iterFaces,
+  iterShells,
+  iterSolids,
+  iterVertices,
+  iterWires,
+  removeHolesFromFace,
+  resolveEdgeRef,
+  resolveVertexRef,
+  sectionToFace,
+  sketchFaceOffset,
+  transformCopy,
 } from '@/index.js';
+import * as csg from '@/csg/index.js';
 import { fillet as filletFn } from '@/topology/modifierFns.js';
 import {
   cutAllBisectWith,
@@ -713,6 +734,189 @@ describe.skipIf(!isOcctWasm)('occt-wasm arena disposal', () => {
       disposeAll(edges);
       disposeAll(vertices);
       parent[Symbol.dispose]();
+    });
+  });
+
+  describe('functions free the shapes that they do not return, and no others', () => {
+    const must = <T>(value: T | undefined): T => {
+      if (value === undefined) throw new Error('missing input');
+      return value;
+    };
+    const square = (z: number) => {
+      const corners: V3[] = [
+        [0, 0, z],
+        [10, 0, z],
+        [10, 10, z],
+        [0, 10, z],
+      ];
+      const sides = corners.map((from, i) => line(from, must(corners[(i + 1) % 4])));
+      return unwrap(closedWire(unwrap(wire(sides))));
+    };
+    const makeInputs = () => {
+      const block = box(20, 20, 20);
+      const notched = unwrap(cut(box(20, 20, 10), box(4, 10, 5, { at: [10, 5, 7.5] })));
+      const roles = new Map([['box', assignRoles(block, 'box')]]);
+      const notchedRoles = new Map([['box', assignRoles(notched, 'box')]]);
+      const edge = must(getEdges(block)[0]);
+      // The notch opens the top and the front, so these two faces share two edges.
+      const splitEdge = must(
+        getEdges(notched).find((e) => {
+          const { xMin, xMax, yMax, zMin } = getBounds(e);
+          return xMin < 1e-6 && Math.abs(xMax - 8) < 1e-6 && yMax < 1e-6 && zMin > 9;
+        })
+      );
+      const twoCircles = drawCircle(3)
+        .fuse(drawCircle(3).translate([10, 0]))
+        .sketchOnPlane('XY');
+      if (!('faces' in twoCircles)) throw new Error('expected two sketches');
+      const rod = mirror(cylinder(5, 10), { normal: [1, 0, 0] });
+      return {
+        shapes: {
+          block,
+          notched,
+          rod,
+          edge,
+          holed: addHoles(sketchRectangle(20, 20).face(), [sketchCircle(3).wire]),
+          pair: compound([box(1, 1, 1), box(2, 2, 2)]),
+          profile: square(0),
+          spine: unwrap(wire([line([0, 0, 0], [0, 0, 20])])),
+          guide: unwrap(wire([line([10, 0, 0], [10, 0, 20])])),
+          top: must(getFaces(block).find((f) => faceCenter(f)[2] > 19)),
+          rodSide: must(getFaces(rod).find((f) => faceGeomType(f) === 'CYLINDRE')),
+        },
+        roles,
+        notchedRoles,
+        twoCircles,
+        edgeRef: must(createEdgeRef('box', edge, block, roles)),
+        splitEdgeRef: must(createEdgeRef('box', splitEdge, notched, notchedRoles)),
+        vertexRef: must(createVertexRef('box', must(getVertices(block)[0]), block, roles)),
+        move: composeTransforms([{ type: 'translate', v: [1, 2, 3] }]),
+      };
+    };
+    type Inputs = ReturnType<typeof makeInputs>;
+    type Op = (inputs: Inputs) => AnyShape<Dimension>[];
+    let inputs: Inputs;
+    beforeAll(() => {
+      inputs = makeInputs();
+    });
+
+    const firstOf =
+      (iterate: (shape: AnyShape<Dimension>) => Iterable<AnyShape<Dimension>>): Op =>
+      ({ shapes }) => {
+        for (const part of iterate(shapes.pair)) return [part];
+        return [];
+      };
+
+    it.each<[string, Op]>([
+      ['innerWires', ({ shapes }) => innerWires(shapes.holed)],
+      ['removeHolesFromFace', ({ shapes }) => [removeHolesFromFace(shapes.holed)]],
+      ['fill', ({ shapes }) => [unwrap(fill(shapes.holed))]],
+      ['iterEdges, when the loop stops early', firstOf(iterEdges)],
+      ['iterFaces, when the loop stops early', firstOf(iterFaces)],
+      ['iterWires, when the loop stops early', firstOf(iterWires)],
+      ['iterVertices, when the loop stops early', firstOf(iterVertices)],
+      ['iterSolids, when the loop stops early', firstOf(iterSolids)],
+      ['iterShells, when the loop stops early', firstOf(iterShells)],
+      ['transformCopy', ({ shapes, move }) => [transformCopy(shapes.block, move)]],
+      ['sectionToFace', ({ shapes }) => [unwrap(sectionToFace(shapes.block, 'XY'))]],
+      [
+        'closeWithMirror',
+        () => [new Sketcher('XY').hLine(9).vLine(5).hLine(-9).closeWithMirror().wire],
+      ],
+      ['sketchFaceOffset', ({ shapes }) => [sketchFaceOffset(shapes.top, -1).wire]],
+      ['Sketches.faces', ({ twoCircles }) => [twoCircles.faces()]],
+      [
+        'a sketch on a mirrored cylinder',
+        ({ shapes }) => {
+          const sketch = drawCircle(1).sketchOnFace(shapes.rodSide, 'original') as Sketch;
+          return [sketch.wire, must(sketch.baseFace ?? undefined)];
+        },
+      ],
+      [
+        'punchHole, when the kernel refuses the prism',
+        ({ shapes }) => {
+          expect(() => drawCircle(3).punchHole(shapes.block, shapes.top, { height: 5 })).toThrow();
+          return [];
+        },
+      ],
+      [
+        'loft with a start and an end point',
+        ({ shapes }) => [
+          unwrap(loft([shapes.profile], { startPoint: [5, 5, -5], endPoint: [5, 5, 5] })),
+        ],
+      ],
+      [
+        'guidedSweep to a shell',
+        ({ shapes: { profile, spine, guide } }) => [
+          unwrap(guidedSweep(profile, spine, [guide], { solid: false })),
+        ],
+      ],
+      [
+        'sweep to a shell',
+        ({ shapes }) => {
+          const swept = unwrap(sweep(shapes.profile, shapes.spine, {}, true));
+          if (!Array.isArray(swept)) throw new Error('expected a shell and its end wires');
+          return swept;
+        },
+      ],
+      [
+        'createEdgeRef',
+        ({ shapes, roles }) => {
+          createEdgeRef('box', shapes.edge, shapes.block, roles);
+          return [];
+        },
+      ],
+      [
+        'createDerivedFaceRef',
+        ({ shapes, roles }) => {
+          createDerivedFaceRef('box', 'fillet', shapes.edge, shapes.block, roles);
+          return [];
+        },
+      ],
+      [
+        'resolveEdgeRef, with one of two shared edges',
+        ({ shapes, splitEdgeRef, notchedRoles }) => {
+          const found = resolveEdgeRef(splitEdgeRef, notchedRoles, shapes.notched);
+          if (!('edge' in found)) throw new Error(`edge not found: ${found.reason}`);
+          expect(found.confidence).toBe('geometric-fallback');
+          expect(getBounds(found.edge).xMax).toBeCloseTo(8, 6);
+          return [found.edge];
+        },
+      ],
+      [
+        'resolveVertexRef',
+        ({ shapes, vertexRef, roles }) => {
+          const found = resolveVertexRef(vertexRef, roles, shapes.block);
+          if (!('vertex' in found)) throw new Error(`vertex not found: ${found.reason}`);
+          return [found.vertex];
+        },
+      ],
+      [
+        'a CSG fillet and chamfer',
+        ({ edgeRef }) => {
+          using evaluator = new csg.Evaluator();
+          unwrap(evaluator.evaluate(csg.fillet(csg.box(20, 20, 20), edgeRef, 1)));
+          unwrap(evaluator.evaluate(csg.chamfer(csg.box(20, 20, 20), edgeRef, 1)));
+          return [];
+        },
+      ],
+    ])('%s', (_name, op) => {
+      expect(
+        perIterationLeak(() => {
+          disposeAll(op(inputs));
+        })
+      ).toBe(0);
+
+      const kernel = getKernel();
+      // The isValid() of brepjs keeps its first answer, also for a shape that is freed later.
+      const works = (shape: AnyShape<Dimension>) => kernel.isValid(shape.wrapped);
+      const kept = op(inputs);
+      disposeAll(op(inputs));
+      expect(kept.map(works)).toEqual(kept.map(() => true));
+      disposeAll(kept);
+      for (const [name, input] of Object.entries(inputs.shapes)) {
+        expect(works(input), name).toBe(true);
+      }
     });
   });
 

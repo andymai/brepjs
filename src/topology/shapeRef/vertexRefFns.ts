@@ -33,7 +33,8 @@ function vertexHashes(faces: readonly Face[], handles: Map<number, Vertex>): Set
     for (const v of verticesOfFace(f)) {
       const h = getHashCode(v);
       hashes.add(h);
-      if (!handles.has(h)) handles.set(h, v);
+      if (handles.has(h)) v[Symbol.dispose]();
+      else handles.set(h, v);
     }
   }
   return hashes;
@@ -53,11 +54,10 @@ function commonVertices(faceSets: readonly Face[][]): Vertex[] {
     const hashes = vertexHashes(faces, handles);
     common = common === undefined ? hashes : intersect(common, hashes);
   }
-  if (common === undefined) return [];
   const result: Vertex[] = [];
-  for (const h of common) {
-    const v = handles.get(h);
-    if (v !== undefined) result.push(v);
+  for (const [h, v] of handles) {
+    if (common?.has(h)) result.push(v);
+    else v[Symbol.dispose]();
   }
   return result;
 }
@@ -132,7 +132,10 @@ export function resolveVertexRef(
   }
   if (common.length > 1) {
     const best = nearestToHint(common, ref.hint);
-    if (best !== undefined) return { vertex: best, confidence: 'geometric-fallback' };
+    if (best !== undefined) {
+      for (const vertex of common) if (vertex !== best) vertex[Symbol.dispose]();
+      return { vertex: best, confidence: 'geometric-fallback' };
+    }
     return { ref, reason: 'ambiguous', candidates: common };
   }
   return { ref, reason: 'not-found' };

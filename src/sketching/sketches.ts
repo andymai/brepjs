@@ -5,6 +5,7 @@ import type { LoftOptions } from '@/operations/loftFns.js';
 import type { Plane } from '@/core/planeTypes.js';
 import type { Compound, OrientedFace, Shape3D } from '@/core/shapeTypes.js';
 import type { PlanarFace } from '@/core/validityTypes.js';
+import { DisposalScope } from '@/core/disposal.js';
 import { bug } from '@/core/errors.js';
 import { firstOrThrow } from '@/utils/arrayAccess.js';
 
@@ -95,8 +96,8 @@ export default class Sketches implements SketchInterface {
   /** Return all sketch faces combined into a single compound shape. */
   faces(): Compound {
     requireClosed(this.sketches);
-    const faces = this.sketches.map((s) => s.face());
-    return makeCompound(faces);
+    using scope = new DisposalScope();
+    return makeCompound(this.sketches.map((s) => scope.register(s.face())));
   }
 
   /** Extrudes the sketch to a certain distance (along the default direction
