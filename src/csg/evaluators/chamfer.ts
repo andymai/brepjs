@@ -27,6 +27,7 @@ export function evalChamfer(node: ChamferNode, ctx: EvalContext): Result<AnyShap
   const solid = validSolid(t.value);
   if (!solid.ok) return err(validationError('CSG_CHAMFER_TARGET', solid.error));
   const resolved = resolveRefIn(node.ref, t.value);
+  let result: Result<AnyShape<Dimension>> | undefined;
   try {
     if (!resolved.ok) {
       return err(
@@ -36,8 +37,9 @@ export function evalChamfer(node: ChamferNode, ctx: EvalContext): Result<AnyShap
     if (!isEdge(resolved.entity)) {
       return err(validationError('CSG_CHAMFER_REF', 'Chamfer.ref resolved to a non-edge'));
     }
-    return chamferFn(solid.value, [resolved.entity], distance.value);
+    result = chamferFn(solid.value, [resolved.entity], distance.value);
+    return result;
   } finally {
-    disposeResolution(resolved);
+    disposeResolution(resolved, result);
   }
 }

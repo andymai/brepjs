@@ -145,7 +145,6 @@ import {
   createVertexRef,
   fill,
   innerWires,
-  isValid,
   iterEdges,
   iterFaces,
   iterShells,
@@ -908,12 +907,15 @@ describe.skipIf(!isOcctWasm)('occt-wasm arena disposal', () => {
         })
       ).toBe(0);
 
+      const kernel = getKernel();
+      // The isValid() of brepjs keeps its first answer, also for a shape that is freed later.
+      const works = (shape: AnyShape<Dimension>) => kernel.isValid(shape.wrapped);
       const kept = op(inputs);
       disposeAll(op(inputs));
-      expect(kept.map((shape) => isValid(shape))).toEqual(kept.map(() => true));
+      expect(kept.map(works)).toEqual(kept.map(() => true));
       disposeAll(kept);
       for (const [name, input] of Object.entries(inputs.shapes)) {
-        expect(isValid(input), name).toBe(true);
+        expect(works(input), name).toBe(true);
       }
     });
   });

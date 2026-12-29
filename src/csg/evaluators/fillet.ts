@@ -24,6 +24,7 @@ export function evalFillet(node: FilletNode, ctx: EvalContext): Result<AnyShape<
   const solid = validSolid(t.value);
   if (!solid.ok) return err(validationError('CSG_FILLET_TARGET', solid.error));
   const resolved = resolveRefIn(node.ref, t.value);
+  let result: Result<AnyShape<Dimension>> | undefined;
   try {
     if (!resolved.ok) {
       return err(
@@ -33,8 +34,9 @@ export function evalFillet(node: FilletNode, ctx: EvalContext): Result<AnyShape<
     if (!isEdge(resolved.entity)) {
       return err(validationError('CSG_FILLET_REF', 'Fillet.ref resolved to a non-edge'));
     }
-    return filletFn(solid.value, [resolved.entity], radius.value);
+    result = filletFn(solid.value, [resolved.entity], radius.value);
+    return result;
   } finally {
-    disposeResolution(resolved);
+    disposeResolution(resolved, result);
   }
 }

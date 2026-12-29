@@ -12,6 +12,7 @@
 
 import type { Edge, Face, Shape3D, Vertex } from '@/core/shapeTypes.js';
 import { isFace } from '@/core/shapeTypes.js';
+import type { Result } from '@/core/result.js';
 import { assignRoles, resolveRef } from './shapeRefFns.js';
 import { resolveEdgeRef } from './edgeRefFns.js';
 import { resolveVertexRef } from './vertexRefFns.js';
@@ -99,10 +100,17 @@ export function resolveLineageRef(
   return 'face' in r ? { ok: true, entity: r.face } : brokenResolution(r.reason, r.candidates);
 }
 
-/** Free the edges and vertices of a resolution. Its faces belong to the shape's topology cache. */
-export function disposeResolution(resolution: LineageResolution): void {
+/**
+ * Free the edges and vertices of a resolution. Its faces belong to the shape's topology cache.
+ * An edge in `metadata.failedEdges` of a failed `result` stays: the caller of the operation gets it.
+ */
+export function disposeResolution(resolution: LineageResolution, result?: Result<unknown>): void {
+  const failedEdges = result?.ok === false ? result.error.metadata?.['failedEdges'] : undefined;
+  const handedOut: readonly unknown[] = Array.isArray(failedEdges) ? failedEdges : [];
   const entities = resolution.ok ? [resolution.entity] : (resolution.candidates ?? []);
-  for (const entity of entities) if (!isFace(entity)) entity[Symbol.dispose]();
+  for (const entity of entities) {
+    if (!isFace(entity) && !handedOut.includes(entity)) entity[Symbol.dispose]();
+  }
 }
 
 /** Role table for a from-scratch rebuild, reusing a per-origin cache. */
