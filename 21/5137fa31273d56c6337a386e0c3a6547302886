@@ -1,0 +1,27 @@
+src/kernel/occtWasm/sweepOps.ts
+  s_9e69d2d513740a::t_94bb8f3ab2daea 395
+src/operations/loftFns.ts
+  s_9e69d2d513740a::t_94bb8f3ab2daea 272-273,275-277,284,289
+tests/loftFns.test.ts
+  s_9e69d2d513740a::t_94bb8f3ab2daea 106-109,115-116
+  s_9e69d2d513740a::t_874c55c32eb284 110-114
+tests/wasmArenaDisposal.test.ts
+  s_9e69d2d513740a::t_94bb8f3ab2daea 1476-1495
+  s_9e69d2d513740a::t_8d3c3c36593eb3 124
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "215137fa31273d56c6337a386e0c3a6547302886",
+  "prompts": {},
+  "sessions": {
+    "s_9e69d2d513740a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a78d590-39e3-4824-bf83-956148a154ae",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
