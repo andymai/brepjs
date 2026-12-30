@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.33.31](https://github.com/andymai/brepjs/compare/brepjs-v20.33.30...brepjs-v20.33.31) (2026-12-30)
+
+
+### Bug Fixes
+
+* **topology:** refuse a size of 0 in cylinder, sphere and torus ([#3077](https://github.com/andymai/brepjs/issues/3077)) ([0089337](https://github.com/andymai/brepjs/commit/0089337bf4fddd41038d1c7a995b0d4e4ab8f70b))
+
 ## [20.33.30](https://github.com/andymai/brepjs/compare/brepjs-v20.33.29...brepjs-v20.33.30) (2026-12-30)
 
 
