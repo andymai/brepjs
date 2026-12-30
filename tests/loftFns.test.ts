@@ -14,6 +14,8 @@ import {
   unwrap,
   unwrapErr,
   line,
+  outerWire,
+  polygon,
   wire,
   type AnyShape,
   type Dimension,
@@ -101,6 +103,23 @@ describe('loft', () => {
     if (getKernel().kernelId === 'occt-wasm') {
       expect(String(unwrapErr(result).cause)).toContain('end point is in line with an edge');
     }
+  });
+
+  it.each([
+    [10, 5e5],
+    [0.001, 5],
+  ])('refuses for an edge of %s a point in line with it at %s', (size, distance) => {
+    const at = (x: number, y: number): Vec3 => {
+      const angle = Math.PI / 6;
+      return [
+        10 + x * Math.cos(angle) - y * Math.sin(angle),
+        10 + x * Math.sin(angle) + y * Math.cos(angle),
+        0,
+      ];
+    };
+    const corners = [at(0, 0), at(size, 0), at(size, size), at(0, size)];
+    const result = loft([outerWire(unwrap(polygon(corners)))], { startPoint: at(distance, 0) });
+    if (getKernel().kernelId === 'occt-wasm') expect(unwrapErr(result).code).toBe('LOFT_FAILED');
   });
 
   it('keeps an end point that is very near the line of a short edge', () => {

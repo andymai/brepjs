@@ -383,16 +383,19 @@ function sweepViaLegacy(
 const positionOf = (k: OcctKernelWasm, vertex: number): Vec3 =>
   vec3At(take(k.vertexPosition(vertex)));
 
-/** Whether a point is on the line of a straight edge, to 1e-9 of the length of the edge. */
+/**
+ * Whether a point is on the line of a straight edge, to 1e-9 of the size of the triangle that they
+ * make. A point far from a short edge needs this size, because rounding turns such an edge a little.
+ */
 function isInLine(k: OcctKernelWasm, [x, y, z]: Vec3, edge: number): boolean {
   if (k.curveType(edge) !== 'line') return false;
   const [a, b] = withSubShapes(k, edge, 'vertex', (ends) => ends.map((end) => positionOf(k, end)));
   if (!a || !b) return false;
-  const [p, q, r] = [a[0] - x, a[1] - y, a[2] - z];
-  const [u, v, w] = [b[0] - x, b[1] - y, b[2] - z];
-  const length = Math.hypot(u - p, v - q, w - r);
+  const [p, q, r] = [x - a[0], y - a[1], z - a[2]];
+  const [u, v, w] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+  const length = Math.hypot(u, v, w);
   const distance = Math.hypot(q * w - r * v, r * u - p * w, p * v - q * u) / length;
-  return distance <= 1e-9 * length;
+  return distance <= 1e-9 * Math.max(length, Math.hypot(p, q, r));
 }
 
 /**
