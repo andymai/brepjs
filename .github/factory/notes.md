@@ -16,7 +16,7 @@
 
 - Put new functionality in a `*Fns.ts` file first. Then add it to `src/topology/api.ts`.
 - Return a `Result` in place of a throw in layers 2 and 3, unless the function next to it throws for the same kind of error.
-- When you add or change an exported function, update its doc comment, and run `npm run docs:generate-lookup`.
+- When you add or change an exported function, update its doc comment. Then run `npm run docs:generate-lookup` and `npm run format -- docs/function-lookup.md`, because the generator does not format its file.
 
 ## Tests
 
@@ -27,10 +27,10 @@
 
 ## Before each commit
 
-1. Run `npm run format`, then `npm run validate`. It runs the type check, ESLint, the layer check, the format check and the tests of the changed files.
+1. Run `npm run format`. It formats `src/` and `tests/`, so for another changed file run `npm run format -- <file>`. Then run `npm run validate`, which runs the type check, ESLint, the layer check, the format check and the tests of the changed files.
 2. Run `npm run typecheck:tests` and `npm run check:patterns`.
 3. Run `npm run knip` when you added, moved or removed an export or a file.
-4. For a change in `packages/<name>`, also run the `typecheck`, `lint` and `test` scripts that its `package.json` has, with `npm run <script> --workspace=<name>`.
+4. For a change in `packages/<name>`, also run the `npm run` commands of its job in `.github/workflows/ci.yml`, in the same order. The job builds the other packages first, and the type check fails without them. Leave out `eval`, `smoke` and `smoke:standalone`.
 
 ## Pull request
 
