@@ -16,7 +16,6 @@ import {
 import type { Point2D, BoundingBox2d, Curve2D } from '@/2d/lib/index.js';
 import {
   adaptedCurveToPathElem,
-  make2dSegmentCurve,
   samePoint,
   isPoint2D,
   approximateAsSvgCompatibleCurve,
@@ -34,6 +33,7 @@ import type { Plane, PlaneName } from '@/core/planeTypes.js';
 import type { PointInput } from '@/core/types.js';
 import { toVec3 } from '@/core/types.js';
 import { DEG2RAD } from '@/core/constants.js';
+import { isPointInside } from './insideTest.js';
 import type { DrawingInterface, SketchData } from './lib.js';
 import { round5 } from '@/utils/precisionRound.js';
 import { asSVG, viewbox } from './svg.js';
@@ -426,8 +426,9 @@ export default class Blueprint implements DrawingInterface {
   /**
    * Test whether a 2D point lies inside this closed blueprint.
    *
-   * Uses ray-casting (intersection counting) against a segment from the point
-   * to a location guaranteed to be outside the bounding box.
+   * Counts the crossings of the outline with a line from the point to a location
+   * outside the bounding box. When that line touches a corner or a curve, another
+   * line is used.
    *
    * @remarks Returns `false` for points on the boundary.
    * @returns `true` if the point is strictly inside the blueprint.
@@ -435,34 +436,8 @@ export default class Blueprint implements DrawingInterface {
   isInside(point: Point2D): boolean {
     if (!this.boundingBox.containsPoint(point)) return false;
 
-    const kernel = getKernel();
-    const segment = make2dSegmentCurve(point, this.boundingBox.outsidePoint());
-
-    try {
-      const onCurve = this.curves.find((c) => c.isOnCurve(point));
-      if (onCurve) return false;
-
-      const seen: Point2D[] = [];
-      let crossCounts = 0;
-
-      this.curves.forEach((c) => {
-        if (c.boundingBox.isOut(segment.boundingBox)) return;
-        const result = kernel.intersectCurves2d(segment.wrapped, c.wrapped, 1e-9);
-        for (const pt of result.points) {
-          if (!seen.some((s) => samePoint(s, pt, 1e-9))) {
-            seen.push(pt);
-            crossCounts++;
-          }
-        }
-        for (const seg of result.segments) {
-          seg.delete();
-        }
-      });
-
-      return !!(crossCounts % 2);
-    } finally {
-      segment.delete();
-    }
+    if (this.curves.some((c) => c.isOnCurve(point))) return false;
+    return isPointInside(this.curves, this.boundingBox, point);
   }
 
   /** Check whether the first and last points coincide (the profile is closed). */
