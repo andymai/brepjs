@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.33.28](https://github.com/andymai/brepjs/compare/brepjs-v20.33.27...brepjs-v20.33.28) (2026-12-30)
+
+
+### Bug Fixes
+
+* **operations:** return from roof() for a very small round footprint ([#3070](https://github.com/andymai/brepjs/issues/3070)) ([ada2ca0](https://github.com/andymai/brepjs/commit/ada2ca0020198239ed32bab97af58e3520b2dab7))
+
 ## [20.33.27](https://github.com/andymai/brepjs/compare/brepjs-v20.33.26...brepjs-v20.33.27) (2026-12-30)
 
 
