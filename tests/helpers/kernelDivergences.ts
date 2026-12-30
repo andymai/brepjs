@@ -112,6 +112,12 @@ export const divergences: DivergenceMap = {
       kind: 'not-implemented',
       reason: 'manifold is a mesh kernel with no hidden-line-removal projection (projectEdges).',
     },
+    // drawFaceOutline.test.ts
+    'drawFaceOutline.exactCurves': {
+      kind: 'not-implemented',
+      reason:
+        'manifold is a mesh kernel: the flat faces of a cylinder are its facets, the face of a sketch has no edges to read, and projectEdges is not implemented.',
+    },
     // -----------------------------------------------------------------------
     // originGeometricFallback.test.ts — mesh CSG splits/attributes faces its own way
     // -----------------------------------------------------------------------

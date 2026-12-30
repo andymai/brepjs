@@ -4,11 +4,25 @@ import type { Plane } from '@/core/planeTypes.js';
 import type { Face, Edge } from '@/core/shapeTypes.js';
 import { createEdge } from '@/core/shapeTypes.js';
 import { uvBounds, faceGeomType } from '@/topology/faceFns.js';
-import { getOrientation } from '@/topology/curveFns.js';
+import { curveIsClosed, getCurveType, getOrientation } from '@/topology/curveFns.js';
 import { type Result, ok, err } from '@/core/result.js';
 import { validationError } from '@/core/errors.js';
+import { vecDistance } from '@/core/vecOps.js';
 import type { Point2D } from './lib/index.js';
-import { BoundingBox2d, Curve2D } from './lib/index.js';
+import {
+  add2d,
+  BoundingBox2d,
+  Curve2D,
+  distance2d,
+  make2dCircle,
+  make2dSegmentCurve,
+  make2dThreePointArc,
+  PRECISION_INTERSECTION,
+  PRECISION_POINT,
+  samePoint,
+  scalarMultiply2d,
+  subtract2d,
+} from './lib/index.js';
 
 /** Compute the 2D bounding box enclosing all given curves. */
 export const curvesBoundingBox = (curves: Curve2D[]): BoundingBox2d => {
@@ -195,9 +209,50 @@ function multiplyByStretch(transformation: KernelType, ratio: number, direction:
   }
 }
 
+/**
+ * The 2D line, arc or circle of an edge on a plane, or null for each other edge.
+ * A full circle is always counterclockwise, because `Blueprint` cannot find the
+ * orientation of an outline that has only one curve.
+ */
+function exactCurveOnPlane(e: Edge, face: Face): Curve2D | null {
+  const kernel = getKernel();
+  const curveType = getCurveType(e);
+  if (curveType !== 'LINE' && curveType !== 'CIRCLE') return null;
+  if (faceGeomType(face) !== 'PLANE') return null;
+
+  const [first, last] = kernel.curveParameters(e.wrapped);
+  const middlePoint = kernel.curvePointAtParam(e.wrapped, (first + last) / 2);
+  const middle = kernel.uvFromPoint(face.wrapped, middlePoint);
+  if (!middle) return null;
+  const [start, end] = [first, last].map((parameter) => {
+    const point = kernel.curvePointAtParam(e.wrapped, parameter);
+    const uv = kernel.uvFromPoint(face.wrapped, point);
+    if (!uv) return null;
+    // On a plane that is not parallel to XY, brepkit gives coordinates that do not keep distances.
+    const error = distance2d(uv, middle) - vecDistance(point, middlePoint);
+    return Math.abs(error) <= PRECISION_POINT ? uv : null;
+  });
+  if (!start || !end) return null;
+
+  if (curveType === 'CIRCLE' && curveIsClosed(e)) {
+    return make2dCircle(distance2d(start, middle) / 2, scalarMultiply2d(add2d(start, middle), 0.5));
+  }
+  const [from, to] = getOrientation(e) === 'backward' ? [end, start] : [start, end];
+  if (curveType === 'LINE') return make2dSegmentCurve(from, to);
+  // A circle through three points misses its end points when the coordinates or the radius are large.
+  using arc = make2dThreePointArc([0, 0], subtract2d(middle, from), subtract2d(to, from));
+  const curve = new Curve2D(kernel.translateCurve2d(arc.wrapped, from[0], from[1]));
+  const reaches = (a: Point2D, b: Point2D) => samePoint(a, b, PRECISION_INTERSECTION);
+  if (reaches(curve.firstPoint, from) && reaches(curve.lastPoint, to)) return curve;
+  curve.delete();
+  return null;
+}
+
 /** Extract the 2D parametric curve of an edge on a face's surface. */
 export function edgeToCurve(e: Edge, face: Face): Curve2D {
   const kernel = getKernel();
+  const exact = exactCurveOnPlane(e, face);
+  if (exact) return exact;
   const handle = kernel.extractCurve2dFromEdge(e.wrapped, face.wrapped);
   const curve = new Curve2D(handle);
   if (getOrientation(e) === 'backward') {
