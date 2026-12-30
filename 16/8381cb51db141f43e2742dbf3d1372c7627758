@@ -1,0 +1,25 @@
+tests/boolean2dRegression.test.ts
+  s_9e69d2d513740a::t_e344f7b0557d03 623-635,637-640,643-646,648-658,666-674
+  s_9e69d2d513740a::t_77c654e25b074b 636,647,659-665
+  s_9e69d2d513740a::t_39fc08fe79d1dd 641-642
+src/2d/blueprints/blueprint.ts
+  s_9e69d2d513740a::t_2a416474a1ffb5 36,429-431,439-440
+src/2d/blueprints/insideTest.ts
+  s_9e69d2d513740a::t_2a416474a1ffb5 1-72
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "168381cb51db141f43e2742dbf3d1372c7627758",
+  "prompts": {},
+  "sessions": {
+    "s_9e69d2d513740a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a78d590-39e3-4824-bf83-956148a154ae",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
