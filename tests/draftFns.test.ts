@@ -5,6 +5,7 @@ import { shouldSkipSuite, skipIfDiverges } from './helpers/kernelDivergences.js'
 import {
   box,
   colorFaces,
+  cylinder,
   drawRoundedRectangle,
   findFacesByTag,
   getFaceColor,
@@ -13,12 +14,14 @@ import {
   getFaces,
   getBounds,
   measureVolume,
+  normalAt,
   isOk,
   isErr,
   unwrap,
   unwrapErr,
   draft,
   tagFaces,
+  vecDot,
 } from '@/index.js';
 import { getDisposalStats } from '@/core/disposal.js';
 import { getKernel } from '@/kernel/index.js';
@@ -225,6 +228,55 @@ describe('draft', () => {
   // line where it meets the neutral plane, so a 10 mm cube whose sides draft
   // by α keeps a (10 - 2·z·tan α) square section at height z above it.
   // ------------------------------------------------------------------
+
+  describe('metadata', () => {
+    const upright = (face: Face) => Math.abs(normalAt(face)[2]) < 0.5;
+    const taper = (part: ValidSolid, faces: Face[]) =>
+      unwrap(draft(part, faces, { pullDirection: [0, 0, 1], neutralPlane: [0, 0, 0], angle: 5 }));
+
+    it('keeps the tag and the color of a tilted face', (ctx) => {
+      skipIfDiverges(ctx, 'draftFns.neutralPlane');
+      using part = box(10, 10, 10);
+      const side = findFacesByNormal(part, 'X').slice(0, 1);
+      const neighbour = findFacesByNormal(part, 'Y').slice(0, 1);
+      tagFaces(part, side, 'drafted');
+      tagFaces(part, neighbour, 'neighbour');
+      colorFaces(part, side, '#ff0000');
+      using result = taper(part, side);
+
+      const drafted = findFacesByTag(result, 'drafted');
+      expect(drafted).toHaveLength(1);
+      expect(Math.abs(normalAt(drafted[0] as Face)[2])).toBeCloseTo(Math.sin(Math.PI / 36), 6);
+      expect(getFaces(result).filter((f) => getFaceColor(result, f))).toHaveLength(1);
+      expect(getFaceColor(result, drafted[0]!)).toBeDefined();
+      expect(findFacesByTag(result, 'neighbour')).toHaveLength(1);
+    });
+
+    it('keeps the tag of each side when all sides tilt', (ctx) => {
+      skipIfDiverges(ctx, 'draftFns.neutralPlane');
+      using part = box(10, 10, 10);
+      const sides = getFaces(part).filter(upright);
+      sides.forEach((face, i) => tagFaces(part, [face], `side ${i}`));
+      using result = taper(part, sides);
+      sides.forEach((face, i) => {
+        const [tilted, ...others] = findFacesByTag(result, `side ${i}`);
+        expect(others).toHaveLength(0);
+        expect(vecDot(normalAt(tilted as Face), normalAt(face))).toBeCloseTo(
+          Math.cos(Math.PI / 36),
+          6
+        );
+      });
+    });
+
+    it('keeps the tag of the round side of a cylinder', (ctx) => {
+      skipIfDiverges(ctx, 'draftFns.neutralPlane');
+      using part = cylinder(5, 10);
+      const round = getFaces(part).filter(upright);
+      tagFaces(part, round, 'round');
+      using result = taper(part, round);
+      expect(findFacesByTag(result, 'round')).toHaveLength(1);
+    });
+  });
 
   describe('neutral plane and several faces', () => {
     const tan = (deg: number) => Math.tan((deg * Math.PI) / 180);

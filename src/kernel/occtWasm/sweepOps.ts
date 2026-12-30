@@ -5,8 +5,9 @@
  */
 
 import type { KernelShape, KernelType } from '@/kernel/types.js';
+import { vec3At, type Vec3 } from '@/utils/vec3.js';
 import type { OcctKernelWasm, OcctWasmModule } from './occtWasmTypes.js';
-import { makeVecU32, unwrap, wrapResult } from './helpers.js';
+import { makeVecU32, take, unwrap, withSubShapes, wrapResult } from './helpers.js';
 
 // occt-wasm SweepMode / SweepContact / TransitionMode ordinals. Mirrored rather
 // than imported so the adapter keeps working against the raw Embind kernel,
@@ -379,6 +380,42 @@ function sweepViaLegacy(
   );
 }
 
+const positionOf = (k: OcctKernelWasm, vertex: number): Vec3 =>
+  vec3At(take(k.vertexPosition(vertex)));
+
+/**
+ * Whether a point is on the line of a straight edge, to 1e-9 of the size of the triangle that they
+ * make. A point far from a short edge needs this size, because rounding turns such an edge a little.
+ */
+function isInLine(k: OcctKernelWasm, [x, y, z]: Vec3, edge: number): boolean {
+  if (k.curveType(edge) !== 'line') return false;
+  const [a, b] = withSubShapes(k, edge, 'vertex', (ends) => ends.map((end) => positionOf(k, end)));
+  if (!a || !b) return false;
+  const [p, q, r] = [x - a[0], y - a[1], z - a[2]];
+  const [u, v, w] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+  const length = Math.hypot(u, v, w);
+  const distance = Math.hypot(q * w - r * v, r * u - p * w, p * v - q * u) / length;
+  return distance <= 1e-9 * Math.max(length, Math.hypot(p, q, r));
+}
+
+/**
+ * Throw if an end point is on the line of a straight edge of the profile next to it. The face
+ * between them has no area, and the kernel never returns for such a face.
+ */
+function refusePointInLine(
+  k: OcctKernelWasm,
+  tip: number,
+  profile: KernelShape | undefined,
+  name: string
+): void {
+  if (!tip || !profile) return;
+  const point = positionOf(k, tip);
+  const isRefused = withSubShapes(k, unwrap(profile), 'edge', (edges) =>
+    edges.some((edge) => isInLine(k, point, edge))
+  );
+  if (isRefused) throw new Error(`loft: the ${name} point is in line with an edge of the profile`);
+}
+
 export function loftAdvanced(
   k: OcctKernelWasm,
   Module: OcctWasmModule,
@@ -395,6 +432,8 @@ export function loftAdvanced(
   const ruled = options?.ruled ?? false;
   const startV = options?.startVertex ? unwrap(options.startVertex) : 0;
   const endV = options?.endVertex ? unwrap(options.endVertex) : 0;
+  refusePointInLine(k, startV, wires[0], 'start');
+  refusePointInLine(k, endV, wires.at(-1), 'end');
   const vec = makeVecU32(Module, wires.map(unwrap));
   try {
     if (startV || endV) {

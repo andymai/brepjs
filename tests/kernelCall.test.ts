@@ -2,6 +2,7 @@ import { describe, expect, it, beforeAll } from 'vitest';
 import { initKernel } from './setup.js';
 import {
   box,
+  faceCenter,
   sphere,
   getEdges,
   getFaces,
@@ -200,11 +201,13 @@ describe('pipeline', () => {
   it('chains successful operations', () => {
     const b = box(10, 10, 10);
     const edges = getEdges(b);
-    const faces = getFaces(b);
 
     const result = pipeline(b)
       .then((s) => fillet(s, edges.slice(0, 4), 1))
-      .then((s) => shell(s, faces.slice(0, 1), 0.5)).result;
+      .then((s) => {
+        const side = getFaces(s).filter((f) => faceCenter(f)[0] > 9.9);
+        return shell(s, side, 0.5);
+      }).result;
 
     expect(isOk(result)).toBe(true);
     const vol = unwrap(measureVolume(unwrap(result)));
