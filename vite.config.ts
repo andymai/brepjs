@@ -3,7 +3,8 @@ import dts from 'vite-plugin-dts';
 import { resolve } from 'path';
 
 // flatbush has no CommonJS build. A bundled copy keeps `require('brepjs')` working in tools that
-// cannot load an ES module with `require()`, so `vite build --mode cjs` builds that format alone.
+// cannot load an ES module with `require()`. `external` is the same for all formats of one build,
+// so `npm run build` makes each format with its own mode. Without a mode, one build makes both.
 export default defineConfig(({ mode }) => ({
   resolve: {
     alias: {
@@ -39,14 +40,14 @@ export default defineConfig(({ mode }) => ({
           'src/kernel/occtWasm/occtWasmAdapter.ts'
         ),
       },
-      formats: [mode === 'cjs' ? 'cjs' : 'es'],
+      formats: mode === 'es' || mode === 'cjs' ? [mode] : ['es', 'cjs'],
     },
     rollupOptions: {
       external: [
         'brepjs-opencascade',
         'occt-wasm',
         'opentype.js',
-        ...(mode === 'cjs' ? [] : ['flatbush']),
+        ...(mode === 'es' ? ['flatbush'] : []),
       ],
       output: {
         comments: { legal: true, annotation: true, jsdoc: false },

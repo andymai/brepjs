@@ -220,7 +220,7 @@
     "NOTICE"
   ],
   "scripts": {
-    "build": "vite build && vite build --mode cjs && node scripts/build-quick.js",
+    "build": "vite build --mode es && vite build --mode cjs && node scripts/build-quick.js",
     "build:site": "node scripts/provision-fonts.mjs && npm run build && npm run build --workspace=brepjs-bim && npm run build --workspace=brepjs-sheetmetal && npm run build --workspace=apps/playground && npm run build --workspace=brepjs-mesh2solid && npm run build --workspace=apps/mesh2solid && npm run build --workspace=apps/docs && mkdir -p apps/docs/.vitepress/dist/playground apps/docs/.vitepress/dist/mesh-to-solid && cp -r apps/playground/dist/. apps/docs/.vitepress/dist/playground/ && cp -r apps/mesh2solid/dist/. apps/docs/.vitepress/dist/mesh-to-solid/",
     "dev": "vite build --watch",
     "prepublishOnly": "npm run build",
