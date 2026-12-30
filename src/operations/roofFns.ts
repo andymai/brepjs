@@ -59,7 +59,9 @@ function extractPolygon(w: Wire<Dimension>): { polygon: SkPoint2D[]; z: number }
   }
   gaps += vecDistance(at, start);
   if (gaps > 1e-5 * length) throw new Error('The edges of the wire do not form one closed loop');
-  if (heights.some((z) => Math.abs(z - start[2]) > 1e-5 * length))
+  // The length alone would permit a steep strip when the strip is long and thin. The area prevents this.
+  const flat = Math.min(1e-5 * length, (1e-3 * Math.abs(signedArea(corners))) / length);
+  if (heights.some((z) => Math.abs(z - start[2]) > flat))
     throw new Error('The wire is not horizontal. All its corners must have the same z');
   return { polygon: corners, z: start[2] };
 }

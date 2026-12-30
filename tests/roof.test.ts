@@ -128,12 +128,15 @@ describe('roof', () => {
     expect(unwrap(measureVolume(house))).toBeCloseTo(2000 + hipVolume(10, 10), 3);
   });
 
-  it('refuses a wire that is not horizontal', () => {
+  it.each([
+    ['a square', 10, 10],
+    ['a long, thin strip', 1000, 0.01],
+  ])('refuses a wire that is not horizontal: %s', (_name, length, width) => {
     const slope: Vec3[] = [
       [0, 0, 0],
-      [10, 0, 0],
-      [10, 10, 10],
-      [0, 10, 10],
+      [length, 0, 0],
+      [length, width, width],
+      [0, width, width],
     ];
     const result = roof(outerWire(unwrap(polygon(slope))) as RoofWire);
     expect(result.ok).toBe(false);
