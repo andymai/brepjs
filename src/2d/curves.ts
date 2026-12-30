@@ -7,6 +7,7 @@ import { uvBounds, faceGeomType } from '@/topology/faceFns.js';
 import { getCurveType, getOrientation } from '@/topology/curveFns.js';
 import { type Result, ok, err } from '@/core/result.js';
 import { validationError } from '@/core/errors.js';
+import { vecDistance } from '@/core/vecOps.js';
 import type { Point2D } from './lib/index.js';
 import {
   add2d,
@@ -16,6 +17,7 @@ import {
   make2dCircle,
   make2dSegmentCurve,
   make2dThreePointArc,
+  PRECISION_POINT,
   samePoint,
   scalarMultiply2d,
 } from './lib/index.js';
@@ -217,10 +219,18 @@ function exactCurveOnPlane(e: Edge, face: Face): Curve2D | null {
   if (faceGeomType(face) !== 'PLANE') return null;
 
   const [first, last] = kernel.curveParameters(e.wrapped);
-  const [start, middle, end] = [first, (first + last) / 2, last].map((parameter) =>
-    kernel.uvFromPoint(face.wrapped, kernel.curvePointAtParam(e.wrapped, parameter))
-  );
-  if (!start || !middle || !end) return null;
+  const middlePoint = kernel.curvePointAtParam(e.wrapped, (first + last) / 2);
+  const middle = kernel.uvFromPoint(face.wrapped, middlePoint);
+  if (!middle) return null;
+  const [start, end] = [first, last].map((parameter) => {
+    const point = kernel.curvePointAtParam(e.wrapped, parameter);
+    const uv = kernel.uvFromPoint(face.wrapped, point);
+    if (!uv) return null;
+    // On a plane that is not parallel to XY, brepkit gives coordinates that do not keep distances.
+    const error = distance2d(uv, middle) - vecDistance(point, middlePoint);
+    return Math.abs(error) <= PRECISION_POINT ? uv : null;
+  });
+  if (!start || !end) return null;
 
   if (curveType === 'CIRCLE' && samePoint(start, end)) {
     return make2dCircle(distance2d(start, middle) / 2, scalarMultiply2d(add2d(start, middle), 0.5));
