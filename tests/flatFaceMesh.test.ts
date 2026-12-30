@@ -1,6 +1,8 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { currentKernel, initKernel } from './setup.js';
 import {
+  compound,
+  cylinder,
   draw,
   exportSTL,
   getFaces,
@@ -14,12 +16,17 @@ import {
   type ShapeMesh,
   type Sketch,
 } from '@/index.js';
+import { addMissingFlatFaces } from '@/kernel/occtWasm/flatFaceMesh.js';
+import { unwrap as unwrapId } from '@/kernel/occtWasm/helpers.js';
+import type { OcctKernelWasm, OcctWasmModule } from '@/kernel/occtWasm/occtWasmTypes.js';
 import { triangulateFlat } from '@/kernel/occtWasm/triangulateFlat.js';
 import type { Vec3 } from '@/utils/vec3.js';
 
 beforeAll(async () => {
   await initKernel();
 }, 30000);
+
+type Parts = { k: OcctKernelWasm; Module: OcctWasmModule };
 
 const corner = (points: ArrayLike<number>, i: number): Vec3 => [
   points[i * 3] ?? NaN,
@@ -78,6 +85,48 @@ describe.skipIf(currentKernel !== 'occt-wasm')(
       expect(end).toBe(result.triangles.length);
     });
 
+    it('is in the mesh of a compound that has the solid two times', () => {
+      const solid = starRoof(18, 25, 0.8, 0.2);
+      const result = mesh(compound([solid, solid]), { tolerance: 0.05, cache: false });
+      const faces = getFaces(solid).filter((f) => unwrap(measureArea(f)) > 1e-9);
+      expect(result.faceGroups.map((g) => g.faceId)).toEqual(
+        expect.arrayContaining(faces.map((f) => getHashCode(f)))
+      );
+    });
+
+    it.each(['vertexPosition', 'wireframe', 'uvFromPoint'])(
+      'frees the buffer and the shapes when the read of %s fails',
+      (name) => {
+        const { k, Module } = getKernel() as unknown as Parts;
+        const fail = () => {
+          throw new Error('read failed');
+        };
+        const buffer = { size: () => 3, get: fail, getPointsPtr: fail, delete: vi.fn() };
+        const failing = new Proxy(k, {
+          get(target, key) {
+            const value: unknown = Reflect.get(target, key);
+            if (key === name) return () => buffer;
+            return typeof value === 'function' ? value.bind(target) : value;
+          },
+        });
+        using part = cylinder(1, 1);
+        const empty = {
+          vertices: new Float32Array(0),
+          normals: new Float32Array(0),
+          triangles: new Uint32Array(0),
+          uvs: new Float32Array(0),
+          faceGroups: [],
+        };
+        const options = { tolerance: 0.05, angularTolerance: 0.5, includeUVs: true };
+        const before = k.getShapeCount();
+        expect(() =>
+          addMissingFlatFaces(failing, Module, unwrapId(part.wrapped), options, empty)
+        ).toThrow('read failed');
+        expect(buffer.delete).toHaveBeenCalledOnce();
+        expect(k.getShapeCount()).toBe(before);
+      }
+    );
+
     it('is in the STL file', () => {
       const solid = starRoof(18, 25, 0.8, 0.2);
       const options = { tolerance: 0.05, angularTolerance: 0.5 };
@@ -89,10 +138,10 @@ describe.skipIf(currentKernel !== 'occt-wasm')(
 
     it('leaves no shape in the arena', () => {
       const solid = starRoof(18, 25, 0.8, 0.2);
-      const kernel = getKernel() as unknown as { k: { getShapeCount(): number } };
-      const before = kernel.k.getShapeCount();
+      const { k } = getKernel() as unknown as Parts;
+      const before = k.getShapeCount();
       mesh(solid, { tolerance: 0.05, cache: false });
-      expect(kernel.k.getShapeCount()).toBe(before);
+      expect(k.getShapeCount()).toBe(before);
     });
   }
 );

@@ -14,11 +14,17 @@ import { triangulateFlat } from './triangulateFlat.js';
 
 const HASH_MAX = 2147483647;
 
-function take<T>(vec: { size(): number; get(i: number): T; delete(): void }): T[] {
-  const values = Array.from({ length: vec.size() }, (_, i) => vec.get(i));
-  vec.delete();
-  return values;
+/** Read a kernel buffer and free it, also when the read fails. */
+function reading<B extends { delete(): void }, T>(buffer: B, read: (buffer: B) => T): T {
+  try {
+    return read(buffer);
+  } finally {
+    buffer.delete();
+  }
 }
+
+const take = <T>(vec: { size(): number; get(i: number): T; delete(): void }): T[] =>
+  reading(vec, () => Array.from({ length: vec.size() }, (_, i) => vec.get(i)));
 
 /** Call `use` with the sub-shapes of a shape, and release them after it. */
 function withSubShapes<T>(
@@ -46,10 +52,10 @@ function pathOf(k: OcctKernelWasm, Module: OcctWasmModule, edge: number, toleran
     const [x = 0, y = 0, z = 0] = take(k.vertexPosition(from));
     const points: Vec3[] = [[x, y, z]];
     if (k.curveType(edge) !== 'line') {
-      const line = k.wireframe(edge, tolerance, 1);
-      const at = line.getPointsPtr() >> 2;
-      const heap = Module.HEAPF32.slice(at, at + line.pointCount);
-      line.delete();
+      const heap = reading(k.wireframe(edge, tolerance, 1), (line) => {
+        const at = line.getPointsPtr() >> 2;
+        return Module.HEAPF32.slice(at, at + line.pointCount);
+      });
       const inner: Vec3[] = [];
       for (let i = 3; i + 3 < heap.length; i += 3)
         inner.push([heap[i] ?? 0, heap[i + 1] ?? 0, heap[i + 2] ?? 0]);
@@ -146,7 +152,8 @@ export function addMissingFlatFaces(
     ])
   );
   const isSmall = [...areas.values()].some((area) => area <= SMALL_AREA);
-  if (!isSmall && k.subShapeCount(shape, 'face') <= mesh.faceGroups.length) return mesh;
+  // A face that the shape contains two times has two groups, and the kernel counts it one time.
+  if (!isSmall && k.subShapeCount(shape, 'face') <= areas.size) return mesh;
 
   const added = withSubShapes(k, shape, 'face', (faces) =>
     faces.flatMap((face) => {
