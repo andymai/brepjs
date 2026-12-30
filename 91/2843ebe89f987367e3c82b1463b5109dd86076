@@ -1,0 +1,25 @@
+packages/brepjs-mesh2solid/tests/analyticFns.test.ts
+  s_f38c4b09c7fd7a::t_568c5269688444 1-2,131-133
+  s_f38c4b09c7fd7a::t_65713f1dac3391 128-130
+  s_f38c4b09c7fd7a::t_df6102a9b74b22 134
+packages/brepjs-mesh2solid/src/solidFns.ts
+  s_f38c4b09c7fd7a::t_568c5269688444 69-70
+packages/brepjs-mesh2solid/tests/pageEvents.test.ts
+  s_f38c4b09c7fd7a::t_568c5269688444 3,17-27
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "912843ebe89f987367e3c82b1463b5109dd86076",
+  "prompts": {},
+  "sessions": {
+    "s_f38c4b09c7fd7a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fbccd278-64a9-4d20-b956-afd5ccc2846b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
