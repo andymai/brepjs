@@ -122,6 +122,7 @@ import {
   withKernel,
   isOk,
   isErr,
+  unwrapErr,
   unwrap,
   faceFinder,
   edgeFinder,
@@ -2648,6 +2649,23 @@ describe.skipIf(!isOcctWasm)('occt-wasm arena disposal', () => {
           if (isOk(solid(getFaces(part).slice(0, count)))) throw new Error('not refused');
         })
       ).toBe(0);
+    });
+
+    it('solid() leaks nothing when the validity check throws', () => {
+      const spy = vi.spyOn(getKernel(), 'isValid').mockImplementation(() => {
+        throw new Error('no answer');
+      });
+      try {
+        expect(
+          perIterationLeak(() => {
+            using part = box(4, 4, 4);
+            expect(unwrapErr(solid(getFaces(part))).code).toBe('SOLID_BUILD_FAILED');
+          })
+        ).toBe(0);
+        expect(spy).toHaveBeenCalled();
+      } finally {
+        spy.mockRestore();
+      }
     });
   });
 

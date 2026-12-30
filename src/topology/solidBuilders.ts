@@ -4,9 +4,10 @@
  */
 
 import { getKernel } from '@/kernel/index.js';
+import { isUnsupportedKernelOperationError } from '@/kernel/unsupported.js';
 import type { Vec3 } from '@/core/types.js';
 import { type Result, ok, err, andThen } from '@/core/result.js';
-import { BrepErrorCode, kernelError, typeCastError } from '@/core/errors.js';
+import { BrepErrorCode, kernelError, typeCastError, unsupportedError } from '@/core/errors.js';
 import { refuseNonFinite } from '@/core/sizeChecks.js';
 import type {
   AnyShape,
@@ -153,12 +154,14 @@ export function makeCompound(shapeArray: AnyShape<Dimension>[]): Compound {
  *
  * @param facesOrShells - An array of faces and shells to be welded.
  * @returns A solid that contains all the faces and shells. Err `SOLID_BUILD_FAILED` when they do
- *   not weld into one shell, or when the shell is not closed.
+ *   not weld into one shell, or when the shell is not closed. Err `UNSUPPORTED_CAPABILITY` on a
+ *   kernel that cannot make a solid from faces.
  *
  * @category Solids
  */
 export function makeSolid(facesOrShells: Array<Face | Shell>): Result<ValidSolid> {
-  const { SOLID_BUILD_FAILED } = BrepErrorCode;
+  const { SOLID_BUILD_FAILED, UNSUPPORTED_CAPABILITY } = BrepErrorCode;
+  const kernel = getKernel();
   try {
     // The welded shell is an intermediate consumed by solidFromShell (the solid
     // shares its refcounted TShape); dispose it. castResultShape releases the
@@ -167,11 +170,20 @@ export function makeSolid(facesOrShells: Array<Face | Shell>): Result<ValidSolid
     if (!isShell(shell)) {
       return err(typeCastError(SOLID_BUILD_FAILED, 'The faces do not weld into one shell'));
     }
-    const solid = castResultShape(getKernel().solidFromShell(shell.wrapped));
-    if (isSolid(solid) && getKernel().isValid(solid.wrapped)) return ok(solid as ValidSolid);
-    disposeResultShape(solid);
+    const solid = castResultShape(kernel.solidFromShell(shell.wrapped));
+    let isUsable = false;
+    try {
+      isUsable = isSolid(solid) && kernel.isValid(solid.wrapped);
+      if (isUsable) return ok(solid as ValidSolid);
+    } finally {
+      if (!isUsable) disposeResultShape(solid);
+    }
     return err(typeCastError(SOLID_BUILD_FAILED, 'The faces do not make a closed, valid solid'));
   } catch (e) {
+    if (isUnsupportedKernelOperationError(e)) {
+      const message = `solid: the ${kernel.kernelId} kernel cannot make a solid from faces`;
+      return err(unsupportedError(UNSUPPORTED_CAPABILITY, message, e));
+    }
     return err(kernelError(SOLID_BUILD_FAILED, 'Could not make a solid of the faces', e));
   }
 }
