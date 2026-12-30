@@ -392,7 +392,7 @@ function isInLine(k: OcctKernelWasm, [x, y, z]: Vec3, edge: number): boolean {
   const [u, v, w] = [b[0] - x, b[1] - y, b[2] - z];
   const length = Math.hypot(u - p, v - q, w - r);
   const distance = Math.hypot(q * w - r * v, r * u - p * w, p * v - q * u) / length;
-  return distance <= 1e-9 * Math.max(length, 1);
+  return distance <= 1e-9 * length;
 }
 
 /**

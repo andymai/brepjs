@@ -269,32 +269,24 @@ export function loftAll(entries: readonly LoftAllEntry[]): Result<Shape3D[]> {
     };
   });
 
+  const results: Shape3D[] = [];
+  let isComplete = false;
   try {
-    const shapes =
-      kernel.loftBatch?.(kernelEntries) ??
-      kernelEntries.map((e) =>
-        kernel.loftAdvanced(e.wires, {
-          solid: e.solid,
-          ruled: e.ruled,
-          tolerance: e.tolerance,
-          startVertex: e.startVertex,
-          endVertex: e.endVertex,
-        })
-      );
-
-    const results: Shape3D[] = [];
-    for (const shape of shapes) {
-      const cast = castResultShape(shape);
+    const batch = kernel.loftBatch?.(kernelEntries);
+    for (const [i, { wires, ...options }] of kernelEntries.entries()) {
+      const cast = castResultShape(batch?.[i] ?? kernel.loftAdvanced(wires, options));
       if (!isShape3D(cast)) {
         disposeResultShape(cast);
         return err(typeCastError('LOFT_ALL_NOT_3D', 'Batch loft entry did not produce a 3D shape'));
       }
       results.push(cast);
     }
+    isComplete = true;
     return ok(results);
   } catch (e) {
     return err(kernelError('LOFT_ALL_FAILED', 'Batch loft operation failed', e));
   } finally {
+    if (!isComplete) results.forEach(disposeResultShape);
     for (const v of verticesToDelete) kernel.dispose(v);
   }
 }

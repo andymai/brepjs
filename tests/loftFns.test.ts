@@ -103,6 +103,17 @@ describe('loft', () => {
     }
   });
 
+  it('keeps an end point that is very near the line of a short edge', () => {
+    const size = 0.001;
+    const w = wireOf(castShape(sketchRectangle(size, size).wire.wrapped));
+    const height = 1e-6 * size;
+    const result = loft([w], { startPoint: [size / 2, size / 5, height] });
+    if (getKernel().kernelId === 'occt-wasm') {
+      const volume = unwrap(measureVolume(unwrap(result)));
+      expect(volume / ((size * size * height) / 3)).toBeCloseTo(1, 4);
+    }
+  });
+
   it('keeps an end point that is near a corner, or that is on an arc', () => {
     const w1 = wireOf(castShape(sketchRectangle(10, 10).wire.wrapped));
     const w2 = wireOf(translate(w1, [0, 0, 20]));

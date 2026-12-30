@@ -121,6 +121,7 @@ import {
   withKernel,
   isOk,
   isErr,
+  unwrapErr,
   unwrap,
   faceFinder,
   edgeFinder,
@@ -1468,6 +1469,26 @@ describe.skipIf(!isOcctWasm)('occt-wasm arena disposal', () => {
           );
           const r = loft(getWires(face), { startPoint: [10, 10, 0] });
           if (isOk(r)) throw new Error('not refused');
+        })
+      ).toBe(0);
+    });
+
+    it('loftAll leaks nothing when it refuses a later entry', () => {
+      expect(
+        perIterationLeak(() => {
+          using face = unwrap(
+            polygon([
+              [0, 0, 0],
+              [10, 0, 0],
+              [10, 10, 0],
+            ])
+          );
+          const wires = getWires(face);
+          const r = loftAll([
+            { wires, startPoint: [5, 5, 10] },
+            { wires, startPoint: [10, 10, 0] },
+          ]);
+          expect(unwrapErr(r).code).toBe('LOFT_ALL_FAILED');
         })
       ).toBe(0);
     });
