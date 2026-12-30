@@ -87,7 +87,7 @@ export const selfIntersections = (curve: Curve2D, precision = 1e-9): Result<Poin
     intersections = result.points;
     // Clean up segment handles we don't need
     for (const seg of result.segments) {
-      seg.delete();
+      new Curve2D(seg).delete();
     }
   } catch (e) {
     return err(computationError('SELF_INTERSECTION_FAILED', 'Self intersection failed', e));

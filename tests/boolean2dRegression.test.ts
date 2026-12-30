@@ -15,7 +15,9 @@ import {
   fuseBlueprints,
   cutBlueprints,
   intersectBlueprints,
+  isValid,
   measureArea,
+  measureVolume,
   Sketch,
   Sketches,
   unwrap,
@@ -618,5 +620,127 @@ describe('outlines that touch without crossing', () => {
   it('keeps outlines that touch at a single point apart', () => {
     const result = square().fuse(drawCircle(5).translate(10, 0));
     expect(totalArea(result)).toBeCloseTo(100 + disk, 3);
+  });
+});
+
+describe('an inside test whose line touches a corner (#3050)', () => {
+  /** The volume of a drawing after an extrusion by 1. Each solid of it must be valid. */
+  const volumeOf = (d: Drawing) => {
+    const sketch = d.sketchOnPlane('XY');
+    const parts = sketch instanceof Sketches ? sketch.sketches : [sketch];
+    return parts.reduce((sum, part) => {
+      if (!(part instanceof Sketch || part instanceof CompoundSketch)) {
+        throw new Error('unexpected sketch type');
+      }
+      using solid = part.extrude(1);
+      expect(isValid(solid)).toBe(true);
+      return sum + unwrap(measureVolume(solid));
+    }, 0);
+  };
+
+  const notched = () =>
+    draw([0, 0]).lineTo([10, 0]).lineTo([10, 10]).lineTo([5, 5]).lineTo([0, 10]).close();
+
+  it('combines a notched plate and a square with a corner in the notch', () => {
+    const square = () => draw([6.7, 5.8]).hLine(1.5).vLine(1.5).hLine(-1.5).close();
+    const common = 1.5 ** 2 - 0.6 ** 2 / 2;
+    expect(volumeOf(notched().cut(square()))).toBeCloseTo(75 - common, 6);
+    expect(volumeOf(notched().fuse(square()))).toBeCloseTo(75 + 1.5 ** 2 - common, 6);
+    expect(volumeOf(notched().intersect(square()))).toBeCloseTo(common, 6);
+  });
+
+  it('cuts a disc from the middle of a concave arc', () => {
+    const plate = () =>
+      draw([0, 0]).lineTo([10, 0]).lineTo([10, 8]).threePointsArcTo([0, 8], [5, 4]).close();
+    const both = volumeOf(plate().fuse(drawCircle(0.4).translate(5, 4)));
+    const cut = volumeOf(plate().cut(drawCircle(0.4).translate(5, 4)));
+    // The plate (50.180015) minus the part of the disc below a circle of radius 5.125.
+    expect(cut).toBeCloseTo(49.924524, 6);
+    expect(both - cut).toBeCloseTo(Math.PI * 0.4 ** 2, 6);
+  });
+
+  it('gives the side of a point when the line to the outside goes through a corner', () => {
+    const plate = notched().blueprint;
+    // Each line from these points to (10.1, 10.09) goes through the corner (10, 10).
+    for (const x of [6, 7, 8, 9]) {
+      expect(plate.isInside([x, 10 - (10 - x) * 0.9]), `outside at x = ${x}`).toBe(false);
+    }
+    for (const x of [1, 2, 3, 4]) {
+      expect(plate.isInside([x, 10 - (10 - x) * 0.9]), `inside at x = ${x}`).toBe(true);
+    }
+  });
+
+  it('gives the side of a point when the line to the outside is a tangent of an arc', () => {
+    // The arc bulges into the plate, and its lowest part is a circle around (5, 10).
+    const plate = draw([0, 0])
+      .lineTo([10, 0])
+      .lineTo([10, 10])
+      .lineTo([8, 10])
+      .threePointsArcTo([2, 10], [5, 7])
+      .lineTo([0, 10])
+      .close().blueprint;
+    const [ox, oy] = [10.1, 10.09];
+    const [dx, dy] = [ox - 5, oy - 10];
+    const reach = Math.hypot(dx, dy);
+    const angle = Math.atan2(dy, dx) - Math.acos(3 / reach);
+    const touch = [5 + 3 * Math.cos(angle), 10 + 3 * Math.sin(angle)] as const;
+    const beyond = [touch[0] * 1.5 - ox * 0.5, touch[1] * 1.5 - oy * 0.5] as const;
+    expect(plate.isInside([beyond[0], beyond[1]])).toBe(true);
+  });
+
+  it('gives the side of a point when several lines to the outside touch a corner', () => {
+    const outline = draw([0, 0])
+      .lineTo([6.1589285714285715, 0])
+      .lineTo([10, 0])
+      .lineTo([10, 1])
+      .lineTo([7.55, 4.109])
+      .lineTo([10, 2])
+      .lineTo([10, 10])
+      .lineTo([4, 10])
+      .lineTo([4.571, 7.8])
+      .lineTo([3, 10])
+      .lineTo([0, 10])
+      .lineTo([0, 5.5])
+      .lineTo([2.45, 4.6595])
+      .lineTo([0, 4.5])
+      .close().blueprint;
+    expect(outline.isInside([5, 5.5])).toBe(true);
+  });
+
+  it('gives the side of a point when more lines to the outside run along an edge', () => {
+    // The first line goes from here to (10.1, 10.09), through the corner (10, 10).
+    const [px, py] = [4, 4.6];
+    const at = (angle: number, distance: number): [number, number] => [
+      px + distance * Math.cos(angle),
+      py + distance * Math.sin(angle),
+    ];
+    const angleTo = (x: number, y: number) =>
+      (Math.atan2(y - py, x - px) + 2 * Math.PI) % (2 * Math.PI);
+
+    // Each slot has an edge on one of the next five lines, which go to a circle around the plate.
+    const slots = [1, 2, 3, 4, 5].map((i) => {
+      const golden = i * Math.PI * (3 - Math.sqrt(5));
+      const radius = Math.hypot(10, 10) * 0.51;
+      const angle = angleTo(5 + radius * Math.cos(golden), 5 + radius * Math.sin(golden));
+      return { angle, points: [at(angle, 3.5), at(angle, 2), at(angle + 0.1, 3.5)] };
+    });
+    const corners = (
+      [
+        [0, 0],
+        [10, 0],
+        [10, 10],
+        [0, 10],
+      ] as const
+    ).map(([x, y]) => ({
+      angle: angleTo(x, y),
+      points: [[x, y] as [number, number]],
+    }));
+    const [start, ...rest] = [...slots, ...corners]
+      .sort((a, b) => a.angle - b.angle)
+      .flatMap((s) => s.points);
+
+    let pen = draw(start);
+    for (const corner of rest) pen = pen.lineTo(corner);
+    expect(pen.close().blueprint.isInside([px, py])).toBe(true);
   });
 });

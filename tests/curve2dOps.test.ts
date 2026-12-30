@@ -40,6 +40,7 @@ import {
   typeCurve2d,
 } from '@/2d.js';
 import { Curve2D } from '@/2d/lib/curve2D.js';
+import { selfIntersections } from '@/2d/lib/intersections.js';
 import { make2dOffset } from '@/2d/lib/offset.js';
 import {
   make2dBezierCurve,
@@ -569,6 +570,16 @@ describeOcctWasm('lifting without makeBSplineEdge', () => {
     } finally {
       delete raw['makeBSplineEdge'];
     }
+  });
+});
+
+describe('selfIntersections', () => {
+  it.each([
+    ['a line', () => make2dSegmentCurve([0, 0], [5, 0])],
+    ['an arc', () => make2dThreePointArc([0, 0], [1, 1], [2, 0])],
+  ])('finds no intersection in %s', (_name, make) => {
+    using curve = make();
+    expect(unwrap(selfIntersections(curve))).toEqual([]);
   });
 });
 
