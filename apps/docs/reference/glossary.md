@@ -161,7 +161,7 @@ Terms used throughout brepjs documentation, in alphabetical order. Where a term 
 
 **`shape()`**: the fluent wrapper. `shape(b).cut(c).fillet(2).val`.
 
-**Sketch**: a planar face built from a closed wire. The output of `Sketcher.close()` and `sketchCircle()` etc.
+**Sketch**: a wire with a default origin and direction for the next operation. The wire is on a plane, except for a helix from `sketchHelix()` or a sketch on a curved face. `Sketcher.close()` and canned shapes such as `sketchCircle()` give a closed sketch. `sketchHelix()` gives an open sketch, and `Sketcher.done()` and `sketchParametricFunction()` can also give one. `face()` makes a face from a closed sketch.
 
 **`Sketcher`**: the 2D builder class. `new Sketcher('XY').movePointerTo([0,0]).lineTo([10,0]).close().extrude(5)`. See [2D Sketching](../tasks/sketching).
 
