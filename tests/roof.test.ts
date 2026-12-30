@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, beforeAll } from 'vitest';
-import { initKernel } from './setup.js';
+import { currentKernel, initKernel } from './setup.js';
 import * as brepjs from '@/index.js';
 import { type Vec3, extrude, face, getFaces, measureArea, measureVolume } from '@/index.js';
 import type { ClosedWire, Dimension } from '@/core/shapeTypes.js';
 import type { PlanarWire } from '@/core/validityTypes.js';
-import { unwrap } from '@/core/result.js';
+import { unwrap, unwrapErr } from '@/core/result.js';
 
 type RoofWire = ClosedWire<Dimension> & PlanarWire<Dimension>;
 
@@ -87,6 +87,22 @@ describe('roof', () => {
     const result = roof(roofWire(corners(text)));
     const area = result.ok ? unwrap(measureArea(result.value)).toFixed(3) : result.error.code;
     expect(['ROOF_FAILED', '1382900.757', '54491.000']).toContain(area);
+  });
+
+  it.each([60, 85])('returns for a round footprint of 0.03 with a slope of %s', (angle) => {
+    const round = (value: number) => Math.round(value * 1e8) / 1e8;
+    const footprint = Array.from({ length: 36 }, (_, i): Vec3 => {
+      const turn = (i * Math.PI) / 18 - 1.1630486;
+      return [round(0.015 * Math.cos(turn)), round(0.015 * Math.sin(turn)), 0];
+    });
+    const result = roof(roofWire(footprint), { angle });
+    if (angle === 85 && currentKernel === 'brepkit') {
+      expect(unwrapErr(result).code).toBe('ROOF_FAILED');
+      return;
+    }
+    const area = 18 * 0.015 ** 2 * Math.sin(Math.PI / 18);
+    const height = 0.015 * Math.cos(Math.PI / 36) * Math.tan((angle * Math.PI) / 180);
+    expect(unwrap(measureVolume(unwrap(result))) / ((area * height) / 3)).toBeCloseTo(1, 4);
   });
 
   it('reads the corners of a wire with reversed edges', () => {
