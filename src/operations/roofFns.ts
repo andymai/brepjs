@@ -92,9 +92,12 @@ export function roof(
     }
 
     const kernel = getKernel();
-    // The OCCT sewing leaves an edge shorter than 3e-7 open. brepkit joins such an edge, but it
-    // refuses a face that is more than 1e-7 out of its plane.
-    const skeletonResult = joinedSkeleton(polygon, kernel.kernelId === 'brepkit' ? 1e-7 : 3e-7);
+    // The OCCT sewing leaves an edge shorter than 3e-7 open, and it can run without end when its
+    // tolerance is larger than an edge. brepkit joins such an edge, but it refuses a face that is
+    // more than 1e-7 out of its plane.
+    const [shortestEdge, sewingTolerance] =
+      kernel.kernelId === 'brepkit' ? [1e-7, 1e-6] : [3e-7, 1e-7];
+    const skeletonResult = joinedSkeleton(polygon, shortestEdge);
     if (!skeletonResult.ok) return skeletonResult;
     const skeleton = skeletonResult.value;
     if (skeleton.faces.length === 0) {
@@ -118,7 +121,7 @@ export function roof(
       faces.push(scope.register(f.value).wrapped);
     }
 
-    const sewn = kernel.sewAndSolidify(faces, 1e-6);
+    const sewn = kernel.sewAndSolidify(faces, sewingTolerance);
     let solid = createSolid(sewn);
     let result: ValidSolid | undefined;
     try {
