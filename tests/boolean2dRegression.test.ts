@@ -744,3 +744,62 @@ describe('an inside test whose line touches a corner (#3050)', () => {
     expect(pen.close().blueprint.isInside([px, py])).toBe(true);
   });
 });
+
+describe('outlines that reach their intersection points in a different order (#2987)', () => {
+  const outline = (corners: string) => {
+    const [first, ...rest] = corners.split(' ').map((corner): [number, number] => {
+      const [x, y] = corner.split(',').map(Number);
+      if (x === undefined || y === undefined) throw new Error(`not a corner: ${corner}`);
+      return [x, y];
+    });
+    if (!first) throw new Error('expected a corner');
+    return rest.reduce((pen, corner) => pen.lineTo(corner), draw(first)).close();
+  };
+  const loopCount = (d: Drawing) => d.toSVGPaths().flat(9).length;
+
+  it('closes a U with a bar that is flush with its sides', () => {
+    const u = () => outline('0,0 10,0 10,10 8,10 8,2 2,2 2,10 0,10');
+    const bar = () => drawRectangle(10, 4).translate(5, 10);
+    for (const frame of [u().fuse(bar()), bar().fuse(u())]) {
+      expect(totalArea(frame)).toBeCloseTo(84, 6);
+      expect(loopCount(frame)).toBe(2);
+      // The sides of the U and of the bar are one line each.
+      expect(frame.toSVGPaths().flat(9).join().match(/[LHV]/g)).toHaveLength(8);
+    }
+    expect(totalArea(u().cut(bar()))).toBeCloseTo(44, 6);
+    expect(totalArea(u().intersect(bar()))).toBeCloseTo(8, 6);
+  });
+
+  it('makes a frame from two L shapes', () => {
+    const lower = outline('0,0 10,0 10,2 2,2 2,10 0,10');
+    const upper = outline('10,0 10,10 0,10 0,8 8,8 8,0');
+    const frame = lower.fuse(upper);
+    expect(totalArea(frame)).toBeCloseTo(64, 6);
+    expect(loopCount(frame)).toBe(2);
+  });
+
+  it('does not give an outline that goes back along itself', () => {
+    const first = outline('3,3 1,3 1,2 2,2 2,1 5,1 5,2 4,2 4,4 3,4');
+    const second = outline('4,3 3,3 3,2 6,2 6,4 4,4');
+    expect(totalArea(first.fuse(second))).toBeCloseTo(11, 6);
+  });
+
+  it('cuts and intersects two outlines that cross four times', () => {
+    const triangle = () => outline('11,2 5,4 1,-5');
+    const arrow = () => outline('-3,2 -1,-2 3,-7 0,0 3,-1');
+    const common = totalArea(triangle().intersect(arrow()));
+    expect(totalArea(triangle().cut(arrow()))).toBeCloseTo(31 - common, 6);
+    expect(totalArea(arrow().cut(triangle()))).toBeCloseTo(12 - common, 6);
+    expect(totalArea(triangle().fuse(arrow()))).toBeCloseTo(43 - common, 6);
+  });
+
+  it('combines a U with a slot whose round ends go through its arms', () => {
+    const u = () => outline('0,0 5,0 5,5 4,5 4,1 1,1 1,5 0,5');
+    const slot = () => draw([1, 1]).hLine(3).tangentArc(0, 4).hLine(-3).tangentArc(0, -4).close();
+    const common = 2 * (Math.sqrt(3) + (2 * Math.PI) / 3);
+    const slotArea = 12 + 4 * Math.PI;
+    expect(totalArea(u().fuse(slot()))).toBeCloseTo(13 + slotArea - common, 3);
+    expect(totalArea(u().cut(slot()))).toBeCloseTo(13 - common, 3);
+    expect(totalArea(u().intersect(slot()))).toBeCloseTo(common, 3);
+  });
+});
