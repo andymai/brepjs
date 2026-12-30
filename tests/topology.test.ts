@@ -629,7 +629,7 @@ describe('shapeHelpers', () => {
   it('makeSolid tells when the kernel cannot make a solid from faces', () => {
     using b = box(10, 10, 10);
     const kernel = getKernel();
-    const spy = vi.spyOn(kernel, 'solidFromShell').mockImplementation(() => {
+    const spy = vi.spyOn(kernel, 'sew').mockImplementation(() => {
       throw new UnsupportedKernelOperationError('not here');
     });
     try {
