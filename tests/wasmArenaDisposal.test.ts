@@ -1456,6 +1456,22 @@ describe.skipIf(!isOcctWasm)('occt-wasm arena disposal', () => {
       ).toBe(0);
     });
 
+    it('loft leaks nothing when it refuses a start point on a corner', () => {
+      expect(
+        perIterationLeak(() => {
+          using face = unwrap(
+            polygon([
+              [0, 0, 0],
+              [10, 0, 0],
+              [10, 10, 0],
+            ])
+          );
+          const r = loft(getWires(face), { startPoint: [10, 10, 0] });
+          if (isOk(r)) throw new Error('not refused');
+        })
+      ).toBe(0);
+    });
+
     it('sweep leaks nothing', () => {
       expect(
         perIterationLeak(() => {

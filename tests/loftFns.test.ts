@@ -13,10 +13,14 @@ import {
   isErr,
   unwrap,
   unwrapErr,
+  line,
+  wire,
   type AnyShape,
   type Dimension,
+  type Vec3,
   type Wire,
 } from '@/index.js';
+import { getKernel } from '@/kernel/index.js';
 import { loft as loftDirect, loftAll } from '@/operations/loftFns.js';
 
 beforeAll(async () => {
@@ -63,6 +67,50 @@ describe('loft', () => {
     const result = loft([wireOf(w1), wireOf(w2)], { ruled: false });
     expect(isOk(result)).toBe(true);
     expect(isShape3D(unwrap(result))).toBe(true);
+  });
+
+  it.each([
+    ['on a corner of', [5, 5]],
+    ['on an edge of', [5, 1]],
+    ['beside, but in line with an edge of', [20, 5]],
+  ] as const)('returns for an end point %s the profile next to it', (_, [x, y]) => {
+    const w1 = wireOf(castShape(sketchRectangle(10, 10).wire.wrapped));
+    const w2 = wireOf(translate(w1, [0, 0, 20]));
+    const kernel = getKernel().kernelId;
+    for (const [wires, options] of [
+      [[w1], { startPoint: [x, y, 0] }],
+      [[w1], { endPoint: [x, y, 0] }],
+      [[w1, w2], { startPoint: [x, y, 0] }],
+      [[w1, w2], { endPoint: [x, y, 20] }],
+      [[w1, w2], { endPoint: [x, y, 20], ruled: false }],
+    ] as const) {
+      const result = loft([...wires], options);
+      if (kernel === 'occt-wasm') expect(unwrapErr(result).code).toBe('LOFT_FAILED');
+    }
+  });
+
+  it('returns for an end point in line with an upright edge', () => {
+    const corners: Vec3[] = [
+      [0, 0, 0],
+      [10, 0, 0],
+      [10, 0, 10],
+      [0, 5, 10],
+    ];
+    const edges = corners.map((corner, i) => line(corner, corners[(i + 1) % 4] ?? corner));
+    const result = loft([unwrap(wire(edges))], { endPoint: [10, 0, 20] });
+    if (getKernel().kernelId === 'occt-wasm') {
+      expect(String(unwrapErr(result).cause)).toContain('end point is in line with an edge');
+    }
+  });
+
+  it('keeps an end point that is near a corner, or that is on an arc', () => {
+    const w1 = wireOf(castShape(sketchRectangle(10, 10).wire.wrapped));
+    const w2 = wireOf(translate(w1, [0, 0, 20]));
+    expect(isOk(loft([w1, w2], { endPoint: [5, 5, 20.001] }))).toBe(true);
+    const circle = wireOf(castShape(sketchCircle(5).wire.wrapped));
+    if (getKernel().kernelId === 'occt-wasm') {
+      expect(isOk(loft([circle], { startPoint: [5, 0, 0] }))).toBe(true);
+    }
   });
 
   it('returns error for empty wires', () => {

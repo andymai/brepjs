@@ -9,37 +9,11 @@
 
 import type { KernelMeshResult, MeshOptions } from '@/kernel/types.js';
 import { vec3At, wasmIndex, type Vec3 } from '@/utils/vec3.js';
+import { reading, take, withSubShapes } from './helpers.js';
 import type { OcctKernelWasm, OcctWasmModule } from './occtWasmTypes.js';
 import { triangulateFlat } from './triangulateFlat.js';
 
 const HASH_MAX = 2147483647;
-
-/** Read a kernel buffer and free it, also when the read fails. */
-function reading<B extends { delete(): void }, T>(buffer: B, read: (buffer: B) => T): T {
-  try {
-    return read(buffer);
-  } finally {
-    buffer.delete();
-  }
-}
-
-const take = <T>(vec: { size(): number; get(i: number): T; delete(): void }): T[] =>
-  reading(vec, () => Array.from({ length: vec.size() }, (_, i) => vec.get(i)));
-
-/** Call `use` with the sub-shapes of a shape, and release them after it. */
-function withSubShapes<T>(
-  k: OcctKernelWasm,
-  id: number,
-  type: string,
-  use: (ids: number[]) => T
-): T {
-  const ids = take(k.getSubShapes(id, type));
-  try {
-    return use(ids);
-  } finally {
-    for (const sub of ids) k.release(sub);
-  }
-}
 
 /** The points of an edge in the direction of its wire, without the last one, and its two vertices. */
 function pathOf(k: OcctKernelWasm, Module: OcctWasmModule, edge: number, tolerance: number) {

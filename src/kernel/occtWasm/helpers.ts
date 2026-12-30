@@ -320,3 +320,30 @@ export function parseEvolution(evo: EmEvolutionData): { id: number; evolution: S
     evo.delete();
   }
 }
+
+/** Read a kernel buffer and free it, also when the read fails. */
+export function reading<B extends { delete(): void }, T>(buffer: B, read: (buffer: B) => T): T {
+  try {
+    return read(buffer);
+  } finally {
+    buffer.delete();
+  }
+}
+
+export const take = <T>(vec: { size(): number; get(i: number): T; delete(): void }): T[] =>
+  reading(vec, () => Array.from({ length: vec.size() }, (_, i) => vec.get(i)));
+
+/** Call `use` with the sub-shapes of a shape, and release them after it. */
+export function withSubShapes<T>(
+  k: OcctKernelWasm,
+  id: number,
+  type: string,
+  use: (ids: number[]) => T
+): T {
+  const ids = take(k.getSubShapes(id, type));
+  try {
+    return use(ids);
+  } finally {
+    for (const sub of ids) k.release(sub);
+  }
+}
