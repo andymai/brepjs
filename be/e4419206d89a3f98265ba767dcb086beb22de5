@@ -1,0 +1,29 @@
+tests/topology.test.ts
+  s_9e69d2d513740a::t_69be95f22e93de 1,93-94
+  s_9e69d2d513740a::t_c5085bc1df909e 619-620,626,656
+  s_9e69d2d513740a::t_28e2038c58b3cf 629-640
+  s_9e69d2d513740a::t_a07a9f897d15fc 627-628
+tests/wasmArenaDisposal.test.ts
+  s_9e69d2d513740a::t_28e2038c58b3cf 2653-2669
+  s_9e69d2d513740a::t_69be95f22e93de 125
+src/kernel/manifold/topologyOps.ts
+  s_9e69d2d513740a::t_8de62fc5cad5d3 1,244-246
+src/topology/solidBuilders.ts
+  s_9e69d2d513740a::t_1d59ad1da03b1e 7,10,157-158,163-164,173-180,183-186
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bee4419206d89a3f98265ba767dcb086beb22de5",
+  "prompts": {},
+  "sessions": {
+    "s_9e69d2d513740a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a78d590-39e3-4824-bf83-956148a154ae",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
