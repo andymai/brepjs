@@ -1,0 +1,26 @@
+src/core/shapeTypes.ts
+  s_9e69d2d513740a::t_892d591af36691 462-463,468,472
+tests/wasmArenaDisposal.test.ts
+  s_9e69d2d513740a::t_892d591af36691 22,118,120,277-357
+  s_9e69d2d513740a::t_d98b07ddf53adb 358
+src/topology/adjacencyFns.ts
+  s_9e69d2d513740a::t_892d591af36691 31-36,237,272,354
+src/core/disposal.ts
+  s_9e69d2d513740a::t_892d591af36691 12,155-193,214-215,238,276,278-279,293-295,297,299,312-313
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9b20d26d6508a903dba6a51c38344468e72bafa4",
+  "prompts": {},
+  "sessions": {
+    "s_9e69d2d513740a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a78d590-39e3-4824-bf83-956148a154ae",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
