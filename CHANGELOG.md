@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.33.32](https://github.com/andymai/brepjs/compare/brepjs-v20.33.31...brepjs-v20.33.32) (2026-12-30)
+
+
+### Bug Fixes
+
+* **core:** free the kernel shapes that a program loses ([#3079](https://github.com/andymai/brepjs/issues/3079)) ([ebedb7b](https://github.com/andymai/brepjs/commit/ebedb7b4145f91ba22d5c3f90a3a1dde9782ab9e))
+
 ## [20.33.31](https://github.com/andymai/brepjs/compare/brepjs-v20.33.30...brepjs-v20.33.31) (2026-12-30)
 
 
