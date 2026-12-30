@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.33.23](https://github.com/andymai/brepjs/compare/brepjs-v20.33.22...brepjs-v20.33.23) (2026-12-30)
+
+
+### Bug Fixes
+
+* **mesh:** add the triangles of a flat face that the kernel leaves out ([#3059](https://github.com/andymai/brepjs/issues/3059)) ([f90921c](https://github.com/andymai/brepjs/commit/f90921c870fb453c0b769bf246adb2aa8ff29d8f))
+
 ## [20.33.22](https://github.com/andymai/brepjs/compare/brepjs-v20.33.21...brepjs-v20.33.22) (2026-12-30)
 
 
