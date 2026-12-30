@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.33.29](https://github.com/andymai/brepjs/compare/brepjs-v20.33.28...brepjs-v20.33.29) (2026-12-30)
+
+
+### Bug Fixes
+
+* **manifold:** let isPlanarWire() refuse a wire that is not planar ([#3072](https://github.com/andymai/brepjs/issues/3072)) ([e34e94b](https://github.com/andymai/brepjs/commit/e34e94b90a2697c008e044d16be881b19e822717))
+
 ## [20.33.28](https://github.com/andymai/brepjs/compare/brepjs-v20.33.27...brepjs-v20.33.28) (2026-12-30)
 
 
