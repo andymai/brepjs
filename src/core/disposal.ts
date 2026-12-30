@@ -9,6 +9,7 @@
  */
 
 import type { KernelShape } from '@/kernel/types.js';
+import type { KernelAdapter } from '@/kernel/interfaces/index.js';
 import { getKernel } from '@/kernel/index.js';
 import { isUnsupportedKernelOperationError } from '@/kernel/unsupported.js';
 import type { BrepError } from './errors.js';
@@ -151,6 +152,45 @@ export interface ShapeHandle {
   onDispose(callback: () => void): void;
 }
 
+/**
+ * The number of owning handles for each kernel shape. `castShape(shape.wrapped)` makes a second
+ * handle for one arena slot, and the slot must stay until the program lost both.
+ */
+const handleCounts = new WeakMap<KernelAdapter, Map<unknown, number>>();
+
+function handleCountsOf(kernel: KernelAdapter): Map<unknown, number> {
+  let counts = handleCounts.get(kernel);
+  if (!counts) handleCounts.set(kernel, (counts = new Map()));
+  return counts;
+}
+
+const slotOf = (ocShape: KernelShape): unknown =>
+  (ocShape as { id?: unknown } | null)?.id ?? ocShape;
+
+/**
+ * The cleanup of a handle that the program lost. This function must stay outside `createHandle()`.
+ * V8 keeps one context for all inner functions of a call, so a cleanup from there also holds
+ * `handle`, and a handle that its own registry entry holds is never garbage.
+ */
+const cleanupOf = (kernel: KernelAdapter, ocShape: KernelShape): Deletable => ({
+  delete: () => {
+    const counts = handleCountsOf(kernel);
+    const slot = slotOf(ocShape);
+    const count = counts.get(slot);
+    // Without a count, another handle already disposed the shape.
+    if (count === undefined) return;
+    if (count > 1) {
+      counts.set(slot, count - 1);
+      return;
+    }
+    counts.delete(slot);
+    kernel.dispose(ocShape);
+  },
+});
+
+/** The owner of the slot of each borrowed handle. It lives as long as the borrowed handle. */
+const slotOwners = new WeakMap<ShapeHandle, ShapeHandle>();
+
 /** The errors of kernel releases that handles ignored. */
 const releaseErrors = new WeakMap<ShapeHandle, unknown>();
 
@@ -171,6 +211,8 @@ export function createHandle(ocShape: KernelShape): ShapeHandle {
   // (`kernel.dispose` falls through to it). `k.release` is idempotent, so overlap
   // with `disposeResultShape`/`disposeDowncastSource` is safe.
   const kernel = getKernel();
+  const counts = handleCountsOf(kernel);
+  const slot = slotOf(ocShape);
   let disposed = false;
   let onDisposeCallbacks: (() => void)[] | undefined;
 
@@ -193,6 +235,7 @@ export function createHandle(ocShape: KernelShape): ShapeHandle {
       registry.unregister(handle);
       // Release dependents (e.g. cached sub-shapes) before this slot goes.
       runOnDispose();
+      counts.delete(slot);
       try {
         kernel.dispose(ocShape);
       } catch (cause) {
@@ -230,18 +273,10 @@ export function createHandle(ocShape: KernelShape): ShapeHandle {
   };
 
   trackHandleCreated();
+  counts.set(slot, (counts.get(slot) ?? 0) + 1);
   // GC safety net: route the finalizer through the kernel too, else arena slots
-  // survive collection on occt-wasm. The closure holds `ocShape`/`kernel` (not
-  // `handle`), so it never keeps the handle itself alive.
-  registry.register(
-    handle,
-    {
-      delete: () => {
-        kernel.dispose(ocShape);
-      },
-    },
-    handle
-  );
+  // survive collection on occt-wasm.
+  registry.register(handle, cleanupOf(kernel, ocShape), handle);
   return handle;
 }
 
@@ -255,12 +290,13 @@ export function createHandle(ocShape: KernelShape): ShapeHandle {
  * *same* slot id (not a duplicate), so branding a cache slot as an owning handle
  * would let the borrower's dispose free a slot the cache still points at. A
  * borrowed handle keeps the slot's identity (`isSame`/`hashCode` still match the
- * cache) while leaving ownership — and disposal — with the cache. The view is
- * only valid while its owner lives; `clone()`/`copyShape` it to outlive that.
+ * cache) while leaving ownership — and disposal — with the cache. The view keeps
+ * `owner` from garbage collection, but it is not valid after someone disposes the
+ * owner; `clone()`/`copyShape` it to outlive that.
  */
-export function createBorrowedHandle(ocShape: KernelShape): ShapeHandle {
+export function createBorrowedHandle(ocShape: KernelShape, owner: ShapeHandle): ShapeHandle {
   const noop = () => {};
-  return {
+  const view: ShapeHandle = {
     get wrapped() {
       return ocShape;
     },
@@ -273,6 +309,8 @@ export function createBorrowedHandle(ocShape: KernelShape): ShapeHandle {
     // never fire. Tie dependent lifetimes to the owning parent's handle instead.
     onDispose: noop,
   };
+  slotOwners.set(view, owner);
+  return view;
 }
 
 /**
