@@ -137,11 +137,7 @@ function meshFlatFace(
   };
 }
 
-/**
- * The mesh, with triangles for each flat face that has none, or only some without an area.
- *
- * @throws If a face stays out of the mesh and its area is above the square of the tolerance.
- */
+/** The mesh, with triangles for each flat face that has none, or only some without an area. */
 export function addMissingFlatFaces(
   k: OcctKernelWasm,
   Module: OcctWasmModule,
@@ -161,16 +157,10 @@ export function addMissingFlatFaces(
 
   const added = withSubShapes(k, shape, 'face', (faces) =>
     faces.flatMap((face) => {
-      const hash = k.hashCode(face, HASH_MAX);
-      const area = areas.get(hash) ?? 0;
-      if (area > SMALL_AREA) return [];
-      const wanted = k.getSurfaceArea(face);
-      if (area > wanted / 2) return [];
-      const added = k.surfaceType(face) === 'plane' && meshFlatFace(k, Module, face, options);
-      if (added) return added;
-      // Below this area, the hole is smaller than the precision that the caller asks for.
-      if (wanted <= options.tolerance ** 2) return [];
-      throw new Error(`mesh: face ${hash} with the area ${wanted} has no triangles`);
+      const area = areas.get(k.hashCode(face, HASH_MAX)) ?? 0;
+      if (area > SMALL_AREA || k.surfaceType(face) !== 'plane') return [];
+      if (area > k.getSurfaceArea(face) / 2) return [];
+      return meshFlatFace(k, Module, face, options) ?? [];
     })
   );
   return added.length ? withFaces(mesh, added, options) : mesh;

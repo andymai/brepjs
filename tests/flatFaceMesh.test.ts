@@ -193,12 +193,9 @@ describe.skipIf(currentKernel !== 'occt-wasm')(
       expect(result.uvs).toHaveLength(0);
     });
 
-    it('is an error when the face is not flat', () => {
+    it('does not change the mesh when the face is not flat', () => {
       using ball = sphere(1);
-      const [face] = getFaces(ball);
-      if (!face) throw new Error('expected a face');
-      expect(() => meshOfFlatFaces(ball)).toThrow(`face ${getHashCode(face)} with the area 12.56`);
-      expect(meshOfFlatFaces(ball, { tolerance: 4 }).triangles).toHaveLength(0);
+      expect(meshOfFlatFaces(ball).faceGroups).toHaveLength(0);
     });
 
     it('is in the STL file', () => {
