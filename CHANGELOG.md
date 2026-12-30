@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.33.26](https://github.com/andymai/brepjs/compare/brepjs-v20.33.25...brepjs-v20.33.26) (2026-12-30)
+
+
+### Bug Fixes
+
+* **topology:** return an error from shell() when a face is not on the solid ([#3066](https://github.com/andymai/brepjs/issues/3066)) ([5d12795](https://github.com/andymai/brepjs/commit/5d127957658a9d49b7d3cec3a95fe5166e8812cf))
+
 ## [20.33.25](https://github.com/andymai/brepjs/compare/brepjs-v20.33.24...brepjs-v20.33.25) (2026-12-30)
 
 
