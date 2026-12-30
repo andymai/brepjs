@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.33.34](https://github.com/andymai/brepjs/compare/brepjs-v20.33.33...brepjs-v20.33.34) (2026-12-30)
+
+
+### Bug Fixes
+
+* **operations:** put a roof at the height of its wire ([#3085](https://github.com/andymai/brepjs/issues/3085)) ([4c246e2](https://github.com/andymai/brepjs/commit/4c246e259062fa898c1003881b4666a0f5ef7350))
+
 ## [20.33.33](https://github.com/andymai/brepjs/compare/brepjs-v20.33.32...brepjs-v20.33.33) (2026-12-30)
 
 
