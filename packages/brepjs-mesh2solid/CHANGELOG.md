@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/andymai/brepjs/compare/brepjs-mesh2solid-v0.3.3...brepjs-mesh2solid-v0.4.0) (2026-12-30)
+
+
+### Features
+
+* **mesh2solid:** record why a conversion gives flat triangles or no result ([#3052](https://github.com/andymai/brepjs/issues/3052)) ([ebf6552](https://github.com/andymai/brepjs/commit/ebf655268cebfd640e3360261379731b0b3b71b7))
+
 ## [0.3.3](https://github.com/andymai/brepjs/compare/brepjs-mesh2solid-v0.3.2...brepjs-mesh2solid-v0.3.3) (2026-12-27)
 
 
