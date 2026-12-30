@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.33.24](https://github.com/andymai/brepjs/compare/brepjs-v20.33.23...brepjs-v20.33.24) (2026-12-30)
+
+
+### Bug Fixes
+
+* **2d:** close the outlines of a boolean when two shapes meet in a different order ([#3061](https://github.com/andymai/brepjs/issues/3061)) ([b44f081](https://github.com/andymai/brepjs/commit/b44f0811913e7141c01c2cff5dfa12da18baa012))
+
 ## [20.33.23](https://github.com/andymai/brepjs/compare/brepjs-v20.33.22...brepjs-v20.33.23) (2026-12-30)
 
 
