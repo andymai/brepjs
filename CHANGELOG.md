@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.33.33](https://github.com/andymai/brepjs/compare/brepjs-v20.33.32...brepjs-v20.33.33) (2026-12-30)
+
+
+### Bug Fixes
+
+* **operations:** put the first and last section of a sweep on the ends of the spine ([#3081](https://github.com/andymai/brepjs/issues/3081)) ([8a23160](https://github.com/andymai/brepjs/commit/8a2316099f2d9dd56d1deefb2d1537054617ed67))
+
 ## [20.33.32](https://github.com/andymai/brepjs/compare/brepjs-v20.33.31...brepjs-v20.33.32) (2026-12-30)
 
 
