@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.33.27](https://github.com/andymai/brepjs/compare/brepjs-v20.33.26...brepjs-v20.33.27) (2026-12-30)
+
+
+### Bug Fixes
+
+* **kernel:** return an error from loft() for an end point in line with an edge ([#3068](https://github.com/andymai/brepjs/issues/3068)) ([f301f45](https://github.com/andymai/brepjs/commit/f301f457c9d1690630977597a15281fd7754fc2c))
+
 ## [20.33.26](https://github.com/andymai/brepjs/compare/brepjs-v20.33.25...brepjs-v20.33.26) (2026-12-30)
 
 
