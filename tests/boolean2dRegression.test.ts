@@ -3,7 +3,7 @@
  * Drawing.intersect() crashes with BrepBugError in rotateToStartAtSegment
  * when intersecting shapes that produce common (overlapping) segments.
  */
-import { describe, expect, it, beforeAll } from 'vitest';
+import { describe, expect, it, beforeAll, vi } from 'vitest';
 import { currentKernel, initKernel } from './setup.js';
 import { shouldSkipSuite } from './helpers/kernelDivergences.js';
 import {
@@ -23,10 +23,14 @@ import {
   unwrap,
 } from '@/index.js';
 import Blueprint from '@/2d/blueprints/blueprint.js';
+import { combineOutlines } from '@/2d/blueprints/fillNonzero.js';
+import { blueprintsIntersectionSegments } from '@/2d/blueprints/intersectionSegments.js';
+import type { Shape2D } from '@/2d/blueprints/boolean2D.js';
 import { intersectCurves } from '@/2d/lib/index.js';
 import { Curve2D } from '@/2d/lib/curve2D.js';
+import { getKernel } from '@/kernel/index.js';
 import { makeCircle2d } from '@/kernel/geometry2d.js';
-import type { Drawing } from '@/sketching/drawing.js';
+import { Drawing } from '@/sketching/drawing.js';
 
 beforeAll(async () => {
   await initKernel();
@@ -742,5 +746,132 @@ describe('an inside test whose line touches a corner (#3050)', () => {
     let pen = draw(start);
     for (const corner of rest) pen = pen.lineTo(corner);
     expect(pen.close().blueprint.isInside([px, py])).toBe(true);
+  });
+});
+
+describe('outlines that reach their intersection points in a different order (#2987)', () => {
+  const outline = (corners: string) => {
+    const [first, ...rest] = corners.split(' ').map((corner): [number, number] => {
+      const [x, y] = corner.split(',').map(Number);
+      if (x === undefined || y === undefined) throw new Error(`not a corner: ${corner}`);
+      return [x, y];
+    });
+    if (!first) throw new Error('expected a corner');
+    return rest.reduce((pen, corner) => pen.lineTo(corner), draw(first)).close();
+  };
+  const loopCount = (d: Drawing) => d.toSVGPaths().flat(9).length;
+
+  it('closes a U with a bar that is flush with its sides', () => {
+    const u = () => outline('0,0 10,0 10,10 8,10 8,2 2,2 2,10 0,10');
+    const bar = () => drawRectangle(10, 4).translate(5, 10);
+    for (const frame of [u().fuse(bar()), bar().fuse(u())]) {
+      expect(totalArea(frame)).toBeCloseTo(84, 6);
+      expect(loopCount(frame)).toBe(2);
+      // The sides of the U and of the bar are one line each.
+      expect(frame.toSVGPaths().flat(9).join().match(/[LHV]/g)).toHaveLength(8);
+    }
+    expect(totalArea(u().cut(bar()))).toBeCloseTo(44, 6);
+    expect(totalArea(u().intersect(bar()))).toBeCloseTo(8, 6);
+  });
+
+  it('makes a frame from two L shapes', () => {
+    const lower = outline('0,0 10,0 10,2 2,2 2,10 0,10');
+    const upper = outline('10,0 10,10 0,10 0,8 8,8 8,0');
+    const frame = lower.fuse(upper);
+    expect(totalArea(frame)).toBeCloseTo(64, 6);
+    expect(loopCount(frame)).toBe(2);
+  });
+
+  it('does not give an outline that goes back along itself', () => {
+    const first = outline('3,3 1,3 1,2 2,2 2,1 5,1 5,2 4,2 4,4 3,4');
+    const second = outline('4,3 3,3 3,2 6,2 6,4 4,4');
+    expect(totalArea(first.fuse(second))).toBeCloseTo(11, 6);
+  });
+
+  it('does not give one line that goes out and back', () => {
+    const bar = outline('3,3 2,3 2,5 3,5');
+    const bracket = outline('3,6 3,5 4,5 4,4 5,4 5,3 4,3 4,2 3,2 3,4 2,4 2,3 1,3 1,6');
+    expect(totalArea(bar.fuse(bracket))).toBeCloseTo(10, 6);
+    expect(totalArea(bracket.fuse(bar))).toBeCloseTo(10, 6);
+  });
+
+  it('combines two quarter disks that touch from the inside', () => {
+    const quarter = (radius: number, x: number) => {
+      const middle = radius * Math.SQRT1_2;
+      const pen = draw([x, 1]).hLine(radius);
+      return pen.threePointsArcTo([x, 1 + radius], [x + middle, 1 + middle]).close();
+    };
+    const small = quarter(1, 3);
+    const large = quarter(2, 2);
+    expect(totalArea(small.intersect(large))).toBeCloseTo(Math.PI / 4, 4);
+    expect(totalArea(large.intersect(small))).toBeCloseTo(Math.PI / 4, 4);
+    expect(totalArea(small.fuse(large))).toBeCloseTo(Math.PI, 4);
+    expect(totalArea(large.cut(small))).toBeCloseTo(Math.PI * 0.75, 4);
+  });
+
+  it('gives nothing for the common area of two outlines that only touch', () => {
+    const bracket = outline('0,0 6,0 6,1 1,1 1,5 0,5');
+    expect(totalArea(bracket.intersect(outline('1,1 6,1 6,5 1,5')))).toBe(0);
+  });
+
+  it('cuts and intersects two outlines that cross four times', () => {
+    const triangle = () => outline('11,2 5,4 1,-5');
+    const arrow = () => outline('-3,2 -1,-2 3,-7 0,0 3,-1');
+    const common = totalArea(triangle().intersect(arrow()));
+    expect(totalArea(triangle().cut(arrow()))).toBeCloseTo(31 - common, 6);
+    expect(totalArea(arrow().cut(triangle()))).toBeCloseTo(12 - common, 6);
+    expect(totalArea(triangle().fuse(arrow()))).toBeCloseTo(43 - common, 6);
+  });
+
+  describe('ownership of the curves', () => {
+    const u = () => outline('0,0 10,0 10,10 8,10 8,2 2,2 2,10 0,10').blueprint;
+    const bar = () => drawRectangle(10, 4).translate(5, 10).blueprint;
+    const curvesOf = (shape: Shape2D): Curve2D[] => {
+      if (!shape) return [];
+      return shape instanceof Blueprint ? shape.curves : shape.blueprints.flatMap(curvesOf);
+    };
+
+    /** How many new curves are not deleted, and are not in the list that `run` returns. */
+    const lostBy = (run: (first: Blueprint, second: Blueprint) => Curve2D[]) => {
+      const [first, second] = [u(), bar()];
+      const inputs = new Set([...first.curves, ...second.curves]);
+      const made = vi.spyOn(getKernel(), 'wrapCurve2dHandle');
+      const deleted = vi.spyOn(Curve2D.prototype, 'delete');
+      const owned = new Set(run(first, second).filter((curve) => !inputs.has(curve)));
+      const lost = made.mock.calls.length - new Set(deleted.mock.contexts).size - owned.size;
+      vi.restoreAllMocks();
+      return lost;
+    };
+
+    it('deletes each piece that the combined outlines do not use', () => {
+      const either = (a: boolean, b: boolean) => a || b;
+      const combine = (first: Blueprint, second: Blueprint) =>
+        combineOutlines(first, second, either)?.flatMap(({ curves }) => curves) ?? [];
+      expect(lostBy(combine)).toBe(0);
+    });
+
+    it('deletes the outlines that the combined ones replace', () => {
+      const pairing = lostBy((first, second) =>
+        (blueprintsIntersectionSegments(first, second) ?? []).flat(2).filter((c) => c !== 'same')
+      );
+      expect(lostBy((first, second) => curvesOf(fuseBlueprints(first, second)))).toBe(pairing);
+    });
+
+    it('keeps the inputs when the result is deleted', () => {
+      const [first, second] = [u(), bar()];
+      fuseBlueprints(first, second)?.delete();
+      expect(totalArea(new Drawing(first))).toBeCloseTo(52, 6);
+      expect(totalArea(new Drawing(second))).toBeCloseTo(40, 6);
+    });
+  });
+
+  it('combines a U with a slot whose round ends go through its arms', () => {
+    const u = () => outline('0,0 5,0 5,5 4,5 4,1 1,1 1,5 0,5');
+    const slot = () => draw([1, 1]).hLine(3).tangentArc(0, 4).hLine(-3).tangentArc(0, -4).close();
+    const common = 2 * (Math.sqrt(3) + (2 * Math.PI) / 3);
+    const slotArea = 12 + 4 * Math.PI;
+    expect(totalArea(u().fuse(slot()))).toBeCloseTo(13 + slotArea - common, 3);
+    expect(totalArea(u().cut(slot()))).toBeCloseTo(13 - common, 3);
+    expect(totalArea(u().intersect(slot()))).toBeCloseTo(common, 3);
   });
 });

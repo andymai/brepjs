@@ -14,7 +14,7 @@ import { PRECISION_INTERSECTION, PRECISION_OFFSET, PRECISION_POINT } from '@/2d/
 import Blueprint from './blueprint.js';
 
 /** Whether the kernel joins two ends. It leaves a wire open if the distance is larger than 1e-7. */
-const isJoined = (a: Point2D, b: Point2D) => samePoint(a, b, PRECISION_OFFSET * 10);
+export const isJoined = (a: Point2D, b: Point2D) => samePoint(a, b, PRECISION_OFFSET * 10);
 
 /** A step along a curve, which stays within `gap` of the line from `start` to `end`. */
 type Step = { curve: Curve2D; from: number; to: number; start: Point2D; end: Point2D; gap: number };
@@ -132,12 +132,17 @@ function windingsAt(piece: Curve2D, outline: Step[]): Winding {
   return [left, right];
 }
 
-/** The pieces with the filled area on one side only, once each, with that side on the right. */
-function edgesOf(pieces: Piece[], owner: number): Curve2D[] {
-  return pieces.flatMap(({ curve, windings, sum: [left, right] }) => {
+/** Whether the area on one side of a piece is filled: 0 is the left side, and 1 is the right side. */
+type IsFilled = (piece: Piece, side: 0 | 1) => boolean;
+
+/** Copies of the pieces with the filled area on one side only, with that side on the right. */
+function edgesOf(pieces: Piece[], owner: number, isFilled: IsFilled): Curve2D[] {
+  return pieces.flatMap((piece) => {
+    const { curve, windings } = piece;
     const isCopy = windings.slice(0, owner).some(([l, r]) => l !== r);
-    if (isCopy || (left === 0) === (right === 0)) return [];
-    const edge = left ? curve.clone() : curve;
+    const left = isFilled(piece, 0);
+    if (isCopy || left === isFilled(piece, 1)) return [];
+    const edge = curve.clone();
     if (left) edge.reverse();
     return [edge];
   });
@@ -168,13 +173,13 @@ function loopsOf(edges: Curve2D[]): Blueprint[] | null {
   return loops;
 }
 
-/**
- * The outlines of the area that `outlines` fill by the nonzero rule, which fonts use. Outlines
- * that only touch, or that are fully inside each other, come back unchanged. But an outline that
- * touches inside the filled area goes. Each curve must run along its outline. This function
- * deletes the curves of `outlines` that the result does not use.
- */
-export function fillNonzero(outlines: Blueprint[]): Blueprint[] {
+export function deleteUnused(curves: Curve2D[], used: Curve2D[]): void {
+  const kept = new Set(used);
+  for (const curve of curves) if (!kept.has(curve)) curve.delete();
+}
+
+/** The parameters where the outlines touch or cross each other or themselves. */
+function contactsBetween(outlines: Blueprint[]) {
   // The parameters where each curve is cut. The first one makes no cut, but `splitAt` needs one.
   const cuts = new Map(outlines.flatMap((o) => o.curves.map((c) => [c, [c.firstParameter]])));
   const traces = new Map<Curve2D, Step[]>();
@@ -198,9 +203,15 @@ export function fillNonzero(outlines: Blueprint[]): Blueprint[] {
       for (const a of first.curves) for (const b of second.curves) addContacts(a, b);
     }
   });
-  const isCut = (curve: Curve2D) => (cuts.get(curve)?.length ?? 0) > 1;
-  if (![...cuts.keys()].some(isCut)) return outlines;
+  return { cuts, traceOf };
+}
 
+/** The outlines, cut at these parameters. `pieces` has each part with a length and its windings. */
+function piecesOf(
+  outlines: Blueprint[],
+  cuts: Map<Curve2D, number[]>,
+  traceOf: (curve: Curve2D) => Step[]
+) {
   const pieceOf = (curve: Curve2D): Piece => {
     const windings = outlines.map(({ boundingBox: box, curves }): Winding =>
       isNear(box, curve.boundingBox) ? windingsAt(curve, curves.flatMap(traceOf)) : [0, 0]
@@ -212,6 +223,21 @@ export function fillNonzero(outlines: Blueprint[]): Blueprint[] {
   const hasLength = (c: Curve2D) =>
     ![c.lastPoint, pointAt(c, 0.5)].every((p) => isJoined(p, c.firstPoint));
   const pieces = parts.map((own) => own.filter(hasLength).map(pieceOf));
+  return { parts, pieces };
+}
+
+/**
+ * The outlines of the area that `outlines` fill by the nonzero rule, which fonts use. Outlines
+ * that only touch, or that are fully inside each other, come back unchanged. But an outline that
+ * touches inside the filled area goes. Each curve must run along its outline. This function
+ * deletes the curves of `outlines` that the result does not use.
+ */
+export function fillNonzero(outlines: Blueprint[]): Blueprint[] {
+  const { cuts, traceOf } = contactsBetween(outlines);
+  const isCut = (curve: Curve2D) => (cuts.get(curve)?.length ?? 0) > 1;
+  if (![...cuts.keys()].some(isCut)) return outlines;
+
+  const { parts, pieces } = piecesOf(outlines, cuts, traceOf);
   // An outline overlaps another one that is on the inner side of a piece, but not around each piece.
   const isOverlap = pieces.some((own, i) => {
     if (outlines[i]?.curves.some(isCut) && own.every(({ sum }) => sum.every(Boolean))) return true;
@@ -221,10 +247,33 @@ export function fillNonzero(outlines: Blueprint[]): Blueprint[] {
       return isInner && !own.every(({ windings: w }) => w[j]?.every(Boolean));
     });
   });
-  const edges = isOverlap ? pieces.flatMap(edgesOf) : [];
+  const isFilled: IsFilled = ({ sum }, side) => sum[side] !== 0;
+  const edges = isOverlap ? pieces.flatMap((own, i) => edgesOf(own, i, isFilled)) : [];
   const filled = (isOverlap && loopsOf(edges)) || outlines;
-  const kept = new Set(filled.flatMap(({ curves }) => curves));
-  for (const curve of [...cuts.keys(), ...parts.flat(), ...edges])
-    if (!kept.has(curve)) curve.delete();
+  deleteUnused(
+    [...cuts.keys(), ...parts.flat(), ...edges],
+    filled.flatMap(({ curves }) => curves)
+  );
   return filled;
+}
+
+/**
+ * The outlines of the area where `isIn` is true, or null if a loop stays open. `isIn` gets
+ * whether a point is in each of the two outlines. Each curve must run along its outline.
+ * The result has its own curves.
+ */
+export function combineOutlines(
+  first: Blueprint,
+  second: Blueprint,
+  isIn: (inFirst: boolean, inSecond: boolean) => boolean
+): Blueprint[] | null {
+  const outlines = [first, second];
+  const { cuts, traceOf } = contactsBetween(outlines);
+  const isFilled: IsFilled = ({ windings: [a, b] }, side) => isIn(!!a?.[side], !!b?.[side]);
+  const { parts, pieces } = piecesOf(outlines, cuts, traceOf);
+  const edges = pieces.flatMap((own, i) => edgesOf(own, i, isFilled));
+  const loops = loopsOf(edges);
+  const used = loops ? loops.flatMap(({ curves }) => curves) : [];
+  deleteUnused([...parts.flat(), ...edges], [...cuts.keys(), ...used]);
+  return loops;
 }

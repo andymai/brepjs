@@ -2,12 +2,14 @@ import zip from '@/utils/zip.js';
 import { wasmIndex } from '@/utils/vec3.js';
 import type { Curve2D, Point2D } from '@/2d/lib/index.js';
 import { make2dSegmentCurve, crossProduct2d, subtract2d } from '@/2d/lib/index.js';
+import { bug } from '@/core/errors.js';
 
 import Blueprint from './blueprint.js';
 import type Blueprints from './blueprints.js';
 import { organiseBlueprints } from './lib.js';
 import { samePoint, curveMidPoint, reverseSegment } from './booleanHelpers.js';
 import type { Segment } from './booleanHelpers.js';
+import { combineOutlines, deleteUnused, isJoined } from './fillNonzero.js';
 import { blueprintsIntersectionSegments } from './intersectionSegments.js';
 
 // ---------------------------------------------------------------------------
@@ -64,6 +66,14 @@ function mergeCollinearSegments(curves: Curve2D[]): Curve2D[] {
   return result;
 }
 
+/** Merge the collinear lines of a closed loop, also where it starts. It deletes the old lines. */
+function mergeCollinearLoop(curves: Curve2D[]): Curve2D[] {
+  const merged = mergeCollinearSegments(curves);
+  const loop = mergeCollinearSegments([...merged.slice(-1), ...merged.slice(0, -1)]);
+  deleteUnused([...curves, ...merged], loop);
+  return loop;
+}
+
 // ---------------------------------------------------------------------------
 // Path splitting: detect discontinuities and split into separate loops
 // ---------------------------------------------------------------------------
@@ -102,6 +112,24 @@ export function splitPaths(curves: Curve2D[]): Curve2D[][] {
   paths.push(lastPath);
 
   return paths;
+}
+
+/**
+ * Whether a path has a gap, or goes back along the curve that it comes from. When it goes back
+ * along a line, `mergeCollinearSegments` can leave a line without length.
+ */
+function isBroken(path: Curve2D[]): boolean {
+  return path.some((curve, i) => {
+    const next = wasmIndex(path, (i + 1) % path.length);
+    if (!isJoined(curve.lastPoint, next.firstPoint)) return true;
+    const middle = curveMidPoint(curve);
+    if (isJoined(curve.firstPoint, middle)) return true;
+    return (
+      path.length > 1 &&
+      isJoined(curve.firstPoint, next.lastPoint) &&
+      isJoined(middle, curveMidPoint(next))
+    );
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -292,9 +320,27 @@ export function booleanOperation(
 
   // Merge collinear lines created by splits at intersection points, then
   // split into separate paths and build blueprints.
-  const paths = splitPaths(mergeCollinearSegments(assembledCurves))
+  let paths = splitPaths(mergeCollinearSegments(assembledCurves))
     .filter((b) => b.length > 0)
     .map((b) => new Blueprint(b));
+
+  // The segments of the two outlines pair up only when both outlines reach the intersection
+  // points in the same order. Without that, a path stays open, goes back along itself, or is lost.
+  const isSuspect = !paths.length || paths.some(({ curves }) => isBroken(curves));
+  if (isSuspect && first.isClosed() && second.isClosed()) {
+    const loops = combineOutlines(first, second, (inFirst, inSecond) => {
+      if (config.firstInside === 'keep') return inFirst && inSecond;
+      return config.secondInside === 'keep' ? inFirst && !inSecond : inFirst || inSecond;
+    });
+    if (loops) {
+      const old = [...segments.flat(2), ...assembledCurves, ...paths.flatMap((p) => p.curves)];
+      deleteUnused(
+        old.filter((curve) => curve !== 'same'),
+        [...first.curves, ...second.curves]
+      );
+      paths = loops.map(({ curves }) => new Blueprint(mergeCollinearLoop(curves)));
+    } else if (paths.length) bug('booleanOperation', 'an outline of the result stays open');
+  }
 
   if (paths.length === 0) return null;
   if (paths.length === 1) {
