@@ -1,7 +1,7 @@
 ## What you must not do
 
 - Never remove or rename an export of a published package, and never change one so that code that uses it fails. This applies to the root package and to each package in `packages/`. When the brief needs such a change, report blocked and ask for the decision.
-- Never publish a package. Do not edit a `version` in a `package.json` or in a `CHANGELOG.md`, because release-please writes both.
+- Never publish a package. Do not edit a `version` in a `package.json` or in a `CHANGELOG.md`. release-please writes both, and for `brepjs-viewer` a person does it with the release.
 - Never touch a release pull request or its branch. Its label is `autorelease: pending`, and only a person merges it.
 - Do not mark a commit or a title as breaking. The title of the pull request becomes the commit on `main`, and release-please makes the next version number from it.
 
@@ -32,7 +32,7 @@
 3. Run `npm run knip` when you added, moved or removed an export or a file.
 4. For a change in `packages/<name>` or `apps/<name>`, also run its checks:
    - When `.github/workflows/ci.yml` has a job for it, run the `npm run` commands of that job in the same order. The job builds the other packages first, and the type check fails without them. Leave out `eval`, `smoke` and `smoke:standalone`.
-   - When it has no job, run the `typecheck`, `lint` and `test` scripts that its `package.json` has, with `npm run <script> --workspace=<name>`. When a module of this repo is missing, build that package first.
+   - When it has no job, run the `typecheck`, `lint` and `test` scripts that its `package.json` has, with `npm run <script> --workspace=<folder>`, such as `--workspace=apps/playground`. When a module of this repo is missing, build that package first.
    - Here is no Chrome, so vitest skips the tests of `brepjs-cad` that make pictures. CI runs them. When your change can have an effect on them, say so in the pull request text.
 
 ## Pull request
