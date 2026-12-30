@@ -59,38 +59,46 @@ describe.skipIf(shouldSkipSuite('multiSweepFns'))('OCCT-specific: multiSweepFns'
   });
 });
 
-describe.skipIf(shouldSkipSuite('positionFns.tangent'))('multiSectionSweep: section places', () => {
-  beforeAll(async () => {
-    await initKernel();
-  });
+describe.skipIf(shouldSkipSuite('multiSweepFns.places'))(
+  'multiSectionSweep: section places',
+  () => {
+    beforeAll(async () => {
+      await initKernel();
+    });
 
-  const circle = (radius: number) => (drawCircle(radius).sketchOnPlane('XY') as Sketch).wire;
-  const spine = () => unwrap(wire([line([0, 0, 0], [0, 0, 30])]));
+    const circle = (radius: number) => (drawCircle(radius).sketchOnPlane('XY') as Sketch).wire;
+    const spine = () => unwrap(wire([line([0, 0, 0], [0, 0, 30])]));
 
-  it.each([
-    ['two sections', [undefined, undefined], 0, 30],
-    ['three sections', [undefined, undefined, undefined], 0, 30],
-    ['the two ends given', [0, undefined, 1], 0, 30],
-    ['the middle given', [undefined, 0.2, undefined], 0, 30],
-    ['the start given', [0.5, undefined], 15, 30],
-    ['the end given', [undefined, 0.5], 0, 15],
-  ])('goes to the ends of the spine: %s', (_name, locations, from, to) => {
-    const sections = locations.map((location) => ({
-      wire: circle(4),
-      ...(location === undefined ? {} : { location }),
-    }));
-    using solid = unwrap(multiSectionSweep(sections, spine()));
-    const { zMin, zMax } = getBounds(solid);
-    expect(zMin).toBeCloseTo(from, 3);
-    expect(zMax).toBeCloseTo(to, 3);
-    expect(unwrap(measureVolume(solid)) / (16 * Math.PI * (to - from))).toBeCloseTo(1, 2);
-  });
+    it.each([
+      ['two sections', [undefined, undefined], 0, 30],
+      ['three sections', [undefined, undefined, undefined], 0, 30],
+      ['the two ends given', [0, undefined, 1], 0, 30],
+      ['the middle given', [undefined, 0.2, undefined], 0, 30],
+      ['the start given', [0.5, undefined], 15, 30],
+      ['the end given', [undefined, 0.5], 0, 15],
+    ])('goes to the ends of the spine: %s', (_name, locations, from, to) => {
+      const sections = locations.map((location) => ({
+        wire: circle(4),
+        ...(location === undefined ? {} : { location }),
+      }));
+      using solid = unwrap(multiSectionSweep(sections, spine()));
+      const { zMin, zMax } = getBounds(solid);
+      expect(zMin).toBeCloseTo(from, 3);
+      expect(zMax).toBeCloseTo(to, 3);
+      expect(unwrap(measureVolume(solid)) / (16 * Math.PI * (to - from))).toBeCloseTo(1, 2);
+    });
 
-  it('puts the other sections at equal distances', () => {
-    const sections = [2, 4, 4, 2].map((radius) => ({ wire: circle(radius) }));
-    using solid = unwrap(multiSectionSweep(sections, spine(), { ruled: true }));
-    // Two cone frustums of 10 mm around a cylinder of 10 mm.
-    const volume = (2 * Math.PI * 10 * (4 + 8 + 16)) / 3 + 160 * Math.PI;
-    expect(unwrap(measureVolume(solid)) / volume).toBeCloseTo(1, 2);
-  });
-});
+    it.each([NaN, Infinity, -0.1, 1.1])('refuses the location %s', (location) => {
+      const sections = [{ wire: circle(4) }, { wire: circle(4), location }];
+      expect(unwrapErr(multiSectionSweep(sections, spine())).message).toContain('out of range');
+    });
+
+    it('puts the other sections at equal distances', () => {
+      const sections = [2, 4, 4, 2].map((radius) => ({ wire: circle(radius) }));
+      using solid = unwrap(multiSectionSweep(sections, spine(), { ruled: true }));
+      // Two cone frustums of 10 mm around a cylinder of 10 mm.
+      const volume = (2 * Math.PI * 10 * (4 + 8 + 16)) / 3 + 160 * Math.PI;
+      expect(unwrap(measureVolume(solid)) / volume).toBeCloseTo(1, 2);
+    });
+  }
+);

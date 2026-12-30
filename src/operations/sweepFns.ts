@@ -471,7 +471,7 @@ function validateSectionLocations(
   const explicitLocations = sections.map((s) => s.location);
   for (let i = 0; i < explicitLocations.length; i++) {
     const loc = explicitLocations[i];
-    if (loc !== undefined && (loc < 0 || loc > 1)) {
+    if (loc !== undefined && !(loc >= 0 && loc <= 1)) {
       return validationError(
         BrepErrorCode.MULTI_SWEEP_FAILED,
         `Section ${i} location ${loc} is out of range [0, 1]`
