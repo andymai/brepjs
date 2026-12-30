@@ -11,6 +11,7 @@ import type {
   MeshOptions,
 } from '@/kernel/types.js';
 import type { OcctKernelWasm, OcctWasmModule } from './occtWasmTypes.js';
+import { addMissingFlatFaces } from './flatFaceMesh.js';
 import { unwrap } from './helpers.js';
 
 export function mesh(
@@ -68,13 +69,13 @@ export function mesh(
       }
     }
 
-    return {
+    return addMissingFlatFaces(k, Module, unwrap(shape), options, {
       vertices,
       normals: options.skipNormals ? new Float32Array(0) : normals,
       triangles,
       uvs,
       faceGroups,
-    };
+    });
   } finally {
     meshData.delete();
   }
