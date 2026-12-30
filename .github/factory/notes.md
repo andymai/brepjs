@@ -27,10 +27,13 @@
 
 ## Before each commit
 
-1. Run `npm run format`. It formats `src/` and `tests/`, so for another changed file run `npm run format -- <file>`. Then run `npm run validate`, which runs the type check, ESLint, the layer check, the format check and the tests of the changed files.
+1. Run `npm run format`. It formats `src/` and `tests/`, so for a changed Markdown file or `*.config.ts` file run `npm run format -- <file>`. Then run `npm run validate`, which runs the type check, ESLint, the layer check, the format check and the tests of the changed files.
 2. Run `npm run typecheck:tests` and `npm run check:patterns`.
 3. Run `npm run knip` when you added, moved or removed an export or a file.
-4. For a change in `packages/<name>`, also run the `npm run` commands of its job in `.github/workflows/ci.yml`, in the same order. The job builds the other packages first, and the type check fails without them. Leave out `eval`, `smoke` and `smoke:standalone`.
+4. For a change in `packages/<name>` or `apps/<name>`, also run its checks:
+   - When `.github/workflows/ci.yml` has a job for it, run the `npm run` commands of that job in the same order. The job builds the other packages first, and the type check fails without them. Leave out `eval`, `smoke` and `smoke:standalone`.
+   - When it has no job, run the `typecheck`, `lint` and `test` scripts that its `package.json` has, with `npm run <script> --workspace=<name>`. When a module of this repo is missing, build that package first.
+   - Here is no Chrome, so vitest skips the tests of `brepjs-cad` that make pictures. CI runs them. When your change can have an effect on them, say so in the pull request text.
 
 ## Pull request
 

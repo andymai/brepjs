@@ -17,6 +17,10 @@
     ".husky/",
     "**/.claude-plugin/",
     "**/.npmrc",
+    "**/CHANGELOG.md",
+    "packages/brepjs-mesh2solid/engine/",
+    "packages/brepjs-mesh2solid/wasm/",
+    "packages/brepjs-voxel-wasm/",
     "release-please-config.json",
     ".release-please-manifest.json",
     "vercel.json"
