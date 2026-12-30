@@ -1,0 +1,19 @@
+docs/kernel-conformance.md
+  s_9e69d2d513740a::t_674c6679d730d9 3,75,127
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5662ee0a7d801675099cb84f152a1e07fb318516",
+  "prompts": {},
+  "sessions": {
+    "s_9e69d2d513740a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a78d590-39e3-4824-bf83-956148a154ae",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
