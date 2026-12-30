@@ -543,10 +543,11 @@ export function shellWithEvolution(
   if (faces.length === 0) {
     return err(validationError('NO_FACES', 'At least one face must be specified for shell'));
   }
-  const foreign = refuseForeignFaces(shape, faces, 'shellWithEvolution');
-  if (foreign) return foreign;
 
   try {
+    const foreign = refuseForeignFaces(shape, faces, 'shellWithEvolution');
+    if (foreign) return foreign;
+
     const inputFaceHashes = allInputFaceHashes([shape]);
     const { shape: resultShape, evolution } = getKernel().shellWithHistory(
       shape.wrapped,

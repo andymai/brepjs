@@ -699,10 +699,10 @@ export function refuseForeignFaces(
   faces: ReadonlyArray<Face>,
   operation: string
 ): Err<BrepError> | undefined {
-  const own = new Set(subShapeHashes(shape, 'face'));
-  const faceIndex = faces.findIndex(
-    (f) => !own.has(getKernel().hashCode(f.wrapped, HASH_CODE_MAX))
-  );
+  const kernel = getKernel();
+  // Not the hash: on Manifold each face has the hash 0.
+  const own = getFaces(shape);
+  const faceIndex = faces.findIndex((f) => !own.some((o) => kernel.isSame(o.wrapped, f.wrapped)));
   if (faceIndex === -1) return undefined;
   return err(
     validationError(
@@ -771,8 +771,6 @@ export function shell(
   if (faces.length === 0) {
     return err(validationError('NO_FACES', 'At least one face must be specified for shell'));
   }
-  const foreign = refuseForeignFaces(shape, faces, 'shell');
-  if (foreign) return foreign;
 
   const kernel = getKernel();
   const spec: ThickResultSpec = {
@@ -782,6 +780,9 @@ export function shell(
     openedFaceHashes: new Set(faces.map((f) => kernel.hashCode(f.wrapped, HASH_CODE_MAX))),
   };
   try {
+    const foreign = refuseForeignFaces(shape, faces, 'shell');
+    if (foreign) return foreign;
+
     // With native history the wall check needs the evolution even when the
     // caller opted out of metadata tracking.
     if (!trackEvolution && getKernelCapabilities().nativeHistory !== true) {

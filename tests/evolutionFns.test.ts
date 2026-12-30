@@ -417,7 +417,8 @@ describe('a kernel that throws', () => {
   it.each([
     ['fillet', 'iterShapes'],
     ['chamfer', 'iterShapes'],
-    ['stretch', 'hashCode'],
+    ['shell', 'isSame'],
+    ['stretch', 'isSame'],
   ] as const)('%s returns the message of kernel.%s on its input', (op, method) => {
     getFaces(b);
     vi.spyOn(getKernel(), method).mockImplementation(stop);
