@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.33.22](https://github.com/andymai/brepjs/compare/brepjs-v20.33.21...brepjs-v20.33.22) (2026-12-30)
+
+
+### Bug Fixes
+
+* **2d:** give the right area when the test line of isInside() touches a corner ([#3057](https://github.com/andymai/brepjs/issues/3057)) ([4db443a](https://github.com/andymai/brepjs/commit/4db443a95296809c17606a4fd37ae8521841a304))
+
 ## [20.33.21](https://github.com/andymai/brepjs/compare/brepjs-v20.33.20...brepjs-v20.33.21) (2026-12-30)
 
 
