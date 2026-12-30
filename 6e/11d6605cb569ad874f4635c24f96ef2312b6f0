@@ -1,0 +1,21 @@
+tests/topology.test.ts
+  s_9e69d2d513740a::t_0c358e66303956 639
+src/topology/solidBuilders.ts
+  s_9e69d2d513740a::t_0c358e66303956 184-185
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6e11d6605cb569ad874f4635c24f96ef2312b6f0",
+  "prompts": {},
+  "sessions": {
+    "s_9e69d2d513740a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a78d590-39e3-4824-bf83-956148a154ae",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
