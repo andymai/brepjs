@@ -1,3 +1,4 @@
+import { UnsupportedKernelOperationError } from '@/kernel/unsupported.js';
 import type { KernelTopologyOps } from '@/kernel/interfaces/topologyOps.js';
 import type { KernelAdapter } from '@/kernel/interfaces/index.js';
 import type { KernelShape, ShapeOrientation, ShapeType } from '@/kernel/types.js';
@@ -240,7 +241,9 @@ export function makeTopologyOps(_module: ManifoldModule): KernelTopologyOps {
     sharedEdges: (faceA, faceB) => occtOrThrow('sharedEdges').sharedEdges(faceA, faceB),
     adjacentFaces,
     sew: () => {
-      throw new Error('manifold: sew is unsupported on the mesh kernel; use a B-rep kernel');
+      throw new UnsupportedKernelOperationError(
+        'manifold: sew is unsupported on the mesh kernel; use a B-rep kernel'
+      );
     },
   };
 }

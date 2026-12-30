@@ -17,6 +17,7 @@ import { initKernel } from './setup.js';
 import { withoutKernel } from './helpers/refusedSize.js';
 import {
   box,
+  solid,
   castResultShape,
   getBounds,
   removeFaces,
@@ -121,6 +122,7 @@ import {
   withKernel,
   isOk,
   isErr,
+  unwrapErr,
   unwrap,
   faceFinder,
   edgeFinder,
@@ -2635,6 +2637,35 @@ describe.skipIf(!isOcctWasm)('occt-wasm arena disposal', () => {
           if (!ok) throw new Error('not 3d');
         })
       ).toBe(0);
+    });
+
+    it.each([
+      ['an open box', () => box(4, 4, 4), 5],
+      ['a ball', () => sphere(4), 1],
+    ])('solid() leaks nothing when it refuses the faces of %s', (_, make, count) => {
+      expect(
+        perIterationLeak(() => {
+          using part = make();
+          if (isOk(solid(getFaces(part).slice(0, count)))) throw new Error('not refused');
+        })
+      ).toBe(0);
+    });
+
+    it('solid() leaks nothing when the validity check throws', () => {
+      const spy = vi.spyOn(getKernel(), 'isValid').mockImplementation(() => {
+        throw new Error('no answer');
+      });
+      try {
+        expect(
+          perIterationLeak(() => {
+            using part = box(4, 4, 4);
+            expect(unwrapErr(solid(getFaces(part))).code).toBe('SOLID_BUILD_FAILED');
+          })
+        ).toBe(0);
+        expect(spy).toHaveBeenCalled();
+      } finally {
+        spy.mockRestore();
+      }
     });
   });
 

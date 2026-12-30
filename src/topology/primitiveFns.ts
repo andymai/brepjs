@@ -491,6 +491,8 @@ export function compound(shapeArray: AnyShape<Dimension>[]): Compound {
 /**
  * Weld faces and shells into a single solid.
  * The resulting solid is always validated.
+ *
+ * @returns Err `SOLID_BUILD_FAILED` when the faces do not weld into one closed shell.
  */
 export function solid(facesOrShells: Array<Face | Shell>): Result<ValidSolid> {
   return _makeSolid(facesOrShells);
