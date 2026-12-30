@@ -1,4 +1,5 @@
 import type { ConversionReport, MeshInspection, MeshUnit } from 'brepjs-mesh2solid';
+import type { Reason } from './reasons.js';
 
 export type ToWorker =
   | {
@@ -42,4 +43,9 @@ export interface Conversion {
 export type FromWorker =
   | { readonly id: number; readonly type: 'inspected'; readonly info: MeshInspection }
   | { readonly id: number; readonly type: 'converted'; readonly result: Conversion }
-  | { readonly id: number; readonly type: 'error'; readonly message: string };
+  | {
+      readonly id: number;
+      readonly type: 'error';
+      readonly message: string;
+      readonly reason: Reason;
+    };

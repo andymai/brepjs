@@ -334,6 +334,10 @@ describe('meshToSolid tier 1', () => {
     using shape = res.shape;
     expect(res.report.tierReached).toBe(0);
     expect(res.report.tier1?.fallbackReason).toBe('body 0 is open');
+    expect(res.report.tier1?.fallbackCategory).toEqual({
+      analytic: 'open-body',
+      freeform: 'open-body',
+    });
     expect(isShell(shape)).toBe(true);
   });
 

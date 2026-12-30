@@ -1,10 +1,10 @@
-type Props = Record<string, string | number | boolean>;
+export type Props = Record<string, string | number | boolean>;
 
 let send: (event: string, props: Props) => void = () => undefined;
 
 /**
  * Page views and conversion counts, in production only. An event carries the
- * outcome of a conversion (tier, size class, time) and never the file or its name.
+ * outcome of a conversion (tier, reason, size class, time) and never the file or its name.
  */
 export function initAnalytics(): void {
   if (!import.meta.env.PROD) return;

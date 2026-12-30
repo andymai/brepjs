@@ -15,6 +15,7 @@ import {
   wire,
 } from 'brepjs';
 import { type Segmentation, deviationOf } from './analyticFns.js';
+import { type Failure, fail } from './fallbackFns.js';
 import { type Owned, cutCavities, outwardSolid } from './solidFns.js';
 import type { ConversionReport } from './types.js';
 
@@ -106,7 +107,7 @@ export interface FreeformOutcome {
   readonly deviation: ConversionReport['deviation'];
 }
 
-export type FreeformResult = { ok: true; value: FreeformOutcome } | { ok: false; reason: string };
+export type FreeformResult = { ok: true; value: FreeformOutcome } | Failure;
 
 /**
  * The chart's fitted surface as the engine fitted it: a uniform cubic
@@ -176,20 +177,20 @@ export function buildFreeform(
   seg: Pick<Segmentation, 'bodyParent' | 'bodyClosed' | 'deviation'>,
   opts: FreeformOptions
 ): FreeformResult {
-  if (c.charts.length === 0) return { ok: false, reason: 'no freeform charts' };
+  if (c.charts.length === 0) return fail('no-smooth-charts', 'no freeform charts');
   const owned: Owned[] = [];
   try {
     const bodies = new Map<number, Face[]>();
     for (const [i, chart] of c.charts.entries()) {
       const face = trimmedFace(chart, c.runs, opts.runTolerance, owned);
-      if (face === null) return { ok: false, reason: `chart ${i} could not be trimmed` };
+      if (face === null) return fail('chart-not-trimmed', `chart ${i} could not be trimmed`);
       owned.push(face);
       const list = bodies.get(chart.body) ?? [];
       list.push(face);
       bodies.set(chart.body, list);
     }
     for (let b = 0; b < seg.bodyClosed.length; b++) {
-      if (!bodies.has(b)) return { ok: false, reason: `no chart covers body ${b}` };
+      if (!bodies.has(b)) return fail('body-not-covered', `no chart covers body ${b}`);
     }
     // Neighbours lay a shared run onto their own surfaces, each within its fit
     // error of the points and within the run tolerance of its curve.
@@ -197,9 +198,9 @@ export function buildFreeform(
     const sewTolerance = 2 * (fit + opts.runTolerance);
     const solids = new Map<number, Solid>();
     for (const [body, faces] of bodies) {
-      if (seg.bodyClosed[body] !== 1) return { ok: false, reason: `body ${body} is open` };
+      if (seg.bodyClosed[body] !== 1) return fail('open-body', `body ${body} is open`);
       const built = outwardSolid(faces, owned, sewTolerance);
-      if (!built.ok) return { ok: false, reason: `body ${body}: ${built.reason}` };
+      if (!built.ok) return fail(built.category, `body ${body}: ${built.reason}`);
       solids.set(body, built.value);
     }
     const hollow = cutCavities(solids, seg.bodyParent, owned);
@@ -207,19 +208,19 @@ export function buildFreeform(
     const tops: Solid[] = [];
     for (const [body, s] of solids) {
       if ((seg.bodyParent[body] ?? -1) >= 0) continue;
-      if (!isSolid(s) || !isValid(s)) return { ok: false, reason: `body ${body} is not valid` };
+      if (!isSolid(s) || !isValid(s)) return fail('invalid-solid', `body ${body} is not valid`);
       tops.push(s);
     }
     const [first] = tops;
-    if (first === undefined) return { ok: false, reason: 'no outer body was rebuilt' };
+    if (first === undefined) return fail('body-not-covered', 'no outer body was rebuilt');
     const result: Solid | Compound = tops.length === 1 ? first : compound(tops);
     if (result !== first) owned.push(result);
     const dev = deviationOf(result, seg.deviation, opts.triangulation);
     if (!(dev.max <= opts.maxDeviation && dev.reverseMax <= opts.maxDeviation)) {
-      return {
-        ok: false,
-        reason: `the B-spline rebuild deviates ${Math.max(dev.max, dev.reverseMax).toPrecision(3)} mm from the mesh`,
-      };
+      return fail(
+        'too-far-from-mesh',
+        `the B-spline rebuild deviates ${Math.max(dev.max, dev.reverseMax).toPrecision(3)} mm from the mesh`
+      );
     }
     // `result` is returned to the caller; everything else is released.
     owned.splice(owned.indexOf(result), 1);

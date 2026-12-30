@@ -1,5 +1,6 @@
 import type { MeshInspection, MeshUnit } from 'brepjs-mesh2solid';
 import type { Conversion, FromWorker, ToWorker } from './protocol.js';
+import { ConversionError, failAs } from './reasons.js';
 
 type Pending = { resolve: (msg: FromWorker) => void; reject: (e: Error) => void };
 
@@ -18,7 +19,7 @@ export class ConversionClient {
     // A worker that fails to load (or a reply that can't be decoded) never
     // answers; fail what is waiting instead of leaving the page spinning.
     this.#worker.onerror = (e) =>
-      this.#failAll(new Error(e.message || 'the worker failed to load'));
+      this.#failAll(new ConversionError(e.message || 'the worker failed to load', 'load-failed'));
     this.#worker.onmessageerror = () =>
       this.#failAll(new Error('the worker sent an unreadable reply'));
   }
@@ -52,12 +53,12 @@ export class ConversionClient {
   }
 
   async convert(file: File, units: MeshUnit): Promise<Conversion> {
-    const bytes = await file.arrayBuffer();
+    const bytes = await file.arrayBuffer().catch(failAs('unreadable-file'));
     const reply = await this.#send(
       { id: this.#next++, type: 'convert', bytes, name: file.name, units },
       [bytes]
     );
-    if (reply.type === 'error') throw new Error(reply.message);
+    if (reply.type === 'error') throw new ConversionError(reply.message, reply.reason);
     if (reply.type !== 'converted') throw new Error('unexpected reply from the worker');
     return reply.result;
   }

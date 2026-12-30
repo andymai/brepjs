@@ -25,6 +25,7 @@ import { type FreeformRegion, type MixedResult, buildMixed, decodeMixed } from '
 import { type Tier2Result, buildTier2 } from './tier2Fns.js';
 import { buildShape } from './buildFns.js';
 import { loadMeshEngine } from './engine.js';
+import { type Failure, fail } from './fallbackFns.js';
 import { hintFor, message, toBytes } from './inputFns.js';
 import { type EngineReport, type Tier1EngineReport, finishReport } from './reportFns.js';
 import type {
@@ -196,11 +197,11 @@ export async function meshToSolid(
       try {
         analytic = runTier1(session, engineReport, gates);
       } catch (e) {
-        analytic = { ok: false, reason: `the rebuild failed: ${message(e)}` };
+        analytic = fail('crash', `the rebuild failed: ${message(e)}`);
       }
       const surfaces: Surfaces = analytic.ok
         ? analytic
-        : bsplineTier1(session, engineReport, analytic.reason);
+        : bsplineTier1(session, engineReport, analytic);
       if (surfaces.ok) {
         let shape: Shape = surfaces.value.shape;
         let deviation = surfaces.value.deviation;
@@ -263,7 +264,7 @@ export async function meshToSolid(
       const reason = surfaces.reason;
       fallback = {
         note: `tier 1 fell back to tier 0: ${reason}`,
-        tier1: { ...tier1Report, fallbackReason: reason },
+        tier1: { ...tier1Report, fallbackReason: reason, fallbackCategory: surfaces.category },
       };
     }
     const built = await buildShape(positions, triangles);
@@ -364,7 +365,7 @@ function runTier1(session: Tier1Session, engineReport: EngineReport, gates: Gate
     try {
       return buildAnalytic(seg, opts);
     } catch (e) {
-      return { ok: false, reason: `the rebuild failed: ${message(e)}` };
+      return fail('crash', `the rebuild failed: ${message(e)}`);
     }
   };
   const last = attempt({
@@ -376,7 +377,7 @@ function runTier1(session: Tier1Session, engineReport: EngineReport, gates: Gate
   const plain = attempt(gates);
   return plain.ok
     ? plain
-    : { ok: false, reason: `${plain.reason} (filleting the blends last: ${last.reason})` };
+    : fail(plain.category, `${plain.reason} (filleting the blends last: ${last.reason})`);
 }
 
 type Tier1Report = NonNullable<ConversionReport['tier1']>;
@@ -388,7 +389,7 @@ type Surfaces =
       mixed?: Tier1Report['mixed'];
       freeform?: Tier1Report['freeform'];
     }
-  | { ok: false; reason: string };
+  | { ok: false; reason: string; category: NonNullable<Tier1Report['fallbackCategory']> };
 
 function diagOf(engineReport: EngineReport): number {
   const { bboxMin, bboxMax } = engineReport.input;
@@ -425,10 +426,14 @@ function bsplineLimits(
 function bsplineTier1(
   session: Tier1Session,
   engineReport: EngineReport,
-  analyticReason: string
+  analytic: Failure
 ): Surfaces {
+  const analyticReason = analytic.reason;
   // Sewn faces only close a closed body.
-  if (session.body_closed.includes(0)) return { ok: false, reason: analyticReason };
+  if (session.body_closed.includes(0)) {
+    const category = { analytic: analytic.category, freeform: 'open-body' } as const;
+    return { ok: false, reason: analyticReason, category };
+  }
   let mixed: MixedResult;
   try {
     mixed = runMixed(session, engineReport);
@@ -446,12 +451,13 @@ function bsplineTier1(
   try {
     built = runFreeform(session, engineReport);
   } catch (e) {
-    built = { ok: false, reason: `the B-spline rebuild failed: ${message(e)}` };
+    built = fail('crash', `the B-spline rebuild failed: ${message(e)}`);
   }
   if (!built.ok) {
     return {
       ok: false,
       reason: `${analyticReason}; no analytic faces kept beside freeform regions: ${mixed.reason}; no B-spline rebuild either: ${built.reason}`,
+      category: { analytic: analytic.category, freeform: built.category },
     };
   }
   return {
@@ -527,7 +533,7 @@ function runMixed(session: Tier1Session, engineReport: EngineReport): MixedResul
 function runFreeform(session: Tier1Session, engineReport: EngineReport): FreeformResult {
   const packed = session.charts();
   if (packed === undefined) {
-    return { ok: false, reason: 'the mesh does not split into few enough smooth charts' };
+    return fail('no-smooth-charts', 'the mesh does not split into few enough smooth charts');
   }
   let charts;
   try {

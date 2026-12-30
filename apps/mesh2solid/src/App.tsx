@@ -12,6 +12,7 @@ import {
   toPlaygroundCode,
 } from './playground.js';
 import type { Conversion } from './protocol.js';
+import { convertedEvent, failedEvent } from './reasons.js';
 import { ReportPanel } from './ReportPanel.js';
 import { fetchSample, SAMPLES, type Sample } from './samples.js';
 
@@ -334,20 +335,12 @@ export function App() {
     c.convert(file, units).then(
       (result) => {
         if (run.current !== mine) return;
-        const { report } = result;
-        track('m2s_convert', {
-          tier: report.tierReached,
-          mesh: report.estimate.kind,
-          solid: result.solid,
-          triangles: report.input.rawTriangles,
-          seconds: Math.round((report.timings.engineMs + report.timings.buildMs) / 1000),
-          sample,
-        });
+        track('m2s_convert', convertedEvent(result, sample));
         setState({ kind: 'done', file, result });
       },
       (e: unknown) => {
         if (run.current !== mine) return;
-        track('m2s_convert_failed', { sample });
+        track('m2s_convert_failed', failedEvent(e, sample));
         setState({
           kind: 'idle',
           error: `Couldn't convert ${file.name}: ${(e as Error).message}`,
