@@ -4,7 +4,7 @@ import type { Plane } from '@/core/planeTypes.js';
 import type { Face, Edge } from '@/core/shapeTypes.js';
 import { createEdge } from '@/core/shapeTypes.js';
 import { uvBounds, faceGeomType } from '@/topology/faceFns.js';
-import { getCurveType, getOrientation } from '@/topology/curveFns.js';
+import { curveIsClosed, getCurveType, getOrientation } from '@/topology/curveFns.js';
 import { type Result, ok, err } from '@/core/result.js';
 import { validationError } from '@/core/errors.js';
 import { vecDistance } from '@/core/vecOps.js';
@@ -17,9 +17,11 @@ import {
   make2dCircle,
   make2dSegmentCurve,
   make2dThreePointArc,
+  PRECISION_INTERSECTION,
   PRECISION_POINT,
   samePoint,
   scalarMultiply2d,
+  subtract2d,
 } from './lib/index.js';
 
 /** Compute the 2D bounding box enclosing all given curves. */
@@ -232,13 +234,18 @@ function exactCurveOnPlane(e: Edge, face: Face): Curve2D | null {
   });
   if (!start || !end) return null;
 
-  if (curveType === 'CIRCLE' && samePoint(start, end)) {
+  if (curveType === 'CIRCLE' && curveIsClosed(e)) {
     return make2dCircle(distance2d(start, middle) / 2, scalarMultiply2d(add2d(start, middle), 0.5));
   }
   const [from, to] = getOrientation(e) === 'backward' ? [end, start] : [start, end];
-  return curveType === 'LINE'
-    ? make2dSegmentCurve(from, to)
-    : make2dThreePointArc(from, middle, to);
+  if (curveType === 'LINE') return make2dSegmentCurve(from, to);
+  // A circle through three points misses its end points when the coordinates or the radius are large.
+  using arc = make2dThreePointArc([0, 0], subtract2d(middle, from), subtract2d(to, from));
+  const curve = new Curve2D(kernel.translateCurve2d(arc.wrapped, from[0], from[1]));
+  const reaches = (a: Point2D, b: Point2D) => samePoint(a, b, PRECISION_INTERSECTION);
+  if (reaches(curve.firstPoint, from) && reaches(curve.lastPoint, to)) return curve;
+  curve.delete();
+  return null;
 }
 
 /** Extract the 2D parametric curve of an edge on a face's surface. */

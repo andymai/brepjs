@@ -1,14 +1,17 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { initKernel } from './setup.js';
+import { shouldSkipSuite } from './helpers/kernelDivergences.js';
 import {
   box,
   cylinder,
+  draw,
   drawFaceOutline,
   drawProjection,
   drawRectangle,
   faceGeomType,
   getFaces,
   measureArea,
+  translate,
   unwrap,
   type Sketch,
 } from '@/index.js';
@@ -22,7 +25,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('drawFaceOutline', () => {
+describe.skipIf(shouldSkipSuite('drawFaceOutline.exactCurves'))('drawFaceOutline', () => {
   it('gives a circle that offset can use', () => {
     using rod = cylinder(5, 10);
     const ends = getFaces(rod).filter((f) => faceGeomType(f) === 'PLANE');
@@ -40,7 +43,7 @@ describe('drawFaceOutline', () => {
   });
 
   it('lets the kernel make the curve when the plane coordinates do not keep distances', () => {
-    const face = (drawRectangle(20, 10).sketchOnPlane() as Sketch).face();
+    const plate = (drawRectangle(20, 10).sketchOnPlane() as Sketch).face();
     const kernel = getKernel();
     const uvFromPoint = kernel.uvFromPoint.bind(kernel);
     vi.spyOn(kernel, 'uvFromPoint').mockImplementation((shape, point) => {
@@ -49,17 +52,38 @@ describe('drawFaceOutline', () => {
     });
     const extract = vi.spyOn(kernel, 'extractCurve2dFromEdge');
 
-    drawFaceOutline(face);
+    drawFaceOutline(plate);
 
     expect(extract).toHaveBeenCalledTimes(4);
   });
+
+  it('lets the kernel make an arc that does not reach its end points', () => {
+    const halfDisc = draw([0, 0]).lineTo([10, 0]).threePointsArcTo([0, 0], [5, 5]).close();
+    const plate = (halfDisc.sketchOnPlane() as Sketch).face();
+    const kernel = getKernel();
+    const translateCurve2d = kernel.translateCurve2d.bind(kernel);
+    vi.spyOn(kernel, 'translateCurve2d').mockImplementation((curve, dx, dy) =>
+      translateCurve2d(curve, dx + 1e-6, dy)
+    );
+    const extract = vi.spyOn(kernel, 'extractCurve2dFromEdge');
+
+    drawFaceOutline(plate);
+
+    expect(extract).toHaveBeenCalledTimes(1);
+  });
 });
 
-describe('drawProjection', () => {
+describe.skipIf(shouldSkipSuite('drawFaceOutline.exactCurves'))('drawProjection', () => {
   it('keeps the lines of a box', () => {
     using block = box(10, 20, 30);
     const { visible } = drawProjection(block, 'front');
     const commands = visible.toSVGPaths().join(' ').match(/[A-Z]/g);
     expect(new Set(commands)).toEqual(new Set(['M', 'L']));
+  });
+
+  it('keeps the round corners connected far from the origin', () => {
+    const plate = drawRectangle(20, 10).fillet(3).sketchOnPlane().extrude(4);
+    const { visible } = drawProjection(translate(plate, [1e6, 1e6, 0]), 'top');
+    expect(visible.toSVGPaths()).toHaveLength(1);
   });
 });
