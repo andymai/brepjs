@@ -58,6 +58,8 @@ The `occt` adapter calls the raw OpenCascade API in these files in `occt/`. Each
 | `geometryQueryOps.ts`       | `hashCode`, `isNull`, `surfaceType`, `vertexPosition`, `curvePointAtParam`, `curveIsClosed`, `curveType`, `reverseShape`, `getSurfaceCylinderData` |
 | `nurbsQueryOps.ts`          | `getNurbsCurveData`, `getNurbsSurfaceData`                                                                                                         |
 | `meshOps.ts`                | `mesh`, `meshEdges` (C++ bulk extraction via MeshExtractor/EdgeMeshExtractor)                                                                      |
+| `flatFaceMesh.ts`           | `addMissingFlatFaces`: triangles for the flat faces that BRepMesh leaves out. It reads the outline of the face from the kernel                     |
+| `triangulateFlat.ts`        | `triangulateFlat`: ear clipping for a flat area with holes. It calls no kernel                                                                     |
 | `topologyOps.ts`            | `iterShapes`, `iterShapeList`, `shapeType`, `isSame`, `isEqual`, `isValid`, `sew`                                                                  |
 | `ioOps.ts`                  | `exportSTEP`, `exportSTL`, `importSTEP`, `importSTL`, `exportIGES`, `importIGES`                                                                   |
 | `historyOps.ts`             | `*WithHistory` variants for all transforms and booleans (face hash tracking)                                                                       |
