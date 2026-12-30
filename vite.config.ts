@@ -2,19 +2,18 @@ import { defineConfig } from 'vite';
 import dts from 'vite-plugin-dts';
 import { resolve } from 'path';
 
-export default defineConfig({
+// flatbush has no CommonJS build. A bundled copy keeps `require('brepjs')` working in tools that
+// cannot load an ES module with `require()`, so `vite build --mode cjs` builds that format alone.
+export default defineConfig(({ mode }) => ({
   resolve: {
     alias: {
       '@': resolve(import.meta.dirname, 'src'),
     },
   },
-  plugins: [
-    dts({
-      rollupTypes: false,
-      compilerOptions: { declarationMap: false },
-    }),
-  ],
+  plugins:
+    mode === 'cjs' ? [] : [dts({ rollupTypes: false, compilerOptions: { declarationMap: false } })],
   build: {
+    emptyOutDir: mode !== 'cjs',
     target: 'es2022',
     // minify: false — library convention; consumers handle minification in their own build
     minify: false,
@@ -40,13 +39,18 @@ export default defineConfig({
           'src/kernel/occtWasm/occtWasmAdapter.ts'
         ),
       },
-      formats: ['es', 'cjs'],
+      formats: [mode === 'cjs' ? 'cjs' : 'es'],
     },
     rollupOptions: {
-      external: ['brepjs-opencascade', 'occt-wasm', 'opentype.js'],
+      external: [
+        'brepjs-opencascade',
+        'occt-wasm',
+        'opentype.js',
+        ...(mode === 'cjs' ? [] : ['flatbush']),
+      ],
       output: {
         comments: { legal: true, annotation: true, jsdoc: false },
       },
     },
   },
-});
+}));
