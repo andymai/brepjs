@@ -31,6 +31,7 @@ import {
   isValid,
   getEdges,
   getFaces,
+  getWires,
   measureArea,
   measureVolume,
   normalAt,
@@ -661,6 +662,35 @@ describe('FaceSketcher', () => {
     expect(isValid(patch)).toBe(true);
     expectClose(unwrap(measureArea(patch)), 4 * Math.PI);
     sketch.delete();
+  });
+
+  it.each<[string, () => Drawing, number, number]>([
+    ['one hole', () => drawCircle(2).cut(drawCircle(1)), 3 * Math.PI, 2],
+    [
+      'two holes',
+      () =>
+        drawRectangle(8, 4).cut(drawCircle(1).translate(-2, 0)).cut(drawCircle(1).translate(2, 0)),
+      32 - 2 * Math.PI,
+      3,
+    ],
+  ])('a drawing with %s gives a face on the side of a cylinder', (_name, drawing, area, wires) => {
+    using rod = cylinder(5, 20);
+    const sketch = drawing().sketchOnFace(sideOf(rod), 'original') as Sketch;
+    if (!getKernel().capabilities.trimsCurvedSurfaces) return;
+    using patch = sketch.face();
+    expect(isValid(patch)).toBe(true);
+    expect(getWires(patch)).toHaveLength(wires);
+    expectClose(unwrap(measureArea(patch)), area);
+  });
+
+  it('refuses holes that leave no valid face on a cylinder', () => {
+    if (!getKernel().capabilities.trimsCurvedSurfaces) return;
+    using rod = cylinder(5, 20);
+    const tooWide = drawRectangle(8, 4)
+      .cut(drawCircle(1).translate(-2, 0))
+      .cut(drawCircle(1).translate(2, 0))
+      .sketchOnFace(sideOf(rod), 'bounds') as Sketch;
+    expect(() => tooWide.face()).toThrow('valid face');
   });
 
   it.each<[string, () => Shape3D, Point2D[], number]>([
