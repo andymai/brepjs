@@ -1,0 +1,33 @@
+tests/loftFns.test.ts
+  s_9e69d2d513740a::t_b2f5c327a72832 73-76,92-101,103-106,110-114
+  s_9e69d2d513740a::t_1b8d40618c7878 102
+  s_9e69d2d513740a::t_11d4e5b8945598 16-17,20
+  s_9e69d2d513740a::t_36019b49e0ec6a 23,72,77-91,107-109
+  s_9e69d2d513740a::t_d96fb6465ff9ec 115
+src/kernel/occtWasm/sweepOps.ts
+  s_9e69d2d513740a::t_929258bd80a5c8 10,388,396-408,410,412-415,432-433
+  s_9e69d2d513740a::t_e51444769798a6 8,383-387,389-395,409,411
+tests/wasmArenaDisposal.test.ts
+  s_9e69d2d513740a::t_012b6e06dd0e34 1462-1469
+  s_9e69d2d513740a::t_1b8d40618c7878 1459-1461,1470-1474
+src/kernel/occtWasm/flatFaceMesh.ts
+  s_9e69d2d513740a::t_929258bd80a5c8 12
+src/kernel/occtWasm/helpers.ts
+  s_9e69d2d513740a::t_929258bd80a5c8 323-349
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "db0a43ea7f700465ccc9e229c43c9dbf90aff7eb",
+  "prompts": {},
+  "sessions": {
+    "s_9e69d2d513740a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a78d590-39e3-4824-bf83-956148a154ae",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
