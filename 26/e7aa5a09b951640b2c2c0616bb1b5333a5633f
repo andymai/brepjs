@@ -1,0 +1,25 @@
+llms-full.txt
+  s_9e69d2d513740a::t_82a15b89a82f47 1010
+src/operations/roofFns.ts
+  s_9e69d2d513740a::t_6c032512a9e58c 40-41,44,62-64,75,87,117,119
+tests/roof.test.ts
+  s_9e69d2d513740a::t_6c032512a9e58c 119-142
+llms.txt
+  s_9e69d2d513740a::t_82a15b89a82f47 1019
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "26e7aa5a09b951640b2c2c0616bb1b5333a5633f",
+  "prompts": {},
+  "sessions": {
+    "s_9e69d2d513740a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a78d590-39e3-4824-bf83-956148a154ae",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
