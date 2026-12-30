@@ -48,6 +48,11 @@ export const divergences: DivergenceMap = {
       kind: 'skip',
       reason: 'Manifold makes flat facets from a curve, so the volume is not exact.',
     },
+    // positionFns.test.ts, multiSweepFns.test.ts
+    'positionFns.tangent': {
+      kind: 'not-implemented',
+      reason: 'manifold: positionOnCurve is not implemented.',
+    },
     // checkBoolean.test.ts
     'checkBoolean.notValid': {
       kind: 'not-implemented',
