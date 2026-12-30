@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.33.30](https://github.com/andymai/brepjs/compare/brepjs-v20.33.29...brepjs-v20.33.30) (2026-12-30)
+
+
+### Bug Fixes
+
+* **topology:** keep the tag and the color of a drafted face ([#3073](https://github.com/andymai/brepjs/issues/3073)) ([f436a34](https://github.com/andymai/brepjs/commit/f436a34e10aaccb9bc030f37ba5bf5f761ca759d))
+
 ## [20.33.29](https://github.com/andymai/brepjs/compare/brepjs-v20.33.28...brepjs-v20.33.29) (2026-12-30)
 
 
