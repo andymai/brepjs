@@ -284,6 +284,17 @@ describe('shell', () => {
     expect(isErr(result)).toBe(true);
   });
 
+  it('rejects a face of another shape', () => {
+    using b = box(10, 10, 10);
+    using other = box(4, 4, 4, { at: [30, 0, 0] });
+    using copy = box(10, 10, 10);
+    for (const foreign of [faceAtHeight(other, 2), faceAtHeight(copy, 10)]) {
+      const error = unwrapErr(shell(b, [faceAtHeight(b, 10), foreign], 1));
+      expect(error.code).toBe('FACE_NOT_IN_SHAPE');
+      expect(error.metadata?.['faceIndex']).toBe(1);
+    }
+  });
+
   it('keeps a wall just under half the width', () => {
     const b = box(10, 10, 10);
     const vol = unwrap(measureVolume(unwrap(shell(b, [faceAtHeight(b, 10)], 4.9))));

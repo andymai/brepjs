@@ -690,6 +690,31 @@ export function chamfer(
 // Shell
 // ---------------------------------------------------------------------------
 
+/**
+ * Err `FACE_NOT_IN_SHAPE` when a face belongs to another shape. A kernel can ignore such a face or
+ * take the face with the same index, and then the result looks correct but is not.
+ */
+export function refuseForeignFaces(
+  shape: ValidSolid,
+  faces: ReadonlyArray<Face>,
+  operation: string
+): Err<BrepError> | undefined {
+  const own = new Set(subShapeHashes(shape, 'face'));
+  const faceIndex = faces.findIndex(
+    (f) => !own.has(getKernel().hashCode(f.wrapped, HASH_CODE_MAX))
+  );
+  if (faceIndex === -1) return undefined;
+  return err(
+    validationError(
+      BrepErrorCode.FACE_NOT_IN_SHAPE,
+      `${operation}: face ${faceIndex} is not a face of the shape`,
+      undefined,
+      { faceIndex },
+      `Pick the faces with getFaces() on the same shape passed to ${operation}`
+    )
+  );
+}
+
 function acceptThickResult(
   input: ValidSolid,
   cast: AnyShape,
@@ -730,7 +755,7 @@ function acceptThickResult(
  * @returns Err `SHELL_NO_EFFECT` when the wall is too thick and the kernel
  *   hands back the input, `SHELL_INVALID_RESULT` when the result is not a
  *   usable hollow body, `INVALID_THICKNESS` when the thickness is not positive
- *   and finite.
+ *   and finite, `FACE_NOT_IN_SHAPE` when a face is not a face of `shape`.
  */
 export function shell(
   shape: ValidSolid,
@@ -746,6 +771,8 @@ export function shell(
   if (faces.length === 0) {
     return err(validationError('NO_FACES', 'At least one face must be specified for shell'));
   }
+  const foreign = refuseForeignFaces(shape, faces, 'shell');
+  if (foreign) return foreign;
 
   const kernel = getKernel();
   const spec: ThickResultSpec = {
@@ -1122,20 +1149,6 @@ function isPlaneInput(at: Face | PlaneInput): at is PlaneInput {
   return typeof at === 'string' || !('wrapped' in at);
 }
 
-function foreignFaceError(shape: ValidSolid, face: Face): Err<BrepError> | undefined {
-  const own = new Set(subShapeHashes(shape, 'face'));
-  if (own.has(getKernel().hashCode(face.wrapped, HASH_CODE_MAX))) return undefined;
-  return err(
-    validationError(
-      BrepErrorCode.FACE_NOT_IN_SHAPE,
-      'stretch: the face is not a face of the shape',
-      undefined,
-      undefined,
-      'Pick the face with getFaces() on the same shape passed to stretch'
-    )
-  );
-}
-
 function stretchKernelError(e: unknown): Err<BrepError> {
   if (isUnsupportedKernelOperationError(e)) return err(stretchUnsupportedError(e));
   const raw = e instanceof Error ? e.message : String(e);
@@ -1212,7 +1225,7 @@ export function runStretch(
 
   try {
     if (!isPlaneInput(target)) {
-      const foreign = foreignFaceError(shape, target);
+      const foreign = refuseForeignFaces(shape, [target], 'stretch');
       if (foreign) return foreign;
     }
     const hashes = trackEveryFace ? allInputFaceHashes([shape]) : collectInputFaceHashes([shape]);
@@ -1482,8 +1495,6 @@ function soleSolid(result: AnyShape): Solid | undefined {
   return castResultShapeWithKnownType(only, 'solid') as Solid;
 }
 
-// A face of another shape matches nothing in the result, so without this
-// check it would pass as removed (brepkit's defeature skips unknown ids).
 function validateRemoveFacesInputs(
   shape: ValidSolid,
   faces: ReadonlyArray<Face>
@@ -1501,18 +1512,7 @@ function validateRemoveFacesInputs(
       )
     );
   }
-  const own = new Set(subShapeHashes(shape, 'face'));
-  const foreign = faces.findIndex((f) => !own.has(getKernel().hashCode(f.wrapped, HASH_CODE_MAX)));
-  if (foreign === -1) return undefined;
-  return err(
-    validationError(
-      BrepErrorCode.FACE_NOT_IN_SHAPE,
-      `removeFaces: face ${foreign} is not a face of the shape`,
-      undefined,
-      { faceIndex: foreign },
-      'Pick the faces with getFaces() on the same shape passed to removeFaces'
-    )
-  );
+  return refuseForeignFaces(shape, faces, 'removeFaces');
 }
 
 function removeFacesKernelError(e: unknown, faceCount: number): Err<BrepError> {

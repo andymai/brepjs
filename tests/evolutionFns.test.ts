@@ -319,6 +319,13 @@ describe('shellWithEvolution validation errors', () => {
     expect(isErr(result)).toBe(true);
     expect(unwrapErr(result).code).toBe('NO_FACES');
   });
+
+  it('rejects a face of another shape', () => {
+    using b = box(10, 10, 10);
+    using other = box(4, 4, 4, { at: [30, 0, 0] });
+    const result = shellWithEvolution(b, getFaces(other).slice(0, 1), 1);
+    expect(unwrapErr(result).code).toBe('FACE_NOT_IN_SHAPE');
+  });
 });
 
 describe('a kernel that throws', () => {

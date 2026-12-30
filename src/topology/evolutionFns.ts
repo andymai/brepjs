@@ -24,6 +24,7 @@ import {
   isFilletRadiusPair,
   FILLET_PAIR_HINT,
   FILLET_PAIR_MESSAGE,
+  refuseForeignFaces,
   refuseNonFiniteEdgeValue,
   runMoveFaces,
   runStretch,
@@ -525,8 +526,9 @@ export function chamferWithEvolution(
  * @param faces - Faces to remove.
  * @param thickness - Wall thickness.
  * @param tolerance - Shell operation tolerance (default 1e-3).
- * @returns Err `INVALID_THICKNESS` when the thickness is not positive and finite, or
- *   `SHELL_FAILED` with the kernel message when the kernel throws.
+ * @returns Err `INVALID_THICKNESS` when the thickness is not positive and finite,
+ *   `FACE_NOT_IN_SHAPE` when a face is not a face of `shape`, or `SHELL_FAILED` with the kernel
+ *   message when the kernel throws.
  */
 export function shellWithEvolution(
   shape: ValidSolid,
@@ -541,6 +543,8 @@ export function shellWithEvolution(
   if (faces.length === 0) {
     return err(validationError('NO_FACES', 'At least one face must be specified for shell'));
   }
+  const foreign = refuseForeignFaces(shape, faces, 'shellWithEvolution');
+  if (foreign) return foreign;
 
   try {
     const inputFaceHashes = allInputFaceHashes([shape]);
