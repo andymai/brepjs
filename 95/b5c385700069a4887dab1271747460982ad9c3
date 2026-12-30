@@ -1,0 +1,25 @@
+tests/flatFaceMesh.test.ts
+  s_9e69d2d513740a::t_2da7d9f78c81b3 1,5,9-10,17,19-21,23-27,35,62-70,81-100,103-104,113,132-134,144,156,158,164-203,205,214,230,248-281,293
+src/kernel/occtWasm/flatFaceMesh.ts
+  s_9e69d2d513740a::t_d6e275742a63c3 140-144,164-173
+tests/fixtures/roof-face.brep
+  s_9e69d2d513740a::t_2da7d9f78c81b3 1-135
+src/kernel/occtWasm/triangulateFlat.ts
+  s_9e69d2d513740a::t_d6e275742a63c3 27-32,113,119
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "95b5c385700069a4887dab1271747460982ad9c3",
+  "prompts": {},
+  "sessions": {
+    "s_9e69d2d513740a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a78d590-39e3-4824-bf83-956148a154ae",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
