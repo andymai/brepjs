@@ -25,6 +25,22 @@ export function refuseNonPositive(size: number, code: string, label: string): Re
   return err(validationError(code, `${label} must be positive and finite, got ${size}`));
 }
 
+/**
+ * Throw when a named size of a primitive gives no volume. A kernel can return a solid that is not
+ * valid for such a size.
+ */
+export function requireSizes(
+  caller: string,
+  sizes: Record<string, number>,
+  canBeNegative = false
+): void {
+  for (const [name, size] of Object.entries(sizes)) {
+    if (isPositiveSize(canBeNegative ? Math.abs(size) : size)) continue;
+    const need = canBeNegative ? 'finite and not 0' : 'positive and finite';
+    throw new Error(`${caller}: the ${name} must be ${need}, got ${size}`);
+  }
+}
+
 /** Err with `code` when a component of `vec` is NaN or infinite, as in {@link refuseNonFinite}. */
 export function refuseNonFiniteVec(vec: readonly number[], code: string, label: string): Refusal {
   if (vec.every(Number.isFinite)) return undefined;
