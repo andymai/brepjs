@@ -188,7 +188,8 @@ function farthest(points: Pts, measure: (p: Vec3) => number): Vec3 {
 /**
  * Says if all points are in one plane. Three points far apart give the plane, because the area
  * normal of `ringNormal` is zero for two equal loops that cancel. The first of the three is the
- * farthest from the center, so the start of the ring has no effect. Points on one line are planar.
+ * farthest from the center, because the start of the ring can be near the others, and the plane is
+ * then not exact. Points on one line are planar.
  */
 function isPlanarRing(ring: Pts): boolean {
   if (ring.length < 3) return false;
