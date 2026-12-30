@@ -48,6 +48,11 @@ export const divergences: DivergenceMap = {
       kind: 'skip',
       reason: 'Manifold makes flat facets from a curve, so the volume is not exact.',
     },
+    // multiSweepFns.test.ts
+    'multiSweepFns.places': {
+      kind: 'not-implemented',
+      reason: 'manifold: positionOnCurve is not implemented.',
+    },
     // checkBoolean.test.ts
     'checkBoolean.notValid': {
       kind: 'not-implemented',
@@ -786,6 +791,11 @@ export const divergences: DivergenceMap = {
     'positionFns.tangent': {
       kind: 'skip',
       reason: 'opencascade.js always turns the Z axis of the shape to the X axis.',
+    },
+    // multiSweepFns.test.ts
+    'multiSweepFns.places': {
+      kind: 'skip',
+      reason: 'opencascade.js always turns the Z axis of a section to the X axis.',
     },
     // primitiveFns.test.ts: N-sided filling, edges on a surface and exact NURBS surfaces need occt-wasm
     'primitiveFns.nSidedFace': {
