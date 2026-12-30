@@ -692,6 +692,28 @@ describe('an inside test whose line touches a corner (#3050)', () => {
     expect(plate.isInside([beyond[0], beyond[1]])).toBe(true);
   });
 
+  it('asks the kernel only about the curves near the point and its test line', () => {
+    // A plate with 40 curved teeth on its top side.
+    let pen = draw([0, 0]).lineTo([40, 0]).lineTo([40, 5]);
+    for (let x = 39; x >= 0; x--)
+      pen = pen.cubicBezierCurveTo([x, 5], [x + 0.8, 6.5], [x + 0.2, 6.5]);
+    const plate = pen.close().blueprint;
+    const kernel = getKernel();
+    const project = vi.spyOn(kernel, 'projectPointOnCurve2d');
+    const intersect = vi.spyOn(kernel, 'intersectCurves2d');
+    try {
+      for (let x = 0; x < 40; x++) {
+        expect(plate.isInside([x + 0.5, 6.1]), `in the tooth at x = ${x}`).toBe(true);
+        expect(plate.isInside([x + 0.5, 6.2]), `above the tooth at x = ${x}`).toBe(false);
+        expect(plate.isInside([x + 0.5, 2.5]), `below the tooth at x = ${x}`).toBe(true);
+      }
+      expect(intersect.mock.calls.length).toBeLessThan(800);
+      expect(project.mock.calls.length).toBeLessThan(1500);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
   it('gives the side of a point when several lines to the outside touch a corner', () => {
     const outline = draw([0, 0])
       .lineTo([6.1589285714285715, 0])
