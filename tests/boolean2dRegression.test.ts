@@ -3,7 +3,7 @@
  * Drawing.intersect() crashes with BrepBugError in rotateToStartAtSegment
  * when intersecting shapes that produce common (overlapping) segments.
  */
-import { describe, expect, it, beforeAll } from 'vitest';
+import { describe, expect, it, beforeAll, vi } from 'vitest';
 import { currentKernel, initKernel } from './setup.js';
 import { shouldSkipSuite } from './helpers/kernelDivergences.js';
 import {
@@ -23,8 +23,10 @@ import {
   unwrap,
 } from '@/index.js';
 import Blueprint from '@/2d/blueprints/blueprint.js';
+import { combineOutlines } from '@/2d/blueprints/fillNonzero.js';
 import { intersectCurves } from '@/2d/lib/index.js';
 import { Curve2D } from '@/2d/lib/curve2D.js';
+import { getKernel } from '@/kernel/index.js';
 import { makeCircle2d } from '@/kernel/geometry2d.js';
 import type { Drawing } from '@/sketching/drawing.js';
 
@@ -817,6 +819,23 @@ describe('outlines that reach their intersection points in a different order (#2
     expect(totalArea(triangle().cut(arrow()))).toBeCloseTo(31 - common, 6);
     expect(totalArea(arrow().cut(triangle()))).toBeCloseTo(12 - common, 6);
     expect(totalArea(triangle().fuse(arrow()))).toBeCloseTo(43 - common, 6);
+  });
+
+  it('gives a result with its own curves, and deletes the pieces that it does not use', () => {
+    const u = outline('0,0 10,0 10,10 8,10 8,2 2,2 2,10 0,10');
+    const bar = drawRectangle(10, 4).translate(5, 10);
+    const made = vi.spyOn(getKernel(), 'wrapCurve2dHandle');
+    const deleted = vi.spyOn(Curve2D.prototype, 'delete');
+    const loops = combineOutlines(u.blueprint, bar.blueprint, (inU, inBar) => inU || inBar) ?? [];
+    const kept = made.mock.calls.length - new Set(deleted.mock.contexts).size;
+    vi.restoreAllMocks();
+    expect(loops).toHaveLength(2);
+    expect(kept).toBe(loops.flatMap(({ curves }) => curves).length);
+
+    for (const loop of loops) loop.delete();
+    u.fuse(bar).delete();
+    expect(totalArea(u)).toBeCloseTo(52, 6);
+    expect(totalArea(bar)).toBeCloseTo(40, 6);
   });
 
   it('combines a U with a slot whose round ends go through its arms', () => {

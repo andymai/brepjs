@@ -9,7 +9,7 @@ import type Blueprints from './blueprints.js';
 import { organiseBlueprints } from './lib.js';
 import { samePoint, curveMidPoint, reverseSegment } from './booleanHelpers.js';
 import type { Segment } from './booleanHelpers.js';
-import { combineOutlines, isJoined } from './fillNonzero.js';
+import { combineOutlines, deleteUnused, isJoined } from './fillNonzero.js';
 import { blueprintsIntersectionSegments } from './intersectionSegments.js';
 
 // ---------------------------------------------------------------------------
@@ -66,10 +66,12 @@ function mergeCollinearSegments(curves: Curve2D[]): Curve2D[] {
   return result;
 }
 
-/** Merge the collinear lines of a closed loop, also where the loop starts. */
+/** Merge the collinear lines of a closed loop, also where it starts. It deletes the old lines. */
 function mergeCollinearLoop(curves: Curve2D[]): Curve2D[] {
   const merged = mergeCollinearSegments(curves);
-  return mergeCollinearSegments([...merged.slice(-1), ...merged.slice(0, -1)]);
+  const loop = mergeCollinearSegments([...merged.slice(-1), ...merged.slice(0, -1)]);
+  deleteUnused([...curves, ...merged], loop);
+  return loop;
 }
 
 // ---------------------------------------------------------------------------

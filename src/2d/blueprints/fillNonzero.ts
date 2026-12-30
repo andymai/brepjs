@@ -135,14 +135,14 @@ function windingsAt(piece: Curve2D, outline: Step[]): Winding {
 /** Whether the area on one side of a piece is filled: 0 is the left side, and 1 is the right side. */
 type IsFilled = (piece: Piece, side: 0 | 1) => boolean;
 
-/** The pieces with the filled area on one side only, once each, with that side on the right. */
+/** Copies of the pieces with the filled area on one side only, with that side on the right. */
 function edgesOf(pieces: Piece[], owner: number, isFilled: IsFilled): Curve2D[] {
   return pieces.flatMap((piece) => {
     const { curve, windings } = piece;
     const isCopy = windings.slice(0, owner).some(([l, r]) => l !== r);
     const left = isFilled(piece, 0);
     if (isCopy || left === isFilled(piece, 1)) return [];
-    const edge = left ? curve.clone() : curve;
+    const edge = curve.clone();
     if (left) edge.reverse();
     return [edge];
   });
@@ -171,6 +171,11 @@ function loopsOf(edges: Curve2D[]): Blueprint[] | null {
     if (path.length) return null;
   }
   return loops;
+}
+
+export function deleteUnused(curves: Curve2D[], used: Curve2D[]): void {
+  const kept = new Set(used);
+  for (const curve of curves) if (!kept.has(curve)) curve.delete();
 }
 
 /** The parameters where the outlines touch or cross each other or themselves. */
@@ -245,15 +250,17 @@ export function fillNonzero(outlines: Blueprint[]): Blueprint[] {
   const isFilled: IsFilled = ({ sum }, side) => sum[side] !== 0;
   const edges = isOverlap ? pieces.flatMap((own, i) => edgesOf(own, i, isFilled)) : [];
   const filled = (isOverlap && loopsOf(edges)) || outlines;
-  const kept = new Set(filled.flatMap(({ curves }) => curves));
-  for (const curve of [...cuts.keys(), ...parts.flat(), ...edges])
-    if (!kept.has(curve)) curve.delete();
+  deleteUnused(
+    [...cuts.keys(), ...parts.flat(), ...edges],
+    filled.flatMap(({ curves }) => curves)
+  );
   return filled;
 }
 
 /**
  * The outlines of the area where `isIn` is true, or null if a loop stays open. `isIn` gets
  * whether a point is in each of the two outlines. Each curve must run along its outline.
+ * The result has its own curves.
  */
 export function combineOutlines(
   first: Blueprint,
@@ -263,6 +270,10 @@ export function combineOutlines(
   const outlines = [first, second];
   const { cuts, traceOf } = contactsBetween(outlines);
   const isFilled: IsFilled = ({ windings: [a, b] }, side) => isIn(!!a?.[side], !!b?.[side]);
-  const { pieces } = piecesOf(outlines, cuts, traceOf);
-  return loopsOf(pieces.flatMap((own, i) => edgesOf(own, i, isFilled)));
+  const { parts, pieces } = piecesOf(outlines, cuts, traceOf);
+  const edges = pieces.flatMap((own, i) => edgesOf(own, i, isFilled));
+  const loops = loopsOf(edges);
+  const used = loops ? loops.flatMap(({ curves }) => curves) : [];
+  deleteUnused([...parts.flat(), ...edges], [...cuts.keys(), ...used]);
+  return loops;
 }
