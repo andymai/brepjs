@@ -25,7 +25,7 @@ jobs:
       contents: read
       issues: read
     cache-mode: read
-    uses: andymai/factory/.github/workflows/worker.yml@e9c231b038a670dc15a033f5f89f9e8fbad18a23 # main of 2026-12-30
+    uses: andymai/factory/.github/workflows/worker.yml@3bb66283a41d2eb3698248d4e69c46a0e52a7d00 # main of 2026-12-30
     with:
       issue: ${{ inputs.issue }}
     secrets:
