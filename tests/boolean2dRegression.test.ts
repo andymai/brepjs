@@ -15,7 +15,9 @@ import {
   fuseBlueprints,
   cutBlueprints,
   intersectBlueprints,
+  isValid,
   measureArea,
+  measureVolume,
   Sketch,
   Sketches,
   unwrap,
@@ -622,22 +624,36 @@ describe('outlines that touch without crossing', () => {
 });
 
 describe('an inside test whose line touches a corner (#3050)', () => {
+  /** The volume of a drawing after an extrusion by 1. Each solid of it must be valid. */
+  const volumeOf = (d: Drawing) => {
+    const sketch = d.sketchOnPlane('XY');
+    const parts = sketch instanceof Sketches ? sketch.sketches : [sketch];
+    return parts.reduce((sum, part) => {
+      if (!(part instanceof Sketch || part instanceof CompoundSketch)) {
+        throw new Error('unexpected sketch type');
+      }
+      using solid = part.extrude(1);
+      expect(isValid(solid)).toBe(true);
+      return sum + unwrap(measureVolume(solid));
+    }, 0);
+  };
+
   const notched = () =>
     draw([0, 0]).lineTo([10, 0]).lineTo([10, 10]).lineTo([5, 5]).lineTo([0, 10]).close();
 
   it('combines a notched plate and a square with a corner in the notch', () => {
     const square = () => draw([6.7, 5.8]).hLine(1.5).vLine(1.5).hLine(-1.5).close();
     const common = 1.5 ** 2 - 0.6 ** 2 / 2;
-    expect(totalArea(notched().cut(square()))).toBeCloseTo(75 - common, 6);
-    expect(totalArea(notched().fuse(square()))).toBeCloseTo(75 + 1.5 ** 2 - common, 6);
-    expect(totalArea(notched().intersect(square()))).toBeCloseTo(common, 6);
+    expect(volumeOf(notched().cut(square()))).toBeCloseTo(75 - common, 6);
+    expect(volumeOf(notched().fuse(square()))).toBeCloseTo(75 + 1.5 ** 2 - common, 6);
+    expect(volumeOf(notched().intersect(square()))).toBeCloseTo(common, 6);
   });
 
   it('cuts a disc from the middle of a concave arc', () => {
     const plate = () =>
       draw([0, 0]).lineTo([10, 0]).lineTo([10, 8]).threePointsArcTo([0, 8], [5, 4]).close();
-    const both = totalArea(plate().fuse(drawCircle(0.4).translate(5, 4)));
-    const cut = totalArea(plate().cut(drawCircle(0.4).translate(5, 4)));
+    const both = volumeOf(plate().fuse(drawCircle(0.4).translate(5, 4)));
+    const cut = volumeOf(plate().cut(drawCircle(0.4).translate(5, 4)));
     // The plate (50.180015) minus the part of the disc below a circle of radius 5.125.
     expect(cut).toBeCloseTo(49.924524, 6);
     expect(both - cut).toBeCloseTo(Math.PI * 0.4 ** 2, 6);
@@ -670,6 +686,25 @@ describe('an inside test whose line touches a corner (#3050)', () => {
     const touch = [5 + 3 * Math.cos(angle), 10 + 3 * Math.sin(angle)] as const;
     const beyond = [touch[0] * 1.5 - ox * 0.5, touch[1] * 1.5 - oy * 0.5] as const;
     expect(plate.isInside([beyond[0], beyond[1]])).toBe(true);
+  });
+
+  it('gives the side of a point when several lines to the outside touch a corner', () => {
+    const outline = draw([0, 0])
+      .lineTo([6.1589285714285715, 0])
+      .lineTo([10, 0])
+      .lineTo([10, 1])
+      .lineTo([7.55, 4.109])
+      .lineTo([10, 2])
+      .lineTo([10, 10])
+      .lineTo([4, 10])
+      .lineTo([4.571, 7.8])
+      .lineTo([3, 10])
+      .lineTo([0, 10])
+      .lineTo([0, 5.5])
+      .lineTo([2.45, 4.6595])
+      .lineTo([0, 4.5])
+      .close().blueprint;
+    expect(outline.isInside([5, 5.5])).toBe(true);
   });
 
   it('gives the side of a point when more lines to the outside run along an edge', () => {
