@@ -3,6 +3,8 @@ import { join } from 'node:path';
 import { describe, expect, it, beforeAll, vi } from 'vitest';
 import { currentKernel, initKernel } from './setup.js';
 import {
+  cone,
+  exportOBJ,
   getBounds,
   getKernel,
   getSolids,
@@ -10,7 +12,10 @@ import {
   isCompound,
   isShape3D,
   isSolid,
+  isValid,
   measureVolume,
+  mesh,
+  sphere,
   unwrap,
 } from '@/index.js';
 import type { Shape3D } from '@/index.js';
@@ -46,6 +51,36 @@ describe('importOBJ', () => {
     if (!isShape3D(result.value)) throw new Error('expected a 3D shape');
     const vol = unwrap(measureVolume(result.value));
     expect(vol).toBeCloseTo(1, 1);
+  });
+
+  it.each([
+    ['a ball', () => sphere(5)],
+    ['a cone with a tip', () => cone(5, 0, 5)],
+  ])('imports the mesh of %s, which has triangles without area', async (_name, make) => {
+    using solid = make();
+    const text = exportOBJ(mesh(solid, { tolerance: 0.1, angularTolerance: 0.1 }));
+    using result = unwrap(await importOBJ(new Blob([text])));
+    if (!isSolid(result)) throw new Error('expected a solid');
+    const share = unwrap(measureVolume(result)) / unwrap(measureVolume(solid));
+    expect(share).toBeGreaterThan(0.98);
+    expect(share).toBeLessThan(1);
+  });
+
+  it.each([0, 1e-9, 5e-8])('leaves out a triangle with two corners %s apart', async (gap) => {
+    const vertices = ['v 0 0 0', 'v 10 0 0', 'v 0 10 0', 'v 0 0 10', `v 0 0 ${10 + gap}`];
+    const faces = ['f 1 3 2', 'f 1 2 4', 'f 4 2 5', 'f 2 3 5', 'f 1 4 5', 'f 1 5 3'];
+    using result = unwrap(await importOBJ(new Blob([[...vertices, ...faces].join('\n')])));
+    if (!isSolid(result)) throw new Error('expected a solid');
+    expect(isValid(result)).toBe(true);
+    expect(unwrap(measureVolume(result))).toBeCloseTo(1000 / 6, 5);
+  });
+
+  it('keeps a triangle that closes a split edge', async () => {
+    const vertices = ['v 0 0 0', 'v 10 0 0', 'v 0 10 0', 'v 0 0 10', 'v 4 0 0'];
+    const faces = ['f 1 3 2', 'f 1 5 4', 'f 5 2 4', 'f 1 2 5', 'f 1 4 3', 'f 2 3 4'];
+    using result = unwrap(await importOBJ(new Blob([[...vertices, ...faces].join('\n')])));
+    if (!isSolid(result)) throw new Error('expected a solid');
+    expect(unwrap(measureVolume(result))).toBeCloseTo(1000 / 6, 6);
   });
 
   it('fails on empty input', async () => {

@@ -615,9 +615,13 @@ export function buildTriFace(
   b: [number, number, number],
   c: [number, number, number]
 ): KernelShape | null {
-  const id = k.buildTriFace(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
-  if (id === 0) return null;
-  return handle('face', id);
+  try {
+    return handle('face', k.buildTriFace(...a, ...b, ...c));
+  } catch (e) {
+    if (e instanceof WebAssembly.RuntimeError) throw e;
+    // The kernel makes no face when two corners are closer than its tolerance of 1e-7.
+    return null;
+  }
 }
 
 export function sewAndSolidify(
