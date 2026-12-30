@@ -155,6 +155,22 @@ it.each<[string, Pt[], boolean, boolean]>([
   }
 });
 
+it('gives the same answer for a wire from each of its corners', () => {
+  if (!haveManifold) return;
+  const corners: Pt[] = [...on([0, 0], [10, 0]), [4, 4, 1e-6], [0, 10, 0]];
+  withKernel('manifold', () => {
+    using scope = new DisposalScope();
+    const answers = corners.map((_, start) => {
+      const turned = [...corners.slice(start), ...corners.slice(0, start)];
+      const sides = turned.map((p, i) =>
+        scope.register(line(p, getAtOrThrow(turned, (i + 1) % 4)))
+      );
+      return isPlanarWire(scope.register(unwrap(wire(sides))));
+    });
+    expect(answers).toEqual([true, true, true, true]);
+  });
+});
+
 it('finds the plane of a tilted circle, and none for one line', () => {
   if (!haveManifold) return;
   withKernel('manifold', () => {
