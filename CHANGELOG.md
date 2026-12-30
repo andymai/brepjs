@@ -1,5 +1,13 @@
 # Changelog
 
+## [20.33.20](https://github.com/andymai/brepjs/compare/brepjs-v20.33.19...brepjs-v20.33.20) (2026-12-30)
+
+
+### Bug Fixes
+
+* **2d:** keep the lines and arcs of a face outline exact ([#3046](https://github.com/andymai/brepjs/issues/3046)) ([ea0b872](https://github.com/andymai/brepjs/commit/ea0b87228bec4366eac9b8b0b1914bf4277105b2))
+* **topology:** report an edge without a value in filletWithEvolution and chamferWithEvolution ([#3047](https://github.com/andymai/brepjs/issues/3047)) ([4841ce6](https://github.com/andymai/brepjs/commit/4841ce6f75629d91fc71f832f11b642f97e87f96))
+
 ## [20.33.19](https://github.com/andymai/brepjs/compare/brepjs-v20.33.18...brepjs-v20.33.19) (2026-12-29)
 
 
