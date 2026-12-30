@@ -112,15 +112,20 @@ export function splitPaths(curves: Curve2D[]): Curve2D[][] {
   return paths;
 }
 
-/** Whether a path has a gap, or goes back along the curve that it comes from. */
+/**
+ * Whether a path has a gap, or goes back along the curve that it comes from. When it goes back
+ * along a line, `mergeCollinearSegments` can leave a line without length.
+ */
 function isBroken(path: Curve2D[]): boolean {
   return path.some((curve, i) => {
     const next = wasmIndex(path, (i + 1) % path.length);
     if (!isJoined(curve.lastPoint, next.firstPoint)) return true;
+    const middle = curveMidPoint(curve);
+    if (isJoined(curve.firstPoint, middle)) return true;
     return (
       path.length > 1 &&
       isJoined(curve.firstPoint, next.lastPoint) &&
-      isJoined(curveMidPoint(curve), curveMidPoint(next))
+      isJoined(middle, curveMidPoint(next))
     );
   });
 }
@@ -318,14 +323,15 @@ export function booleanOperation(
     .map((b) => new Blueprint(b));
 
   // The segments of the two outlines pair up only when both outlines reach the intersection
-  // points in the same order. Without that, a path stays open or goes back along itself.
-  if (first.isClosed() && second.isClosed() && paths.some(({ curves }) => isBroken(curves))) {
+  // points in the same order. Without that, a path stays open, goes back along itself, or is lost.
+  const isSuspect = !paths.length || paths.some(({ curves }) => isBroken(curves));
+  if (isSuspect && first.isClosed() && second.isClosed()) {
     const loops = combineOutlines(first, second, (inFirst, inSecond) => {
       if (config.firstInside === 'keep') return inFirst && inSecond;
       return config.secondInside === 'keep' ? inFirst && !inSecond : inFirst || inSecond;
     });
-    if (loops === null) bug('booleanOperation', 'an outline of the result stays open');
-    paths = loops.map(({ curves }) => new Blueprint(mergeCollinearLoop(curves)));
+    if (loops) paths = loops.map(({ curves }) => new Blueprint(mergeCollinearLoop(curves)));
+    else if (paths.length) bug('booleanOperation', 'an outline of the result stays open');
   }
 
   if (paths.length === 0) return null;

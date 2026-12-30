@@ -784,6 +784,32 @@ describe('outlines that reach their intersection points in a different order (#2
     expect(totalArea(first.fuse(second))).toBeCloseTo(11, 6);
   });
 
+  it('does not give one line that goes out and back', () => {
+    const bar = outline('3,3 2,3 2,5 3,5');
+    const bracket = outline('3,6 3,5 4,5 4,4 5,4 5,3 4,3 4,2 3,2 3,4 2,4 2,3 1,3 1,6');
+    expect(totalArea(bar.fuse(bracket))).toBeCloseTo(10, 6);
+    expect(totalArea(bracket.fuse(bar))).toBeCloseTo(10, 6);
+  });
+
+  it('combines two quarter disks that touch from the inside', () => {
+    const quarter = (radius: number, x: number) => {
+      const middle = radius * Math.SQRT1_2;
+      const pen = draw([x, 1]).hLine(radius);
+      return pen.threePointsArcTo([x, 1 + radius], [x + middle, 1 + middle]).close();
+    };
+    const small = quarter(1, 3);
+    const large = quarter(2, 2);
+    expect(totalArea(small.intersect(large))).toBeCloseTo(Math.PI / 4, 4);
+    expect(totalArea(large.intersect(small))).toBeCloseTo(Math.PI / 4, 4);
+    expect(totalArea(small.fuse(large))).toBeCloseTo(Math.PI, 4);
+    expect(totalArea(large.cut(small))).toBeCloseTo(Math.PI * 0.75, 4);
+  });
+
+  it('gives nothing for the common area of two outlines that only touch', () => {
+    const bracket = outline('0,0 6,0 6,1 1,1 1,5 0,5');
+    expect(totalArea(bracket.intersect(outline('1,1 6,1 6,5 1,5')))).toBe(0);
+  });
+
   it('cuts and intersects two outlines that cross four times', () => {
     const triangle = () => outline('11,2 5,4 1,-5');
     const arrow = () => outline('-3,2 -1,-2 3,-7 0,0 3,-1');
