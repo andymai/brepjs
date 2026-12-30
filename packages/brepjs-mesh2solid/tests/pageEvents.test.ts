@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { box, exportSTL, unwrap, unwrapErr } from 'brepjs';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   ConversionError,
   convertedEvent,
@@ -12,27 +12,19 @@ import { loadMeshEngine, meshToSolid } from '../src/index.js';
 
 const FILE = 'secret-bracket-4711.stl';
 
-/** A box whose rebuilds both throw, so the report holds the thrown text. */
-async function crashedBox() {
-  using b = box(40, 30, 10);
-  const stl = await unwrap(exportSTL(b, { binary: true })).arrayBuffer();
-  const engine = await loadMeshEngine();
-  const convert = engine.convert_tier1;
-  vi.spyOn(engine, 'convert_tier1').mockImplementation((...args) => {
-    const session = convert(...args);
-    const broken = () => {
-      throw new Error('Standard_NullObject 987');
-    };
-    return Object.assign(session, { nearest: broken, charts: broken });
-  });
-  return unwrap(await meshToSolid(stl, { fileName: FILE }));
-}
-
-afterEach(() => vi.restoreAllMocks());
-
 describe('page events', () => {
   it('sends each category, an unknown one as other, and nothing of the text', async () => {
-    const res = await crashedBox();
+    using b = box(40, 30, 10);
+    const engine = await loadMeshEngine();
+    const convert = engine.convert_tier1;
+    const spy = vi.spyOn(engine, 'convert_tier1').mockImplementation((...args) => {
+      const broken = () => {
+        throw new Error('Standard_NullObject 987');
+      };
+      return Object.assign(convert(...args), { nearest: broken, charts: broken });
+    });
+    const res = unwrap(await meshToSolid(unwrap(exportSTL(b)), { fileName: FILE }));
+    spy.mockRestore();
     res.shape[Symbol.dispose]();
     expect(res.report.tierReached).toBe(0);
     expect(res.report.tier1?.fallbackReason).toMatch(/Standard_NullObject 987/);

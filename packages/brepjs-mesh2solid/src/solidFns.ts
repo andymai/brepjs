@@ -66,7 +66,8 @@ function closeShell(faces: Face[], owned: Owned[], tolerance: number | undefined
   if (!solid.ok) {
     const open = getEdges(sewn).filter((e) => facesOfEdge(sewn, e).length < 2).length;
     const detail = open > 0 ? `${open} edges border one face` : solid.error.message;
-    return fail('faces-do-not-close', `the faces do not close: ${detail}`);
+    const category = open > 0 ? 'faces-do-not-close' : 'invalid-solid';
+    return fail(category, `the faces do not close: ${detail}`);
   }
   owned.push(solid.value);
   return { ok: true, value: solid.value };

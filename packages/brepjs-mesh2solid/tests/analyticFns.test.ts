@@ -1,5 +1,5 @@
-import { type Vec3, box } from 'brepjs';
-import { describe, expect, it } from 'vitest';
+import { type Vec3, box, getKernel } from 'brepjs';
+import { describe, expect, it, vi } from 'vitest';
 import {
   type AnalyticOptions,
   type AnalyticSurface,
@@ -124,6 +124,13 @@ describe('fallback categories', () => {
     const arranged = arrange(cube, options, owned, () => ({ ok: false, reason: 'no cut' }));
     for (const o of owned) o[Symbol.dispose]();
     expect(arranged).toMatchObject({ category: 'arrangement-failed' });
+
+    vi.spyOn(getKernel(), 'solidFromShell').mockImplementation(() => {
+      throw new Error('no solid');
+    });
+    const closed = buildAnalytic(cube, options);
+    vi.restoreAllMocks();
+    expect(closed).toMatchObject({ category: 'invalid-solid' });
 
     using cavity = box(1, 1, 1);
     const cut = cutCavities(new Map([[1, cavity]]), Int32Array.from([-1, 0]), []);
