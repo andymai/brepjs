@@ -24,6 +24,12 @@ const doubleArea = (ring: Corner[]) =>
 function isBlocked(a: Corner, b: Corner, edges: [Corner, Corner][]): boolean {
   return edges.some(([c, d]) => {
     if ([c, d].some((p) => isSamePlace(p, a) || isSamePlace(p, b))) return false;
+    // Two lines on one straight line pass the turn tests, also with a gap between them.
+    const isApart = (['x', 'y'] as const).some(
+      (k) =>
+        Math.max(a[k], b[k]) < Math.min(c[k], d[k]) || Math.max(c[k], d[k]) < Math.min(a[k], b[k])
+    );
+    if (isApart) return false;
     return turn(a, b, c) * turn(a, b, d) <= 0 && turn(c, d, a) * turn(c, d, b) <= 0;
   });
 }
@@ -104,12 +110,13 @@ function trianglesOf(rings: Corner[][]): number[] | null {
   return ring && clipEars(ring);
 }
 
+/** The ring without its short edges, or the ring itself if nothing is left of it. */
 function withoutShortEdges(ring: Corner[], shortest: number): Corner[] {
   const kept: Corner[] = [];
   const isNear = (p: Corner, q: Corner | undefined) =>
     q !== undefined && Math.hypot(p.x - q.x, p.y - q.y) <= shortest;
   for (const p of ring) if (!isNear(p, kept.at(-1)) && !isNear(p, kept[0])) kept.push(p);
-  return kept;
+  return kept.length > 2 ? kept : ring;
 }
 
 /**
