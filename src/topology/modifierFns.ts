@@ -895,6 +895,17 @@ function validateDraftInputs(
   return undefined;
 }
 
+/** A draft makes no new face, but OCCT says that a tilted face is generated from its old face. */
+function tiltedAsModified({ modified, generated, deleted }: ShapeEvolution): ShapeEvolution {
+  const all = new Map(modified);
+  for (const [hash, faces] of generated) all.set(hash, [...(all.get(hash) ?? []), ...faces]);
+  return {
+    modified: all,
+    generated: new Map(),
+    deleted: new Set([...deleted].filter((hash) => !generated.has(hash))),
+  };
+}
+
 /**
  * Take the one valid solid out of a draft result, or release the result.
  * Metadata moves to that solid and not to `resultShape`, which can be a
@@ -940,7 +951,7 @@ function acceptDraftResult(
       )
     );
   }
-  propagateAllMetadata(evolution, [input], solid);
+  propagateAllMetadata(tiltedAsModified(evolution), [input], solid);
   return ok(solid as ValidSolid);
 }
 
