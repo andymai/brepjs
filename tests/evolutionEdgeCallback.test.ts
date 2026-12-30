@@ -25,7 +25,12 @@ describe('per-edge callback of the evolution operations', () => {
   ] as const)('%s gets an error for an edge that has no value', (method, operation, code) => {
     using block = box(10, 10, 10);
     const [selected, other] = getEdges(block) as [Edge, Edge];
-    vi.spyOn(getKernel(), method).mockImplementation((_shape, _edges, size) => {
+    const kernel = getKernel();
+    // Manifold gives the hash 0 to each edge.
+    vi.spyOn(kernel, 'hashCode').mockImplementation((shape) =>
+      shape === selected.wrapped ? 1 : 2
+    );
+    vi.spyOn(kernel, method).mockImplementation((_shape, _edges, size) => {
       const lookUp = size as (edge: unknown) => number;
       expect(lookUp(selected.wrapped)).toBe(2);
       lookUp(other.wrapped);
