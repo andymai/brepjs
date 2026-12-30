@@ -1,6 +1,11 @@
 import { describe, expect, it, beforeAll } from 'vitest';
 import { initKernel } from './setup.js';
-import { expectClose, isBrepkit, skipIfDiverges } from './helpers/kernelDivergences.js';
+import {
+  expectClose,
+  isBrepkit,
+  shouldSkipSuite,
+  skipIfDiverges,
+} from './helpers/kernelDivergences.js';
 import FaceSketcher from '@/sketching/faceSketcher.js';
 import { BlueprintSketcher } from '@/2d/blueprints/blueprintSketcher.js';
 import type { Point2D } from '@/2d/lib/index.js';
@@ -25,9 +30,13 @@ import {
   box,
   cone,
   curveLength,
+  cut,
   cylinder,
   drawCircle,
+  extrude,
+  faceCenter,
   faceGeomType,
+  fuse,
   isValid,
   getEdges,
   getFaces,
@@ -41,7 +50,12 @@ import {
   Sketch,
   threePointArc,
   torus,
+  translate,
   unwrap,
+  uvCoordinates,
+  vecDot,
+  vecScale,
+  type Vec3,
   wire,
 } from '@/index.js';
 
@@ -374,6 +388,85 @@ describe('Drawing class', () => {
 
   it('sketchOnPlane with plane name', () => {
     expect(makeRect().sketchOnPlane('XZ')).toBeDefined();
+  });
+});
+
+describe.skipIf(shouldSkipSuite('blueprint.punchHole'))('Drawing.punchHole()', () => {
+  const block = () => box(20, 20, 20);
+  const faceAt = (solid: Shape3D, normal: Vec3) => {
+    const found = getFaces(solid).find((f) => vecDot(normalAt(f), normal) > 0.99);
+    if (!found) throw new Error('no such face');
+    return found;
+  };
+  const punched = (
+    drawing: Drawing,
+    normal: Vec3,
+    options?: Parameters<Drawing['punchHole']>[2]
+  ) => {
+    const solid = block();
+    const result = drawing.punchHole(solid, faceAt(solid, normal), options) as Shape3D;
+    expect(isValid(result)).toBe(true);
+    return result;
+  };
+  const removed = (...args: Parameters<typeof punched>) =>
+    8000 - unwrap(measureVolume(punched(...args)));
+
+  it.each<[string, Vec3]>([
+    ['top', [0, 0, 1]],
+    ['bottom', [0, 0, -1]],
+    ['side', [1, 0, 0]],
+  ])('makes a hole of the given depth in the %s', (_name, normal) => {
+    expect(removed(drawCircle(3), normal, { height: 5 }) / (45 * Math.PI)).toBeCloseTo(1, 2);
+    expect(removed(drawRectangle(4, 2), normal, { height: 5 })).toBeCloseTo(40, 6);
+  });
+
+  it('goes through the whole solid without a height', () => {
+    expect(removed(drawRectangle(4, 2), [0, 0, 1])).toBeCloseTo(160, 6);
+  });
+
+  it('puts the hole at the origin of the options', () => {
+    const [x, y] = [4, 7];
+    const result = punched(drawRectangle(2, 2), [0, 0, 1], { height: 5, origin: [x, y, 20] });
+    const probe = translate(box(2, 2, 5), [x - 1, y - 1, 15]);
+    expect(unwrap(measureVolume(unwrap(cut(probe, result))))).toBeCloseTo(20, 6);
+  });
+
+  it('makes one hole for each outline of the drawing', () => {
+    const two = drawRectangle(2, 2).translate(-5, 0).fuse(drawRectangle(2, 2).translate(5, 0));
+    expect(removed(two, [0, 0, 1], { height: 5 })).toBeCloseTo(40, 6);
+  });
+
+  it('refuses a draft angle that leaves no valid hole', () => {
+    expect(() => punched(drawRectangle(4, 4), [0, 0, 1], { height: 15, draftAngle: 10 })).toThrow();
+  });
+
+  // On brepkit, sketchOnFace() does not start at uvCoordinates().
+  it.skipIf(isBrepkit)('puts the hole where sketchOnFace() puts the profile', () => {
+    const outline = draw([0, 0])
+      .lineTo([5, 0])
+      .lineTo([5, 1])
+      .lineTo([1, 3])
+      .lineTo([0, 3])
+      .close();
+    const solid = block();
+    for (const face of getFaces(solid)) {
+      const result = outline.punchHole(solid, face, { height: 2 }) as Shape3D;
+      const hole = unwrap(cut(solid, result));
+      const [u, v] = uvCoordinates(face, faceCenter(face));
+      const profile = (outline.translate(u, v).sketchOnFace(face, 'original') as Sketch).face();
+      const prism = unwrap(extrude(profile, vecScale(normalAt(face), -2)));
+      expect(unwrap(measureVolume(hole))).toBeCloseTo(22, 6);
+      expect(unwrap(measureVolume(unwrap(fuse(prism, hole))))).toBeCloseTo(22, 4);
+    }
+  });
+
+  it.each([10, -10])('changes the width with the depth for a draft angle of %s', (draftAngle) => {
+    const end = 4 - 2 * 5 * Math.tan((draftAngle * Math.PI) / 180);
+    const frustum = (5 / 3) * (16 + 4 * end + end * end);
+    expect(removed(drawRectangle(4, 4), [0, 0, 1], { height: 5, draftAngle })).toBeCloseTo(
+      frustum,
+      5
+    );
   });
 });
 
