@@ -22,6 +22,7 @@ jobs:
   worker:
     if: vars.FACTORY_ENABLED == 'true'
     permissions:
+      actions: read
       contents: read
       issues: read
     cache-mode: read
