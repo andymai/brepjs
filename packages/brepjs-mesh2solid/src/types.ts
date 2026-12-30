@@ -1,4 +1,5 @@
 import type { Compound, Shell, Solid } from 'brepjs';
+import type { FallbackCategory } from './fallbackFns.js';
 
 export type MeshUnit = 'um' | 'mm' | 'cm' | 'm' | 'in' | 'ft';
 export type MeshFormat = 'stl' | 'obj' | 'ply' | '3mf';
@@ -136,6 +137,12 @@ export interface ConversionReport {
           | undefined;
         /** Why the result fell back to tier 0. */
         readonly fallbackReason?: string | undefined;
+        /**
+         * The same as fixed categories, to count or compare results: why the analytic rebuild
+         * failed, and why the rebuild from B-spline faces throughout failed.
+         */
+        readonly fallbackCategory?:
+          { readonly analytic: FallbackCategory; readonly freeform: FallbackCategory } | undefined;
       }
     | undefined;
   /** Present when tier 2 was attempted on a tier 1 result. */

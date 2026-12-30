@@ -87,7 +87,8 @@ cylinder rather than dozens of strips.
 When triangles fit no analytic surface, a closed mesh gets B-spline faces: only in its freeform
 regions when the rest has exact faces to keep, else throughout (see Freeform shapes below). Tier 1
 falls back to tier 0 when a body is open, or when every rebuild fails or strays from the mesh. `report.tier1.fallbackReason` says why, and `report.warnings` records the
-fallback.
+fallback. `report.tier1.fallbackCategory` gives the cause as values from a fixed list, without the
+numbers and kernel messages of the text.
 
 ### Freeform shapes
 

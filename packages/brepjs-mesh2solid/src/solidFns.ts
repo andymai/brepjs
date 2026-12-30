@@ -18,11 +18,12 @@ import {
   sewShells,
   solidFromShell,
 } from 'brepjs';
+import { type Failure, fail } from './fallbackFns.js';
 
 /** Anything built along the way and released when the rebuild is done. */
 export type Owned = { [Symbol.dispose](): void };
 
-export type Built = { ok: true; value: Solid } | { ok: false; reason: string };
+export type Built = { ok: true; value: Solid } | Failure;
 
 /**
  * The solid's signed volume, from the kernel alone: `measureVolume` also
@@ -57,14 +58,16 @@ function sew(faces: Face[], tolerance: number | undefined): Shell | string {
 /** Sew faces into one closed shell and make it a solid. */
 function closeShell(faces: Face[], owned: Owned[], tolerance: number | undefined): Built {
   const sewn = sew(faces, tolerance);
-  if (typeof sewn === 'string') return { ok: false, reason: `faces could not be sewn: ${sewn}` };
+  if (typeof sewn === 'string')
+    return fail('faces-do-not-close', `faces could not be sewn: ${sewn}`);
   owned.push(sewn);
-  if (!isShell(sewn)) return { ok: false, reason: 'the faces do not form one shell' };
+  if (!isShell(sewn)) return fail('faces-do-not-close', 'the faces do not form one shell');
   const solid = solidFromShell(sewn);
   if (!solid.ok) {
     const open = getEdges(sewn).filter((e) => facesOfEdge(sewn, e).length < 2).length;
     const detail = open > 0 ? `${open} edges border one face` : solid.error.message;
-    return { ok: false, reason: `the faces do not close: ${detail}` };
+    const category = open > 0 ? 'faces-do-not-close' : 'invalid-solid';
+    return fail(category, `the faces do not close: ${detail}`);
   }
   owned.push(solid.value);
   return { ok: true, value: solid.value };
@@ -83,7 +86,7 @@ export function outwardSolid(faces: Face[], owned: Owned[], tolerance?: number):
     if (!solid.ok) return solid;
     volume = volumeOf(solid.value);
   }
-  if (!(volume > 0)) return { ok: false, reason: 'rebuilt solid has no positive volume' };
+  if (!(volume > 0)) return fail('invalid-solid', 'rebuilt solid has no positive volume');
   return solid;
 }
 
@@ -106,19 +109,19 @@ export function cutCavities(
   solids: Map<number, Solid>,
   bodyParent: Int32Array,
   owned: Owned[]
-): { ok: true } | { ok: false; reason: string } {
+): { ok: true } | Failure {
   for (const [body, s] of solids) {
     const p = bodyParent[body] ?? -1;
     if (p < 0) continue;
     const outer = solids.get(p);
     if (outer === undefined)
-      return { ok: false, reason: `cavity body ${body} has no rebuilt outer body` };
+      return fail('cavity-not-cut', `cavity body ${body} has no rebuilt outer body`);
     const hollowed = cut(outer, s);
     if (!hollowed.ok)
-      return { ok: false, reason: `cavity could not be cut: ${hollowed.error.message}` };
+      return fail('cavity-not-cut', `cavity could not be cut: ${hollowed.error.message}`);
     owned.push(hollowed.value);
     const only = onlySolid(hollowed.value, owned);
-    if (only === null) return { ok: false, reason: 'cutting a cavity did not leave one solid' };
+    if (only === null) return fail('cavity-not-cut', 'cutting a cavity did not leave one solid');
     solids.set(p, only);
   }
   return { ok: true };

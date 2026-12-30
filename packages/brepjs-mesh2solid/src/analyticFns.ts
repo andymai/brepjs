@@ -21,6 +21,7 @@ import {
   split,
   torus,
 } from 'brepjs';
+import { type Failure, fail } from './fallbackFns.js';
 import { type Built, type Owned, cutCavities, outwardSolid } from './solidFns.js';
 import type { ConversionReport } from './types.js';
 
@@ -70,7 +71,7 @@ export interface AnalyticOutcome {
   readonly deviation: ConversionReport['deviation'];
 }
 
-export type AnalyticResult = { ok: true; value: AnalyticOutcome } | { ok: false; reason: string };
+export type AnalyticResult = { ok: true; value: AnalyticOutcome } | Failure;
 
 const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -397,12 +398,10 @@ export type Arrangement =
       groups: PieceGroups;
       stats: { patches: number; pieces: number; kept: number };
     }
-  | {
-      ok: false;
-      reason: string;
+  | (Failure & {
       /** The failure came before the cutters ran, so other cutters would not change it. */
       patches?: true;
-    };
+    });
 
 /**
  * Curves that cut the arrangement further, given each surface's patch: the
@@ -425,11 +424,10 @@ export function arrange(
   cutters?: Cutters
 ): Arrangement {
   if (seg.surfaces.length === 0)
-    return { ok: false, reason: 'no surfaces were fitted', patches: true };
+    return { ...fail('no-surface-fit', 'no surfaces were fitted'), patches: true };
   if (seg.unfitTriangles > 0 && seg.unfitArea > opts.maxUnfitArea) {
     return {
-      ok: false,
-      reason: `${seg.unfitTriangles} triangles fit no analytic surface`,
+      ...fail('no-surface-fit', `${seg.unfitTriangles} triangles fit no analytic surface`),
       patches: true,
     };
   }
@@ -438,8 +436,10 @@ export function arrange(
   ).length;
   if (closed > (opts.maxClosedPatches ?? Infinity)) {
     return {
-      ok: false,
-      reason: `${closed} sphere and torus patches are past the arrangement's ${opts.maxClosedPatches} (a freeform part)`,
+      ...fail(
+        'freeform-part',
+        `${closed} sphere and torus patches are past the arrangement's ${opts.maxClosedPatches} (a freeform part)`
+      ),
       patches: true,
     };
   }
@@ -468,8 +468,7 @@ export function arrange(
     const f = patch(s, b, margin, owned);
     if (f === null) {
       return {
-        ok: false,
-        reason: `could not build a patch for surface ${i} (${s.kind})`,
+        ...fail('arrangement-failed', `could not build a patch for surface ${i} (${s.kind})`),
         patches: true,
       };
     }
@@ -480,8 +479,7 @@ export function arrange(
   const fused = fuseAll(args, { unsafe: true });
   if (!fused.ok) {
     return {
-      ok: false,
-      reason: `surface arrangement failed: ${fused.error.message}`,
+      ...fail('arrangement-failed', `surface arrangement failed: ${fused.error.message}`),
       patches: true,
     };
   }
@@ -489,11 +487,11 @@ export function arrange(
   let arranged: AnyShape<Dimension> = fused.value;
   if (cutters !== undefined) {
     const tools = cutters(patches, owned);
-    if (!tools.ok) return tools;
+    if (!tools.ok) return fail('arrangement-failed', tools.reason);
     if (tools.value.length > 0) {
       const cut = split(arranged, tools.value);
       if (!cut.ok)
-        return { ok: false, reason: `the arrangement could not be cut: ${cut.error.message}` };
+        return fail('arrangement-failed', `the arrangement could not be cut: ${cut.error.message}`);
       arranged = keep(cut.value);
     }
   }
@@ -540,7 +538,7 @@ export function arrange(
     groups.set(body, g);
     kept++;
   }
-  if (kept === 0) return { ok: false, reason: 'no arrangement piece is covered by the mesh' };
+  if (kept === 0) return fail('body-not-covered', 'no arrangement piece is covered by the mesh');
   return { ok: true, groups, stats: { patches: patches.size, pieces: pieces.length, kept } };
 }
 
@@ -556,21 +554,21 @@ export function buildAnalytic(seg: Segmentation, opts: AnalyticOptions): Analyti
   };
   try {
     const arranged = arrange(seg, opts, owned);
-    if (!arranged.ok) return { ok: false, reason: arranged.reason };
+    if (!arranged.ok) return fail(arranged.category, arranged.reason);
     const { groups, stats } = arranged;
     // A body with no pieces would vanish, and the distance check can't see it
     // when another body lies within the deviation limit.
     for (let b = 0; b < seg.bodyClosed.length; b++) {
-      if (!groups.has(b)) return { ok: false, reason: `no arrangement piece covers body ${b}` };
+      if (!groups.has(b)) return fail('body-not-covered', `no arrangement piece covers body ${b}`);
     }
 
     const solids = new Map<number, Solid>();
     for (const [body, g] of groups) {
       // Exact surfaces would close an open body's holes; tier 0 keeps it a shell.
-      if (seg.bodyClosed[body] !== 1) return { ok: false, reason: `body ${body} is open` };
+      if (seg.bodyClosed[body] !== 1) return fail('open-body', `body ${body} is open`);
       const built = bodySolid(g.faces, g.own, seg.surfaces, owned);
       if (!built.ok)
-        return groups.size > 1 ? { ok: false, reason: `body ${body}: ${built.reason}` } : built;
+        return groups.size > 1 ? fail(built.category, `body ${body}: ${built.reason}`) : built;
       solids.set(body, built.value);
     }
     const hollow = cutCavities(solids, seg.bodyParent, owned);
@@ -581,21 +579,21 @@ export function buildAnalytic(seg: Segmentation, opts: AnalyticOptions): Analyti
       let u = unify(s, owned);
       if (opts.finish !== undefined && isSolid(u)) {
         const done = opts.finish(u);
-        if (!done.ok) return done;
+        if (!done.ok) return fail('invalid-solid', done.reason);
         if (done.value !== u) u = keep(done.value);
       }
-      if (!isSolid(u) || !isValid(u)) return { ok: false, reason: 'rebuilt solid is not valid' };
+      if (!isSolid(u) || !isValid(u)) return fail('invalid-solid', 'rebuilt solid is not valid');
       tops.push(u);
     }
     const first = tops[0];
-    if (first === undefined) return { ok: false, reason: 'no outer body was rebuilt' };
+    if (first === undefined) return fail('body-not-covered', 'no outer body was rebuilt');
     const result: Solid | Compound = tops.length === 1 ? first : keep(compound(tops));
     const dev = deviationOf(result, seg.deviation, opts.triangulation);
     if (!(dev.max <= opts.maxDeviation && dev.reverseMax <= opts.maxDeviation)) {
-      return {
-        ok: false,
-        reason: `rebuilt solid deviates ${Math.max(dev.max, dev.reverseMax).toPrecision(3)} mm from the mesh`,
-      };
+      return fail(
+        'too-far-from-mesh',
+        `rebuilt solid deviates ${Math.max(dev.max, dev.reverseMax).toPrecision(3)} mm from the mesh`
+      );
     }
     // `result` is returned to the caller; everything else is released.
     owned.splice(owned.indexOf(result), 1);

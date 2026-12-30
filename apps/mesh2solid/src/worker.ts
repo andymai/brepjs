@@ -14,6 +14,7 @@ import { OcctKernel } from 'occt-wasm';
 import createModule from 'occt-wasm/dist/occt-wasm.js';
 import occtWasm from 'occt-wasm/dist/occt-wasm.wasm?url';
 import type { Conversion, FromWorker, ToWorker } from './protocol.js';
+import { ConversionError, failAs, reasonOf } from './reasons.js';
 
 declare const self: DedicatedWorkerGlobalScope;
 
@@ -37,7 +38,7 @@ async function convert(
   units: Conversion['report']['units']['unit']
 ) {
   const res = await meshToSolid(bytes, { fileName: name, units, heatmap: true });
-  if (!res.ok) throw new Error(res.error.message);
+  if (!res.ok) throw new ConversionError(res.error.message, reasonOf(res.error));
   using shape = res.value.shape;
   const faces = toBufferGeometryData(mesh(shape));
   const edges = toLineGeometryData(meshEdges(shape));
@@ -69,14 +70,14 @@ async function convert(
 self.onmessage = async (event: MessageEvent<ToWorker>) => {
   const msg = event.data;
   try {
-    await engineReady;
+    await engineReady.catch(failAs('load-failed'));
     if (msg.type === 'inspect') {
       const info = await inspectMesh(msg.bytes, { fileName: msg.name });
-      if (!info.ok) throw new Error(info.error.message);
+      if (!info.ok) throw new ConversionError(info.error.message, reasonOf(info.error));
       post({ id: msg.id, type: 'inspected', info: info.value });
       return;
     }
-    await kernelReady;
+    await kernelReady.catch(failAs('load-failed'));
     const result = await convert(msg.bytes, msg.name, msg.units);
     const { part, heatmap, step } = result;
     const transfer: Transferable[] = [
@@ -90,6 +91,7 @@ self.onmessage = async (event: MessageEvent<ToWorker>) => {
     if (step !== null) transfer.push(step);
     post({ id: msg.id, type: 'converted', result }, transfer);
   } catch (e) {
-    post({ id: msg.id, type: 'error', message: e instanceof Error ? e.message : String(e) });
+    const { message, reason } = e instanceof ConversionError ? e : new ConversionError(e, 'crash');
+    post({ id: msg.id, type: 'error', message, reason });
   }
 };
