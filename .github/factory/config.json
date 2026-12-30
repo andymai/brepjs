@@ -1,0 +1,33 @@
+{
+  "maintainers": ["andymai"],
+  "app": { "id": 6139412, "login": "daiku-kun[bot]", "userId": 367112255 },
+  "node": "24",
+  "setup": ["npm ci --ignore-scripts", "bash scripts/ensure-wasm.sh"],
+  "commands": ["npm run", "npm test"],
+  "requiredChecks": ["ci-pass", "commitlint"],
+  "generatedPaths": [
+    "package-lock.json",
+    "docs/function-lookup.md",
+    "**/*.snap",
+    "**/*.generated.ts",
+    "packages/brepjs-bim/examples/*.ifc"
+  ],
+  "refusedPaths": [
+    ".greptile/",
+    ".husky/",
+    "**/.claude-plugin/",
+    "**/.npmrc",
+    "release-please-config.json",
+    ".release-please-manifest.json",
+    "vercel.json"
+  ],
+  "refusedText": [
+    "BREAKING CHANGE",
+    "BREAKING-CHANGE",
+    "!:",
+    "Release-As:",
+    "BEGIN_COMMIT_OVERRIDE"
+  ],
+  "holdLabels": ["needs-andy", "feature", "question"],
+  "limits": { "addedLines": 400, "turns": 400 }
+}
