@@ -43,6 +43,8 @@ export default defineConfig(({ mode }) => ({
       formats: mode === 'es' || mode === 'cjs' ? [mode] : ['es', 'cjs'],
     },
     rollupOptions: {
+      // The default writes a line with the path of each module into the published files.
+      experimental: { attachDebugInfo: 'none' },
       external: [
         'brepjs-opencascade',
         'occt-wasm',
