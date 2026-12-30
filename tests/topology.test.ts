@@ -3,6 +3,9 @@ import { initKernel } from './setup.js';
 import {
   box,
   cylinder,
+  sphere,
+  torus,
+  isValidSolid,
   vertex,
   line,
   circle,
@@ -35,6 +38,7 @@ import {
   measureVolume,
   measureArea,
   unwrap,
+  unwrapErr,
   isOk,
   isErr,
   toBREP,
@@ -609,6 +613,30 @@ describe('shapeHelpers', () => {
   });
   it('makeSolid', () => {
     expect(unwrap(measureVolume(unwrap(solid(getFaces(box(10, 10, 10))))))).toBeCloseTo(1000, 0);
+  });
+  it('makeSolid refuses faces that do not close', () => {
+    using b = box(10, 10, 10);
+    const faces = getFaces(b);
+    for (const missing of faces) {
+      const open = faces.filter((f) => f !== missing);
+      expect(unwrapErr(solid(open)).code).toBe('SOLID_BUILD_FAILED');
+    }
+  });
+  // The kernels can refuse these faces, but a solid must have the volume of all of them.
+  it.each([
+    ['two boxes', () => [box(1, 1, 1), box(2, 2, 2, { at: [20, 0, 0] })]],
+    ['a ball', () => [sphere(5)]],
+    ['a ring', () => [torus(8, 2)]],
+  ])('makeSolid loses no faces of %s', (_, make) => {
+    const parts = make();
+    const volume = parts.reduce((sum, part) => sum + unwrap(measureVolume(part)), 0);
+    const result = solid(parts.flatMap((part) => getFaces(part)));
+    if (isOk(result)) {
+      expect(isValidSolid(result.value)).toBe(true);
+      expect(unwrap(measureVolume(result.value))).toBeCloseTo(volume, 6);
+    } else {
+      expect(result.error.code).toBe('SOLID_BUILD_FAILED');
+    }
   });
   it('addHolesInFace', () => {
     const f = addHoles(sketchRectangle(20, 20).face(), [sketchCircle(3).wire]);

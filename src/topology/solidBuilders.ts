@@ -6,7 +6,7 @@
 import { getKernel } from '@/kernel/index.js';
 import type { Vec3 } from '@/core/types.js';
 import { type Result, ok, err, andThen } from '@/core/result.js';
-import { BrepErrorCode, typeCastError } from '@/core/errors.js';
+import { BrepErrorCode, kernelError, typeCastError } from '@/core/errors.js';
 import { refuseNonFinite } from '@/core/sizeChecks.js';
 import type {
   AnyShape,
@@ -23,6 +23,7 @@ import {
   createCompound,
   createVertex,
   isShape3D,
+  isShell,
   isSolid,
   castResultShape,
   disposeResultShape,
@@ -151,19 +152,26 @@ export function makeCompound(shapeArray: AnyShape<Dimension>[]): Compound {
  * Welds faces and shells into a single shell and then makes a solid.
  *
  * @param facesOrShells - An array of faces and shells to be welded.
- * @returns A solid that contains all the faces and shells.
+ * @returns A solid that contains all the faces and shells. Err `SOLID_BUILD_FAILED` when they do
+ *   not weld into one shell, or when the shell is not closed.
  *
  * @category Solids
  */
 export function makeSolid(facesOrShells: Array<Face | Shell>): Result<ValidSolid> {
-  // The welded shell is an intermediate consumed by solidFromShell (the solid
-  // shares its refcounted TShape); dispose it. castResultShape releases the
-  // pre-downcast orphan of the solid result.
-  using shell = weldShapes(facesOrShells);
-  const solid = castResultShape(getKernel().solidFromShell(shell.wrapped));
-  if (!isSolid(solid)) {
+  const { SOLID_BUILD_FAILED } = BrepErrorCode;
+  try {
+    // The welded shell is an intermediate consumed by solidFromShell (the solid
+    // shares its refcounted TShape); dispose it. castResultShape releases the
+    // pre-downcast orphan of the solid result.
+    using shell = weldShapes(facesOrShells);
+    if (!isShell(shell)) {
+      return err(typeCastError(SOLID_BUILD_FAILED, 'The faces do not weld into one shell'));
+    }
+    const solid = castResultShape(getKernel().solidFromShell(shell.wrapped));
+    if (isSolid(solid) && getKernel().isValid(solid.wrapped)) return ok(solid as ValidSolid);
     disposeResultShape(solid);
-    return err(typeCastError('SOLID_BUILD_FAILED', 'Could not make a solid of faces and shells'));
+    return err(typeCastError(SOLID_BUILD_FAILED, 'The faces do not make a closed, valid solid'));
+  } catch (e) {
+    return err(kernelError(SOLID_BUILD_FAILED, 'Could not make a solid of the faces', e));
   }
-  return ok(solid as ValidSolid);
 }

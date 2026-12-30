@@ -17,6 +17,7 @@ import { initKernel } from './setup.js';
 import { withoutKernel } from './helpers/refusedSize.js';
 import {
   box,
+  solid,
   castResultShape,
   getBounds,
   removeFaces,
@@ -2633,6 +2634,18 @@ describe.skipIf(!isOcctWasm)('occt-wasm arena disposal', () => {
           for (const sub of cs1.sketches) sub.wire[Symbol.dispose]();
           for (const sub of cs2.sketches) sub.wire[Symbol.dispose]();
           if (!ok) throw new Error('not 3d');
+        })
+      ).toBe(0);
+    });
+
+    it.each([
+      ['an open box', () => box(4, 4, 4), 5],
+      ['a ball', () => sphere(4), 1],
+    ])('solid() leaks nothing when it refuses the faces of %s', (_, make, count) => {
+      expect(
+        perIterationLeak(() => {
+          using part = make();
+          if (isOk(solid(getFaces(part).slice(0, count)))) throw new Error('not refused');
         })
       ).toBe(0);
     });
