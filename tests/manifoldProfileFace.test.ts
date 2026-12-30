@@ -14,12 +14,16 @@ import { DisposalScope } from '@/core/disposal.js';
 import { getAtOrThrow } from '@/utils/arrayAccess.js';
 import {
   withKernel,
+  circle,
   exportSTEP,
   extrude,
   importSVGPathD,
+  isClosedWire,
+  isPlanarWire,
   isValid,
   line,
   polygon,
+  translate,
   measureVolume,
   unwrap,
   isErr,
@@ -47,6 +51,7 @@ const TRIANGLE: Pt[] = [
   [9, 12, 0],
   [3, 4, 10],
 ];
+const on = (...points: [number, number][]): Pt[] => points.map(([x, y]) => [x, y, 0]);
 
 describe('manifold profile faces', () => {
   it('reports the same normal as the OCCT face of the same outline', () => {
@@ -110,6 +115,78 @@ it('knows without OCCT if a wire is closed', () => {
       for (const shape of [...edges, ...wires, ...moved]) k.dispose(shape);
     }
   });
+});
+
+it.each<[string, Pt[], boolean, boolean]>([
+  ['an open wire', on([0, 0], [10, 0], [10, 10]), false, true],
+  ['an open wire that leaves its plane', [...on([0, 0], [9, 0], [9, 9]), [9, 9, 9]], false, false],
+  ['a corner 9 mm above the plane', [...on([0, 0], [10, 0], [10, 10]), [0, 10, 9]], true, false],
+  ['a corner 0.01 mm above', [...on([0, 0], [10, 0], [10, 10]), [0, 10, 0.01]], true, false],
+  ['a corner 1e-6 mm above', [...on([0, 0], [10, 0], [10, 10]), [0, 10, 1e-6]], true, true],
+  ['a slanted triangle', TRIANGLE, true, true],
+  [
+    'two equal loops that cancel, in the XZ plane',
+    [
+      [0, 0, 0],
+      [5, 0, 5],
+      [5, 0, 0],
+      [0, 0, 5],
+    ],
+    true,
+    true,
+  ],
+])('checks if a wire is closed and planar: %s', (_name, corners, closed, planar) => {
+  if (!haveManifold) return;
+  for (const id of ['occt-wasm', 'manifold'] as const) {
+    withKernel(id, () => {
+      using scope = new DisposalScope();
+      const count = corners.length - (closed ? 0 : 1);
+      const sides = corners
+        .slice(0, count)
+        .map((p, i) => scope.register(line(p, getAtOrThrow(corners, (i + 1) % corners.length))));
+      const outline = scope.register(unwrap(wire(sides)));
+      const moved = scope.register(translate(outline, [100, -20, 3]));
+      for (const w of [outline, moved]) {
+        expect(isClosedWire(w), id).toBe(closed);
+        // occt-wasm can also refuse an open wire that lies in a plane.
+        if (closed || id === 'manifold') expect(isPlanarWire(w), id).toBe(planar);
+      }
+    });
+  }
+});
+
+it('finds the plane of a tilted circle, and none for one line', () => {
+  if (!haveManifold) return;
+  withKernel('manifold', () => {
+    using edge = circle(5, { at: [100, 20, 3], axis: [1, 2, 3] });
+    using ring = unwrap(wire([edge]));
+    expect(isPlanarWire(ring)).toBe(true);
+    using side = line([0, 0, 0], [5, 0, 0]);
+    using path = unwrap(wire([side]));
+    expect(isPlanarWire(path)).toBe(false);
+  });
+});
+
+it.each(['manifold', 'occt'] as const)('makes a face only from a planar wire of %s', (id) => {
+  if (!haveManifold) return;
+  const manifold = getKernel('manifold');
+  const k = getKernel(id);
+  for (const height of [0, 9]) {
+    const corners: Pt[] = [...on([0, 0], [10, 0], [10, 10]), [0, 10, height]];
+    const sides = corners.map((p, i) => k.makeLineEdge(p, getAtOrThrow(corners, (i + 1) % 4)));
+    const outline = k.makeWire(sides);
+    try {
+      for (const planar of [true, false]) {
+        const make = () => {
+          manifold.dispose(manifold.makeFace(outline, planar));
+        };
+        if (height === 0) expect(make).not.toThrow();
+        else expect(make).toThrow('not planar');
+      }
+    } finally {
+      for (const shape of [...sides, outline]) k.dispose(shape);
+    }
+  }
 });
 
 it('keeps a wire closed in another wire, and does not close a gap', () => {
@@ -344,7 +421,6 @@ function revolvedSides(corners: Pt[], order: number[], backwards: number[]) {
   return new Sketch(outline, { ...options }).revolve([0, 1, 0]);
 }
 
-const on = (...points: [number, number][]): Pt[] => points.map(([x, y]) => [x, y, 0]);
 const ORDERS_OF_4 = permutations([0, 1, 2, 3]);
 const CONE_VOLUME = (80 * Math.PI) / 3;
 
