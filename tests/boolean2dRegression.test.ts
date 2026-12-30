@@ -24,11 +24,13 @@ import {
 } from '@/index.js';
 import Blueprint from '@/2d/blueprints/blueprint.js';
 import { combineOutlines } from '@/2d/blueprints/fillNonzero.js';
+import { blueprintsIntersectionSegments } from '@/2d/blueprints/intersectionSegments.js';
+import type { Shape2D } from '@/2d/blueprints/boolean2D.js';
 import { intersectCurves } from '@/2d/lib/index.js';
 import { Curve2D } from '@/2d/lib/curve2D.js';
 import { getKernel } from '@/kernel/index.js';
 import { makeCircle2d } from '@/kernel/geometry2d.js';
-import type { Drawing } from '@/sketching/drawing.js';
+import { Drawing } from '@/sketching/drawing.js';
 
 beforeAll(async () => {
   await initKernel();
@@ -821,21 +823,46 @@ describe('outlines that reach their intersection points in a different order (#2
     expect(totalArea(triangle().fuse(arrow()))).toBeCloseTo(43 - common, 6);
   });
 
-  it('gives a result with its own curves, and deletes the pieces that it does not use', () => {
-    const u = outline('0,0 10,0 10,10 8,10 8,2 2,2 2,10 0,10');
-    const bar = drawRectangle(10, 4).translate(5, 10);
-    const made = vi.spyOn(getKernel(), 'wrapCurve2dHandle');
-    const deleted = vi.spyOn(Curve2D.prototype, 'delete');
-    const loops = combineOutlines(u.blueprint, bar.blueprint, (inU, inBar) => inU || inBar) ?? [];
-    const kept = made.mock.calls.length - new Set(deleted.mock.contexts).size;
-    vi.restoreAllMocks();
-    expect(loops).toHaveLength(2);
-    expect(kept).toBe(loops.flatMap(({ curves }) => curves).length);
+  describe('ownership of the curves', () => {
+    const u = () => outline('0,0 10,0 10,10 8,10 8,2 2,2 2,10 0,10').blueprint;
+    const bar = () => drawRectangle(10, 4).translate(5, 10).blueprint;
+    const curvesOf = (shape: Shape2D): Curve2D[] => {
+      if (!shape) return [];
+      return shape instanceof Blueprint ? shape.curves : shape.blueprints.flatMap(curvesOf);
+    };
 
-    for (const loop of loops) loop.delete();
-    u.fuse(bar).delete();
-    expect(totalArea(u)).toBeCloseTo(52, 6);
-    expect(totalArea(bar)).toBeCloseTo(40, 6);
+    /** How many new curves are not deleted, and are not in the list that `run` returns. */
+    const lostBy = (run: (first: Blueprint, second: Blueprint) => Curve2D[]) => {
+      const [first, second] = [u(), bar()];
+      const inputs = new Set([...first.curves, ...second.curves]);
+      const made = vi.spyOn(getKernel(), 'wrapCurve2dHandle');
+      const deleted = vi.spyOn(Curve2D.prototype, 'delete');
+      const owned = new Set(run(first, second).filter((curve) => !inputs.has(curve)));
+      const lost = made.mock.calls.length - new Set(deleted.mock.contexts).size - owned.size;
+      vi.restoreAllMocks();
+      return lost;
+    };
+
+    it('deletes each piece that the combined outlines do not use', () => {
+      const either = (a: boolean, b: boolean) => a || b;
+      const combine = (first: Blueprint, second: Blueprint) =>
+        combineOutlines(first, second, either)?.flatMap(({ curves }) => curves) ?? [];
+      expect(lostBy(combine)).toBe(0);
+    });
+
+    it('deletes the outlines that the combined ones replace', () => {
+      const pairing = lostBy((first, second) =>
+        (blueprintsIntersectionSegments(first, second) ?? []).flat(2).filter((c) => c !== 'same')
+      );
+      expect(lostBy((first, second) => curvesOf(fuseBlueprints(first, second)))).toBe(pairing);
+    });
+
+    it('keeps the inputs when the result is deleted', () => {
+      const [first, second] = [u(), bar()];
+      fuseBlueprints(first, second)?.delete();
+      expect(totalArea(new Drawing(first))).toBeCloseTo(52, 6);
+      expect(totalArea(new Drawing(second))).toBeCloseTo(40, 6);
+    });
   });
 
   it('combines a U with a slot whose round ends go through its arms', () => {

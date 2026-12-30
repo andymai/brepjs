@@ -332,8 +332,14 @@ export function booleanOperation(
       if (config.firstInside === 'keep') return inFirst && inSecond;
       return config.secondInside === 'keep' ? inFirst && !inSecond : inFirst || inSecond;
     });
-    if (loops) paths = loops.map(({ curves }) => new Blueprint(mergeCollinearLoop(curves)));
-    else if (paths.length) bug('booleanOperation', 'an outline of the result stays open');
+    if (loops) {
+      const old = [...segments.flat(2), ...assembledCurves, ...paths.flatMap((p) => p.curves)];
+      deleteUnused(
+        old.filter((curve) => curve !== 'same'),
+        [...first.curves, ...second.curves]
+      );
+      paths = loops.map(({ curves }) => new Blueprint(mergeCollinearLoop(curves)));
+    } else if (paths.length) bug('booleanOperation', 'an outline of the result stays open');
   }
 
   if (paths.length === 0) return null;
