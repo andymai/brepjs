@@ -181,7 +181,8 @@ export function makeSolid(facesOrShells: Array<Face | Shell>): Result<ValidSolid
     return err(typeCastError(SOLID_BUILD_FAILED, 'The faces do not make a closed, valid solid'));
   } catch (e) {
     if (isUnsupportedKernelOperationError(e)) {
-      const message = `solid: the ${kernel.kernelId} kernel cannot make a solid from faces`;
+      const reason = e instanceof Error ? e.message : String(e);
+      const message = `solid: the ${kernel.kernelId} kernel cannot weld these faces (${reason})`;
       return err(unsupportedError(UNSUPPORTED_CAPABILITY, message, e));
     }
     return err(kernelError(SOLID_BUILD_FAILED, 'Could not make a solid of the faces', e));

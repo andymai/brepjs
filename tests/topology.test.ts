@@ -636,6 +636,7 @@ describe('shapeHelpers', () => {
       const error = unwrapErr(solid(getFaces(b)));
       expect(error.code).toBe('UNSUPPORTED_CAPABILITY');
       expect(error.message).toContain(kernel.kernelId);
+      expect(error.message).toContain('not here');
     } finally {
       spy.mockRestore();
     }
