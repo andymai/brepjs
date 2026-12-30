@@ -671,4 +671,41 @@ describe('an inside test whose line touches a corner (#3050)', () => {
     const beyond = [touch[0] * 1.5 - ox * 0.5, touch[1] * 1.5 - oy * 0.5] as const;
     expect(plate.isInside([beyond[0], beyond[1]])).toBe(true);
   });
+
+  it('gives the side of a point when more lines to the outside run along an edge', () => {
+    // The first line goes from here to (10.1, 10.09), through the corner (10, 10).
+    const [px, py] = [4, 4.6];
+    const at = (angle: number, distance: number): [number, number] => [
+      px + distance * Math.cos(angle),
+      py + distance * Math.sin(angle),
+    ];
+    const angleTo = (x: number, y: number) =>
+      (Math.atan2(y - py, x - px) + 2 * Math.PI) % (2 * Math.PI);
+
+    // Each slot has an edge on one of the next five lines, which go to a circle around the plate.
+    const slots = [1, 2, 3, 4, 5].map((i) => {
+      const golden = i * Math.PI * (3 - Math.sqrt(5));
+      const radius = Math.hypot(10, 10) * 0.51;
+      const angle = angleTo(5 + radius * Math.cos(golden), 5 + radius * Math.sin(golden));
+      return { angle, points: [at(angle, 3.5), at(angle, 2), at(angle + 0.1, 3.5)] };
+    });
+    const corners = (
+      [
+        [0, 0],
+        [10, 0],
+        [10, 10],
+        [0, 10],
+      ] as const
+    ).map(([x, y]) => ({
+      angle: angleTo(x, y),
+      points: [[x, y] as [number, number]],
+    }));
+    const [start, ...rest] = [...slots, ...corners]
+      .sort((a, b) => a.angle - b.angle)
+      .flatMap((s) => s.points);
+
+    let pen = draw(start);
+    for (const corner of rest) pen = pen.lineTo(corner);
+    expect(pen.close().blueprint.isInside([px, py])).toBe(true);
+  });
 });

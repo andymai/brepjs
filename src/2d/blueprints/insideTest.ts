@@ -1,21 +1,26 @@
 import { getKernel } from '@/kernel/index.js';
-import type { BoundingBox2d, Curve2D, Point2D } from '@/2d/lib/index.js';
-import { distance2d, make2dSegmentCurve, samePoint } from '@/2d/lib/index.js';
+import type { BoundingBox2d, Point2D } from '@/2d/lib/index.js';
+import {
+  add2d,
+  crossProduct2d,
+  Curve2D,
+  distance2d,
+  make2dSegmentCurve,
+  polarToCartesian,
+  samePoint,
+  subtract2d,
+} from '@/2d/lib/index.js';
 
-/** Targets in different directions, so that no corner is near the line to each of them. */
-function outsidePoints(box: BoundingBox2d): Point2D[] {
-  const [[xMin, yMin], [xMax, yMax]] = box.bounds;
-  const at = (u: number, v: number): Point2D => [
-    xMin + u * (xMax - xMin),
-    yMin + v * (yMax - yMin),
-  ];
-  return [
-    box.outsidePoint(),
-    at(-0.01, 0.3819),
-    at(0.4142, 1.01),
-    at(1.01, 0.2718),
-    at(0.618, -0.01),
-  ];
+const MAX_LINES = 16;
+const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
+
+/** Targets outside the box, in directions that are far from each other. */
+function* outsidePoints(box: BoundingBox2d): Generator<Point2D> {
+  yield box.outsidePoint();
+  const radius = distance2d([box.width, box.height]) * 0.51;
+  for (let i = 1; i < MAX_LINES; i++) {
+    yield add2d(box.center, polarToCartesian(radius, i * GOLDEN_ANGLE));
+  }
 }
 
 /**
@@ -37,19 +42,21 @@ function crossings(curves: Curve2D[], point: Point2D, target: Point2D) {
     if (curve.boundingBox.isOut(line.boundingBox)) continue;
     const { points, segments } = kernel.intersectCurves2d(line.wrapped, curve.wrapped, 1e-9);
     if (segments.length) clear = false;
-    for (const segment of segments) segment.delete();
+    for (const segment of segments) new Curve2D(segment).delete();
 
     for (const hit of points) {
       if (seen.some((s) => samePoint(s, hit, 1e-9))) continue;
       seen.push(hit);
       if (!clear) continue;
       const foot = kernel.projectPointOnCurve2d(curve.wrapped, hit[0], hit[1]);
-      const [tx, ty] = foot ? kernel.evaluateCurve2dD1(curve.wrapped, foot.param).tangent : [0, 0];
-      const across = (target[0] - point[0]) * ty - (target[1] - point[1]) * tx;
+      const tangent: Point2D = foot
+        ? kernel.evaluateCurve2dD1(curve.wrapped, foot.param).tangent
+        : [0, 0];
+      const across = crossProduct2d(subtract2d(target, point), tangent);
       clear =
         distance2d(hit, curve.firstPoint) > nearEnd &&
         distance2d(hit, curve.lastPoint) > nearEnd &&
-        Math.abs(across) > 0.01 * length * Math.hypot(tx, ty);
+        Math.abs(across) > 0.01 * length * distance2d(tangent);
     }
   }
   return { odd: seen.length % 2 === 1, clear };
