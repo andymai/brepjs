@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.33.25](https://github.com/andymai/brepjs/compare/brepjs-v20.33.24...brepjs-v20.33.25) (2026-12-30)
+
+
+### Bug Fixes
+
+* **topology:** return an error from solid() when the faces do not close ([#3064](https://github.com/andymai/brepjs/issues/3064)) ([3cab98d](https://github.com/andymai/brepjs/commit/3cab98d5fc7bb6d30314a71dd117143140cd22a8))
+
 ## [20.33.24](https://github.com/andymai/brepjs/compare/brepjs-v20.33.23...brepjs-v20.33.24) (2026-12-30)
 
 
