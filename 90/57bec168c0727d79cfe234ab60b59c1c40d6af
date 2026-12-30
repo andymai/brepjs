@@ -1,0 +1,30 @@
+src/2d/blueprints/insideTest.ts
+  s_9e69d2d513740a::t_b3db2a62e4a2e4 2-3,5-8,10-12,45,52-55,59
+  s_9e69d2d513740a::t_f93f1ab979db8e 4,9,14-23
+tests/curve2dOps.test.ts
+  s_9e69d2d513740a::t_a0d3d9bf8bc060 43,576-582
+  s_9e69d2d513740a::t_757fbdf363485b 583-585
+tests/boolean2dRegression.test.ts
+  s_9e69d2d513740a::t_1397029b7b3914 674,710
+  s_9e69d2d513740a::t_2539c45b20364d 682-683,692-699
+  s_9e69d2d513740a::t_23b1c3c05decef 677-681,685,687,689-690,700-709
+  s_9e69d2d513740a::t_f93f1ab979db8e 675-676,684,686,688,691
+src/2d/lib/intersections.ts
+  s_9e69d2d513740a::t_9cd2361cd66195 90
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9057bec168c0727d79cfe234ab60b59c1c40d6af",
+  "prompts": {},
+  "sessions": {
+    "s_9e69d2d513740a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a78d590-39e3-4824-bf83-956148a154ae",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
