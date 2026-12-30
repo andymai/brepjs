@@ -1,0 +1,24 @@
+src/operations/sweepFns.ts
+  s_9e69d2d513740a::t_7579eb2de7f8c5 474
+tests/helpers/kernelDivergences.ts
+  s_9e69d2d513740a::t_7579eb2de7f8c5 51-52,795-798
+  s_9e69d2d513740a::t_fcd101ed7c032e 799
+tests/multiSweepFns.test.ts
+  s_9e69d2d513740a::t_7579eb2de7f8c5 62-67,69-70,72-89,91-104
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "40561944480c3db2e9a121ef1367f0f6e52601f8",
+  "prompts": {},
+  "sessions": {
+    "s_9e69d2d513740a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a78d590-39e3-4824-bf83-956148a154ae",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
