@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.33.21](https://github.com/andymai/brepjs/compare/brepjs-v20.33.20...brepjs-v20.33.21) (2026-12-30)
+
+
+### Bug Fixes
+
+* import flatbush by name in the ES files, and add its license notice ([#3056](https://github.com/andymai/brepjs/issues/3056)) ([66c3a0c](https://github.com/andymai/brepjs/commit/66c3a0c3387bfbce308c3c4e4e46ad9ec2d0d9cd))
+
 ## [20.33.20](https://github.com/andymai/brepjs/compare/brepjs-v20.33.19...brepjs-v20.33.20) (2026-12-30)
 
 
