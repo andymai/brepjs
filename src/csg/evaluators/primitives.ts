@@ -9,7 +9,8 @@ import {
   line as lineFn,
   vertex as vertexFn,
 } from '@/topology/primitiveFns.js';
-import { ok, type Result } from '@/core/result.js';
+import { validationError } from '@/core/errors.js';
+import { err, ok, type Result } from '@/core/result.js';
 import type { AnyShape, Dimension } from '@/core/shapeTypes.js';
 import type { Vec3 } from '@/core/types.js';
 import { evalScalar, evalVec3 } from '../expressions.js';
@@ -28,6 +29,15 @@ import type { EvalContext } from './context.js';
 
 type S = Result<AnyShape<Dimension>>;
 
+/** A solid throws for a size that gives no volume. The evaluator returns an Err for it. */
+function evalSolid(make: () => AnyShape<Dimension>): S {
+  try {
+    return ok(make());
+  } catch (e) {
+    return err(validationError('CSG_PRIMITIVE', e instanceof Error ? e.message : String(e), e));
+  }
+}
+
 export function evalBox(node: BoxNode, ctx: EvalContext): S {
   const x = evalScalar(node.x, ctx.env, 'Box.x');
   if (!x.ok) return x;
@@ -35,13 +45,13 @@ export function evalBox(node: BoxNode, ctx: EvalContext): S {
   if (!y.ok) return y;
   const z = evalScalar(node.z, ctx.env, 'Box.z');
   if (!z.ok) return z;
-  return ok(boxFn(x.value, y.value, z.value));
+  return evalSolid(() => boxFn(x.value, y.value, z.value));
 }
 
 export function evalSphere(node: SphereNode, ctx: EvalContext): S {
   const r = evalScalar(node.radius, ctx.env, 'Sphere.radius');
   if (!r.ok) return r;
-  return ok(sphereFn(r.value));
+  return evalSolid(() => sphereFn(r.value));
 }
 
 export function evalCylinder(node: CylinderNode, ctx: EvalContext): S {
@@ -49,7 +59,7 @@ export function evalCylinder(node: CylinderNode, ctx: EvalContext): S {
   if (!r.ok) return r;
   const h = evalScalar(node.height, ctx.env, 'Cylinder.height');
   if (!h.ok) return h;
-  return ok(cylinderFn(r.value, h.value));
+  return evalSolid(() => cylinderFn(r.value, h.value));
 }
 
 export function evalCone(node: ConeNode, ctx: EvalContext): S {
@@ -59,7 +69,7 @@ export function evalCone(node: ConeNode, ctx: EvalContext): S {
   if (!r2.ok) return r2;
   const h = evalScalar(node.height, ctx.env, 'Cone.height');
   if (!h.ok) return h;
-  return ok(coneFn(r1.value, r2.value, h.value));
+  return evalSolid(() => coneFn(r1.value, r2.value, h.value));
 }
 
 export function evalTorus(node: TorusNode, ctx: EvalContext): S {
@@ -67,7 +77,7 @@ export function evalTorus(node: TorusNode, ctx: EvalContext): S {
   if (!ma.ok) return ma;
   const mi = evalScalar(node.minorRadius, ctx.env, 'Torus.minorRadius');
   if (!mi.ok) return mi;
-  return ok(torusFn(ma.value, mi.value));
+  return evalSolid(() => torusFn(ma.value, mi.value));
 }
 
 export function evalPolygon(node: PolygonNode, ctx: EvalContext): S {

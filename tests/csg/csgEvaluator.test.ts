@@ -9,6 +9,8 @@ import {
   box,
   sphere,
   cylinder,
+  cone,
+  torus,
   fuse,
   cut,
   translate,
@@ -64,6 +66,21 @@ describe('Evaluator — golden values', () => {
     // volume than OCCT (~0.05% drift). Per project memory, brepkit is not
     // held to OCCT parity for boolean ops.
     expect(vol(unwrap(r))).toBeCloseTo(8000 - sphereVol, -1);
+  });
+
+  it.each([
+    ['box: the width', box(param('size'), 1, 1)],
+    ['sphere: the radius', sphere(param('size'))],
+    ['cylinder: the height', cylinder(1, param('size'))],
+    ['cone: the height', cone(2, 1, param('size'))],
+    ['torus: the minor radius', torus(2, param('size'))],
+  ])('returns an Err for a solid with a size of 0: %s', (label, solid) => {
+    using ev = new Evaluator();
+    const r = ev.evaluate(cut(box(4, 4, 4), solid), { size: 0 });
+    if (!isErr(r)) throw new Error('expected an Err');
+    expect(r.error.code).toBe('CSG_PRIMITIVE');
+    expect(r.error.message).toContain(label);
+    expect(isOk(ev.evaluate(cut(box(4, 4, 4), solid), { size: 1 }))).toBe(true);
   });
 
   it('respects rotate', () => {
