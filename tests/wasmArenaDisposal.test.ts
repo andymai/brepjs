@@ -920,6 +920,18 @@ describe.skipIf(!isOcctWasm)('occt-wasm arena disposal', () => {
         },
       ],
       [
+        'a drawing with holes that leave no valid face on a cylinder',
+        ({ shapes }) => {
+          // The outline goes 1.5 times around the cylinder. isValid() is slow for more turns.
+          const holes = drawCircle(0.1).translate(-0.4, 0).fuse(drawCircle(0.1).translate(0.4, 0));
+          const outline = drawRectangle(1.5, 0.5).cut(holes);
+          const sketch = outline.sketchOnFace(shapes.rodSide, 'bounds') as CompoundSketch;
+          expect(() => sketch.face()).toThrow('valid face');
+          sketch.delete();
+          return [];
+        },
+      ],
+      [
         'punchHole',
         ({ shapes }) => [
           drawCircle(3).punchHole(shapes.block, shapes.top, {
