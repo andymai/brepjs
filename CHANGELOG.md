@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.33.35](https://github.com/andymai/brepjs/compare/brepjs-v20.33.34...brepjs-v20.33.35) (2026-12-31)
+
+
+### Bug Fixes
+
+* **operations:** return an error when a transformed sweep is not valid ([#3090](https://github.com/andymai/brepjs/issues/3090)) ([1ae0175](https://github.com/andymai/brepjs/commit/1ae0175802e47935e42a1cef76db301bc72c8d8f))
+
 ## [20.33.34](https://github.com/andymai/brepjs/compare/brepjs-v20.33.33...brepjs-v20.33.34) (2026-12-30)
 
 
