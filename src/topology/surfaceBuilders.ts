@@ -66,7 +66,7 @@ export function openWireError<D extends Dimension>(
     'Cannot build a face from an open wire',
     undefined,
     undefined,
-    'Join the end of the outline to its start. A sketch does this with close(), but close() adds no line for a gap of 1e-6 or less.'
+    'Join the end of the outline to its start. A sketch does this with close().'
   );
 }
 
