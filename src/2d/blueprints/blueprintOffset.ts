@@ -2,6 +2,7 @@ import Flatbush from 'flatbush';
 
 import { bug, safeIndex } from '@/core/errors.js';
 import { unwrap } from '@/core/result.js';
+import { normalize2d } from '@/utils/vec2d.js';
 import { wasmIndex } from '@/utils/vec3.js';
 import type { Point2D } from '@/2d/lib/index.js';
 import {
@@ -15,6 +16,9 @@ import {
   make2dArcFromCenter,
   add2d,
   crossProduct2d,
+  dotProduct2d,
+  rotate2d,
+  scalarMultiply2d,
   subtract2d,
   PRECISION_OFFSET,
 } from '@/2d/lib/index.js';
@@ -69,22 +73,18 @@ const parameterAt = (curve: Curve2D, fraction: number) =>
 function directionAt(curve: Curve2D, fraction: number): Point2D {
   const from = curve.value(parameterAt(curve, Math.max(0, fraction - 1e-5)));
   const to = curve.value(parameterAt(curve, Math.min(1, fraction + 1e-5)));
-  const [x, y] = subtract2d(to, from);
-  const length = Math.hypot(x, y) || 1;
-  return [x / length, y / length];
+  return normalize2d(subtract2d(to, from));
 }
 
 /** The parameters where the offset turns back, because the curve is too tight for the distance. */
 function findCusps(curve: Curve2D, distance: number): number[] {
   const at = (fraction: number): [Point2D, Point2D] => {
     const point = curve.value(parameterAt(curve, fraction));
-    const [x, y] = directionAt(curve, fraction);
-    return [point, add2d(point, [y * distance, -x * distance])];
+    const step = scalarMultiply2d(directionAt(curve, fraction), distance);
+    return [point, add2d(point, rotate2d(step, -Math.PI / 2))];
   };
-  const goesBack = ([a, offsetA]: [Point2D, Point2D], [b, offsetB]: [Point2D, Point2D]) => {
-    const [step, offsetStep] = [subtract2d(b, a), subtract2d(offsetB, offsetA)];
-    return step[0] * offsetStep[0] + step[1] * offsetStep[1] < 0;
-  };
+  const goesBack = ([a, offsetA]: [Point2D, Point2D], [b, offsetB]: [Point2D, Point2D]) =>
+    dotProduct2d(subtract2d(b, a), subtract2d(offsetB, offsetA)) < 0;
   const samples = Array.from({ length: CUSP_SAMPLES + 1 }, (_, i) => at(i / CUSP_SAMPLES));
   const directions = samples
     .slice(1)
