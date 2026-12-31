@@ -1,0 +1,21 @@
+packages/brepjs-families/src/resolve.ts
+  s_2c3aaa0c4bef42::t_e87cb49adffa65 362,365
+packages/brepjs-families/tests/identityAndAppearance.test.ts
+  s_2c3aaa0c4bef42::t_e87cb49adffa65 692-720
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2840a32ff49f745a3220daacc779f1cb8733024c",
+  "prompts": {},
+  "sessions": {
+    "s_2c3aaa0c4bef42": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "813066bf-13ca-44b4-9b03-6015702b6087",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
