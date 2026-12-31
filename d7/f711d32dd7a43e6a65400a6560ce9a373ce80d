@@ -1,0 +1,31 @@
+src/kernel/brepkit/brepkitWasmTypes.ts
+  s_e657dd9f1dda20::t_cd04d2dc81300e 881,926
+src/kernel/brepkit/constructionOps.ts
+  s_e657dd9f1dda20::t_ef9bd5cdff378b 9,190-191,210,215-217,220,324-325,399,980,1044
+src/kernel/conicAxes.ts
+  s_e657dd9f1dda20::t_d6e4172b555030 1-47
+src/kernel/manifold/builderOps.ts
+  s_e657dd9f1dda20::t_fefd4b5070d07b 92-93
+src/kernel/manifold/profileOps.ts
+  s_e657dd9f1dda20::t_b13b4cbff52d69 20,81,85-86,88,91-92,94-95,119,314,316,370-378,404-413,542-545,548-551,566
+tests/brepkitAdapter.test.ts
+  s_e657dd9f1dda20::t_4b5d6ec12b883a 149,1700
+tests/conicAxes.test.ts
+  s_e657dd9f1dda20::t_179a1e196b524d 1-140
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d7f711d32dd7a43e6a65400a6560ce9a373ce80d",
+  "prompts": {},
+  "sessions": {
+    "s_e657dd9f1dda20": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0805d3f9-b8f1-46f5-895b-2cbf0a0976c8",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
