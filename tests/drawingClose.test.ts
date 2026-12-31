@@ -12,6 +12,13 @@ import {
   unwrap,
 } from '@/index.js';
 import type { Drawing } from '@/index.js';
+import {
+  closeGaps,
+  distance2d,
+  make2dBezierCurve,
+  make2dSegmentCurve,
+  type Curve2D,
+} from '@/2d/lib/index.js';
 
 beforeAll(async () => {
   await initKernel();
@@ -112,4 +119,25 @@ describe('an outline with a small gap', () => {
       }
     }
   );
+
+  it.each([
+    ['after the second half of a Bezier curve', 1],
+    ['before the first half of a Bezier curve', 0],
+  ])('closes a gap %s and keeps the other end of the half', (_name, half) => {
+    const whole = make2dBezierCurve([0, 0], [[2, 6]], [8, 0]);
+    const part = whole.splitAt([0.5])[half];
+    if (!part) throw new Error('expected two halves');
+    const [from, to] = [part.firstPoint, part.lastPoint];
+    const near = (x: number, y: number): [number, number] => [x + 5e-7, y];
+    const corner: [number, number] = [4, -5];
+    const curves = [
+      part,
+      make2dSegmentCurve(half ? near(...to) : to, corner),
+      make2dSegmentCurve(corner, half ? from : near(...from)),
+    ];
+    const closed = closeGaps(curves);
+    const gapAfter = (curve: Curve2D, i: number) =>
+      distance2d(curve.lastPoint, (closed[(i + 1) % closed.length] ?? curve).firstPoint);
+    expect(Math.max(...closed.map(gapAfter))).toBeLessThan(1e-8);
+  });
 });

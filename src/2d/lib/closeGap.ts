@@ -11,9 +11,11 @@ const MAX_MOVE = 10;
 function movePole(curve: Curve2D, end: Point2D): Curve2D | null {
   if (curve.geomType !== 'BEZIER_CURVE') return null;
   const poles = getKernel().getCurve2dBezierPoles(curve.wrapped);
-  const pole = poles?.at(-1);
+  const [first, last] = [poles?.[0], poles?.at(-1)];
+  if (!poles || !first || !last) return null;
   // A trimmed curve gives the poles of the curve below it.
-  if (!poles || !pole || distance2d(pole, curve.lastPoint) > PRECISION_INTERSECTION) return null;
+  if (distance2d(first, curve.firstPoint) > PRECISION_INTERSECTION) return null;
+  if (distance2d(last, curve.lastPoint) > PRECISION_INTERSECTION) return null;
   return new Curve2D(getKernel().makeBezier2d([...poles.slice(0, -1), end]));
 }
 
