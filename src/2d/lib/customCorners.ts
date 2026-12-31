@@ -10,6 +10,7 @@ import {
   make2dThreePointArc,
 } from './makeCurves.js';
 import { make2dOffset } from './offset.js';
+import { PRECISION_POINT } from './precision.js';
 import {
   add2d,
   crossProduct2d,
@@ -88,10 +89,12 @@ function discardTrimsOnError(
 }
 
 function removeCorner(firstCurve: Curve2D, secondCurve: Curve2D, radius: number) {
-  const sinAngle = crossProduct2d(firstCurve.tangentAt(1), secondCurve.tangentAt(0));
+  const [first2, second2] = [firstCurve.tangentAt(1), secondCurve.tangentAt(0)];
+  const lengths = Math.hypot(...first2) * Math.hypot(...second2);
+  const sinAngle = lengths && crossProduct2d(first2, second2) / lengths;
 
-  // This cover the case when the curves are colinear
-  if (Math.abs(sinAngle) < 1e-10) return null;
+  // The curves are in line, as near as the coordinates of a point can say.
+  if (Math.abs(sinAngle) < PRECISION_POINT) return null;
 
   const orientationCorrection = sinAngle > 0 ? -1 : 1;
   const offset = Math.abs(radius) * orientationCorrection;
