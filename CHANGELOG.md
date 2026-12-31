@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.34.6](https://github.com/andymai/brepjs/compare/brepjs-v20.34.5...brepjs-v20.34.6) (2026-12-31)
+
+
+### Bug Fixes
+
+* **2d:** round a corner that needs a whole side or a short closing line ([#3106](https://github.com/andymai/brepjs/issues/3106)) ([55fcddf](https://github.com/andymai/brepjs/commit/55fcddf3dfbd123fc48c3cb59979ba7f2b7c43f6))
+
 ## [20.34.5](https://github.com/andymai/brepjs/compare/brepjs-v20.34.4...brepjs-v20.34.5) (2026-12-31)
 
 
