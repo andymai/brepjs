@@ -41,6 +41,9 @@ interface Interval {
 
 type Basis = readonly [Vec3, Vec3, Vec3];
 
+/** The start of a filler along the wall, and above the floor. */
+type Corner = readonly [number, number];
+
 const DEFAULT_AXIS_X: Vec3 = [1, 0, 0];
 const DEFAULT_AXIS_Z: Vec3 = [0, 0, 1];
 const ALIGNMENT_TOLERANCE = 1e-6;
@@ -154,10 +157,8 @@ export function extractWallOpeningSpec(
  * `opening`, so IR transforms (`csg.translate`, `csg.rotate`) and offset
  * extrusions count. When no box qualifies (a round window, an open leaf beside
  * its opening), or when several do at different positions, the offsets come from
- * `fill.localTransforms` alone.
- *
- * Limit: when a leaf is drawn open and the opening holds it in both positions,
- * the offsets are those of the open leaf.
+ * `fill.localTransforms` alone. They also do so for a door that is drawn open,
+ * see {@link isDrawnOpen}.
  */
 export function extractWallFillerOffsets(
   fill: ResolvedElement,
@@ -167,11 +168,38 @@ export function extractWallFillerOffsets(
 ): { readonly offsetAlongWall: number; readonly offsetFromFloor: number } {
   const localFrame = requireFrame(frameFromOps(fill.localTransforms));
   const origin = frameOrigin(localFrame);
-  const [along, vertical] = fillerBoxCorner(fill, localFrame, axisX, axisZ, opening) ?? [
-    vecDot(origin, axisX),
-    vecDot(origin, axisZ),
-  ];
+  const own: Corner = [vecDot(origin, axisX), vecDot(origin, axisZ)];
+  const box = fillerBoxCorner(fill, localFrame, axisX, axisZ, opening);
+  const [along, vertical] = box && !isDrawnOpen(fill, own, box, opening) ? box : own;
   return { offsetAlongWall: snapZero(along), offsetFromFloor: snapZero(vertical) };
+}
+
+const same = (a: number, b: unknown): boolean =>
+  typeof b === 'number' && Math.abs(a - b) <= THICKNESS_TOLERANCE_MM;
+
+const inside = (i: Interval, min: number, size: number): boolean =>
+  i.min >= min - THICKNESS_TOLERANCE_MM && i.max <= min + size + THICKNESS_TOLERANCE_MM;
+
+/**
+ * Tells if a door leaf is drawn open, turned around its hinge or slid along the
+ * wall. The door then fits into the opening at its `own` position too, and the
+ * `box` of the leaf is more than half of its width beside that position. A leaf
+ * that starts at its centre is exactly half of its width beside it. A door that
+ * its transform leaves at the start of the wall has no position of its own.
+ */
+function isDrawnOpen(
+  fill: ResolvedElement,
+  own: Corner,
+  box: Corner,
+  opening: WallOpeningSpec
+): boolean {
+  const width = fill.props['width'];
+  if (fill.archetype !== 'door' || same(own[0], 0)) return false;
+  if (typeof width !== 'number' || !same(own[1], box[1])) return false;
+  return (
+    inside({ min: own[0], max: own[0] + width }, opening.offsetAlongWall, opening.width) &&
+    Math.abs(box[0] - own[0]) > width / 2 + THICKNESS_TOLERANCE_MM
+  );
 }
 
 function fillerBoxCorner(
@@ -180,13 +208,9 @@ function fillerBoxCorner(
   axisX: Vec3,
   axisZ: Vec3,
   opening: WallOpeningSpec
-): readonly [number, number] | undefined {
+): Corner | undefined {
   if (fill.localGeometry === undefined) return undefined;
-  const same = (a: number, b: unknown): boolean =>
-    typeof b === 'number' && Math.abs(a - b) <= THICKNESS_TOLERANCE_MM;
-  const inside = (i: Interval, min: number, size: number): boolean =>
-    i.min >= min - THICKNESS_TOLERANCE_MM && i.max <= min + size + THICKNESS_TOLERANCE_MM;
-  let found: readonly [number, number] | undefined;
+  let found: Corner | undefined;
   for (const cuboid of solidCuboids(fill.localGeometry, localFrame)) {
     const along = projectCuboid(cuboid, axisX);
     const vertical = projectCuboid(cuboid, axisZ);
