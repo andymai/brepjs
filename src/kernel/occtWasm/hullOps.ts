@@ -16,7 +16,7 @@ import { boundingBox } from './measureOps.js';
 import { handle, reading, take, unwrap, withSubShapes } from './helpers.js';
 
 const SAME_POINT = 1e-6;
-const MAX_HALVINGS = 7;
+const MAX_HALVINGS = 8;
 const SPLINES = new Set(['bspline', 'bezier']);
 
 export function hullFromPoints(

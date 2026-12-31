@@ -19,7 +19,7 @@ export interface HullOptions {
   /**
    * The largest distance between a curved face or edge and the hull (default: 0.1). A smaller
    * value gives more facets and takes more time. The corners of the shapes are always exact.
-   * On a curved face, the distance can always be 1/2000 of the size of the face.
+   * On a curved face or edge, the distance can always be 1/2000 of the size of the face or edge.
    */
   tolerance?: number;
 }
