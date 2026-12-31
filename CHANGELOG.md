@@ -1,5 +1,19 @@
 # Changelog
 
+## [20.34.5](https://github.com/andymai/brepjs/compare/brepjs-v20.34.4...brepjs-v20.34.5) (2026-12-31)
+
+
+### Bug Fixes
+
+* **topology:** build a hull from exact corners and use its tolerance ([#3102](https://github.com/andymai/brepjs/issues/3102)) ([edc6248](https://github.com/andymai/brepjs/commit/edc6248d667ad34a995d622c3688aed2eecc7f83))
+
+## [20.34.4](https://github.com/andymai/brepjs/compare/brepjs-v20.34.3...brepjs-v20.34.4) (2026-12-31)
+
+
+### Bug Fixes
+
+* **topology:** make a face with a hole on a curved face ([#3101](https://github.com/andymai/brepjs/issues/3101)) ([5636588](https://github.com/andymai/brepjs/commit/563658878d09d134c6206b6917acfa3b4a2202a6))
+
 ## [20.34.3](https://github.com/andymai/brepjs/compare/brepjs-v20.34.2...brepjs-v20.34.3) (2026-12-31)
 
 
