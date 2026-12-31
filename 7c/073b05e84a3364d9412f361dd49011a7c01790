@@ -1,0 +1,20 @@
+apps/docs/reference/errors.md
+  h_b755e1950659f4 366
+packages/brepjs-bim/src/familiesAdapter.ts
+  h_b755e1950659f4 17,25,691,804-805,813-814,817-818,828-842,1480-1484,1507-1508,1513-1514,1636,1654-1655,1813
+packages/brepjs-bim/src/familiesOccurrence.ts
+  h_b755e1950659f4 340
+packages/brepjs-bim/tests/familiesTypesAndAppearance.test.ts
+  h_b755e1950659f4 1362-1392
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7c073b05e84a3364d9412f361dd49011a7c01790",
+  "prompts": {},
+  "humans": {
+    "h_b755e1950659f4": {
+      "author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
