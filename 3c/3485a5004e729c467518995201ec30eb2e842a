@@ -1,0 +1,21 @@
+src/io/svgImportFns.ts
+  s_e657dd9f1dda20::t_a47862298749d0 45-46,50,59
+tests/svgImport.test.ts
+  s_e657dd9f1dda20::t_c2d29ada7b8e95 160
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3c3485a5004e729c467518995201ec30eb2e842a",
+  "prompts": {},
+  "sessions": {
+    "s_e657dd9f1dda20": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0805d3f9-b8f1-46f5-895b-2cbf0a0976c8",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
