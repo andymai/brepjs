@@ -10,6 +10,7 @@ import {
   getSolids,
   importOBJ,
   isCompound,
+  isErr,
   isShape3D,
   isSolid,
   isValid,
@@ -73,6 +74,13 @@ describe('importOBJ', () => {
     if (!isSolid(result)) throw new Error('expected a solid');
     expect(isValid(result)).toBe(true);
     expect(unwrap(measureVolume(result))).toBeCloseTo(1000 / 6, 5);
+  });
+
+  it('refuses a corner that is not finite', async () => {
+    const vertices = ['v Infinity 0 0', 'v 10 0 0', 'v 0 10 0', 'v 0 0 10'];
+    const faces = ['f 1 3 2', 'f 1 2 4', 'f 2 3 4', 'f 1 4 3'];
+    const result = await importOBJ(new Blob([[...vertices, ...faces].join('\n')]));
+    expect(isErr(result)).toBe(true);
   });
 
   it('keeps a triangle that closes a split edge', async () => {

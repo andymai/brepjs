@@ -19,7 +19,9 @@ import { type MeshTopology, analyzeMesh, meshBodyOutline } from './meshTopology.
 
 type Vec3 = [number, number, number];
 
-const isSamePlace = (a: Vec3, b: Vec3): boolean => a.every((x, i) => x === b[i]);
+/** The OCCT kernels make no edge between two points that are not farther apart than 1e-7. */
+const isSamePlace = (a: Vec3, b: Vec3): boolean =>
+  Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) <= 1e-7;
 
 /**
  * Sew faces into one solid per closed body.
