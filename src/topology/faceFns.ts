@@ -8,7 +8,7 @@ import type { SurfaceType as KernelSurfaceType } from '@/kernel/index.js';
 import type { Vec3, PointInput } from '@/core/types.js';
 import { toVec3 } from '@/core/types.js';
 import type { ClosedWire, Dimension, Face } from '@/core/shapeTypes.js';
-import { castResultShapeWithKnownType, castShape } from '@/core/shapeTypes.js';
+import { castResultShape, castResultShapeWithKnownType } from '@/core/shapeTypes.js';
 import { type Result, ok, err, unwrap } from '@/core/result.js';
 import { typeCastError } from '@/core/errors.js';
 import { getCachedSurfaceType } from './topologyQueryFns.js';
@@ -74,7 +74,7 @@ export function faceOrientation(face: Face): 'forward' | 'backward' {
 
 /** Flip the orientation of a face. Returns a new face. */
 export function flipFaceOrientation(face: Face): Face {
-  return castShape(getKernel().reverseShape(face.wrapped)) as Face;
+  return castResultShape(getKernel().reverseShape(face.wrapped)) as Face;
 }
 
 // ---------------------------------------------------------------------------
@@ -224,7 +224,7 @@ export function classifyPointOnFace(
 
 /** Get the outer wire of a face. The outer boundary of a face is always closed. */
 export function outerWire<D extends Dimension = '3D'>(face: Face<D>): ClosedWire<D> {
-  return castShape(getKernel().outerWire(face.wrapped)) as ClosedWire<D>;
+  return castResultShape(getKernel().outerWire(face.wrapped)) as ClosedWire<D>;
 }
 
 /**
@@ -232,7 +232,7 @@ export function outerWire<D extends Dimension = '3D'>(face: Face<D>): ClosedWire
  * Useful for defeaturing workflows where holes need to be temporarily or permanently filled.
  */
 export function removeHolesFromFace<D extends Dimension = '3D'>(face: Face<D>): Face<D> {
-  return castShape(getKernel().removeHolesFromFace(face.wrapped)) as Face<D>;
+  return castResultShape(getKernel().removeHolesFromFace(face.wrapped)) as Face<D>;
 }
 
 /** Get the inner wires (holes) of a face. Hole boundaries are always closed. */

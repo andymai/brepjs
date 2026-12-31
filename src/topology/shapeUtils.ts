@@ -29,8 +29,10 @@ export function weldShellsAndFaces(
 ): Result<Shell> {
   const shell = weldShapes(facesOrShells);
 
-  if (!ignoreType && !isShell(shell))
+  if (!ignoreType && !isShell(shell)) {
+    shell[Symbol.dispose]();
     return err(typeCastError('WELD_NOT_SHELL', 'Could not make a shell from faces and shells'));
+  }
 
   return ok(shell as Shell);
 }
