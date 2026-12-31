@@ -14,6 +14,7 @@ import {
   squareDistance2d,
   make2dArcFromCenter,
   add2d,
+  crossProduct2d,
   subtract2d,
   PRECISION_OFFSET,
 } from '@/2d/lib/index.js';
@@ -23,7 +24,16 @@ import CompoundBlueprint from './compoundBlueprint.js';
 import type { Shape2D } from './boolean2D.js';
 import { fuse2D, cut2D } from './boolean2D.js';
 
-const samePoint = (x: Point2D, y: Point2D) => defaultSamePoint(x, y, PRECISION_OFFSET * 100);
+/** Points that are nearer to each other are the same point. */
+const POINT_TOLERANCE = PRECISION_OFFSET * 100;
+
+const samePoint = (x: Point2D, y: Point2D) => defaultSamePoint(x, y, POINT_TOLERANCE);
+
+const MAX_HALVINGS = 8;
+const CUSP_SAMPLES = 100;
+
+/** Each offset that is not a line or a circle is approximate, see `approximateAsBSpline()`. */
+const APPROXIMATION_ERROR = 1e-4;
 
 const getIntersectionPoint = (
   line1Start: Point2D,
@@ -51,6 +61,88 @@ const getIntersectionPoint = (
 
   return [x, y] as Point2D;
 };
+
+const parameterAt = (curve: Curve2D, fraction: number) =>
+  curve.firstParameter + fraction * (curve.lastParameter - curve.firstParameter);
+
+/** The direction of a curve, also where its derivative is zero (two equal control points). */
+function directionAt(curve: Curve2D, fraction: number): Point2D {
+  const from = curve.value(parameterAt(curve, Math.max(0, fraction - 1e-5)));
+  const to = curve.value(parameterAt(curve, Math.min(1, fraction + 1e-5)));
+  const [x, y] = subtract2d(to, from);
+  const length = Math.hypot(x, y) || 1;
+  return [x / length, y / length];
+}
+
+/** The parameters where the offset turns back, because the curve is too tight for the distance. */
+function findCusps(curve: Curve2D, distance: number): number[] {
+  const at = (fraction: number): [Point2D, Point2D] => {
+    const point = curve.value(parameterAt(curve, fraction));
+    const [x, y] = directionAt(curve, fraction);
+    return [point, add2d(point, [y * distance, -x * distance])];
+  };
+  const goesBack = ([a, offsetA]: [Point2D, Point2D], [b, offsetB]: [Point2D, Point2D]) => {
+    const [step, offsetStep] = [subtract2d(b, a), subtract2d(offsetB, offsetA)];
+    return step[0] * offsetStep[0] + step[1] * offsetStep[1] < 0;
+  };
+  const samples = Array.from({ length: CUSP_SAMPLES + 1 }, (_, i) => at(i / CUSP_SAMPLES));
+  const directions = samples
+    .slice(1)
+    .map((sample, i) => goesBack(safeIndex(samples, i, 'findCusps'), sample));
+
+  return directions.slice(1).flatMap((isBack, i) => {
+    const wasBack = directions[i];
+    if (isBack === wasBack) return [];
+    let [low, high] = [i / CUSP_SAMPLES, (i + 2) / CUSP_SAMPLES];
+    while (high - low > 1e-6) {
+      const middle = (low + high) / 2;
+      const step = (high - low) / 100;
+      if (goesBack(at(middle - step), at(middle + step)) === wasBack) low = middle;
+      else high = middle;
+    }
+    return [parameterAt(curve, low)];
+  });
+}
+
+/**
+ * The offset of a curve. If the offset crosses itself, this gives the offsets of parts of the
+ * curve, and no part crosses itself. {@link offsetBlueprint} then removes what is too near.
+ */
+function offsetPairs(original: Curve2D, distance: number): OffsetCurvePair[] {
+  if (original.geomType === 'LINE' || original.geomType === 'CIRCLE') {
+    return [{ offset: make2dOffset(original, distance), original }];
+  }
+  const halve = (part: Curve2D, depth: number): OffsetCurvePair[] => {
+    const offset = make2dOffset(part, distance);
+    if (offset instanceof Curve2D || depth === MAX_HALVINGS) return [{ offset, original: part }];
+    return part.splitAt([parameterAt(part, 0.5)]).flatMap((half) => halve(half, depth + 1));
+  };
+  const cusps = findCusps(original, distance);
+  const parts = cusps.length ? original.splitAt(cusps) : [original];
+  return parts.flatMap((part) => halve(part, 0));
+}
+
+/** The points where the offsets of two neighbours cross each other, at an inner corner. */
+function cornerCrossings(
+  previous: OffsetCurvePair,
+  current: OffsetCurvePair,
+  distance: number
+): Point2D[] {
+  // At an outer corner the offsets go apart, so a point where they cross is not the corner.
+  const turn = crossProduct2d(directionAt(previous.original, 1), directionAt(current.original, 0));
+  const isOuterCorner = turn * Math.sign(distance) > 1e-4;
+  if (
+    isOuterCorner ||
+    !(previous.offset instanceof Curve2D) ||
+    !(current.offset instanceof Curve2D)
+  ) {
+    return [];
+  }
+  const { intersections, commonSegmentsPoints } = unwrap(
+    intersectCurves(previous.offset, current.offset, PRECISION_OFFSET / 100)
+  );
+  return [...intersections, ...commonSegmentsPoints];
+}
 
 function joinRound(
   appendCurve: (curve: OffsetCurvePair | Curve2D) => void,
@@ -187,6 +279,8 @@ function selectClosestIntersection(intersections: Point2D[], referencePoint: Poi
   return closest;
 }
 
+const isOn = (curve: Curve2D, point: Point2D) => curve.distanceFrom(point) <= POINT_TOLERANCE;
+
 /**
  * Build a map of self-intersection points per curve index using a spatial
  * index over offset-curve bounding boxes.
@@ -231,7 +325,9 @@ function findSelfIntersections(offsettedArray: Curve2D[]): Map<number, Point2D[]
             samePoint(intersection, secondCurve.firstPoint) ||
             samePoint(intersection, secondCurve.lastPoint);
 
-          return !(onFirstCurveExtremity && onSecondCurveExtremity);
+          if (onFirstCurveExtremity && onSecondCurveExtremity) return false;
+          // The kernel also gives points where two curves only come near to each other.
+          return isOn(firstCurve, intersection) && isOn(secondCurve, intersection);
         }
       );
 
@@ -265,10 +361,7 @@ export function rawOffsets(
   offsetConfig: Offset2DConfig = {}
 ): Curve2D[] {
   const correctedOffset = blueprint.orientation === 'clockwise' ? -offset : offset;
-  const offsetCurves: OffsetCurvePair[] = blueprint.curves.map((c) => ({
-    offset: make2dOffset(c, correctedOffset),
-    original: c,
-  }));
+  const offsetCurves = blueprint.curves.flatMap((c) => offsetPairs(c, correctedOffset));
 
   // Ideally we would use the length of the curve to make sure it is
   // not only a point, but the algo we have access to are a bit to
@@ -331,16 +424,7 @@ export function rawOffsets(
       continue;
     }
 
-    let intersections: Point2D[] = [];
-
-    if (previousCurve.offset instanceof Curve2D && curve.offset instanceof Curve2D) {
-      // When the offset curves intersect we cut them and save them at
-      const { intersections: pointIntersections, commonSegmentsPoints } = unwrap(
-        intersectCurves(previousCurve.offset, curve.offset, PRECISION_OFFSET / 100)
-      );
-      intersections = [...pointIntersections, ...commonSegmentsPoints];
-    }
-
+    const intersections = cornerCrossings(previousCurve, curve, correctedOffset);
     if (intersections.length > 0) {
       // Pick the intersection closest to the original curve endpoint
       // (following https://github.com/jbuckmccready/cavalier_contours/)
@@ -411,17 +495,11 @@ export function offsetBlueprint(
 
   const allIntersections = findSelfIntersections(offsettedArray);
 
-  if (!allIntersections.size) {
-    const offsettedBlueprint = new Blueprint(offsettedArray);
-    if (!blueprint.intersects(offsettedBlueprint)) return offsettedBlueprint;
-    return null;
-  }
-
   const splitCurves = offsettedArray.flatMap((curve, index) => {
     if (!allIntersections.has(index)) return curve;
 
     const intersections = allIntersections.get(index) || [];
-    const splitCurves = curve.splitAt(intersections, PRECISION_OFFSET * 100);
+    const splitCurves = curve.splitAt(intersections, POINT_TOLERANCE);
     return splitCurves;
   });
 
@@ -435,6 +513,8 @@ export function offsetBlueprint(
 
   const absOffset = Math.abs(offset);
   const prunedCurves = splitCurves.filter((curve) => {
+    const isExact = curve.geomType === 'LINE' || curve.geomType === 'CIRCLE';
+    const limit = absOffset - (isExact ? POINT_TOLERANCE : APPROXIMATION_ERROR);
     const [[xMin, yMin], [xMax, yMax]] = curve.boundingBox.bounds;
     const candidates = originalIndex.search(
       xMin - absOffset,
@@ -444,13 +524,19 @@ export function offsetBlueprint(
     );
     return !candidates.some((idx) => {
       const c = wasmIndex(blueprint.curves, idx);
-      return c.distanceFrom(curve) < absOffset - PRECISION_OFFSET;
+      return c.distanceFrom(curve) < limit;
     });
   });
 
   if (!prunedCurves.length) return null;
 
-  const curvesGrouped = stitchCurves(prunedCurves);
+  if (!allIntersections.size) {
+    const offsettedBlueprint = new Blueprint(offsettedArray);
+    if (!blueprint.intersects(offsettedBlueprint)) return offsettedBlueprint;
+    return null;
+  }
+
+  const curvesGrouped = stitchCurves(prunedCurves, POINT_TOLERANCE);
 
   const blueprints = curvesGrouped
     .filter((c) => c.length > 1)
