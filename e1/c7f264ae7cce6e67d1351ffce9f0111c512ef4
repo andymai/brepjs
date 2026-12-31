@@ -1,0 +1,20 @@
+packages/brepjs-families/src/resolve.ts
+  s_2c3aaa0c4bef42::t_139438623e976c 125-134,136,281
+  s_2c3aaa0c4bef42::t_d65c816859d306 282-283
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e1c7f264ae7cce6e67d1351ffce9f0111c512ef4",
+  "prompts": {},
+  "sessions": {
+    "s_2c3aaa0c4bef42": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "813066bf-13ca-44b4-9b03-6015702b6087",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
