@@ -19,3 +19,4 @@ export { importOBJ } from '@/io/objImportFns.js';
 export { importThreeMF } from '@/io/threemfImportFns.js';
 export { importGLB } from '@/io/gltfImportFns.js';
 export { importSVGPathD, importSVG } from '@/io/svgImportFns.js';
+export { importSVGDrawings } from '@/sketching/svgDrawingFns.js';

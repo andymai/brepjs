@@ -123,9 +123,57 @@ describe('mirrorAcrossAxis', () => {
   });
 });
 
-describe('a trim is independent of its source curve', () => {
-  const adapters = { brepkit: brepkit2d, occt: occt2d, 'occt-wasm': occtWasm2d };
+const adapters = { brepkit: brepkit2d, occt: occt2d, 'occt-wasm': occtWasm2d };
 
+describe('the 2D functions of the adapters', () => {
+  it.each(Object.entries(adapters))(
+    'splits a curve and does not sort the list of the caller (%s)',
+    (_name, ops) => {
+      const params = [3, 1, 2];
+      const pieces = ops.splitCurve2d(ops.makeLine2d(0, 0, 10, 0), params);
+      expect(params).toEqual([3, 1, 2]);
+      [1, 2, 3, 10].forEach((end, i) => {
+        expect(ops.evaluateCurve2d(pieces[i], 1)[0]).toBeCloseTo(end, 9);
+      });
+    }
+  );
+
+  it.each(Object.entries(adapters))(
+    'keeps a curve that is mirrored on an axis without a direction (%s)',
+    (_name, ops) => {
+      const mirror = ops.createMirrorGTrsf2d(0, 0, 'axis', 1, 2, 0, 0);
+      const line = ops.transformCurve2dGeneral(ops.makeLine2d(1, 2, 4, 6), mirror);
+      const [x, y] = ops.evaluateCurve2d(line, 5);
+      expect(x).toBeCloseTo(4, 9);
+      expect(y).toBeCloseTo(6, 9);
+    }
+  );
+
+  it.each(Object.entries(adapters))(
+    'mirrors on an axis through the origin when the call gives no point (%s)',
+    (_name, ops) => {
+      const mirror = ops.createMirrorGTrsf2d(3, 4, 'axis', undefined, undefined, 1, 0);
+      const line = ops.transformCurve2dGeneral(ops.makeLine2d(1, 2, 4, 6), mirror);
+      const [x, y] = ops.evaluateCurve2d(line, 0);
+      expect(x).toBeCloseTo(1, 9);
+      expect(y).toBeCloseTo(-2, 9);
+    }
+  );
+
+  it.each(Object.entries(adapters))('reads the data of a B-spline (%s)', (_name, ops) => {
+    const spline = ops.makeBSpline2d([
+      [0, 0],
+      [1, 2],
+      [3, 3],
+      [5, 0],
+    ]);
+    const data = ops.getCurve2dBSplineData(ops.trimCurve2d(spline, 0.2, 0.8));
+    expect(data).toMatchObject({ degree: 3, isPeriodic: false });
+    expect(data?.poles).toHaveLength(4);
+  });
+});
+
+describe('a trim is independent of its source curve', () => {
   it.each(Object.entries(adapters))(
     'keeps the pieces of a split when the source is reversed (%s)',
     (_name, ops) => {
