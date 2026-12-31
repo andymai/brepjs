@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.34.11](https://github.com/andymai/brepjs/compare/brepjs-v20.34.10...brepjs-v20.34.11) (2026-12-31)
+
+
+### Bug Fixes
+
+* **brepkit:** make the offset of a curved outline exact ([#3121](https://github.com/andymai/brepjs/issues/3121)) ([f175016](https://github.com/andymai/brepjs/commit/f1750169409a2307bea76c56e06b2006741b5cf4))
+
 ## [20.34.10](https://github.com/andymai/brepjs/compare/brepjs-v20.34.9...brepjs-v20.34.10) (2026-12-31)
 
 
