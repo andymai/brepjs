@@ -353,6 +353,23 @@ A fill-role element whose archetype is neither `door` nor `window` was placed in
 
 **Fix**: Declare `archetype: 'door'` or `'window'` on the filler and `archetype: 'wall'` on the host; use plain voids for anonymous cuts elsewhere.
 
+### `FAMILIES_INVALID_IDENTITY` / `FAMILIES_CONFLICTING_TYPE`
+
+`familiesToBim` rejected malformed identity attributes (`appearance`, `definition`, `definitionKey`, `tag`, `description`, `objectType`, `classification`) on a resolved element, or a `definition.key` that disagreed with `definitionKey` or with `OccurrenceIntent` type declarations.
+
+**Fix**: Pass normalized 0–1 RGB values for `appearance`, non-empty trimmed strings for metadata and keys, and matching keys/definitions when combining `definition`, `definitionKey`, and `OccurrenceIntent`.
+
+### `FAMILIES_UNSUPPORTED_SPATIAL_IDENTITY` / `FAMILIES_UNSUPPORTED_METADATA` / `FAMILIES_UNSUPPORTED_TYPE_DEFINITION` / `FAMILIES_UNSUPPORTED_APPEARANCE`
+
+An element carried identity props that its projected IFC target cannot represent:
+
+- `FAMILIES_UNSUPPORTED_SPATIAL_IDENTITY`: a spatial container (`storey`, civil spatial node) or unrouted geometry helper (including an anonymous fill in a `PROXY`'s `voids`) carried type, appearance, tag, objectType, or unsupported description props. An unrouted helper also rejects a classification.
+- `FAMILIES_UNSUPPORTED_METADATA`: a `SPACE` element carried a `tag` (`IfcSpace` has no `Tag` attribute).
+- `FAMILIES_UNSUPPORTED_TYPE_DEFINITION`: a category that does not support shared BIM type definitions (such as `EARTHWORKS_FILL`) declared `definition` or `definitionKey`.
+- `FAMILIES_UNSUPPORTED_APPEARANCE`: a bodyless `ELEMENT_ASSEMBLY` declared `appearance`.
+
+**Fix**: Move unsupported props onto geometry-bearing product occurrences (for example, style assembly children instead of the `ELEMENT_ASSEMBLY` parent, and omit `tag` on `SPACE` elements).
+
 ### `DUPLICATE_STABLE_KEY`
 
 Two elements resolved to the same stable key: one GlobalId claimed twice, which would be an IFC validity break. The check runs before any geometry is built.

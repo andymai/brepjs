@@ -7,7 +7,7 @@ import type { IfcWriter } from '../ifc-writer/ifcWriter.js';
 import type { IfcSchema } from '../ifc-writer/schemaVersion.js';
 import { enumerationLabel, STATUS_ENUM_VALUES } from '../psets/psetTemplates.js';
 import type { AnyBimElement } from '../types/bimTypes.js';
-import { declaredRole, type BimTypeDefinition } from '../types/elementSemantics.js';
+import { authoredRole, declaredRole, type BimTypeDefinition } from '../types/elementSemantics.js';
 
 const classNames = {
   WALL: 'Wall',
@@ -217,7 +217,7 @@ export function checkExchangeSemantics(
 /** Schema fields shared by physical product handlers. A type owns its assigned role. */
 export function occurrenceFields(w: IfcWriter, element: AnyBimElement) {
   const metadata = element.metadata;
-  const role = declaredRole(element);
+  const role = authoredRole(element);
   return {
     ...(metadata?.name === undefined ? {} : { Name: w.mkType(WebIFC.IFCLABEL, metadata.name) }),
     ...(metadata?.description === undefined
