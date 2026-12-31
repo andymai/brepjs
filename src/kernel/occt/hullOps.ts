@@ -7,8 +7,9 @@
 
 import type { KernelInstance, KernelShape } from '@/kernel/types.js';
 import type { KernelAdapter } from '@/kernel/interfaces/index.js';
-import { quickHull, type Vec3, type HullResult } from '@/kernel/hullGeometry.js';
+import { meshDeflection, quickHull, type Vec3, type HullResult } from '@/kernel/hullGeometry.js';
 import { makeTriFace } from './constructorOps.js';
+import { boundingBox } from './measureOps.js';
 
 /** Safe array access — throws on out-of-bounds instead of returning undefined. */
 function at(arr: readonly Vec3[], i: number): Vec3 {
@@ -23,20 +24,10 @@ function at(arr: readonly Vec3[], i: number): Vec3 {
 
 function extractVertices(oc: KernelInstance, shapes: KernelShape[], tolerance: number): Vec3[] {
   const vertices: Vec3[] = [];
-  // Use a coarser mesh for hull vertex extraction to avoid excessive point counts.
-  // For curved surfaces, fine meshes generate thousands of points which makes
-  // QuickHull very slow. A deflection of 1.0 is sufficient for hull approximation.
-  const meshDeflection = Math.max(tolerance, 1.0);
-
   for (const shape of shapes) {
     // Mesh the shape
-    const mesh = new oc.BRepMesh_IncrementalMeshWrapper(
-      shape,
-      meshDeflection,
-      false,
-      meshDeflection * 0.5,
-      false
-    );
+    const deflection = meshDeflection(boundingBox(oc, shape), tolerance);
+    const mesh = new oc.BRepMesh_IncrementalMeshWrapper(shape, deflection, false, 0.5, false);
     mesh.delete();
 
     // Iterate faces to get triangulation nodes

@@ -1,5 +1,26 @@
 # Changelog
 
+## [20.34.7](https://github.com/andymai/brepjs/compare/brepjs-v20.34.6...brepjs-v20.34.7) (2026-12-31)
+
+
+### Performance Improvements
+
+* **2d:** find the holes in an outline with many curves faster ([#3104](https://github.com/andymai/brepjs/issues/3104)) ([ba82eb3](https://github.com/andymai/brepjs/commit/ba82eb3f359f7c7be728793adea3e4d242425ab0))
+
+## [20.34.6](https://github.com/andymai/brepjs/compare/brepjs-v20.34.5...brepjs-v20.34.6) (2026-12-31)
+
+
+### Bug Fixes
+
+* **2d:** round a corner that needs a whole side or a short closing line ([#3106](https://github.com/andymai/brepjs/issues/3106)) ([55fcddf](https://github.com/andymai/brepjs/commit/55fcddf3dfbd123fc48c3cb59979ba7f2b7c43f6))
+
+## [20.34.5](https://github.com/andymai/brepjs/compare/brepjs-v20.34.4...brepjs-v20.34.5) (2026-12-31)
+
+
+### Bug Fixes
+
+* **topology:** build a hull from exact corners and use its tolerance ([#3102](https://github.com/andymai/brepjs/issues/3102)) ([edc6248](https://github.com/andymai/brepjs/commit/edc6248d667ad34a995d622c3688aed2eecc7f83))
+
 ## [20.34.4](https://github.com/andymai/brepjs/compare/brepjs-v20.34.3...brepjs-v20.34.4) (2026-12-31)
 
 
