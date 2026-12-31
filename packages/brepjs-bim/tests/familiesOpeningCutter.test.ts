@@ -1411,7 +1411,91 @@ describe('wall opening cutter alignment (#2845)', () => {
     readonly expected: readonly [number, number];
   }
 
+  const leaf = csg.box(900, 50, 2100);
+  const leaves = [
+    ['a door leaf', leaf],
+    ['a glazed leaf', csg.cut(leaf, csg.translate(csg.box(700, 50, 1800), [100, 0, 200]))],
+    ['a leaf with a handle', csg.fuse(leaf, csg.translate(csg.box(20, 60, 120), [50, 50, 1000]))],
+  ] as const;
+  const poses = [
+    // Leaf at x [100, 1000].
+    ['open by 180 degrees', (node: csg.IRNode) => csg.rotate(node, 180)],
+    // Leaf at x [1900, 2800].
+    [
+      'open by 180 degrees on its other side',
+      (node: csg.IRNode) => csg.rotate(node, 180, { at: [900, 0, 0] }),
+    ],
+    ['slid open by its width', (node: csg.IRNode) => csg.translate(node, [900, 75, 0])],
+  ] as const;
+
   it.each<FillSolidCase>([
+    // The opening is at x [100, 2800], so it holds the door in both positions.
+    ...leaves.flatMap(([name, node]) =>
+      poses.map(([pose, turned]) => ({
+        label: `${name}, ${pose} in a wide opening`,
+        archetype: 'door' as const,
+        size: [900, 2100] as const,
+        node: turned(node),
+        move: [1000, 0, 0] as const,
+        hasCutter: true,
+        sideGap: 900,
+        expected: [1000, 0] as const,
+      }))
+    ),
+    {
+      // Leaf at x [1000, 1900]. The opening also holds a door that starts at x 1900.
+      label: 'a closed door with its origin at its right side, in a wide opening',
+      archetype: 'door',
+      size: [900, 2100],
+      node: csg.translate(leaf, [-900, 0, 0]),
+      move: [1900, 0, 0],
+      hasCutter: true,
+      sideGap: 900,
+      expected: [1000, 0],
+    },
+    {
+      // Turned around, and then moved back. The leaf is at x [1000, 1900].
+      label: 'a closed door that is turned around, in a wide opening',
+      archetype: 'door',
+      size: [900, 2100],
+      node: csg.translate(csg.rotate(leaf, 180), [900, 50, 0]),
+      move: [1000, 0, 0],
+      hasCutter: true,
+      sideGap: 900,
+      expected: [1000, 0],
+    },
+    {
+      // The door starts at its centre, x 1450. The opening also holds a door that starts there.
+      label: 'a door that starts at its centre, in a wide opening',
+      archetype: 'door',
+      size: [900, 2100],
+      node: csg.translate(leaf, [-450, 0, 0]),
+      move: [1450, 0, 0],
+      hasCutter: true,
+      sideGap: 900,
+      expected: [1000, 0],
+    },
+    {
+      // The opening is at x [0, 3000], so it also holds a window at the start of the wall.
+      label: 'a window moved only in its geometry, in a wide opening',
+      archetype: 'window',
+      size: [1000, 1200],
+      node: csg.translate(csg.box(1000, 200, 1200), [1000, 0, 0]),
+      move: [0, 0, 0],
+      hasCutter: true,
+      sideGap: 1000,
+      expected: [1000, 0],
+    },
+    {
+      label: 'a door moved only in its geometry, in a wide opening',
+      archetype: 'door',
+      size: [900, 2100],
+      node: csg.translate(leaf, [900, 0, 0]),
+      move: [0, 0, 0],
+      hasCutter: true,
+      sideGap: 900,
+      expected: [900, 0],
+    },
     {
       // Leaf at x [950, 1000]: 50 mm wide along the wall, and as high as the door.
       label: 'a door leaf drawn open by 90 degrees',
