@@ -147,19 +147,20 @@ export default tube;
 
 Build a helix as the path, sweep a circle along it:
 
-<!-- @run-test -->
+<!-- @run-test volume=493.48 -->
 
 ```typescript
 import { sketchCircle, helix, sweep, unwrap } from 'brepjs/quick';
 
-const profile = sketchCircle(0.5).wire; // thread cross-section (closed wire)
 const path = helix(1.5, 30, 5); // pitch, height, radius
+// The path starts at [5, 0, 0] and goes along Y, so the cross-section is on the XZ plane.
+const profile = sketchCircle(0.5, { plane: 'XZ', origin: [5, 0, 0] }).wire;
 
 const thread = unwrap(sweep(profile, path)); // bare helical coil
 export default thread;
 ```
 
-`helix(pitch, height, radius)` returns a wire of the helical curve. Sweep a small circle along it and you get a thread; fuse it onto a shaft to make a screw (see _Threaded fastener_ below).
+`helix(pitch, height, radius)` returns a wire of the helical curve, which starts at `[radius, 0, 0]`. Put the profile there, across the path. A profile on the XY plane lies along the path, and gives a thin ribbon. Sweep a small circle along the helix and you get a thread; fuse it onto a shaft to make a screw (see _Threaded fastener_ below).
 
 ### Frenet vs auxiliary frame
 
@@ -247,7 +248,7 @@ export default cup;
 
 ### Threaded fastener
 
-<!-- @run-test -->
+<!-- @run-test volume=851.95 -->
 
 ```typescript
 import {
@@ -261,8 +262,9 @@ import {
 } from 'brepjs/quick';
 
 const shaft = sketchCircle(3).extrude(20); // M6-ish, 20 mm long
-const threadProfile = sketchCircle(0.75).wire; // ~12% of shaft dia
-const threadPath = helix(1.5, 18, 3); // pitch, height, radius
+const threadPath = helix(1.5, 18, 3, { at: [0, 0, 1] }); // pitch, height, radius
+// Across the start of the path. The radius is less than half the pitch, so the turns stay apart.
+const threadProfile = sketchCircle(0.5, { plane: 'XZ', origin: [3, 0, 1] }).wire;
 const thread = unwrap(sweep(threadProfile, threadPath));
 const head = translate(sketchRoundedRectangle(8, 8, 0.5).extrude(3), [0, 0, 20]);
 

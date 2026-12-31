@@ -51,7 +51,7 @@ npm run docs:api            # build TypeDoc API reference
 npm run docs:generate-lookup # regenerate docs/function-lookup.md from sources
 ```
 
-When you add or modify a code block in a chapter, the doc-test harness picks it up automatically. Every fenced ` ```typescript ` or ` ```ts ` block becomes a test, but the harness skips it by default. Mark a block with `<!-- @run-test -->` (immediately preceding) to run it on the default `occt-wasm` kernel, or `<!-- @setup -->` for shared setup that's prepended to subsequent blocks in the same file.
+When you add or modify a code block in a chapter, the doc-test harness picks it up automatically. Every fenced ` ```typescript ` or ` ```ts ` block becomes a test, but the harness skips it by default. Mark a block with `<!-- @run-test -->` (immediately preceding) to run it on the default `occt-wasm` kernel. `<!-- @run-test volume=851.95 -->` also compares the volume of the default export. Use `<!-- @setup -->` for shared setup that's prepended to subsequent blocks in the same file.
 
 ### Docs deployment
 
