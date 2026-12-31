@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.34.1](https://github.com/andymai/brepjs/compare/brepjs-v20.34.0...brepjs-v20.34.1) (2026-12-31)
+
+
+### Bug Fixes
+
+* **topology:** give a solid from the wrapper when a boolean leaves only one ([#3095](https://github.com/andymai/brepjs/issues/3095)) ([3fa55b5](https://github.com/andymai/brepjs/commit/3fa55b5e257af7edb505bd0381bd8f88f1a6a170))
+
 ## [20.34.0](https://github.com/andymai/brepjs/compare/brepjs-v20.33.36...brepjs-v20.34.0) (2026-12-31)
 
 
