@@ -1301,4 +1301,81 @@ describe('familiesToBim declarative types, metadata, and surface appearance', ()
       expect(line, entity).toContain('.NOTDEFINED.');
     }
   });
+
+  it('keeps labels on the body of a render function out of the IFC name, material and psets', () => {
+    const LabelledWall = family<{
+      readonly length: number;
+      readonly height: number;
+      readonly thickness: number;
+    }>(
+      'LabelledWall',
+      (p) =>
+        el('Box', {
+          size: [p.length, p.thickness, p.height],
+          name: 'body-box',
+          material: 'preview-grey',
+          psets: { Preview: { Layer: 'body' } },
+          classification: { system: 'Preview', code: 'body' },
+        }),
+      { archetype: 'wall' }
+    );
+    const Panel = family<{ readonly size: readonly [number, number, number] }>('Panel', (p) =>
+      el('Box', { size: p.size })
+    );
+    const PanelWall = family<{
+      readonly length: number;
+      readonly height: number;
+      readonly thickness: number;
+    }>(
+      'PanelWall',
+      (p) =>
+        Panel({
+          size: [p.length, p.thickness, p.height],
+          name: 'panel',
+          material: 'preview-grey',
+          psets: { Pset_WallCommon: { FireRating: 'preview' } },
+          classification: { system: 'Preview', code: 'panel' },
+          tag: 'P-01',
+        }),
+      { archetype: 'wall' }
+    );
+    const NamedPanelWall = family<{
+      readonly length: number;
+      readonly height: number;
+      readonly thickness: number;
+    }>('NamedPanelWall', (p) => PanelWall({ ...p, name: 'W-02', material: 'Brick' }));
+    const size = { length: 3000, height: 2700, thickness: 200 };
+    const tree = resolve(
+      Storey({
+        key: 's',
+        children: [
+          LabelledWall({ key: 'plain', ...size }),
+          LabelledWall({ key: 'named', ...size, name: 'W-01', material: 'Brick' }),
+          PanelWall({ key: 'nested', ...size }),
+          NamedPanelWall({ key: 'wrapped', ...size }),
+        ],
+      })
+    );
+    expect(tree.children[0]?.attributes).toEqual({});
+    expect(tree.children[1]?.attributes).toEqual({ name: 'W-01', material: 'Brick' });
+    expect(tree.children[2]?.attributes).toEqual({ tag: 'P-01' });
+    expect(tree.children[3]?.attributes).toEqual({ name: 'W-02', material: 'Brick', tag: 'P-01' });
+    expect(resolve(el('Box', { size: [1, 1, 1], name: 'root' })).attributes.name).toBe('root');
+    const Unmapped = family('Unmapped', () => el('Box', { size: [1, 1, 1], name: 'body-box' }));
+    expect(resolve(Unmapped({ key: 'u' })).attributes).toEqual({});
+
+    const projected = unwrap(familiesToBim(tree, { project: PROJECT }));
+    using model = projected.model;
+    for (const [key, material] of [
+      ['plain', 'Default'],
+      ['nested', 'Default'],
+      ['wrapped', 'Brick'],
+    ]) {
+      const { spec } = model.getElement(requireRef(projected.idByKeyPath, `s/${key}`));
+      expect(spec, key).toMatchObject({ materialName: material });
+      expect(spec, key).not.toHaveProperty('fireRating');
+      expect(spec, key).not.toHaveProperty('classification');
+      expect(['body-box', 'panel'], key).not.toContain(spec && 'name' in spec ? spec.name : '');
+    }
+  });
 });

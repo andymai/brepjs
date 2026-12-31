@@ -122,9 +122,18 @@ function sameTypeDefinitionIntent(a: TypeDefinitionIntent, b: TypeDefinitionInte
   return keyOf(a) === keyOf(b);
 }
 
-function extractJsxIdentity(elem: Element, path: string): IdentityProps {
+/** Labels that a render function puts on its own body must not rename the element. */
+const BODY_IDENTITY_PROPS = IDENTITY_PROPS.filter(
+  (key) => !['name', 'psets', 'material', 'classification'].includes(key)
+);
+
+function extractJsxIdentity(
+  elem: Element,
+  path: string,
+  keys: readonly string[] = IDENTITY_PROPS
+): IdentityProps {
   const out: Record<string, unknown> = {};
-  for (const key of IDENTITY_PROPS) {
+  for (const key of keys) {
     if (elem.props[key] !== undefined) out[key] = elem.props[key];
   }
   normalizeValidatedIdentityProps(out, `'${path}'`);
@@ -249,7 +258,8 @@ function renderToIntrinsic(
   const optionLayers: IdentityProps[] = [];
   let cur = elem;
   while (isFamily(cur.type)) {
-    jsxLayers.push(extractJsxIdentity(cur, path));
+    const keys = owner === undefined ? IDENTITY_PROPS : BODY_IDENTITY_PROPS;
+    jsxLayers.push(extractJsxIdentity(cur, path, keys));
     const optIdentity = cur.type.resolveIdentityErased?.(cur.props);
     if (optIdentity !== undefined) optionLayers.push(optIdentity);
     if (openingSource === undefined && cur.type.renderOpeningErased !== undefined) {
@@ -268,7 +278,9 @@ function renderToIntrinsic(
     archetype ??= cur.type.archetype;
     cur = cur.type.renderErased(renderPropsOf(cur));
   }
-  jsxLayers.push(extractJsxIdentity(cur, path));
+  jsxLayers.push(
+    extractJsxIdentity(cur, path, cur === elem ? IDENTITY_PROPS : BODY_IDENTITY_PROPS)
+  );
   const attributes = mergeIdentityChain(jsxLayers, optionLayers, semantics, path);
   const hasExplicitProjectedIdentity = jsxLayers.some(
     (layer) =>
