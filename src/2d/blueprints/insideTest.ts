@@ -14,6 +14,33 @@ import {
 const MAX_LINES = 16;
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 
+/** The kernels accept a crossing that is up to this far past the end of a curve. */
+const REACH = 1e-6;
+
+/** Says if the line through the points has the full box on one side, with more than `REACH` between. */
+function lineMisses(box: BoundingBox2d, point: Point2D, target: Point2D): boolean {
+  const [[xMin, yMin], [xMax, yMax]] = box.bounds;
+  const direction = subtract2d(target, point);
+  const corners: Point2D[] = [
+    [xMin, yMin],
+    [xMin, yMax],
+    [xMax, yMin],
+    [xMax, yMax],
+  ];
+  const sides = corners.map((corner) => crossProduct2d(direction, subtract2d(corner, point)));
+  const reach = REACH * distance2d(direction);
+  return Math.min(...sides) > reach || Math.max(...sides) < -reach;
+}
+
+/** Says if the point is on one of the curves. */
+export function isPointOnOutline(curves: Curve2D[], [x, y]: Point2D): boolean {
+  return curves.some((curve) => {
+    const [[xMin, yMin], [xMax, yMax]] = curve.boundingBox.bounds;
+    const outside = Math.max(xMin - x, x - xMax, yMin - y, y - yMax);
+    return outside < REACH && curve.isOnCurve([x, y]);
+  });
+}
+
 /** Targets outside the box, in directions that are far from each other. */
 function* outsidePoints(box: BoundingBox2d): Generator<Point2D> {
   yield box.outsidePoint();
@@ -33,13 +60,13 @@ function crossings(curves: Curve2D[], point: Point2D, target: Point2D) {
   const kernel = getKernel();
   using line = make2dSegmentCurve(point, target);
   const length = distance2d(point, target);
-  // The kernels accept a crossing that is up to 1e-6 past the end of a curve.
-  const nearEnd = Math.max(1e-5 * length, 2e-6);
+  const nearEnd = Math.max(1e-5 * length, 2 * REACH);
 
   const seen: Point2D[] = [];
   let clear = true;
   for (const curve of curves) {
     if (curve.boundingBox.isOut(line.boundingBox)) continue;
+    if (lineMisses(curve.boundingBox, point, target)) continue;
     const { points, segments } = kernel.intersectCurves2d(line.wrapped, curve.wrapped, 1e-9);
     if (segments.length) clear = false;
     for (const segment of segments) new Curve2D(segment).delete();
