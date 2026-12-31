@@ -2507,11 +2507,13 @@ describe('BrepkitAdapter', () => {
 
   describe('transformCurve2dGeneral', () => {
     const adapter = new BrepkitAdapter(createMockBrepKernel());
-    const transform = (scale: number, columns: [number, number, number, number]) => ({
-      m: [...columns.slice(0, 2), 0, ...columns.slice(2), 0, 0, 0, 1].map((v) => v * scale),
+    const transform = (scale: number, [a, b, c, d]: [number, number, number, number]) => ({
+      a: a * scale,
+      b: b * scale,
+      c: c * scale,
+      d: d * scale,
       tx: 0,
       ty: 0,
-      delete() {},
     });
 
     it('keeps the sense of a rotation whose determinant is below the number range', () => {
