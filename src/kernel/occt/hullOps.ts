@@ -23,20 +23,9 @@ function at(arr: readonly Vec3[], i: number): Vec3 {
 
 function extractVertices(oc: KernelInstance, shapes: KernelShape[], tolerance: number): Vec3[] {
   const vertices: Vec3[] = [];
-  // Use a coarser mesh for hull vertex extraction to avoid excessive point counts.
-  // For curved surfaces, fine meshes generate thousands of points which makes
-  // QuickHull very slow. A deflection of 1.0 is sufficient for hull approximation.
-  const meshDeflection = Math.max(tolerance, 1.0);
-
   for (const shape of shapes) {
     // Mesh the shape
-    const mesh = new oc.BRepMesh_IncrementalMeshWrapper(
-      shape,
-      meshDeflection,
-      false,
-      meshDeflection * 0.5,
-      false
-    );
+    const mesh = new oc.BRepMesh_IncrementalMeshWrapper(shape, tolerance, false, 0.5, false);
     mesh.delete();
 
     // Iterate faces to get triangulation nodes

@@ -767,6 +767,15 @@ export const divergences: DivergenceMap = {
   },
 
   occt: {
+    'hullFns.thinSide': {
+      kind: 'skip',
+      reason:
+        'opencascade.js: hull() removes points that are nearer to each other than the tolerance.',
+    },
+    'hullFns.edges': {
+      kind: 'not-implemented',
+      reason: 'opencascade.js: hull() reads only faces.',
+    },
     // -----------------------------------------------------------------------
     // svgImport.test.ts
     // -----------------------------------------------------------------------

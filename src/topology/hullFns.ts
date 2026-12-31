@@ -16,7 +16,10 @@ import { validationError, kernelError, BrepErrorCode } from '@/core/errors.js';
 // ---------------------------------------------------------------------------
 
 export interface HullOptions {
-  /** Meshing / sewing tolerance (default: 0.1). */
+  /**
+   * The largest distance between a curved face or edge and the hull (default: 0.1). A smaller
+   * value gives more facets and takes more time. The corners of the shapes are always exact.
+   */
   tolerance?: number;
 }
 
@@ -38,7 +41,8 @@ function validateNotNull(shape: { wrapped: KernelShape }, label: string): Result
 /**
  * Compute the 3D convex hull of one or more shapes.
  *
- * Returns the tightest convex solid enclosing all input geometry.
+ * Returns the convex solid through the corners of the input, and through points on its curved
+ * edges and faces. The hull of a solid with only flat faces is exact.
  *
  * @param shapes - One or more 3D shapes to hull.
  * @param options - Optional tolerance settings.
