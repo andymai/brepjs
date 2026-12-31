@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.34.2](https://github.com/andymai/brepjs/compare/brepjs-bim-v0.34.1...brepjs-bim-v0.34.2) (2026-12-31)
+
+
+### Bug Fixes
+
+* **bim:** export a door that is drawn open at the position of its opening ([#3110](https://github.com/andymai/brepjs/issues/3110)) ([8a1e994](https://github.com/andymai/brepjs/commit/8a1e99440d1b295b39017821fd55a2b68fc1f025))
+
 ## [0.34.1](https://github.com/andymai/brepjs/compare/brepjs-bim-v0.34.0...brepjs-bim-v0.34.1) (2026-12-28)
 
 
