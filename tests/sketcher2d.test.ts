@@ -40,6 +40,7 @@ import {
   isValid,
   getEdges,
   getFaces,
+  getBounds,
   measureArea,
   measureVolume,
   normalAt,
@@ -681,18 +682,23 @@ const patchPoints = (u0: number, u1: number, v0: number, v1: number): Point2D[] 
 ];
 
 describe('FaceSketcher', () => {
-  it('draws a closed rectangle on a box face', () => {
+  it('draws a closed rectangle in the middle of each box face', () => {
     const b = box(20, 20, 20);
-    const face = getFaces(b)[0]!; // eslint-disable-line @typescript-eslint/no-non-null-assertion
-    const sketch = new FaceSketcher(face)
-      .movePointerTo([0.2, 0.2])
-      .lineTo([0.8, 0.2])
-      .lineTo([0.8, 0.8])
-      .lineTo([0.2, 0.8])
-      .close();
-    expect(sketch).toBeDefined();
-    const area = unwrap(measureArea(sketch.face()));
-    expect(area).toBeGreaterThan(0);
+    for (const face of getFaces(b)) {
+      const sketched = new FaceSketcher(face)
+        .movePointerTo([0.2, 0.2])
+        .lineTo([0.8, 0.2])
+        .lineTo([0.8, 0.8])
+        .lineTo([0.2, 0.8])
+        .close()
+        .face();
+      expect(unwrap(measureArea(sketched))).toBeCloseTo(144, 6);
+      const { xMin, xMax, yMin, yMax, zMin, zMax } = getBounds(sketched);
+      const middle = [(xMin + xMax) / 2, (yMin + yMax) / 2, (zMin + zMax) / 2];
+      faceCenter(face).forEach((value, k) => {
+        expect(middle[k]).toBeCloseTo(value, 6);
+      });
+    }
   });
 
   it('done returns an open sketch with default direction', () => {

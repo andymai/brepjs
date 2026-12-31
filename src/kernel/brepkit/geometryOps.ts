@@ -25,6 +25,7 @@ import {
   toArray,
   dist3,
   edgeParamRange,
+  planarRange,
   warnOnce,
   nextSyntheticId,
   syntheticCompounds,
@@ -54,12 +55,14 @@ export function uvBounds(
   bk: BrepkitKernel,
   face: KernelShape
 ): { uMin: number; uMax: number; vMin: number; vMax: number } {
-  const domain = bk.getSurfaceDomain(unwrap(face, 'face'));
+  const id = unwrap(face, 'face');
+  // The domain of a plane has no relation to the face: it is the same for each plane.
+  const range = bk.getSurfaceType(id) === 'plane' ? planarRange(bk, id) : bk.getSurfaceDomain(id);
   return {
-    uMin: wasmIndex(domain, 0),
-    uMax: wasmIndex(domain, 1),
-    vMin: wasmIndex(domain, 2),
-    vMax: wasmIndex(domain, 3),
+    uMin: wasmIndex(range, 0),
+    uMax: wasmIndex(range, 1),
+    vMin: wasmIndex(range, 2),
+    vMax: wasmIndex(range, 3),
   };
 }
 
@@ -496,18 +499,8 @@ export function classifyPointOnFace(
       'classifyPointOnFace() tolerance parameter is not supported; brepkit uses domain-based classification.'
     );
   }
-  const faceId = unwrap(face, 'face');
-  const domain = bk.getSurfaceDomain(faceId);
-  // domain = [uMin, uMax, vMin, vMax]
-  if (
-    u < wasmIndex(domain, 0) ||
-    u > wasmIndex(domain, 1) ||
-    v < wasmIndex(domain, 2) ||
-    v > wasmIndex(domain, 3)
-  ) {
-    return 'out';
-  }
-  return 'in';
+  const { uMin, uMax, vMin, vMax } = uvBounds(bk, face);
+  return u < uMin || u > uMax || v < vMin || v > vMax ? 'out' : 'in';
 }
 
 export function classifyPointRobust(

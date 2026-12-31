@@ -9,7 +9,7 @@
 
 import type { KernelShape, ShapeType } from '@/kernel/types.js';
 import type { BrepkitKernel } from './brepkitWasmTypes.js';
-import { wasmIndex } from '@/utils/vec3.js';
+import { vec3At, wasmIndex } from '@/utils/vec3.js';
 
 // ---------------------------------------------------------------------------
 // Handle types
@@ -250,12 +250,24 @@ export function edgeParamRange(bk: BrepkitKernel, edgeId: number): [number, numb
 
 const CURVE_BOX_SAMPLES = 32;
 
+const XYZ: readonly Point[] = [
+  [1, 0, 0],
+  [0, 1, 0],
+  [0, 0, 1],
+];
+
+const dot3 = (a: Point, b: Point): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
 /**
  * Points whose bounding box is the edge's: its ends, plus for a circle or
- * ellipse the points where each coordinate peaks within the arc (exact), and
+ * ellipse the points where the arc peaks along each of the axes (exact), and
  * for any other curve samples along its parameter range.
  */
-export function edgeBoxPoints(bk: BrepkitKernel, edgeId: number): Point[] {
+export function edgeBoxPoints(
+  bk: BrepkitKernel,
+  edgeId: number,
+  axes: readonly Point[] = XYZ
+): Point[] {
   const points: Point[] = [...edgeEnds(bk, edgeId)];
   const curveType = bk.getEdgeCurveType(edgeId);
   if (curveType === 'LINE') return points;
@@ -266,8 +278,8 @@ export function edgeBoxPoints(bk: BrepkitKernel, edgeId: number): Point[] {
   };
   const frame = conicFrame(bk, edgeId);
   if (frame) {
-    for (let k = 0; k < 3; k++) {
-      const peak = Math.atan2(wasmIndex(frame.v, k), wasmIndex(frame.u, k));
+    for (const axis of axes) {
+      const peak = Math.atan2(dot3(frame.v, axis), dot3(frame.u, axis));
       for (const base of [peak, peak + Math.PI]) {
         const t = base + TAU * Math.ceil((t0 - base) / TAU);
         if (t <= t1) points.push(at(t));
@@ -279,6 +291,23 @@ export function edgeBoxPoints(bk: BrepkitKernel, edgeId: number): Point[] {
     points.push(at(t0 + ((t1 - t0) * i) / CURVE_BOX_SAMPLES));
   }
   return points;
+}
+
+/**
+ * The ranges of a planar face along the U and V axes of its plane. For a plane that is not parallel
+ * to X, Y or Z, brepkit gives axes that are shorter than 1.
+ */
+export function planarRange(bk: BrepkitKernel, faceId: number): [number, number, number, number] {
+  const at = (u: number, v: number) => vec3At(bk.evaluateSurface(faceId, u, v));
+  const origin = at(0, 0);
+  const fromOrigin = ([x, y, z]: Point): Point => [x - origin[0], y - origin[1], z - origin[2]];
+  const axes: [Point, Point] = [fromOrigin(at(1, 0)), fromOrigin(at(0, 1))];
+  const points = toArray(bk.getWireEdges(bk.getFaceOuterWire(faceId)))
+    .flatMap((edgeId) => edgeBoxPoints(bk, edgeId, axes))
+    .map(fromOrigin);
+  const along = (axis: Point) => points.map((p) => dot3(p, axis) / dot3(axis, axis));
+  const [us, vs] = [along(axes[0]), along(axes[1])];
+  return [Math.min(...us), Math.max(...us), Math.min(...vs), Math.max(...vs)];
 }
 
 /** Copy a WASM-backed Uint8Array into an independent ArrayBuffer. */
