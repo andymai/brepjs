@@ -3,13 +3,7 @@ import { getAtOrThrow } from '@/utils/arrayAccess.js';
 import { Curve2D } from './curve2D.js';
 import type { Point2D } from './definitions.js';
 import { PRECISION_INTERSECTION, PRECISION_POINT } from './precision.js';
-import {
-  crossProduct2d,
-  distance2d,
-  dotProduct2d,
-  samePoint,
-  subtract2d,
-} from './vectorOperations.js';
+import { angle2d, distance2d, samePoint, subtract2d } from './vectorOperations.js';
 
 /** A turn is not permitted when it moves a point of the curve by more than this many gaps. */
 const MAX_MOVE = 10;
@@ -26,12 +20,11 @@ function movePole(curve: Curve2D, end: Point2D): Curve2D | null {
 function turn(curve: Curve2D, end: Point2D): Curve2D | null {
   const { firstPoint, lastPoint } = curve;
   const [from, to] = [subtract2d(lastPoint, firstPoint), subtract2d(end, firstPoint)];
-  const [chord, newChord] = [Math.hypot(...from), Math.hypot(...to)];
+  const [chord, newChord] = [distance2d(from), distance2d(to)];
   const [min, max] = curve.boundingBox.bounds;
-  if (newChord === 0 || distance2d(min, max) > MAX_MOVE * chord) return null;
-  const angle = Math.atan2(crossProduct2d(from, to), dotProduct2d(from, to));
+  if (newChord < PRECISION_INTERSECTION || distance2d(min, max) > MAX_MOVE * chord) return null;
   const [x, y] = firstPoint;
-  const turned = new Curve2D(getKernel().rotateCurve2d(curve.wrapped, angle, x, y));
+  const turned = new Curve2D(getKernel().rotateCurve2d(curve.wrapped, angle2d(from, to), x, y));
   try {
     return new Curve2D(getKernel().scaleCurve2d(turned.wrapped, newChord / chord, x, y));
   } finally {
