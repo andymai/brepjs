@@ -1,0 +1,16 @@
+packages/brepjs-families/src/resolve.ts
+  h_b755e1950659f4 242,283-286,296,369-380,387,516
+packages/brepjs-families/tests/identityAndAppearance.test.ts
+  h_b755e1950659f4 721-742
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9644d5cff99bb248285455a059f8abd6c64fd0e2",
+  "prompts": {},
+  "humans": {
+    "h_b755e1950659f4": {
+      "author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
