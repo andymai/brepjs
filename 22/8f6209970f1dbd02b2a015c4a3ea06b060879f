@@ -1,0 +1,21 @@
+src/operations/sweepFns.ts
+  s_e657dd9f1dda20::t_3588a9b1ebc741 115-122,141,173,696
+tests/sweepFns.test.ts
+  s_e657dd9f1dda20::t_bca739b97cc4fe 94-96
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "228f6209970f1dbd02b2a015c4a3ea06b060879f",
+  "prompts": {},
+  "sessions": {
+    "s_e657dd9f1dda20": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0805d3f9-b8f1-46f5-895b-2cbf0a0976c8",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
