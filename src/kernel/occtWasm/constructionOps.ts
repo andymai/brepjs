@@ -331,7 +331,8 @@ export function buildSolidFromFaces(
   Module: OcctWasmModule,
   points: Array<{ x: number; y: number; z: number }>,
   faces: Array<readonly [number, number, number]>,
-  tolerance: number
+  tolerance: number,
+  isOriented = false
 ): KernelShape {
   // Build triangle faces, sew them, and solidify.
   const faceIds: number[] = [];
@@ -345,7 +346,7 @@ export function buildSolidFromFaces(
   const vec = makeVecU32(Module, faceIds);
   try {
     const sewn0 = k.sewAndSolidify(vec, tolerance);
-    const sewn = k.fixFaceOrientations(sewn0);
+    const sewn = isOriented ? sewn0 : k.fixFaceOrientations(sewn0);
     // fixFaceOrientations returns a fresh slot; release the pre-fix intermediate.
     if (sewn !== sewn0) k.release(sewn0);
     return wrapResult(k, sewn);
