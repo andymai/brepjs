@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.34.2](https://github.com/andymai/brepjs/compare/brepjs-v20.34.1...brepjs-v20.34.2) (2026-12-31)
+
+
+### Performance Improvements
+
+* **kernel:** share one copy of the 2D functions between the adapters ([#3097](https://github.com/andymai/brepjs/issues/3097)) ([d559a31](https://github.com/andymai/brepjs/commit/d559a31705cf84bf4f8940de53974b27fd86047f))
+
 ## [20.34.1](https://github.com/andymai/brepjs/compare/brepjs-v20.34.0...brepjs-v20.34.1) (2026-12-31)
 
 
