@@ -1,0 +1,33 @@
+src/2d/blueprints/baseSketcher2d.ts
+  s_47fff9c8ad3241::t_ec204ee47f09f8 6,460,462-466
+src/2d/blueprints/blueprint.ts
+  s_47fff9c8ad3241::t_5e3bb992e4fbcc 22,338,361-363
+src/2d/lib/closeGap.ts
+  s_47fff9c8ad3241::t_a522a450f35fa2 1-95
+src/2d/lib/customCorners.ts
+  s_47fff9c8ad3241::t_0ee1351a62b3c1 13,90,94-102
+src/2d/lib/index.ts
+  s_47fff9c8ad3241::t_889c156c98557f 8
+src/kernel/manifold/kernel2dNative.ts
+  s_47fff9c8ad3241::t_147972d181ba19 1158-1162
+src/sketching/drawingFactories.ts
+  s_47fff9c8ad3241::t_87be0093ac495b 2,136-141
+tests/drawingClose.test.ts
+  s_47fff9c8ad3241::t_89acbd0c692572 1-115
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "90be5ee319faf538105543f6b30f312387babbdc",
+  "prompts": {},
+  "sessions": {
+    "s_47fff9c8ad3241": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8e120a2b-3921-4806-8f7b-d9c372692977",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
