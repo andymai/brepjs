@@ -40,6 +40,27 @@ interface PathToken {
   args: number[];
 }
 
+/**
+ * The numbers of a command. The fourth and the fifth number of an arc are flags of one digit, and the
+ * next number can follow them with no separator: `a2 2 0 012 2` is `a 2 2 0 0 1 2 2`. A flag such
+ * as `1.0` is not in the SVG grammar, but it is clear between two separators.
+ */
+function parseArgs(text: string, isArc: boolean): number[] {
+  const number = /[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/g;
+  const flag = /[\s,]([01])\.0+(?=[\s,]|$)|[01]/g;
+  const args: number[] = [];
+  let end = 0;
+  for (;;) {
+    const place = args.length % 7;
+    const pattern = isArc && (place === 3 || place === 4) ? flag : number;
+    pattern.lastIndex = end;
+    const found = pattern.exec(text);
+    if (!found) return args;
+    args.push(parseFloat(found[1] ?? found[0]));
+    end = pattern.lastIndex;
+  }
+}
+
 function tokenizeSVGPath(d: string): PathToken[] {
   const tokens: PathToken[] = [];
   // Match command letter followed by everything up to the next command letter
@@ -48,19 +69,7 @@ function tokenizeSVGPath(d: string): PathToken[] {
 
   while ((match = re.exec(d)) !== null) {
     const command = match[1] ?? '';
-    const argStr = (match[2] ?? '').trim();
-    const args: number[] = [];
-
-    if (argStr) {
-      // Parse numbers, handling negative signs and decimals
-      const numRe = /[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/g;
-      let numMatch: RegExpExecArray | null;
-      while ((numMatch = numRe.exec(argStr)) !== null) {
-        args.push(parseFloat(numMatch[0]));
-      }
-    }
-
-    tokens.push({ command, args });
+    tokens.push({ command, args: parseArgs(match[2] ?? '', command.toUpperCase() === 'A') });
   }
 
   return tokens;
