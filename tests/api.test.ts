@@ -192,6 +192,26 @@ describe('ellipsoid()', () => {
   });
 });
 
+describe('a primitive with a size that gives no volume', () => {
+  it.each<[string, (size: number) => unknown]>([
+    ['box: the depth', (n) => box(1, n, 1)],
+    ['cylinder: the radius', (n) => cylinder(n, 1)],
+    ['cylinder: the height', (n) => cylinder(1, n)],
+    ['sphere: the radius', (n) => sphere(n)],
+    ['cone: the larger radius', (n) => cone(n, n, 1)],
+    ['cone: the height', (n) => cone(2, 1, n)],
+    ['torus: the major radius', (n) => torus(n, 1)],
+    ['torus: the minor radius', (n) => torus(2, n)],
+    ['ellipsoid: the ry', (n) => ellipsoid(1, n, 1)],
+  ])('names the size: %s', (label, make) => {
+    for (const size of [0, NaN, Infinity]) expect(() => make(size)).toThrow(label);
+  });
+
+  it('refuses a cylinder with a negative height', () => {
+    expect(() => cylinder(1, -4)).toThrow('cylinder: the height must be positive');
+  });
+});
+
 describe('curve primitives', () => {
   it('line() creates an edge between two points', () => {
     const l = line([0, 0, 0], [10, 0, 0]);

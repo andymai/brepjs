@@ -1007,7 +1007,7 @@ minkowski(shape, tool, options?): Result<Solid>           // Minkowski sum
 polyhedron(points, faces, options?): Result<Solid>        // From vertices + face indices
 surfaceFromGrid(heights, options?): Result<AnyShape>      // Height-map surface
 surfaceFromImage(blob, options?): Promise<Result<AnyShape>>  // Image-based surface
-roof(wire: ClosedWire & PlanarWire, { angle? }?): Result<ValidSolid>  // angle in degrees, default 45
+roof(wire: ClosedWire & PlanarWire, { angle? }?): Result<ValidSolid>  // horizontal wire, the roof stands at its height; angle in degrees, default 45
 ```
 
 `SurfaceFromGridOptions`: `{ width?, depth?, scaleZ? }`

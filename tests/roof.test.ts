@@ -116,6 +116,33 @@ describe('roof', () => {
     expect(roof(unwrap(wire(sides.slice(1))) as RoofWire).ok).toBe(false);
   });
 
+  it('stands at the height of its wire', () => {
+    const block = own(brepjs.box(10, 10, 20));
+    const top = getFaces(block).find((f) => brepjs.faceCenter(f)[2] > 19);
+    if (!top) throw new Error('expected a top face');
+    const hat = unwrap(roof(outerWire(top) as RoofWire));
+    const { zMin, zMax } = brepjs.getBounds(hat);
+    expect(zMin).toBeCloseTo(20, 5);
+    expect(zMax).toBeCloseTo(25, 5);
+    const house = own(unwrap(brepjs.fuse(block, hat)));
+    expect(unwrap(measureVolume(house))).toBeCloseTo(2000 + hipVolume(10, 10), 3);
+  });
+
+  it.each([
+    ['a square', 10, 10],
+    ['a long, thin strip', 1000, 0.01],
+  ])('refuses a wire that is not horizontal: %s', (_name, length, width) => {
+    const slope: Vec3[] = [
+      [0, 0, 0],
+      [length, 0, 0],
+      [length, width, width],
+      [0, width, width],
+    ];
+    const result = roof(outerWire(unwrap(polygon(slope))) as RoofWire);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.message).toContain('not horizontal');
+  });
+
   it('creates a roof from a rectangular wire', () => {
     const face = unwrap(
       polygon([
