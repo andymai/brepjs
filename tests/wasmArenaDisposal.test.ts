@@ -920,6 +920,17 @@ describe.skipIf(!isOcctWasm)('occt-wasm arena disposal', () => {
         },
       ],
       [
+        'a drawing with holes that leave no valid face on a cylinder',
+        ({ shapes }) => {
+          const holes = drawCircle(1).translate(-2, 0).fuse(drawCircle(1).translate(2, 0));
+          const outline = drawRectangle(8, 4).cut(holes);
+          const sketch = outline.sketchOnFace(shapes.rodSide, 'bounds') as CompoundSketch;
+          expect(() => sketch.face()).toThrow('valid face');
+          sketch.delete();
+          return [];
+        },
+      ],
+      [
         'punchHole, when the kernel refuses the prism',
         ({ shapes }) => {
           expect(() => drawCircle(3).punchHole(shapes.block, shapes.top, { height: 5 })).toThrow();
