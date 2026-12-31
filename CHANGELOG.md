@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.34.9](https://github.com/andymai/brepjs/compare/brepjs-v20.34.8...brepjs-v20.34.9) (2026-12-31)
+
+
+### Bug Fixes
+
+* **sketching:** close an outline that ends almost at its start ([#3113](https://github.com/andymai/brepjs/issues/3113)) ([45286bf](https://github.com/andymai/brepjs/commit/45286bf20a130c942891096859d96878a44f82ab))
+
 ## [20.34.8](https://github.com/andymai/brepjs/compare/brepjs-v20.34.7...brepjs-v20.34.8) (2026-12-31)
 
 
