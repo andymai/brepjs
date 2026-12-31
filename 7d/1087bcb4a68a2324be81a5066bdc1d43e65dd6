@@ -1,0 +1,99 @@
+.release-please-manifest.json
+  s_e657dd9f1dda20::t_77db2ed49bfea5 2
+CHANGELOG.md
+  s_e657dd9f1dda20::t_d6e49586773d66 3-37
+CONTRIBUTING.md
+  s_e657dd9f1dda20::t_91f7781c6f9c1c 54
+apps/docs/concepts/tolerance.md
+  s_e657dd9f1dda20::t_13088c9747503a 88
+apps/docs/tasks/import-export.md
+  s_e657dd9f1dda20::t_35cdddd553663a 162-178,230
+apps/docs/tasks/lofts-sweeps.md
+  s_e657dd9f1dda20::t_da946fbb037f3f 150,156-157,163,251,265-267
+docs/function-lookup.md
+  s_e657dd9f1dda20::t_b8e0c00a46b5cc 3,290,651
+llms-full.txt
+  s_e657dd9f1dda20::t_95e96e713fb04c 938,942-943
+llms.txt
+  s_e657dd9f1dda20::t_e9dcacf8e99d20 947,951-952
+package-lock.json
+  s_e657dd9f1dda20::t_26e9e8c6375533 3,9,54,11260-11262
+package.json
+  s_e657dd9f1dda20::t_0e489ee5fc57df 3,287
+scripts/extract-doc-tests.ts
+  s_e657dd9f1dda20::t_5ce73d28bbe0d3 12,39,52-55,60,62-63,81,92,137,147,192-195,231,241-247
+src/2d/blueprints/blueprint.ts
+  s_e657dd9f1dda20::t_1463eb5a05c7b1 3,23-32,35-38,43,46-48,64-104,379-384,396-400,416-418,420-427
+src/2d/blueprints/fillNonzero.ts
+  s_e657dd9f1dda20::t_064246d8196e62 32,35-37,261-284
+src/index.ts
+  s_e657dd9f1dda20::t_579f8cbd2c6640 248
+src/io.ts
+  s_e657dd9f1dda20::t_edab1337a26eee 45
+src/io/ioUtils.ts
+  s_e657dd9f1dda20::t_132d577d3b41a0 22-25,349-350,367-368
+src/io/svgImportFns.ts
+  s_e657dd9f1dda20::t_6026c6904a8740 15,17-25,431,433,435-436,450-454,494-569,589-591,604,627-628,644
+src/kernel/brepkit/kernel2dOps.ts
+  s_e657dd9f1dda20::t_ec4a01266a8d11 14,17-18,23,31,47,59,121-122,185,221,225,236,281,440,538,616,620-625,636
+src/kernel/geometry2d.ts
+  s_e657dd9f1dda20::t_ed00275b1d3ce4 1045
+src/kernel/occt/kernel2dOps.ts
+  s_e657dd9f1dda20::t_df1acf50db4d5a 4,12-13,15,23,34,94-95,155,187,191,197,334,418,454,531,535-539,550
+src/kernel/occtWasm/kernel2dOps.ts
+  s_e657dd9f1dda20::t_831f720042c036 5-6,12,21,28-29
+src/kernel/occtWasm/occtWasmAdapter.ts
+  s_e657dd9f1dda20::t_0da0c7e6a36122 1848-1849,2102,2109
+src/kernel/pure2dOps.ts
+  s_e657dd9f1dda20::t_a8fe4db80734c5 1-286
+src/ns/ioNs.ts
+  s_e657dd9f1dda20::t_6450d99da11989 22
+src/operations/extrudeUtils.ts
+  s_e657dd9f1dda20::t_54013fd1dca5f4 24-27
+src/operations/sweepFns.ts
+  s_e657dd9f1dda20::t_3f470e47deff38 115-145,147-150,171-174,303,306,694-697
+src/sketching/svgDrawingFns.ts
+  s_e657dd9f1dda20::t_c775f2afa9e7b9 1-29
+src/topology/wrapperFns.ts
+  s_e657dd9f1dda20::t_97ba5cec9c9389 36-44,116-117,439-443,445-450,488-492,517,519,632-665
+tests/brepkitAdapter.test.ts
+  s_e657dd9f1dda20::t_158e032277ec14 2510-2514
+tests/brepkitDrawingSimilarity.test.ts
+  s_e657dd9f1dda20::t_b5ad35f958117e 66
+tests/geometry2dTransforms.test.ts
+  s_e657dd9f1dda20::t_49c04fd70c3c7b 126-150,152-176
+tests/helpers/kernelDivergences.ts
+  s_e657dd9f1dda20::t_84fa715f5a04e2 174-178,786-789
+tests/objImport.test.ts
+  s_e657dd9f1dda20::t_9aff15cb40091c 6-7,13,16,18-19,57-93
+tests/public-api-types.test.ts
+  s_e657dd9f1dda20::t_ac87cca6f46266 421
+tests/sketcher2d.test.ts
+  s_e657dd9f1dda20::t_60762386060a37 3-8,33,36-37,39,53,55-58,394-476
+tests/svgImport.test.ts
+  s_e657dd9f1dda20::t_b1c72cf5a32333 1,10,13,15,23,297-370
+tests/sweepFns.test.ts
+  s_e657dd9f1dda20::t_b74a7b42d92b22 2-3,5,7,13,26-27,75-107
+tests/threemfImport.test.ts
+  s_e657dd9f1dda20::t_7b467398a518db 19,261-270
+tests/wasmArenaDisposal.test.ts
+  s_e657dd9f1dda20::t_c3cd569460693a 923-932,934-936
+tests/wrapperFns.test.ts
+  s_e657dd9f1dda20::t_2d9c7913519b1f 14,18-19,21-26,28-29,52,54-55,209-276
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7d1087bcb4a68a2324be81a5066bdc1d43e65dd6",
+  "prompts": {},
+  "sessions": {
+    "s_e657dd9f1dda20": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0805d3f9-b8f1-46f5-895b-2cbf0a0976c8",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
