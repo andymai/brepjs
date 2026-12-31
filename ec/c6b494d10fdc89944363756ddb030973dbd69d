@@ -1,0 +1,35 @@
+tests/helpers/kernelDivergences.ts
+  s_9e69d2d513740a::t_f1dbe8d67d45d4 174-178
+tests/wasmArenaDisposal.test.ts
+  s_9e69d2d513740a::t_34675aad1115eb 923-927,929-932,934-936
+  s_9e69d2d513740a::t_df99da17ba11fb 928
+tests/sketcher2d.test.ts
+  s_9e69d2d513740a::t_0e5a23e1e5f78a 3-8,440-450,453-455,457-459
+  s_9e69d2d513740a::t_679bb57376775f 36-37,39,55,57
+  s_9e69d2d513740a::t_0f3ec088ec341b 33,53,56,58,395-436,461-470
+  s_9e69d2d513740a::t_f1dbe8d67d45d4 394,437-439,451-452,456,460
+  s_9e69d2d513740a::t_28d729db486313 471-472
+src/2d/blueprints/blueprint.ts
+  s_9e69d2d513740a::t_e26d7a272649da 397-398
+  s_9e69d2d513740a::t_f1dbe8d67d45d4 32,89
+  s_9e69d2d513740a::t_7f9abb391e8f03 48,71
+  s_9e69d2d513740a::t_4bdc841856293a 3,35,47,64-70,72-75,380-384
+  s_9e69d2d513740a::t_0f3ec088ec341b 23-31,36-38,43,46,94-104,379,399-400,417-421,424
+  s_9e69d2d513740a::t_f6518eadb44887 76-88,90-93,422-423
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ecc6b494d10fdc89944363756ddb030973dbd69d",
+  "prompts": {},
+  "sessions": {
+    "s_9e69d2d513740a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a78d590-39e3-4824-bf83-956148a154ae",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
