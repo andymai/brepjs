@@ -358,8 +358,12 @@ function revolveOp(
     ...(section.holes ?? []).map((hole) => ensureCW(radialLoop(section, hole, frame))),
   ];
   const base = module.Manifold.revolve(loops, 0, Math.abs(angleDeg));
-  const solid = placeRevolution(base as ManifoldOriented, frame);
-  return wrap(solid, makeNode(op, params, [nodeOf(asShape(shape))]));
+  try {
+    const solid = placeRevolution(base as ManifoldOriented, frame);
+    return wrap(solid, makeNode(op, params, [nodeOf(asShape(shape))]));
+  } finally {
+    base.delete();
+  }
 }
 
 /**

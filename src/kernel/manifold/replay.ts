@@ -83,25 +83,28 @@ function faceFromOutline(
   const origin = asVec3(params['origin']);
   const xAxis = asVec3(params['xAxis'], [1, 0, 0]);
   const yAxis = asVec3(params['yAxis'], [0, 1, 0]);
+  const made: KernelShape[] = [];
+  const keep = (shape: KernelShape): KernelShape => {
+    made.push(shape);
+    return shape;
+  };
   const wireOf = (loop: Vec2[]): KernelShape => {
     const points = loop.map((p) => worldPoint(p, origin, xAxis, yAxis));
     const edges = points.map((a, i) => {
       const b = points[(i + 1) % points.length] ?? origin;
-      return target.makeLineEdge([a[0], a[1], a[2]], [b[0], b[1], b[2]]);
+      return keep(target.makeLineEdge([a[0], a[1], a[2]], [b[0], b[1], b[2]]));
     });
-    const wire = target.makeWire(edges);
-    for (const edge of edges) target.dispose(edge);
-    return wire;
+    return keep(target.makeWire(edges));
   };
 
-  const outer = wireOf(outline);
-  const face = target.makeFace(outer, true);
-  target.dispose(outer);
-  const holes = ((params['holes'] as Vec2[][] | undefined) ?? []).map(wireOf);
-  if (holes.length === 0) return face;
-  const holed = target.addHolesInFace(face, holes);
-  for (const shape of [face, ...holes]) target.dispose(shape);
-  return holed;
+  try {
+    const outer = wireOf(outline);
+    const holes = ((params['holes'] as Vec2[][] | undefined) ?? []).map(wireOf);
+    if (holes.length === 0) return target.makeFace(outer, true);
+    return target.addHolesInFace(keep(target.makeFace(outer, true)), holes);
+  } finally {
+    for (const shape of made) target.dispose(shape);
+  }
 }
 
 /** Build a section face from a serialized CrossSection record. */
