@@ -112,8 +112,14 @@ function makeHelixWire(
 // Generic sweep
 // ---------------------------------------------------------------------------
 
-const BROKEN_TRANSFORMED =
-  "The sweep is not valid, because 'transformed' does not turn the profile at a corner. Use the transition mode 'right' or 'round'";
+const brokenTransformed = (code: string): BrepError =>
+  kernelError(
+    code,
+    "The sweep is not valid, because 'transformed' does not turn the profile at a corner",
+    undefined,
+    undefined,
+    "Use the transition mode 'right' or 'round'."
+  );
 
 /** At a corner of 90 degrees, `'transformed'` leaves a leg without thickness. */
 function isBrokenTransformed(shape: Shape3D, transition: SweepOptions['transitionMode']): boolean {
@@ -132,7 +138,7 @@ function castSweepShape(
   }
   if (isBrokenTransformed(shape, transition)) {
     disposeResultShape(shape);
-    return err(kernelError(BrepErrorCode.SWEEP_FAILED, BROKEN_TRANSFORMED));
+    return err(brokenTransformed(BrepErrorCode.SWEEP_FAILED));
   }
   return ok(shape);
 }
@@ -164,7 +170,7 @@ function castSweepShellTuple(
   }
   if (isBrokenTransformed(shape, transition)) {
     disposeAll();
-    return err(kernelError(BrepErrorCode.SWEEP_FAILED, BROKEN_TRANSFORMED));
+    return err(brokenTransformed(BrepErrorCode.SWEEP_FAILED));
   }
   return ok([shape, startWire, endWire] as [Shape3D, Wire, Wire]);
 }
@@ -687,7 +693,7 @@ export function guidedSweep(
     }
     if (isBrokenTransformed(result, transition)) {
       disposeResultShape(result);
-      return err(kernelError(BrepErrorCode.GUIDED_SWEEP_FAILED, BROKEN_TRANSFORMED));
+      return err(brokenTransformed(BrepErrorCode.GUIDED_SWEEP_FAILED));
     }
     return ok(result as Solid | Shell);
   } catch (e: unknown) {

@@ -91,7 +91,9 @@ describe('sweepFns', () => {
     for (const result of refused) {
       // brepkit ignores the mode, and its result is valid.
       expect(isOk(result)).toBe(currentKernel === 'brepkit');
-      if (isErr(result)) expect(result.error.message).toContain("'transformed'");
+      if (!isErr(result)) continue;
+      expect(result.error.message).toContain("'transformed'");
+      expect(result.error.suggestion).toContain("'right'");
     }
 
     using bend = at(30);
