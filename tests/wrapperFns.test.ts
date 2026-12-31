@@ -11,11 +11,19 @@
 
 import { describe, expect, it, beforeAll, vi } from 'vitest';
 import { currentKernel, initKernel } from './setup.js';
+import { skipIfDiverges } from './helpers/kernelDivergences.js';
 import {
   shape,
   box,
+  colorFaces,
+  compound,
   cylinder,
+  findFacesByTag,
+  getFaceColor,
+  isSolid,
+  isValid,
   sphere,
+  tagFaces,
   cone,
   polygon,
   line,
@@ -38,7 +46,10 @@ import {
   toBREP,
   getKernel,
   type Face,
+  type Compound,
   type Shape3D,
+  type Solid,
+  type Wrapped3D,
 } from '@/index.js';
 import { BrepWrapperError } from '@/topology/wrapperFns.js';
 
@@ -191,6 +202,51 @@ describe('Wrapped3D booleans', () => {
   it('intersect() computes overlap', () => {
     const s = shape(box(10, 10, 10)).intersect(translate(box(10, 10, 10), [5, 0, 0]));
     expect(unwrap(measureVolume(s.val))).toBeCloseTo(500, 0);
+  });
+
+  const block = () => shape(box(10, 10, 10));
+  const bar = (x: number, length = 20) => translate(box(2, length, 20), [x, 0, -5]);
+  it.for<[string, () => Wrapped3D<Solid>, number]>([
+    ['cut()', () => block().cut(bar(0, 5)), 900],
+    ['fuse()', () => block().fuse(bar(8)), 1600],
+    ['intersect()', () => block().intersect(bar(0, 5)), 100],
+    ['cutAll()', () => block().cutAll([bar(0, 5), bar(4, 5)]), 800],
+    ['fuseAll()', () => block().fuseAll([bar(0), bar(8)]), 2200],
+    ['drill()', () => block().drill({ at: [5, 5], radius: 2 }), 1000 - 40 * Math.PI],
+    ['linearPattern()', () => block().linearPattern([1, 0, 0], 2, 5), 1500],
+  ])('%s gives a solid when the result has only one', ([name, make, volume], ctx) => {
+    if (/All|Pattern/.test(name) && name !== 'cutAll()') skipIfDiverges(ctx, 'wrapperFns.fuseAll');
+    const { val } = make();
+    expect(isSolid(val)).toBe(true);
+    expect(isValid(val)).toBe(true);
+    // Manifold has a polygon in place of each curve.
+    expect(unwrap(measureVolume(val))).toBeCloseTo(volume, currentKernel === 'manifold' ? 0 : 3);
+  });
+
+  it('cut() keeps each solid when it cuts a box in two', () => {
+    const { val } = block().cut(bar(4));
+    expect(unwrap(measureVolume(val))).toBeCloseTo(800, 3);
+    const solid = block().cut(bar(4)).cut(bar(0, 10)).cut(bar(2, 10));
+    expect(isSolid(solid.val)).toBe(true);
+    expect(solid.volume()).toBeCloseTo(400, 3);
+  });
+
+  it('cutAll() without a tool does not release the compound of the caller', () => {
+    const input = compound([box(10, 10, 10)]);
+    const wrapped = shape(input) as Wrapped3D<Compound>;
+    expect(wrapped.cutAll([]).volume()).toBeCloseTo(1000, 3);
+    expect(unwrap(measureVolume(input))).toBeCloseTo(1000, 3);
+  });
+
+  it('cut() keeps the color and the tag of a face', () => {
+    const base = box(10, 10, 10);
+    const [face] = faceFinder().parallelTo('Z').atDistance(10, [0, 0, 0]).findAll(base);
+    if (!face) throw new Error('expected a face');
+    tagFaces(base, [face], 'lid');
+    colorFaces(base, [face], '#ff0000');
+    const { val } = shape(base).cut(bar(0, 5));
+    const [lid] = findFacesByTag(val, 'lid');
+    expect(lid && getFaceColor(val, lid)).toEqual([1, 0, 0, 1]);
   });
 });
 
