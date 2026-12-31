@@ -1,0 +1,16 @@
+packages/brepjs-bim/src/familiesOccurrence.ts
+  h_b755e1950659f4 714-717
+packages/brepjs-bim/tests/familiesTypesAndAppearance.test.ts
+  h_b755e1950659f4 1393-1414
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "eb03d939f7c14cae9bb910531069f22c919d2953",
+  "prompts": {},
+  "humans": {
+    "h_b755e1950659f4": {
+      "author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
