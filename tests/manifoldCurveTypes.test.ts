@@ -276,6 +276,44 @@ describe('manifold 2D curve types', () => {
     });
   });
 
+  it.each<{ name: string; poles: [number, number][] }>([
+    {
+      name: 'two turns in 1/24 of its range',
+      poles: [
+        [0, 0],
+        [9.5802075, 0.3],
+        [9.370415, 0.7],
+        [9.3706225, 1],
+      ],
+    },
+    {
+      name: 'degree 5 and four turns',
+      poles: [
+        [0, 0],
+        [6, 9],
+        [-9, -12],
+        [14, 12],
+        [-6, -9],
+        [3, 1],
+      ],
+    },
+  ])('gives the exact bounds of a Bezier curve with $name', ({ poles }) => {
+    withKernel('manifold', () => {
+      const k = getKernel2D();
+      const curve = k.makeBezier2d(poles);
+      const box = k.createBoundingBox2d();
+      k.addCurveToBBox2d(box, curve, 0);
+      const points = Array.from({ length: 20_001 }, (_, i) => k.evaluateCurve2d(curve, i / 20_000));
+      const [xs, ys] = [points.map(([x]) => x), points.map(([, y]) => y)];
+      const { xMin, yMin, xMax, yMax } = k.getBBox2dBounds(box);
+      const largest = [-Math.min(...xs), -Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+      [-xMin, -yMin, xMax, yMax].forEach((value, i) => {
+        expect(value).toBeGreaterThanOrEqual((largest[i] ?? NaN) - 1e-12);
+        expect(value).toBeCloseTo(largest[i] ?? NaN, 6);
+      });
+    });
+  });
+
   it('writes ellipses to SVG with both radii', () => {
     withKernel('manifold', () => {
       const plain = arcRadii(drawEllipse(10, 5).toSVGPaths());

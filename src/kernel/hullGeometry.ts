@@ -17,6 +17,17 @@ export interface HullResult {
   readonly points: readonly Vec3[];
 }
 
+type Corner = readonly [number, number, number];
+
+/**
+ * The largest distance to permit between a curved shape and its mesh. The time of a hull grows with
+ * the number of facets, so the distance is not less than 1/2000 of the size of the shape.
+ */
+export function meshDeflection(box: { min: Corner; max: Corner }, tolerance: number): number {
+  const [x, y, z] = box.max.map((value, i) => value - (box.min[i] ?? value));
+  return Math.max(tolerance, Math.hypot(x ?? 0, y ?? 0, z ?? 0) / 2000);
+}
+
 // ---------------------------------------------------------------------------
 // Vector math helpers
 // ---------------------------------------------------------------------------
