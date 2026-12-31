@@ -1845,8 +1845,8 @@ export class OcctWasmAdapter implements KernelAdapter {
   wrapCurve2dHandle(h: KernelType): Curve2dHandle {
     return kernel2dOps.wrapCurve2dHandle(h);
   }
-  createCurve2dAdaptor(_handle: Curve2dHandle): KernelType {
-    notImplemented('createCurve2dAdaptor');
+  createCurve2dAdaptor(handle: Curve2dHandle): KernelType {
+    return kernel2dOps.createCurve2dAdaptor(handle);
   }
   makeLine2d(x1: number, y1: number, x2: number, y2: number): Curve2dHandle {
     return kernel2dOps.makeLine2d(x1, y1, x2, y2);
@@ -2099,14 +2099,14 @@ export class OcctWasmAdapter implements KernelAdapter {
   getCurve2dBezierDegree(curve: Curve2dHandle): number | null {
     return kernel2dOps.getCurve2dBezierDegree(curve);
   }
-  getCurve2dBSplineData(_curve: Curve2dHandle): {
+  getCurve2dBSplineData(curve: Curve2dHandle): {
     poles: [number, number][];
     knots: number[];
     multiplicities: number[];
     degree: number;
     isPeriodic: boolean;
   } | null {
-    notImplemented('getCurve2dBSplineData');
+    return kernel2dOps.getCurve2dBSplineData(curve);
   }
   serializeCurve2d(curve: Curve2dHandle): string {
     return kernel2dOps.serializeCurve2d(curve);
@@ -2171,6 +2171,5 @@ export class OcctWasmAdapter implements KernelAdapter {
 // Module-scope helpers extracted:
 // - multiplyMatrices4x4 → ./helpers.ts
 // - computeConvexHullFaces, findHorizonEdges → ./hullOps.ts
-// - 2D curve helpers (c2d, c2dWrap) → ./kernel2dOps.ts
 
 export type { OcctWasmModule, OcctKernelWasm } from './occtWasmTypes.js';

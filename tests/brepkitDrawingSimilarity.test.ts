@@ -63,7 +63,7 @@ descBk('brepkit 2D affinities still stretch', () => {
     // lengths differ by 1e-13, which an absolute 1e-12 tolerance would read
     // as a uniform scale and collapse the stretch.
     const circle = makeCircle2d(0, 0, 5);
-    const gtrsf = { m: [2e-13, 0, 0, 0, 1e-13, 0, 0, 0, 1], tx: 0, ty: 0, delete() {} };
+    const gtrsf = { a: 2e-13, b: 0, c: 0, d: 1e-13, tx: 0, ty: 0 };
     const out = transformCurve2dGeneral(circle, gtrsf) as unknown as { __bk2d: string };
     expect(out.__bk2d).not.toBe('circle');
   });
