@@ -47,7 +47,7 @@ import { DEG2RAD } from '@/core/constants.js';
 import { DisposalScope } from '@/core/disposal.js';
 import { isPlanarFace } from '@/core/validityTypes.js';
 import { vecCross, vecDot, vecNegate, vecNormalize, vecScale, vecSub } from '@/core/vecOps.js';
-import { isPointInside } from './insideTest.js';
+import { isPointInside, isPointOnOutline } from './insideTest.js';
 import type { DrawingInterface, SketchData } from './lib.js';
 import { round5 } from '@/utils/precisionRound.js';
 import { asSVG, viewbox } from './svg.js';
@@ -495,7 +495,7 @@ export default class Blueprint implements DrawingInterface {
   isInside(point: Point2D): boolean {
     if (!this.boundingBox.containsPoint(point)) return false;
 
-    if (this.curves.some((c) => c.isOnCurve(point))) return false;
+    if (isPointOnOutline(this.curves, point)) return false;
     return isPointInside(this.curves, this.boundingBox, point);
   }
 
