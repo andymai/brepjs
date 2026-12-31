@@ -171,6 +171,11 @@ export const divergences: DivergenceMap = {
       reason:
         'manifold is a mesh kernel with no scaling-law sweep: complexExtrude returns the unscaled prism whatever endFactor asks for.',
     },
+    'blueprint.punchHole': {
+      kind: 'not-implemented',
+      reason:
+        'manifold answers no geometry query for the face of a solid, so there is no plane to put the profile on.',
+    },
     guidedSweepFns: {
       kind: 'not-implemented',
       reason:
