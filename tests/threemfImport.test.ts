@@ -16,6 +16,7 @@ import {
   isValid,
   measureVolume,
   mesh,
+  sphere,
   unwrap,
 } from '@/index.js';
 import type { Shape3D, ThreeMFMaterial } from '@/index.js';
@@ -255,6 +256,16 @@ describe('importThreeMF', () => {
     if (!isShape3D(result.value)) throw new Error('expected a 3D shape');
     const vol = unwrap(measureVolume(result.value));
     expect(vol).toBeCloseTo(1000, -1);
+  });
+
+  it('imports the mesh of a ball, which has triangles without area', async () => {
+    using ball = sphere(5);
+    const file = exportThreeMF(mesh(ball, { tolerance: 0.1, angularTolerance: 0.1 }));
+    using result = unwrap(await importThreeMF(new Blob([file])));
+    if (!isSolid(result)) throw new Error('expected a solid');
+    const share = unwrap(measureVolume(result)) / unwrap(measureVolume(ball));
+    expect(share).toBeGreaterThan(0.98);
+    expect(share).toBeLessThan(1);
   });
 
   it('fails on invalid data', async () => {

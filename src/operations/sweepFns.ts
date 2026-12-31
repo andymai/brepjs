@@ -112,12 +112,42 @@ function makeHelixWire(
 // Generic sweep
 // ---------------------------------------------------------------------------
 
+const brokenTransformed = (code: string): BrepError =>
+  kernelError(
+    code,
+    "The sweep is not valid, because 'transformed' does not turn the profile at a corner",
+    undefined,
+    undefined,
+    "Use the transition mode 'right' or 'round'."
+  );
+
+/** At a corner of 90 degrees, `'transformed'` leaves a leg without thickness. */
+function isBrokenTransformed(shape: Shape3D, transition: SweepOptions['transitionMode']): boolean {
+  return transition === 'transformed' && !getKernel().isValid(shape.wrapped);
+}
+
+/** Cast the shape of a sweep, releasing it on any reject. */
+function castSweepShape(
+  result: KernelShape,
+  transition: SweepOptions['transitionMode']
+): Result<Shape3D> {
+  const shape = castResultShape(result);
+  if (!isShape3D(shape)) {
+    disposeResultShape(shape);
+    return err(typeCastError('SWEEP_NOT_3D', 'Sweep did not produce a 3D shape'));
+  }
+  if (isBrokenTransformed(shape, transition)) {
+    disposeResultShape(shape);
+    return err(brokenTransformed(BrepErrorCode.SWEEP_FAILED));
+  }
+  return ok(shape);
+}
+
 /** Cast a shell-mode sweep result `[shell, startWire, endWire]`, releasing all three on any reject. */
-function castSweepShellTuple(result: {
-  shape: KernelShape;
-  firstShape: KernelShape;
-  lastShape: KernelShape;
-}): Result<[Shape3D, Wire, Wire]> {
+function castSweepShellTuple(
+  result: { shape: KernelShape; firstShape: KernelShape; lastShape: KernelShape },
+  transition: SweepOptions['transitionMode']
+): Result<[Shape3D, Wire, Wire]> {
   const shape = castResultShape(result.shape);
   const startWire = castResultShape(result.firstShape);
   const endWire = castResultShape(result.lastShape);
@@ -137,6 +167,10 @@ function castSweepShellTuple(result: {
   if (!isWireGuard(endWire)) {
     disposeAll();
     return err(typeCastError('SWEEP_END_NOT_WIRE', 'Sweep did not produce an end Wire'));
+  }
+  if (isBrokenTransformed(shape, transition)) {
+    disposeAll();
+    return err(brokenTransformed(BrepErrorCode.SWEEP_FAILED));
   }
   return ok([shape, startWire, endWire] as [Shape3D, Wire, Wire]);
 }
@@ -266,15 +300,10 @@ export function sweep(
   }
 
   if (shellMode && typeof result === 'object' && 'firstShape' in result) {
-    return castSweepShellTuple(result);
+    return castSweepShellTuple(result, transitionMode);
   }
 
-  const shape = castResultShape(result);
-  if (!isShape3D(shape)) {
-    disposeResultShape(shape);
-    return err(typeCastError('SWEEP_NOT_3D', 'Sweep did not produce a 3D shape'));
-  }
-  return ok(shape);
+  return castSweepShape(result, transitionMode);
 }
 
 // ---------------------------------------------------------------------------
@@ -661,6 +690,10 @@ export function guidedSweep(
     if (!isShape3D(result)) {
       disposeResultShape(result);
       return err(typeCastError('GUIDED_SWEEP_NOT_3D', 'Guided sweep did not produce a 3D shape'));
+    }
+    if (isBrokenTransformed(result, transition)) {
+      disposeResultShape(result);
+      return err(brokenTransformed(BrepErrorCode.GUIDED_SWEEP_FAILED));
     }
     return ok(result as Solid | Shell);
   } catch (e: unknown) {

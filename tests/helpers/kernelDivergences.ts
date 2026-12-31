@@ -783,6 +783,10 @@ export const divergences: DivergenceMap = {
       kind: 'skip',
       reason: 'opencascade.js cannot put separate loops in one wire.',
     },
+    'wrapperFns.fuseAll': {
+      kind: 'skip',
+      reason: 'fuseAll() of opencascade.js gives solids that touch each other, not one solid.',
+    },
     'textCrossingOutlines.opposite directions': {
       kind: 'skip',
       reason: 'opencascade.js makes a cut that is not valid if two solids share only an edge.',

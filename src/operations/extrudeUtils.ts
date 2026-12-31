@@ -21,7 +21,10 @@ export interface SweepOptions {
   auxiliarySpine?: { wrapped: KernelType };
   /** Scaling law along the path */
   law?: KernelType;
-  /** Transition mode at corners: 'right' (sharp), 'transformed', or 'round' */
+  /**
+   * Transition mode at corners: 'right' (sharp), 'round', or 'transformed'. In the mode
+   * 'transformed', the profile keeps its direction after a corner, so that part gets thinner.
+   */
   transitionMode?: 'right' | 'transformed' | 'round';
   /** Enable contact detection */
   withContact?: boolean;
