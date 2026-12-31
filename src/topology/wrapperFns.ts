@@ -33,7 +33,15 @@ import type { PlanarFace } from '@/core/validityTypes.js';
 import { isPlanarFace } from '@/core/validityTypes.js';
 import { validationError } from '@/core/errors.js';
 import { vecCross, vecNormalize, vecScale, vecSub } from '@/core/vecOps.js';
-import { isShape3D, isFace, isEdge, isWire } from '@/core/shapeTypes.js';
+import {
+  castResultShapeWithKnownType,
+  isCompound,
+  isShape3D,
+  isFace,
+  isEdge,
+  isWire,
+} from '@/core/shapeTypes.js';
+import { getKernel } from '@/kernel/index.js';
 import type {
   Shapeable,
   WrappedMarker,
@@ -105,6 +113,8 @@ import {
   curveIsClosed,
 } from './curveFns.js';
 import { sweepsNoVolume } from './sweptVolume.js';
+import { propagateUnchangedFaceMetadata } from './metadata/metadataPropagation.js';
+import { subShapeHashes } from './topologyQueryFns.js';
 import { normalAt, faceCenter, getSurfaceType, outerWire, innerWires } from './faceFns.js';
 import { linearPattern, circularPattern } from '@/operations/patternFns.js';
 import { sweep as _sweep } from '@/operations/extrudeFns.js';
@@ -426,19 +436,18 @@ function create3DBooleans<T extends Shape3D>(val: T): Wrapped3DBooleans<T> {
   return {
     // `unsafe: true` bypasses the ValidSolid requirement — fluent callers
     // express trust by chaining, runtime semantics catch genuine failures.
-    fuse: (tool, opts) =>
-      wrap3D(unwrapOrThrow(fuse(val, resolve(tool), { ...opts, unsafe: true }))),
-    cut: (tool, opts) => wrap3D(unwrapOrThrow(cut(val, resolve(tool), { ...opts, unsafe: true }))),
+    fuse: (tool, opts) => {
+      const other = resolve(tool);
+      return wrapResult(val, fuse(val, other, { ...opts, unsafe: true }), [other]);
+    },
+    cut: (tool, opts) => wrapResult(val, cut(val, resolve(tool), { ...opts, unsafe: true })),
     intersect: (tool, opts) =>
-      wrap3D(unwrapOrThrow(intersect(val, resolve(tool), { ...opts, unsafe: true }))),
-    fuseAll: (tools, opts) =>
-      wrap3D(
-        trustAsT<T>(
-          unwrapOrThrow(fuseAllFn([val, ...tools.map(resolve)], { ...opts, unsafe: true }))
-        )
-      ),
-    cutAll: (tools, opts) =>
-      wrap3D(trustAsT<T>(unwrapOrThrow(cutAllFn(val, tools, { ...opts, unsafe: true })))),
+      wrapResult(val, intersect(val, resolve(tool), { ...opts, unsafe: true })),
+    fuseAll: (tools, opts) => {
+      const others = tools.map(resolve);
+      return wrapResult(val, fuseAllFn([val, ...others], { ...opts, unsafe: true }), others);
+    },
+    cutAll: (tools, opts) => wrapResult(val, cutAllFn(val, tools, { ...opts, unsafe: true })),
     section: (plane, opts) => wrapAny(unwrapOrThrow(sectionFn(val, plane, opts)) as AnyShape),
     split: (tools) => wrapAny(unwrapOrThrow(splitFn(val, tools)) as AnyShape),
     slice: (planes, opts) => unwrapOrThrow(sliceFn(val, planes, opts)) as AnyShape[],
@@ -476,11 +485,11 @@ function create3DModifiers<T extends Shape3D>(val: T): Wrapped3DModifiers<T> {
 
 function create3DCompoundOps<T extends Shape3D>(val: T): Wrapped3DCompoundOps<T> {
   return {
-    drill: (opts) => wrap3D(unwrapOrThrow(drillFn(val, opts))),
-    pocket: (opts) => wrap3D(unwrapOrThrow(pocketFn(val, opts))),
-    boss: (opts) => wrap3D(unwrapOrThrow(bossFn(val, opts))),
-    mirrorJoin: (opts) => wrap3D(unwrapOrThrow(mirrorJoinFn(val, opts))),
-    rectangularPattern: (opts) => wrap3D(unwrapOrThrow(rectPatternFn(val, opts))),
+    drill: (opts) => wrapResult(val, drillFn(val, opts)),
+    pocket: (opts) => wrapResult(val, pocketFn(val, opts)),
+    boss: (opts) => wrapResult(val, bossFn(val, opts)),
+    mirrorJoin: (opts) => wrapResult(val, mirrorJoinFn(val, opts)),
+    rectangularPattern: (opts) => wrapResult(val, rectPatternFn(val, opts)),
   };
 }
 
@@ -505,9 +514,9 @@ function create3DQueries<T extends Shape3D>(val: T): Wrapped3DQueries<T> {
 function create3DPatterns<T extends Shape3D>(val: T): Wrapped3DPatterns<T> {
   return {
     linearPattern: (dir, count, spacing) =>
-      wrap3D(trustAsT<T>(unwrapOrThrow(linearPattern(val, dir, count, spacing)))),
+      wrapResult(val, linearPattern(val, dir, count, spacing)),
     circularPattern: (axis, count, angle) =>
-      wrap3D(trustAsT<T>(unwrapOrThrow(circularPattern(val, axis, count, angle)))),
+      wrapResult(val, circularPattern(val, axis, count, angle)),
   };
 }
 
@@ -618,6 +627,40 @@ function wrapAny<T extends AnyShape>(val: T): Wrapped<T> {
 
 function wrap3D<T extends Shape3D>(val: T): Wrapped3D<T> {
   return createWrapped3D(val);
+}
+
+/** The solid of a compound that has one solid and nothing else. This releases the compound. */
+function takeOnlySolid(shape: Shape3D): Shape3D {
+  const kernel = getKernel();
+  const solids = kernel.iterShapes(shape.wrapped, 'solid');
+  const [first, second] = solids;
+  if (first && !second) {
+    const solid = castResultShapeWithKnownType(first, 'solid') as Solid;
+    const isAll = (['face', 'edge', 'vertex'] as const).every(
+      (type) => subShapeHashes(solid, type).length === subShapeHashes(shape, type).length
+    );
+    if (isAll) {
+      propagateUnchangedFaceMetadata(shape, solid);
+      shape[Symbol.dispose]();
+      return solid;
+    }
+    solid[Symbol.dispose]();
+  } else {
+    for (const solid of solids) kernel.dispose(solid);
+  }
+  return shape;
+}
+
+/** Wrap a result that a kernel can give in a compound, as a boolean does. */
+function wrapResult<T extends Shape3D>(
+  input: T,
+  result: Result<Shape3D>,
+  tools: Shape3D[] = []
+): Wrapped3D<T> {
+  const shape = unwrapOrThrow(result);
+  // An operation that has nothing to do can return an operand, which belongs to the caller.
+  const isOwn = isCompound(shape) && ![input, ...tools].some((s) => s.wrapped === shape.wrapped);
+  return wrap3D(trustAsT<T>(isOwn ? takeOnlySolid(shape) : shape));
 }
 
 // ---------------------------------------------------------------------------
