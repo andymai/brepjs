@@ -944,11 +944,12 @@ exportOBJ(mesh): string
 ### SVG Import
 
 ```typescript
-import { importSVGPathD, importSVG } from 'brepjs';
+import { importSVGPathD, importSVG, importSVGDrawings } from 'brepjs';
 
 importSVGPathD(pathD): Result<Blueprint>       // Single SVG path d attribute
 importSVG(svgString): Result<Blueprint[]>      // Extract all <path> elements from SVG string
-// Y is always flipped (SVG Y-down to brepjs Y-up). Neither function takes options; the exported SVGImportOptions type is unused
+importSVGDrawings(svgString): Result<Drawing[]> // One Drawing for each <path> that fills an area, with its holes (fill rule nonzero)
+// Y is always flipped (SVG Y-down to brepjs Y-up). No function takes options; the exported SVGImportOptions type is unused
 ```
 
 ## Topology Helpers

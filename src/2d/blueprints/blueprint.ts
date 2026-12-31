@@ -1,6 +1,6 @@
 import type { KernelShape } from '@/kernel/types.js';
 import { firstOrThrow, lastOrThrow, getAtOrThrow } from '@/utils/arrayAccess.js';
-import { makePlane } from '@/core/planeOps.js';
+import { createPlane, makePlane } from '@/core/planeOps.js';
 import type { ScaleMode } from '@/2d/curves.js';
 import {
   curvesAsEdgesOnFace,
@@ -20,19 +20,32 @@ import {
   isPoint2D,
   approximateAsSvgCompatibleCurve,
 } from '@/2d/lib/index.js';
-import type { AnyShape, ClosedWire, Dimension, Face, PlanarWire, Wire } from '@/core/shapeTypes.js';
-import { createWire } from '@/core/shapeTypes.js';
-import { cast } from '@/topology/cast.js';
+import type {
+  AnyShape,
+  ClosedWire,
+  Dimension,
+  Face,
+  PlanarWire,
+  Shape3D,
+  Wire,
+} from '@/core/shapeTypes.js';
+import { castResultShape, createWire, isShape3D } from '@/core/shapeTypes.js';
 import { unwrap } from '@/core/result.js';
 import { bug } from '@/core/errors.js';
-import { faceCenter, uvCoordinates } from '@/topology/faceFns.js';
+import { faceCenter, normalAt, pointOnSurface, uvCoordinates } from '@/topology/faceFns.js';
+import { cut } from '@/topology/booleanFns.js';
+import { getBounds, getFaces } from '@/topology/topologyQueryFns.js';
+import { extrude } from '@/operations/extrudeFns.js';
 
 import { getKernel } from '@/kernel/index.js';
 import { makeFace } from '@/topology/shapeHelpers.js';
 import type { Plane, PlaneName } from '@/core/planeTypes.js';
-import type { PointInput } from '@/core/types.js';
+import type { PointInput, Vec3 } from '@/core/types.js';
 import { toVec3 } from '@/core/types.js';
 import { DEG2RAD } from '@/core/constants.js';
+import { DisposalScope } from '@/core/disposal.js';
+import { isPlanarFace } from '@/core/validityTypes.js';
+import { vecCross, vecDot, vecNegate, vecNormalize, vecScale, vecSub } from '@/core/vecOps.js';
 import { isPointInside, isPointOnOutline } from './insideTest.js';
 import type { DrawingInterface, SketchData } from './lib.js';
 import { round5 } from '@/utils/precisionRound.js';
@@ -46,6 +59,47 @@ import { getSingleFace } from '@/query/helpers.js';
 function assembleWire(listOfEdges: { wrapped: unknown }[]): Wire {
   const edgeShapes = listOfEdges.map((e) => e.wrapped) as KernelShape[];
   return createWire(getKernel().makeWire(edgeShapes));
+}
+
+/**
+ * The plane of a planar face, with the x and y directions of its surface. A profile on this plane has
+ * exact lines and circles. On the face itself it has B-splines, and OCCT cannot tilt their sides.
+ */
+function planeThrough(face: Face, point: Vec3): Plane {
+  const at = pointOnSurface(face, 0, 0);
+  const x = vecSub(pointOnSurface(face, 1, 0), at);
+  const normal = vecNormalize(vecCross(x, vecSub(pointOnSurface(face, 0, 1), at)));
+  const height = vecDot(vecSub(point, at), normal);
+  return createPlane(vecSub(point, vecScale(normal, height)), x, normal);
+}
+
+/** The prism of a hole with its sides tilted about the plane through `top`. */
+function tiltSides(prism: Shape3D, inward: Vec3, top: Vec3, draftAngle: number): Shape3D {
+  const sides = getFaces(prism).filter((side) => Math.abs(vecDot(normalAt(side), inward)) < 0.5);
+  const kernel = getKernel();
+  const tilted = castResultShape(
+    kernel.draft(
+      prism.wrapped,
+      sides.map((side) => side.wrapped),
+      [...inward],
+      [...top],
+      draftAngle
+    )
+  );
+  if (isShape3D(tilted) && kernel.isValid(tilted.wrapped)) return tilted;
+  tilted[Symbol.dispose]();
+  throw new Error(`punchHole: the hole has no valid shape with a draft angle of ${draftAngle}`);
+}
+
+/** A length from the point along the direction that is outside the shape at its end. */
+function lengthThrough(shape: AnyShape<Dimension>, from: Vec3, direction: Vec3): number {
+  const { xMin, xMax, yMin, yMax, zMin, zMax } = getBounds(shape);
+  const farthest: Vec3 = [
+    direction[0] > 0 ? xMax : xMin,
+    direction[1] > 0 ? yMax : yMin,
+    direction[2] > 0 ? zMax : zMin,
+  ];
+  return 1.01 * vecDot(vecSub(farthest, from), direction);
 }
 
 /**
@@ -322,12 +376,12 @@ export default class Blueprint implements DrawingInterface {
    * @param origin - Optional UV origin offset (defaults to the face center).
    * @returns A new Face bounded by the blueprint's profile.
    */
-  private subFace(face: Face, origin?: PointInput | null): Face {
-    const originPoint = origin || [...faceCenter(face)];
-    const originVec3 = toVec3(originPoint);
-    using wire = this.translate(uvCoordinates(face, originVec3)).sketchOnFace(
-      face,
-      'original'
+  private subFace(face: Face, origin?: PointInput | null) {
+    const point = origin ? toVec3(origin) : faceCenter(face);
+    using wire = (
+      isPlanarFace(face)
+        ? this.sketchOnPlane(planeThrough(face, point))
+        : this.translate(uvCoordinates(face, point)).sketchOnFace(face, 'original')
     ).wire;
     // Blueprint sketch wires are always closed profiles
     return unwrap(makeFace(wire as ClosedWire & PlanarWire));
@@ -339,9 +393,11 @@ export default class Blueprint implements DrawingInterface {
    * @param shape - The solid to punch through.
    * @param face - The face on which the hole profile is placed.
    * @param options - Optional hole parameters.
-   * @param options.height - Hole depth; `null` (default) cuts through the entire solid.
-   * @param options.origin - UV origin on the face for the blueprint placement.
-   * @param options.draftAngle - Taper angle in degrees (0 = straight hole).
+   * @param options.height - Hole depth, larger than 0; `null` (default) cuts through the entire solid.
+   * @param options.origin - Point on the face for the origin of the blueprint (default: the center
+   *   of the face).
+   * @param options.draftAngle - Taper angle in degrees (0 = straight hole). A hole with a positive
+   *   angle gets narrower with its depth.
    * @returns The modified shape with the hole removed.
    */
   punchHole(
@@ -357,18 +413,18 @@ export default class Blueprint implements DrawingInterface {
       draftAngle?: number;
     } = {}
   ) {
+    if (height !== null && !(height > 0)) {
+      throw new Error(`punchHole: the height must be larger than 0, got ${height}`);
+    }
     const foundFace = unwrap(getSingleFace(face, shape));
-    using hole = this.subFace(foundFace, origin);
-
-    const result = getKernel().draftPrism(
-      shape.wrapped,
-      hole.wrapped,
-      foundFace.wrapped,
-      height,
-      draftAngle,
-      false
-    );
-    return unwrap(cast(result));
+    using scope = new DisposalScope();
+    const profile = scope.register(this.subFace(foundFace, origin));
+    const top = faceCenter(profile);
+    const inward = vecNegate(normalAt(foundFace, top));
+    const depth = height ?? lengthThrough(shape, top, inward);
+    let hole: Shape3D = scope.register(unwrap(extrude(profile, vecScale(inward, depth))));
+    if (draftAngle !== 0) hole = scope.register(tiltSides(hole, inward, top, draftAngle));
+    return unwrap(cut(shape as Shape3D, hole, { unsafe: true }));
   }
 
   /** Convert the blueprint to an SVG path `d` attribute string. */

@@ -920,9 +920,20 @@ describe.skipIf(!isOcctWasm)('occt-wasm arena disposal', () => {
         },
       ],
       [
-        'punchHole, when the kernel refuses the prism',
+        'punchHole',
+        ({ shapes }) => [
+          drawCircle(3).punchHole(shapes.block, shapes.top, {
+            height: 5,
+            draftAngle: 10,
+          }),
+        ],
+      ],
+      [
+        'punchHole, when the draft angle leaves no valid hole',
         ({ shapes }) => {
-          expect(() => drawCircle(3).punchHole(shapes.block, shapes.top, { height: 5 })).toThrow();
+          expect(() =>
+            drawRectangle(4, 4).punchHole(shapes.block, shapes.top, { height: 15, draftAngle: 10 })
+          ).toThrow();
           return [];
         },
       ],
