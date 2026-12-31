@@ -1,0 +1,16 @@
+packages/brepjs-bim/tests/familiesTypesAndAppearance.test.ts
+  h_b755e1950659f4 1304-1341
+packages/brepjs-families/src/resolve.ts
+  h_b755e1950659f4 271-274
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "68f5a57a7514d971b41b63bb5028e1b8e68416e4",
+  "prompts": {},
+  "humans": {
+    "h_b755e1950659f4": {
+      "author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
