@@ -11,14 +11,9 @@
 import type { KernelShape, KernelType } from '@/kernel/types.js';
 import type { Curve2dHandle } from '@/kernel/kernel2dTypes.js';
 import * as ow2d from '@/kernel/geometry2d.js';
-import type { Bezier2d, BSpline2d, Curve2dObj, Ellipse2d } from '@/kernel/geometry2d.js';
-import {
-  asBSpline2d,
-  bezierSegments2d,
-  fitBSpline2d,
-  subBSpline2d,
-} from '@/kernel/bspline2dFit.js';
-import { copyCurve2d, makeBSpline2d } from '@/kernel/pure2dOps.js';
+import type { BSpline2d, Curve2dObj, Ellipse2d } from '@/kernel/geometry2d.js';
+import { fitBSpline2d } from '@/kernel/bspline2dFit.js';
+import { makeBSpline2d } from '@/kernel/pure2dOps.js';
 import type { OcctKernelWasm, OcctWasmModule } from './occtWasmTypes.js';
 import { handle, unwrap } from './helpers.js';
 import { makeEllipseArc, makeEllipseEdge } from './constructionOps.js';
@@ -31,126 +26,6 @@ export * from '@/kernel/pure2dOps.js';
 
 function c2d(h: Curve2dHandle): Curve2dObj {
   return h;
-}
-
-function c2dWrap(obj: Curve2dObj): Curve2dHandle {
-  return obj;
-}
-
-// brepjs-patterns-disable: max-function-lines
-export function projectPointOnCurve2d(
-  curve: Curve2dHandle,
-  x: number,
-  y: number
-): { param: number; distance: number } | null {
-  const c = c2d(curve);
-  const bounds = ow2d.curveBounds(c);
-
-  const projectOnBasis = (
-    basis: Curve2dObj,
-    bFirst: number,
-    bLast: number
-  ): { param: number; distance: number } | null => {
-    if (basis.__bk2d === 'line') {
-      const rawT = (x - basis.ox) * basis.dx + (y - basis.oy) * basis.dy;
-      const t = Math.max(bFirst, Math.min(bLast, rawT));
-      const [px, py] = ow2d.evaluateCurve2d(basis, t);
-      return { param: t, distance: Math.sqrt((px - x) ** 2 + (py - y) ** 2) };
-    }
-    // For circles and general curves: dense sampling, then refine onto the curve.
-    const N = 200;
-    let bestT = bFirst;
-    let bestDist = Infinity;
-    for (let i = 0; i <= N; i++) {
-      const t = bFirst + ((bLast - bFirst) * i) / N;
-      const [px, py] = ow2d.evaluateCurve2d(basis, t);
-      const d = (px - x) ** 2 + (py - y) ** 2;
-      if (d < bestDist) {
-        bestDist = d;
-        bestT = t;
-      }
-    }
-    const t = ow2d.refineFootPoint(basis, x, y, bestT, bFirst, bLast);
-    const [px, py] = ow2d.evaluateCurve2d(basis, t);
-    return { param: t, distance: Math.sqrt((px - x) ** 2 + (py - y) ** 2) };
-  };
-
-  if (c.__bk2d === 'trimmed') {
-    const tStart = c.tStart;
-    const tEnd = c.tEnd;
-    const basisResult = projectOnBasis(c.basis, tStart, tEnd);
-    if (!basisResult) return null;
-    const range = tEnd - tStart;
-    const trimmedT = range > 1e-15 ? (basisResult.param - tStart) / range : 0;
-    return { param: Math.max(0, Math.min(1, trimmedT)), distance: basisResult.distance };
-  }
-
-  return projectOnBasis(c, bounds.first, bounds.last);
-}
-
-export function distanceBetweenCurves2d(
-  c1: Curve2dHandle,
-  c2: Curve2dHandle,
-  p1Start: number,
-  p1End: number,
-  p2Start: number,
-  p2End: number
-): number {
-  return ow2d.distanceBetweenCurves2d(c2d(c1), c2d(c2), p1Start, p1End, p2Start, p2End);
-}
-
-/**
- * The exact B-spline of a Bezier or B-spline basis over its trim range, traversed
- * from `from` to `to`; null for an empty range.
- */
-function trimmedPoleCurve(basis: Bezier2d | BSpline2d, from: number, to: number): BSpline2d | null {
-  if (from === to) return null;
-  const sub = subBSpline2d(asBSpline2d(basis), Math.min(from, to), Math.max(from, to));
-  if (from < to) return sub;
-  const reversed = ow2d.reverseCurve2d(sub);
-  return reversed.__bk2d === 'bspline' ? reversed : null;
-}
-
-/**
- * Degree <= 3 B-spline within `tolerance` of the curve (Geom2dConvert_ApproxCurve
- * with MaxDegree 3, as brepjs calls it); exact where the curve already is one.
- */
-export function approximateCurve2dAsBSpline(
-  curve: Curve2dHandle,
-  tolerance: number,
-  maxSegments: number
-): Curve2dHandle {
-  const cu = ow2d.flattenTrimmed(c2d(curve));
-  const basis = cu.__bk2d === 'trimmed' ? cu.basis : cu;
-  const poleCurve = basis.__bk2d === 'bspline' || basis.__bk2d === 'bezier' ? basis : null;
-  if (poleCurve && asBSpline2d(poleCurve).degree <= 3) {
-    if (cu.__bk2d !== 'trimmed') return copyCurve2d(asBSpline2d(poleCurve));
-    const exact = trimmedPoleCurve(poleCurve, cu.tStart, cu.tEnd);
-    if (exact) return c2dWrap(exact);
-  }
-  if (cu.__bk2d === 'line') {
-    return c2dWrap(
-      asBSpline2d(
-        ow2d.makeBezier2d([ow2d.evaluateCurve2d(cu, 0), ow2d.evaluateCurve2d(cu, cu.len)])
-      )
-    );
-  }
-  const bounds = ow2d.curveBounds(cu);
-  return c2dWrap(
-    fitBSpline2d((t) => ow2d.evaluateCurve2d(cu, t), bounds.first, bounds.last, tolerance, {
-      maxSegments: Math.max(8, maxSegments),
-      breaks: ow2d.curveKnotParams(cu),
-    })
-  );
-}
-
-export function decomposeBSpline2dToBeziers(curve: Curve2dHandle): Curve2dHandle[] {
-  const cu = ow2d.flattenTrimmed(c2d(curve));
-  const basis = cu.__bk2d === 'trimmed' ? cu.basis : cu;
-  if (basis.__bk2d !== 'bspline') return [curve];
-  const piece = cu.__bk2d === 'trimmed' ? trimmedPoleCurve(basis, cu.tStart, cu.tEnd) : basis;
-  if (!piece) return [curve];
-  return bezierSegments2d(piece).map((poles) => c2dWrap(ow2d.makeBezier2d(poles)));
 }
 
 // ─── Lifting 2D curves to 3D edges ──────────────────────────────────────────
@@ -383,7 +258,7 @@ export function liftCurve2dToPlane(
         range ? bezierSegmentPoles(basis.poles, range[0], range[1]) : basis.poles
       );
     case 'bspline': {
-      const piece = range ? trimmedPoleCurve(basis, range[0], range[1]) : basis;
+      const piece = range ? ow2d.trimmedPoleCurve(basis, range[0], range[1]) : basis;
       return (piece && liftBSpline(k, Module, frame, piece)) || liftFitted(k, Module, frame, cu);
     }
     case 'trimmed':

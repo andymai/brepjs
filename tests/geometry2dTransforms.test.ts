@@ -160,6 +160,17 @@ describe('the 2D functions of the adapters', () => {
     }
   );
 
+  it.each(Object.entries(adapters))(
+    'finds a point on a piece that runs against its curve (%s)',
+    (_name, ops) => {
+      const line = ops.trimCurve2d(ops.makeLine2d(0, 0, 10, 0), 8, 2);
+      expect(ops.projectPointOnCurve2d(line, 5, 1).param).toBeCloseTo(0.5, 9);
+      const arc = ops.trimCurve2d(ops.makeCircle2d(0, 0, 10), Math.PI, 0);
+      expect(ops.projectPointOnCurve2d(arc, 0, 9).param).toBeCloseTo(0.5, 9);
+      expect(ops.projectPointOnCurve2d(arc, 0, 9).distance).toBeCloseTo(1, 9);
+    }
+  );
+
   it.each(Object.entries(adapters))('reads the data of a B-spline (%s)', (_name, ops) => {
     const spline = ops.makeBSpline2d([
       [0, 0],

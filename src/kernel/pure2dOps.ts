@@ -7,8 +7,9 @@
 
 import type { KernelType } from './types.js';
 import type { Curve2dHandle, BBox2dHandle } from './kernel2dTypes.js';
-import type { Affine2d } from './geometry2d.js';
+import type { Affine2d, Curve2dObj } from './geometry2d.js';
 import * as g2d from './geometry2d.js';
+import { asBSpline2d, bezierSegments2d, fitBSpline2d } from './bspline2dFit.js';
 
 export {
   makeLine2d,
@@ -27,6 +28,7 @@ export {
   mirrorAcrossAxis as mirrorCurve2dAcrossAxis,
   affineCurve2d as transformCurve2dGeneral,
   intersectCurves2dFn as intersectCurves2d,
+  distanceBetweenCurves2d,
   createBBox2d as createBoundingBox2d,
   addCurveToBBox as addCurveToBBox2d,
   serializeCurve2d,
@@ -206,6 +208,82 @@ export function multiplyGTrsf2d(base: KernelType, other: KernelType): void {
     ty: m.c * o.tx + m.d * o.ty + m.ty,
   };
   Object.assign(base, product);
+}
+
+// ─── Projection and approximation ────────────────────────────────────────
+
+export function projectPointOnCurve2d(
+  curve: Curve2dHandle,
+  x: number,
+  y: number
+): { param: number; distance: number } {
+  const c: Curve2dObj = curve;
+  const { first, last } = g2d.curveBounds(c);
+  const [basis, from, to] = c.__bk2d === 'trimmed' ? [c.basis, c.tStart, c.tEnd] : [c, first, last];
+
+  let t: number;
+  if (basis.__bk2d === 'line') {
+    const foot = (x - basis.ox) * basis.dx + (y - basis.oy) * basis.dy;
+    t = Math.max(Math.min(from, to), Math.min(Math.max(from, to), foot));
+  } else {
+    const samples = 200;
+    let nearest = from;
+    let nearestDistance = Infinity;
+    for (let i = 0; i <= samples; i++) {
+      const sample = from + ((to - from) * i) / samples;
+      const [px, py] = g2d.evaluateCurve2d(basis, sample);
+      const distance = Math.hypot(px - x, py - y);
+      if (distance < nearestDistance) {
+        nearestDistance = distance;
+        nearest = sample;
+      }
+    }
+    t = g2d.refineFootPoint(basis, x, y, nearest, from, to);
+  }
+
+  const [px, py] = g2d.evaluateCurve2d(basis, t);
+  const distance = Math.hypot(px - x, py - y);
+  if (c.__bk2d !== 'trimmed') return { param: t, distance };
+  return { param: from === to ? 0 : (t - from) / (to - from), distance };
+}
+
+/**
+ * Degree <= 3 B-spline within `tolerance` of the curve (Geom2dConvert_ApproxCurve
+ * with MaxDegree 3, as brepjs calls it); exact where the curve already is one.
+ */
+export function approximateCurve2dAsBSpline(
+  curve: Curve2dHandle,
+  tolerance: number,
+  _continuity: 'C0' | 'C1' | 'C2' | 'C3',
+  maxSegments: number
+): Curve2dHandle {
+  const cu = g2d.flattenTrimmed(curve);
+  const basis = cu.__bk2d === 'trimmed' ? cu.basis : cu;
+  const poleCurve = basis.__bk2d === 'bspline' || basis.__bk2d === 'bezier' ? basis : null;
+  if (poleCurve && asBSpline2d(poleCurve).degree <= 3) {
+    if (cu.__bk2d !== 'trimmed') return copyCurve2d(asBSpline2d(poleCurve));
+    const exact = g2d.trimmedPoleCurve(poleCurve, cu.tStart, cu.tEnd);
+    if (exact) return exact;
+  }
+  if (cu.__bk2d === 'line') {
+    return asBSpline2d(
+      g2d.makeBezier2d([g2d.evaluateCurve2d(cu, 0), g2d.evaluateCurve2d(cu, cu.len)])
+    );
+  }
+  const bounds = g2d.curveBounds(cu);
+  return fitBSpline2d((t) => g2d.evaluateCurve2d(cu, t), bounds.first, bounds.last, tolerance, {
+    maxSegments: Math.max(8, maxSegments),
+    breaks: g2d.curveKnotParams(cu),
+  });
+}
+
+export function decomposeBSpline2dToBeziers(curve: Curve2dHandle): Curve2dHandle[] {
+  const cu = g2d.flattenTrimmed(curve);
+  const basis = cu.__bk2d === 'trimmed' ? cu.basis : cu;
+  if (basis.__bk2d !== 'bspline') return [curve];
+  const piece = cu.__bk2d === 'trimmed' ? g2d.trimmedPoleCurve(basis, cu.tStart, cu.tEnd) : basis;
+  if (!piece) return [curve];
+  return bezierSegments2d(piece).map((poles) => g2d.makeBezier2d(poles));
 }
 
 // ─── Bounding boxes ─────────────────────────────────────────────────────────

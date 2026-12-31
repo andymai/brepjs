@@ -9,6 +9,7 @@ import {
 } from '@/2d/lib/makeCurves.js';
 import { Curve2D } from '@/2d/lib/curve2D.js';
 import { unwrap } from '@/core/result.js';
+import { draw, measureArea, sketchFace, type Sketch } from '@/index.js';
 
 beforeAll(async () => {
   await initKernel();
@@ -151,5 +152,20 @@ describe('make2dOffset', () => {
         expect(result).toHaveProperty('lastPoint');
       }
     });
+  });
+
+  it.each<[number, number]>([
+    [-2, 2],
+    [-1.9999998, 1.99999994],
+    [-1.9999941, 1.99999823],
+  ])('offsets an outline with a Bezier curve and the control point (%f, %f)', (x, y) => {
+    const outline = draw([0, 0])
+      .lineTo([10, 0])
+      .lineTo([10, 5])
+      .lineTo([0, 5])
+      .quadraticBezierCurveTo([0, 0], [x, y])
+      .close();
+    using face = sketchFace(outline.offset(0.5).sketchOnPlane() as Sketch);
+    expect(unwrap(measureArea(face))).toBeCloseTo(69.3681, 3);
   });
 });

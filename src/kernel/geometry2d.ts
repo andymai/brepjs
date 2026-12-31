@@ -805,6 +805,22 @@ export function curveKnotParams(c: Curve2dObj): number[] {
 }
 
 /**
+ * The exact B-spline of a Bezier or B-spline basis over its trim range, traversed
+ * from `from` to `to`; null for an empty range.
+ */
+export function trimmedPoleCurve(
+  basis: Bezier2d | BSpline2d,
+  from: number,
+  to: number
+): BSpline2d | null {
+  if (from === to) return null;
+  const sub = subBSpline2d(asBSpline2d(basis), Math.min(from, to), Math.max(from, to));
+  if (from < to) return sub;
+  const reversed = reverseCurve2d(sub);
+  return reversed.__bk2d === 'bspline' ? reversed : null;
+}
+
+/**
  * Offset `distance` to the right of the direction of travel (OCCT
  * `Geom2d_OffsetCurve`: a counter-clockwise circle grows). Lines and circles
  * are offset exactly; other curves are fitted within `tolerance` (by default
