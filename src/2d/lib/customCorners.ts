@@ -14,6 +14,7 @@ import {
   add2d,
   crossProduct2d,
   normalize2d,
+  samePoint,
   scalarMultiply2d,
   squareDistance2d,
 } from './vectorOperations.js';
@@ -67,31 +68,26 @@ function splitOrDiscard(
   }
 }
 
+/** Whether the first curve goes on into the second one with no corner. */
+export function isInLine(first: Curve2D, second: Curve2D): boolean {
+  return Math.abs(crossProduct2d(first.tangentAt(1), second.tangentAt(0))) < 1e-10;
+}
+
 /**
- * Build the corner result, disposing the trimmed halves if the connecting curve
- * cannot be built. They are unreachable once the error propagates.
+ * The part of a curve that a corner leaves: from its start to `point`, or from `point` to its end.
+ * `null` when the corner needs the whole curve.
  */
-function discardTrimsOnError(
-  firstCurve: Curve2D,
-  secondCurve: Curve2D,
-  first: Curve2D,
-  second: Curve2D,
-  build: () => Curve2D[]
-): Curve2D[] {
-  try {
-    return build();
-  } catch (e) {
-    if (first !== firstCurve) first.delete();
-    if (second !== secondCurve) second.delete();
-    throw e;
-  }
+function trimAt(curve: Curve2D, point: Point2D, keep: 'start' | 'end'): Curve2D | null {
+  if (samePoint(point, keep === 'start' ? curve.firstPoint : curve.lastPoint)) return null;
+  const pieces = curve.splitAt([unwrap(curve.parameter(point, 1e-6))]);
+  const kept = keep === 'start' ? pieces[0] : pieces.at(-1);
+  disposeSplitPieces(pieces, curve, kept);
+  return kept ?? null;
 }
 
 function removeCorner(firstCurve: Curve2D, secondCurve: Curve2D, radius: number) {
+  if (isInLine(firstCurve, secondCurve)) return null;
   const sinAngle = crossProduct2d(firstCurve.tangentAt(1), secondCurve.tangentAt(0));
-
-  // This cover the case when the curves are colinear
-  if (Math.abs(sinAngle) < 1e-10) return null;
 
   const orientationCorrection = sinAngle > 0 ? -1 : 1;
   const offset = Math.abs(radius) * orientationCorrection;
@@ -123,44 +119,75 @@ function removeCorner(firstCurve: Curve2D, secondCurve: Curve2D, radius: number)
     }
     const center = potentialCenter;
 
-    const splitForFillet = (curve: Curve2D, offsetCurve: Curve2D) => {
+    const tangentPoint = (offsetCurve: Curve2D): Point2D => {
       const [x, y] = offsetCurve.tangentAt(center);
-      const normal = normalize2d([-y, x]);
-      const splitPoint = add2d(center, scalarMultiply2d(normal, offset));
-      const splitParam = unwrap(curve.parameter(splitPoint, 1e-6));
-      return curve.splitAt([splitParam]);
+      return add2d(center, scalarMultiply2d(normalize2d([-y, x]), offset));
     };
+    const start = tangentPoint(firstOffsetCurve);
+    const end = tangentPoint(secondOffsetCurve);
+    if (samePoint(start, end)) return null;
 
-    const firstSplit = splitForFillet(firstCurve, firstOffsetCurve);
-    const secondSplit = splitOrDiscard(() => splitForFillet(secondCurve, secondOffsetCurve), {
-      pieces: firstSplit,
-      source: firstCurve,
-    });
-    const first = firstSplit[0];
-    const second = secondSplit[1];
-
-    // A radius that consumes a whole segment splits it at its own endpoint, so
-    // splitAt hands back the curve itself and there is no trimmed half to keep.
-    if (!first || !second) {
-      disposeSplitPieces(firstSplit, firstCurve);
-      disposeSplitPieces(secondSplit, secondCurve);
-      return null;
+    const first = trimAt(firstCurve, start, 'start');
+    try {
+      const second = trimAt(secondCurve, end, 'end');
+      return {
+        first,
+        second,
+        start: first ? first.lastPoint : firstCurve.firstPoint,
+        end: second ? second.firstPoint : secondCurve.lastPoint,
+        center,
+      };
+    } catch (e) {
+      if (first !== firstCurve) first?.delete();
+      throw e;
     }
-
-    disposeSplitPieces(firstSplit, firstCurve, first);
-    disposeSplitPieces(secondSplit, secondCurve, second);
-    return { first, second, center };
   } finally {
     if (firstOffset instanceof Curve2D) firstOffset.delete();
     if (secondOffset instanceof Curve2D) secondOffset.delete();
   }
 }
 
+/** A new corner. `first` or `second` is `null` when the corner uses the whole curve. */
+export interface CornerParts {
+  first: Curve2D | null;
+  joint: Curve2D;
+  second: Curve2D | null;
+}
+
+export const cornerCurves = ({ first, joint, second }: CornerParts): Curve2D[] =>
+  [first, joint, second].filter((curve) => curve !== null);
+
+function makeCornerParts(
+  firstCurve: Curve2D,
+  secondCurve: Curve2D,
+  radius: number,
+  makeJoint: (start: Point2D, end: Point2D, center: Point2D) => Curve2D
+): CornerParts | null {
+  const cornerRemoved = removeCorner(firstCurve, secondCurve, radius);
+  if (!cornerRemoved) return null;
+  const { first, second, start, end, center } = cornerRemoved;
+  try {
+    return { first, joint: makeJoint(start, end, center), second };
+  } catch (e) {
+    if (first !== firstCurve) first?.delete();
+    if (second !== secondCurve) second?.delete();
+    throw e;
+  }
+}
+
+/** The arc of a fillet between two curves, or `null` when there is no corner to round. */
+export const filletParts = (first: Curve2D, second: Curve2D, radius: number) =>
+  makeCornerParts(first, second, radius, make2dArcFromCenter);
+
+/** The line of a chamfer between two curves, or `null` when there is no corner to cut. */
+export const chamferParts = (first: Curve2D, second: Curve2D, radius: number) =>
+  makeCornerParts(first, second, radius, make2dSegmentCurve);
+
 /**
  * Insert a circular fillet arc at the corner between two curves.
  *
- * Trims both curves and inserts a tangent arc of the given radius.
- * Returns the original curves unmodified when they are collinear.
+ * Trims both curves and inserts a tangent arc of the given radius. A curve that the arc uses
+ * completely is not in the result. Returns the original curves unmodified when they are collinear.
  *
  * @example
  * ```ts
@@ -169,39 +196,19 @@ function removeCorner(firstCurve: Curve2D, secondCurve: Curve2D, radius: number)
  * ```
  */
 export function filletCurves(firstCurve: Curve2D, secondCurve: Curve2D, radius: number) {
-  const cornerRemoved = removeCorner(firstCurve, secondCurve, radius);
-  if (!cornerRemoved) {
-    return [firstCurve, secondCurve];
-  }
-
-  const { first, second, center } = cornerRemoved;
-
-  return discardTrimsOnError(firstCurve, secondCurve, first, second, () => [
-    first,
-    make2dArcFromCenter(first.lastPoint, second.firstPoint, center),
-    second,
-  ]);
+  const parts = filletParts(firstCurve, secondCurve, radius);
+  return parts ? cornerCurves(parts) : [firstCurve, secondCurve];
 }
 
 /**
  * Insert a straight chamfer segment at the corner between two curves.
  *
- * Trims both curves and connects them with a line segment.
- * Returns the original curves unmodified when they are collinear.
+ * Trims both curves and connects them with a line segment. A curve that the chamfer uses
+ * completely is not in the result. Returns the original curves unmodified when they are collinear.
  */
 export function chamferCurves(firstCurve: Curve2D, secondCurve: Curve2D, radius: number) {
-  const cornerRemoved = removeCorner(firstCurve, secondCurve, radius);
-  if (!cornerRemoved) {
-    return [firstCurve, secondCurve];
-  }
-
-  const { first, second } = cornerRemoved;
-
-  return discardTrimsOnError(firstCurve, secondCurve, first, second, () => [
-    first,
-    make2dSegmentCurve(first.lastPoint, second.firstPoint),
-    second,
-  ]);
+  const parts = chamferParts(firstCurve, secondCurve, radius);
+  return parts ? cornerCurves(parts) : [firstCurve, secondCurve];
 }
 
 /**

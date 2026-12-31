@@ -1,55 +1,86 @@
-import { bug } from '@/core/errors.js';
-import type { Corner, CornerFilter } from '@/query/finderFns.js';
-import type { Curve2D } from '@/2d/lib/index.js';
-import { chamferCurves, filletCurves, samePoint } from '@/2d/lib/index.js';
-import { firstOrThrow } from '@/utils/arrayAccess.js';
+import type { CornerFilter } from '@/query/finderFns.js';
+import type { CornerParts, Curve2D } from '@/2d/lib/index.js';
+import {
+  chamferParts,
+  cornerCurves,
+  filletParts,
+  isInLine,
+  joinLines,
+  samePoint,
+} from '@/2d/lib/index.js';
+import { firstOrThrow, lastOrThrow } from '@/utils/arrayAccess.js';
 import Blueprint from './blueprint.js';
 import Blueprints from './blueprints.js';
 import type { Shape2D } from './boolean2D.js';
 import CompoundBlueprint from './compoundBlueprint.js';
 
-type CornerMaker = (c1: Curve2D, c2: Curve2D, radius: number) => Curve2D[];
+type CornerMaker = (c1: Curve2D, c2: Curve2D, radius: number) => CornerParts | null;
 
 function modifyCorners(
   makeCorner: CornerMaker,
-  blueprint: Blueprint,
+  { curves }: Blueprint,
   radius: number,
   finder?: CornerFilter
 ) {
-  let modifyCorner: (c: Corner) => boolean = () => true;
-  if (finder) {
-    modifyCorner = finder.shouldKeep.bind(finder);
-  }
+  const asDrawn = makeCorners(makeCorner, curves, radius, finder);
+  const joined = joinLines(curves);
+  if (joined.length === curves.length) return new Blueprint(asDrawn.curves);
+  // A side of two or more lines can be long enough for a corner when no single line is.
+  const fromJoined = makeCorners(makeCorner, joined, radius, finder);
+  return new Blueprint((fromJoined.made > asDrawn.made ? fromJoined : asDrawn).curves);
+}
 
-  const curves: Curve2D[] = [firstOrThrow(blueprint.curves)];
+/** The outline with new corners, and how many corners are new. */
+function makeCorners(
+  makeCorner: CornerMaker,
+  outline: readonly Curve2D[],
+  radius: number,
+  finder?: CornerFilter
+) {
+  const isWanted = (firstCurve: Curve2D, secondCurve: Curve2D) =>
+    !finder || finder.shouldKeep({ firstCurve, secondCurve, point: firstCurve.lastPoint });
+  const mustChange = (first: Curve2D | undefined, second: Curve2D | undefined) =>
+    first !== undefined &&
+    second !== undefined &&
+    isWanted(first, second) &&
+    !isInLine(first, second);
 
-  const addModifiedCorner = (firstCurve: Curve2D, secondCurve: Curve2D) => {
-    if (modifyCorner({ firstCurve, secondCurve, point: firstCurve.lastPoint })) {
-      curves.push(...makeCorner(firstCurve, secondCurve, radius));
-    } else {
-      curves.push(firstCurve, secondCurve);
-    }
+  /** The curves of the corner. A corner cannot use a whole side that ends in a corner to change. */
+  const cornerOf = (first: Curve2D, second: Curve2D, before?: Curve2D, after?: Curve2D) => {
+    const parts = isWanted(first, second) ? makeCorner(first, second, radius) : null;
+    if (!parts) return null;
+    const isFree =
+      (parts.first ?? !mustChange(before, first)) && (parts.second ?? !mustChange(second, after));
+    if (isFree) return cornerCurves(parts);
+    for (const curve of cornerCurves(parts))
+      if (curve !== first && curve !== second) curve.delete();
+    return null;
   };
 
-  blueprint.curves.slice(1).forEach((secondCurve) => {
-    const firstCurve = curves.pop();
-    if (!firstCurve)
-      bug('customCorners.modifyCorners', 'Unexpected empty curve stack during filleting');
-    addModifiedCorner(firstCurve, secondCurve);
+  const [start, end] = [firstOrThrow(outline), lastOrThrow(outline)];
+  const isClosed = outline.length > 1 && samePoint(start.firstPoint, end.lastPoint);
+  const curves: Curve2D[] = [start];
+  const isMade: boolean[] = [];
+
+  outline.slice(1).forEach((second, i) => {
+    const first = lastOrThrow(curves.splice(-1));
+    const before = i === 0 ? (isClosed ? end : undefined) : curves.at(-1);
+    const after = outline[i + 2] ?? (isClosed ? start : undefined);
+    const corner = cornerOf(first, second, isMade[i - 1] ? undefined : before, after);
+    isMade.push(corner !== null);
+    curves.push(...(corner ?? [first, second]));
   });
 
-  const lastCurve = curves.at(-1);
-  if (!lastCurve)
-    bug('customCorners.modifyCorners', 'Unexpected empty curve list during corner modification');
-  if (samePoint(firstOrThrow(curves).firstPoint, lastCurve.lastPoint) && curves.length > 1) {
-    const firstCurve = curves.pop();
-    const secondCurve = curves.shift();
-    if (!firstCurve || !secondCurve)
-      bug('customCorners.modifyCorners', 'Unexpected empty curve stack during close-and-fillet');
-    addModifiedCorner(firstCurve, secondCurve);
+  if (isClosed && curves.length > 1) {
+    const first = lastOrThrow(curves.splice(-1));
+    const second = firstOrThrow(curves.splice(0, 1));
+    const before = isMade.at(-1) ? undefined : curves.at(-1);
+    const corner = cornerOf(first, second, before, isMade[0] ? undefined : curves[0]);
+    isMade.push(corner !== null);
+    curves.push(...(corner ?? [first, second]));
   }
 
-  return new Blueprint(curves);
+  return { curves, made: isMade.filter(Boolean).length };
 }
 
 function modifyCorner2D(
@@ -93,7 +124,7 @@ function modifyCorner2D(
  * @returns A new shape with filleted corners, or `null` if the input is `null`.
  */
 export function fillet2D(shape: Shape2D, radius: number, finder?: CornerFilter) {
-  return modifyCorner2D(filletCurves, shape, radius, finder);
+  return modifyCorner2D(filletParts, shape, radius, finder);
 }
 
 /**
@@ -109,5 +140,5 @@ export function fillet2D(shape: Shape2D, radius: number, finder?: CornerFilter) 
  * @returns A new shape with chamfered corners, or `null` if the input is `null`.
  */
 export function chamfer2D(shape: Shape2D, radius: number, finder?: CornerFilter) {
-  return modifyCorner2D(chamferCurves, shape, radius, finder);
+  return modifyCorner2D(chamferParts, shape, radius, finder);
 }

@@ -141,12 +141,16 @@ describe.skipIf(!getKernelCapabilities(currentKernel).kernel2D)(
       }
     });
 
-    it('a radius that consumes a whole segment bails instead of throwing', () => {
+    it('a radius that uses the two whole segments gives only the arc', () => {
       const [first, second] = cornerCurves();
 
       const result = filletCurves(first, second, 10);
 
-      expect(result).toEqual([first, second]);
+      expect(result.map((curve) => curve.geomType)).toEqual(['CIRCLE']);
+      const ends = [result[0]?.firstPoint, result[0]?.lastPoint].flat();
+      [first.firstPoint, second.lastPoint].flat().forEach((expected, i) => {
+        expect(ends[i]).toBeCloseTo(expected, 9);
+      });
       expect(curve2dBoundingBox(first).width).toBeGreaterThan(0);
     });
 
