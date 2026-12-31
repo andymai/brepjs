@@ -22,19 +22,30 @@ function modifyCorners(
   radius: number,
   finder?: CornerFilter
 ) {
-  const asDrawn = makeCorners(makeCorner, curves, radius, finder);
-  const joined = joinLines(curves);
-  if (joined.length === curves.length) return new Blueprint(asDrawn.curves);
-  // A side of two or more lines can be long enough for a corner when no single line is.
-  const fromJoined = makeCorners(makeCorner, joined, radius, finder);
-  return new Blueprint((fromJoined.made > asDrawn.made ? fromJoined : asDrawn).curves);
+  const made: Curve2D[] = [];
+  let kept: readonly Curve2D[] = curves;
+  try {
+    let best = makeCorners(makeCorner, curves, radius, made, finder);
+    const joined = joinLines(curves, made);
+    if (joined.length < curves.length) {
+      // A side of two or more lines can be long enough for a corner when no single line is.
+      const fromJoined = makeCorners(makeCorner, joined, radius, made, finder);
+      if (fromJoined.corners > best.corners) best = fromJoined;
+    }
+    kept = [...curves, ...best.curves];
+    return new Blueprint(best.curves);
+  } finally {
+    const inUse = new Set(kept);
+    for (const curve of made) if (!inUse.has(curve)) curve.delete();
+  }
 }
 
-/** The outline with new corners, and how many corners are new. */
+/** The outline with new corners, and how many corners are new. Adds each new curve to `made`. */
 function makeCorners(
   makeCorner: CornerMaker,
   outline: readonly Curve2D[],
   radius: number,
+  made: Curve2D[],
   finder?: CornerFilter
 ) {
   const isWanted = (firstCurve: Curve2D, secondCurve: Curve2D) =>
@@ -49,12 +60,11 @@ function makeCorners(
   const cornerOf = (first: Curve2D, second: Curve2D, before?: Curve2D, after?: Curve2D) => {
     const parts = isWanted(first, second) ? makeCorner(first, second, radius) : null;
     if (!parts) return null;
+    const corner = cornerCurves(parts);
+    made.push(...corner);
     const isFree =
       (parts.first ?? !mustChange(before, first)) && (parts.second ?? !mustChange(second, after));
-    if (isFree) return cornerCurves(parts);
-    for (const curve of cornerCurves(parts))
-      if (curve !== first && curve !== second) curve.delete();
-    return null;
+    return isFree ? corner : null;
   };
 
   const [start, end] = [firstOrThrow(outline), lastOrThrow(outline)];
@@ -80,7 +90,7 @@ function makeCorners(
     curves.push(...(corner ?? [first, second]));
   }
 
-  return { curves, made: isMade.filter(Boolean).length };
+  return { curves, corners: isMade.filter(Boolean).length };
 }
 
 function modifyCorner2D(

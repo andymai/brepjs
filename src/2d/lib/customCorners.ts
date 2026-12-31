@@ -10,6 +10,7 @@ import {
   make2dThreePointArc,
 } from './makeCurves.js';
 import { make2dOffset } from './offset.js';
+import { PRECISION_POINT } from './precision.js';
 import {
   add2d,
   crossProduct2d,
@@ -68,9 +69,16 @@ function splitOrDiscard(
   }
 }
 
-/** Whether the first curve goes on into the second one with no corner. */
+/** The sine of the angle from the end of the first curve to the start of the second one. */
+function turnBetween(first: Curve2D, second: Curve2D): number {
+  const [from, to] = [first.tangentAt(1), second.tangentAt(0)];
+  const lengths = Math.hypot(...from) * Math.hypot(...to);
+  return lengths && crossProduct2d(from, to) / lengths;
+}
+
+/** Whether the two curves are in line, as near as the coordinates of a point can say. */
 export function isInLine(first: Curve2D, second: Curve2D): boolean {
-  return Math.abs(crossProduct2d(first.tangentAt(1), second.tangentAt(0))) < 1e-10;
+  return Math.abs(turnBetween(first, second)) < PRECISION_POINT;
 }
 
 /**
@@ -87,9 +95,8 @@ function trimAt(curve: Curve2D, point: Point2D, keep: 'start' | 'end'): Curve2D 
 
 function removeCorner(firstCurve: Curve2D, secondCurve: Curve2D, radius: number) {
   if (isInLine(firstCurve, secondCurve)) return null;
-  const sinAngle = crossProduct2d(firstCurve.tangentAt(1), secondCurve.tangentAt(0));
 
-  const orientationCorrection = sinAngle > 0 ? -1 : 1;
+  const orientationCorrection = turnBetween(firstCurve, secondCurve) > 0 ? -1 : 1;
   const offset = Math.abs(radius) * orientationCorrection;
 
   let firstOffset: ReturnType<typeof make2dOffset> | null = null;

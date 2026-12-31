@@ -13,8 +13,10 @@
  */
 import { describe, expect, it, beforeAll } from 'vitest';
 import { initKernel, currentKernel } from './setup.js';
+import { withLiveCurves } from './helpers/curveHandles.js';
 import { getKernelCapabilities } from './helpers/kernelRegistry.js';
 import { draw, drawRectangle } from '@/index.js';
+import type { Drawing } from '@/index.js';
 import { getDisposalStats } from '@/core/disposal.js';
 import { filletCurves, chamferCurves, dogboneFilletCurves } from '@/2d/lib/customCorners.js';
 import { curve2dBoundingBox } from '@/2d/lib/curve2dFns.js';
@@ -109,6 +111,20 @@ describe('custom corner handle leaks', () => {
     },
     60000
   );
+});
+
+const threeLines = () => draw([0, 0]).hLineTo(3).hLineTo(6).hLineTo(9).vLineTo(5).hLineTo(0);
+
+it.each<[string, () => Drawing, (drawing: Drawing) => Drawing]>([
+  ['a corner that uses the rest of a side', () => drawRectangle(10, 2), (d) => d.fillet(1)],
+  ['two corners that need the same side', () => drawRectangle(10, 10), (d) => d.fillet(10)],
+  ['a side of three lines', () => threeLines().close(), (d) => d.fillet(1)],
+  ['a side with a short line', () => threeLines().lineTo([0, 0.5]).close(), (d) => d.chamfer(1)],
+])('%s frees each curve that is not in the result', (_name, make, change) => {
+  const plain = make();
+  const { result, live } = withLiveCurves(() => change(plain));
+  const kept = new Set(plain.blueprint.curves);
+  expect(live).toBe(result.blueprint.curves.filter((curve) => !kept.has(curve)).length);
 });
 
 // Corner treatments need 2D offsets, which manifold does not provide: it bails

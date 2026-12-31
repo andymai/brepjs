@@ -16,20 +16,24 @@ function asOneLine(first: Curve2D, second: Curve2D): Curve2D | null {
 
 /**
  * The curves of an outline, with one line for each run of lines in the same direction. In a closed
- * outline, the last curve also comes before the first one.
+ * outline, the last curve also comes before the first one. Adds each new line to `made`.
  */
-export function joinLines(curves: readonly Curve2D[]): Curve2D[] {
+export function joinLines(curves: readonly Curve2D[], made: Curve2D[]): Curve2D[] {
   const joined: Curve2D[] = [];
   for (const curve of curves) {
     const previous = joined.at(-1);
     const line = previous && asOneLine(previous, curve);
-    if (line) joined[joined.length - 1] = line;
-    else joined.push(curve);
+    if (line) {
+      made.push(line);
+      joined[joined.length - 1] = line;
+    } else joined.push(curve);
   }
   const [first, last] = [joined[0], joined.at(-1)];
   if (!first || !last || joined.length < 3 || !samePoint(last.lastPoint, first.firstPoint)) {
     return joined;
   }
   const line = asOneLine(last, first);
-  return line ? [line, ...joined.slice(1, -1)] : joined;
+  if (!line) return joined;
+  made.push(line);
+  return [line, ...joined.slice(1, -1)];
 }
