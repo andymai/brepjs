@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, beforeAll } from 'vitest';
-import { initKernel } from './setup.js';
+import { currentKernel, initKernel } from './setup.js';
 import * as brepjs from '@/index.js';
 import { type Vec3, extrude, face, getFaces, measureArea, measureVolume } from '@/index.js';
 import type { ClosedWire, Dimension } from '@/core/shapeTypes.js';
 import type { PlanarWire } from '@/core/validityTypes.js';
-import { unwrap } from '@/core/result.js';
+import { unwrap, unwrapErr } from '@/core/result.js';
 
 type RoofWire = ClosedWire<Dimension> & PlanarWire<Dimension>;
 
@@ -89,6 +89,22 @@ describe('roof', () => {
     expect(['ROOF_FAILED', '1382900.757', '54491.000']).toContain(area);
   });
 
+  it.each([60, 85])('returns for a round footprint of 0.03 with a slope of %s', (angle) => {
+    const round = (value: number) => Math.round(value * 1e8) / 1e8;
+    const footprint = Array.from({ length: 36 }, (_, i): Vec3 => {
+      const turn = (i * Math.PI) / 18 - 1.1630486;
+      return [round(0.015 * Math.cos(turn)), round(0.015 * Math.sin(turn)), 0];
+    });
+    const result = roof(roofWire(footprint), { angle });
+    if (angle === 85 && currentKernel === 'brepkit') {
+      expect(unwrapErr(result).code).toBe('ROOF_FAILED');
+      return;
+    }
+    const area = 18 * 0.015 ** 2 * Math.sin(Math.PI / 18);
+    const height = 0.015 * Math.cos(Math.PI / 36) * Math.tan((angle * Math.PI) / 180);
+    expect(unwrap(measureVolume(unwrap(result))) / ((area * height) / 3)).toBeCloseTo(1, 4);
+  });
+
   it('reads the corners of a wire with reversed edges', () => {
     const wires = getFaces(own(brepjs.box(20, 10, 20))).map((f) => outerWire(f) as RoofWire);
     const flat = wires.filter((w) => roof(w).ok);
@@ -98,6 +114,33 @@ describe('roof', () => {
     const sides = ['0,0 10,0', '10,10 10,0', '10,10 0,10', '0,10 0,0'].map(side);
     expectRoof(unwrap(wire(sides)) as RoofWire, hipVolume(10, 10));
     expect(roof(unwrap(wire(sides.slice(1))) as RoofWire).ok).toBe(false);
+  });
+
+  it('stands at the height of its wire', () => {
+    const block = own(brepjs.box(10, 10, 20));
+    const top = getFaces(block).find((f) => brepjs.faceCenter(f)[2] > 19);
+    if (!top) throw new Error('expected a top face');
+    const hat = unwrap(roof(outerWire(top) as RoofWire));
+    const { zMin, zMax } = brepjs.getBounds(hat);
+    expect(zMin).toBeCloseTo(20, 5);
+    expect(zMax).toBeCloseTo(25, 5);
+    const house = own(unwrap(brepjs.fuse(block, hat)));
+    expect(unwrap(measureVolume(house))).toBeCloseTo(2000 + hipVolume(10, 10), 3);
+  });
+
+  it.each([
+    ['a square', 10, 10],
+    ['a long, thin strip', 1000, 0.01],
+  ])('refuses a wire that is not horizontal: %s', (_name, length, width) => {
+    const slope: Vec3[] = [
+      [0, 0, 0],
+      [length, 0, 0],
+      [length, width, width],
+      [0, width, width],
+    ];
+    const result = roof(outerWire(unwrap(polygon(slope))) as RoofWire);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.message).toContain('not horizontal');
   });
 
   it('creates a roof from a rectangular wire', () => {

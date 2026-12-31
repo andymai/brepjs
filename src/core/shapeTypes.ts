@@ -459,14 +459,15 @@ export function castResultShapeWithKnownType<D extends Dimension = '3D'>(
  * Brand a slot owned by someone else (e.g. the topology cache) as a **borrowed**
  * handle of a known type — no `downcast` (it would alias the source on occt-wasm
  * >= 3.7.0), no ownership, no-op disposal. The returned handle shares the source
- * slot's identity, so `isSame`/`hashCode` still match it; it is valid only while
- * the owner lives. See {@link createBorrowedHandle}.
+ * slot's identity, so `isSame`/`hashCode` still match it; it is valid until
+ * someone disposes `owner`. See {@link createBorrowedHandle}.
  */
 export function borrowShapeWithKnownType<D extends Dimension = '3D'>(
   ocShape: KernelShape,
   knownType: ShapeType,
+  owner: ShapeHandle,
   dim?: D
 ): AnyShape<D> {
   setCachedType(ocShape, knownType);
-  return brandHandle<D>(createBorrowedHandle(ocShape), dim);
+  return brandHandle<D>(createBorrowedHandle(ocShape, owner), dim);
 }

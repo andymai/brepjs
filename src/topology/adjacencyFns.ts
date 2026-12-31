@@ -28,8 +28,12 @@ import { getOrCreateCache, getFaces, getEdges, getVertices } from './topologyQue
  * the cache still points at. A borrowed handle preserves identity while leaving
  * ownership (and disposal) with the cache — freed when the parent is disposed.
  */
-function wrapAll<T extends AnyShape<Dimension>>(shapes: KernelShape[], type: ShapeType): T[] {
-  return shapes.map((s) => borrowShapeWithKnownType(s, type) as T);
+function wrapAll<T extends AnyShape<Dimension>>(
+  parent: AnyShape<Dimension>,
+  shapes: KernelShape[],
+  type: ShapeType
+): T[] {
+  return shapes.map((s) => borrowShapeWithKnownType(s, type, parent) as T);
 }
 
 /**
@@ -230,7 +234,7 @@ export function facesOfEdge<D extends Dimension>(parent: AnyShape<D>, edge: Edge
     }
   }
 
-  return wrapAll<Face<D>>(results, 'face');
+  return wrapAll<Face<D>>(parent, results, 'face');
 }
 
 /**
@@ -265,7 +269,7 @@ export function facesOfVertex<D extends Dimension>(
     }
   }
 
-  return wrapAll<Face<D>>(results, 'face');
+  return wrapAll<Face<D>>(parent, results, 'face');
 }
 
 /**
@@ -347,7 +351,7 @@ export function adjacentFaces<D extends Dimension>(parent: AnyShape<D>, face: Fa
   // faceEdgeHandles were extracted only to key into the map; release them.
   // neighborRaw are cache-owned face handles — wrapAll copies, never consumes.
   for (const e of faceEdgeHandles) e[Symbol.dispose]();
-  return wrapAll<Face<D>>(neighborRaw, 'face');
+  return wrapAll<Face<D>>(parent, neighborRaw, 'face');
 }
 
 // Per-kernel memo of whether kernel.sharedEdges is a real implementation. occt-wasm

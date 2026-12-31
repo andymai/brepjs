@@ -22,10 +22,11 @@ jobs:
   worker:
     if: vars.FACTORY_ENABLED == 'true'
     permissions:
+      actions: read
       contents: read
       issues: read
     cache-mode: read
-    uses: andymai/factory/.github/workflows/worker.yml@3bb66283a41d2eb3698248d4e69c46a0e52a7d00 # main of 2026-12-30
+    uses: andymai/factory/.github/workflows/worker.yml@main # zizmor: ignore[unpinned-uses]
     with:
       issue: ${{ inputs.issue }}
     secrets:

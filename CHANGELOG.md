@@ -1,5 +1,61 @@
 # Changelog
 
+## [20.33.34](https://github.com/andymai/brepjs/compare/brepjs-v20.33.33...brepjs-v20.33.34) (2026-12-30)
+
+
+### Bug Fixes
+
+* **operations:** put a roof at the height of its wire ([#3085](https://github.com/andymai/brepjs/issues/3085)) ([4c246e2](https://github.com/andymai/brepjs/commit/4c246e259062fa898c1003881b4666a0f5ef7350))
+
+## [20.33.33](https://github.com/andymai/brepjs/compare/brepjs-v20.33.32...brepjs-v20.33.33) (2026-12-30)
+
+
+### Bug Fixes
+
+* **operations:** put the first and last section of a sweep on the ends of the spine ([#3081](https://github.com/andymai/brepjs/issues/3081)) ([8a23160](https://github.com/andymai/brepjs/commit/8a2316099f2d9dd56d1deefb2d1537054617ed67))
+
+## [20.33.32](https://github.com/andymai/brepjs/compare/brepjs-v20.33.31...brepjs-v20.33.32) (2026-12-30)
+
+
+### Bug Fixes
+
+* **core:** free the kernel shapes that a program loses ([#3079](https://github.com/andymai/brepjs/issues/3079)) ([ebedb7b](https://github.com/andymai/brepjs/commit/ebedb7b4145f91ba22d5c3f90a3a1dde9782ab9e))
+
+## [20.33.31](https://github.com/andymai/brepjs/compare/brepjs-v20.33.30...brepjs-v20.33.31) (2026-12-30)
+
+
+### Bug Fixes
+
+* **topology:** refuse a size of 0 in cylinder, sphere and torus ([#3077](https://github.com/andymai/brepjs/issues/3077)) ([0089337](https://github.com/andymai/brepjs/commit/0089337bf4fddd41038d1c7a995b0d4e4ab8f70b))
+
+## [20.33.30](https://github.com/andymai/brepjs/compare/brepjs-v20.33.29...brepjs-v20.33.30) (2026-12-30)
+
+
+### Bug Fixes
+
+* **topology:** keep the tag and the color of a drafted face ([#3073](https://github.com/andymai/brepjs/issues/3073)) ([f436a34](https://github.com/andymai/brepjs/commit/f436a34e10aaccb9bc030f37ba5bf5f761ca759d))
+
+## [20.33.29](https://github.com/andymai/brepjs/compare/brepjs-v20.33.28...brepjs-v20.33.29) (2026-12-30)
+
+
+### Bug Fixes
+
+* **manifold:** let isPlanarWire() refuse a wire that is not planar ([#3072](https://github.com/andymai/brepjs/issues/3072)) ([e34e94b](https://github.com/andymai/brepjs/commit/e34e94b90a2697c008e044d16be881b19e822717))
+
+## [20.33.28](https://github.com/andymai/brepjs/compare/brepjs-v20.33.27...brepjs-v20.33.28) (2026-12-30)
+
+
+### Bug Fixes
+
+* **operations:** return from roof() for a very small round footprint ([#3070](https://github.com/andymai/brepjs/issues/3070)) ([ada2ca0](https://github.com/andymai/brepjs/commit/ada2ca0020198239ed32bab97af58e3520b2dab7))
+
+## [20.33.27](https://github.com/andymai/brepjs/compare/brepjs-v20.33.26...brepjs-v20.33.27) (2026-12-30)
+
+
+### Bug Fixes
+
+* **kernel:** return an error from loft() for an end point in line with an edge ([#3068](https://github.com/andymai/brepjs/issues/3068)) ([f301f45](https://github.com/andymai/brepjs/commit/f301f457c9d1690630977597a15281fd7754fc2c))
+
 ## [20.33.26](https://github.com/andymai/brepjs/compare/brepjs-v20.33.25...brepjs-v20.33.26) (2026-12-30)
 
 

@@ -42,7 +42,10 @@ export type { ExtrusionProfile, SweepOptions } from './extrudeUtils.js';
 export interface SweepSectionConfig {
   /** The profile wire for this section. */
   wire: Wire<Dimension>;
-  /** Location along the spine as a parameter in [0.0, 1.0]. Auto-distributed if omitted. */
+  /**
+   * Location along the spine as a parameter in [0.0, 1.0]. If omitted, the first section is at the
+   * start, the last one is at the end, and the others are at equal distances between them.
+   */
   location?: number;
 }
 
@@ -491,7 +494,7 @@ function validateSectionLocations(
   const explicitLocations = sections.map((s) => s.location);
   for (let i = 0; i < explicitLocations.length; i++) {
     const loc = explicitLocations[i];
-    if (loc !== undefined && (loc < 0 || loc > 1)) {
+    if (loc !== undefined && !(loc >= 0 && loc <= 1)) {
       return validationError(
         BrepErrorCode.MULTI_SWEEP_FAILED,
         `Section ${i} location ${loc} is out of range [0, 1]`
@@ -517,35 +520,15 @@ function computeSectionParams(
   kernel: ReturnType<typeof getKernel>
 ): Result<number[]> {
   const [uFirst, uLast] = kernel.curveParameters(spine.wrapped);
-  const uRange = uLast - uFirst;
-
-  // Build params: explicit locations override, gaps are linearly interpolated
-  // between the nearest explicit neighbors (or 0/1 at boundaries).
-  const params: number[] = new Array(sections.length);
-  // First pass: resolve explicit locations
-  for (let i = 0; i < sections.length; i++) {
-    const loc = sections[i]?.location;
-    params[i] = loc !== undefined ? uFirst + loc * uRange : Number.NaN;
-  }
-  // Second pass: interpolate gaps between explicit anchors
-  let prevIdx = -1;
-  let prevVal = uFirst; // implicit 0.0 at start
-  for (let i = 0; i <= sections.length; i++) {
-    const isEnd = i === sections.length;
-    const isExplicit = !isEnd && !Number.isNaN(params[i] ?? Number.NaN);
-    if (isExplicit || isEnd) {
-      const nextVal = isEnd ? uLast : (params[i] ?? uLast);
-      // Fill gap between prevIdx+1 and i-1
-      const gapCount = i - prevIdx - 1;
-      for (let g = 1; g <= gapCount; g++) {
-        params[prevIdx + g] = prevVal + (g / (gapCount + 1)) * (nextVal - prevVal);
-      }
-      if (!isEnd) {
-        prevIdx = i;
-        prevVal = params[i] ?? uFirst;
-      }
-    }
-  }
+  const locations = sections.map(({ location }) => location);
+  locations[0] ??= 0;
+  locations[locations.length - 1] ??= 1;
+  let previous = 0;
+  const params = locations.map((location, i) => {
+    const next = locations.findIndex((l, j) => j >= i && l !== undefined);
+    previous = location ?? previous + ((locations[next] ?? 1) - previous) / (next - i + 1);
+    return uFirst + previous * (uLast - uFirst);
+  });
 
   // Validate: final params must be strictly increasing
   for (let i = 1; i < params.length; i++) {
@@ -570,9 +553,9 @@ function computeSectionParams(
 /**
  * Sweep multiple profile sections along a spine wire.
  *
- * Each section wire is positioned at a point along the spine (either at an
- * explicit `location` parameter or auto-distributed evenly). The profiles
- * are then lofted using `BRepOffsetAPI_ThruSections`.
+ * Each section wire is positioned at a point along the spine: at its `location`,
+ * or evenly from the start to the end of the spine. The profiles are then lofted
+ * using `BRepOffsetAPI_ThruSections`.
  *
  * @param sections - At least 2 section configs with profile wires.
  * @param spine - The path wire to sweep along.
