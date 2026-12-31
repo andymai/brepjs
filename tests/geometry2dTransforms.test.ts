@@ -171,6 +171,33 @@ describe('the 2D functions of the adapters', () => {
     }
   );
 
+  it.each(Object.entries(adapters))(
+    'approximates a piece that is not in the range of its curve (%s)',
+    (_name, ops) => {
+      const bezier = ops.makeBezier2d([
+        [0, 0],
+        [1, 2],
+        [3, 0],
+      ]);
+      for (const [from, to] of [
+        [2, 3],
+        [0.5, 2],
+      ] as const) {
+        const piece = ops.trimCurve2d(bezier, from, to);
+        const spline = ops.approximateCurve2dAsBSpline(piece, 1e-4, 'C0', 200);
+        const { first, last } = ops.getCurve2dBounds(spline);
+        for (const [end, t] of [
+          [first, from],
+          [last, to],
+        ] as const) {
+          const [x, y] = ops.evaluateCurve2d(spline, end);
+          const [ex, ey] = ops.evaluateCurve2d(bezier, t);
+          expect(Math.hypot(x - ex, y - ey)).toBeCloseTo(0, 6);
+        }
+      }
+    }
+  );
+
   it.each(Object.entries(adapters))('reads the data of a B-spline (%s)', (_name, ops) => {
     const spline = ops.makeBSpline2d([
       [0, 0],

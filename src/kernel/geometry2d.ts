@@ -812,15 +812,17 @@ export function curveKnotParams(c: Curve2dObj): number[] {
 
 /**
  * The exact B-spline of a Bezier or B-spline basis over its trim range, traversed
- * from `from` to `to`; null for an empty range.
+ * from `from` to `to`; null for an empty range, or a range that is not in the basis.
  */
 export function trimmedPoleCurve(
   basis: Bezier2d | BSpline2d,
   from: number,
   to: number
 ): BSpline2d | null {
-  if (from === to) return null;
-  const sub = subBSpline2d(asBSpline2d(basis), Math.min(from, to), Math.max(from, to));
+  const [low, high] = [Math.min(from, to), Math.max(from, to)];
+  const { first, last } = curveBounds(basis);
+  if (low === high || low < first - 1e-9 || high > last + 1e-9) return null;
+  const sub = subBSpline2d(asBSpline2d(basis), low, high);
   if (from < to) return sub;
   const reversed = reverseCurve2d(sub);
   return reversed.__bk2d === 'bspline' ? reversed : null;
