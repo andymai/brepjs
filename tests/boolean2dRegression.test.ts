@@ -714,6 +714,18 @@ describe('an inside test whose line touches a corner (#3050)', () => {
     }
   });
 
+  it('gives a Bezier curve a box that contains the full curve', () => {
+    const pen = draw([10, 5]).cubicBezierCurveTo([0, 5], [8, 9], [3, 7]);
+    const [curve] = pen.done().blueprint.curves;
+    if (!curve) throw new Error('expected a curve');
+    const [, top] = curve.value(1 - 1 / Math.sqrt(3));
+
+    const { bounds } = curve.boundingBox;
+    expect(bounds[0]).toEqual([0, 5].map((v) => expect.closeTo(v, 5)));
+    expect(bounds[1]).toEqual([10, top].map((v) => expect.closeTo(v, 5)));
+    expect(bounds[1][1]).toBeGreaterThan(top - 1e-9);
+  });
+
   it('gives the side of a point when several lines to the outside touch a corner', () => {
     const outline = draw([0, 0])
       .lineTo([6.1589285714285715, 0])

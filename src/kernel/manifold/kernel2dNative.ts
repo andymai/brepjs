@@ -536,6 +536,26 @@ function bezierD1(pts: Vec2[], t: number): Vec2 {
   return bezierAt(diff, t);
 }
 
+/** The ends of a Bezier curve, and the points where it turns back in X or in Y. */
+function bezierExtremes(poles: Vec2[]): Vec2[] {
+  const found = [bezierAt(poles, 0), bezierAt(poles, 1)];
+  for (const axis of [0, 1] as const) {
+    const slope = (t: number) => bezierD1(poles, t)[axis];
+    for (let i = 0; i < 24; i++) {
+      let lo = i / 24;
+      let hi = (i + 1) / 24;
+      if (slope(lo) * slope(hi) > 0) continue;
+      while (hi - lo > 1e-9) {
+        const middle = (lo + hi) / 2;
+        if (slope(lo) * slope(middle) > 0) lo = middle;
+        else hi = middle;
+      }
+      found.push(bezierAt(poles, lo));
+    }
+  }
+  return found;
+}
+
 /**
  * Segment count for a conic arc, driven by chord-height tolerance rather than a
  * fixed count: the polygon's sagitta is `ρ(1 − cos(Δθ/2))`, so to keep it under
@@ -960,14 +980,18 @@ function makeNativeKernel2DOps(
       let pts: Vec2[];
       if (isNative(h)) {
         const c = asC(h);
-        pts = c.k === 'conic' ? conicExtremes(c) : sample(c);
+        if (c.k === 'conic') pts = conicExtremes(c);
+        else pts = c.k === 'bezier' ? bezierExtremes(c.pts) : sample(c);
       } else {
-        // OCCT curve (e.g. post-boolean blueprint): sample via the OCCT kernel.
+        // A curve of the OCCT kernel, for example after a boolean.
         const o = occtOr('addCurveToBBox2d');
-        const { first, last } = o.getCurve2dBounds(h);
-        pts = [];
-        for (let i = 0; i <= 32; i++)
-          pts.push(o.evaluateCurve2d(h, first + ((last - first) * i) / 32));
+        const own = o.createBoundingBox2d();
+        o.addCurveToBBox2d(own, h, 0);
+        const { xMin, yMin, xMax, yMax } = o.getBBox2dBounds(own);
+        pts = [
+          [xMin, yMin],
+          [xMax, yMax],
+        ];
       }
       for (const [x, y] of pts) {
         if (x < box.min[0]) box.min[0] = x;
