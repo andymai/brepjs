@@ -145,19 +145,29 @@ export function makeNewFaceWithinFace(originFace: Face, wire: ClosedWire): Orien
   const face = kernel.makeFaceOnSurface(originFace.wrapped, wire.wrapped);
   if (isPlanarFace(originFace) || kernel.isValid(face)) return createFace(face) as OrientedFace;
   kernel.dispose(face);
-  // On a curved surface the face has no area until the wire has curves in the
-  // parameters of that surface. The kernel writes them into the edges, so it gets a copy.
   using scope = new DisposalScope();
-  const copy = scope.register(createWire(kernel.copyShape(wire.wrapped)));
-  const fitted = scope.register(
-    createWire(kernel.fixWireOnFace(copy.wrapped, originFace.wrapped, 1e-9))
-  );
+  const fitted = fitWireOnFace(wire, originFace, scope);
   const fittedFace = kernel.makeFaceOnSurface(originFace.wrapped, fitted.wrapped);
   if (kernel.isValid(fittedFace)) return createFace(fittedFace) as OrientedFace;
   kernel.dispose(fittedFace);
-  return unwrap(
-    err(kernelError('FACE_BUILD_FAILED', 'The outline does not bound a valid face on this surface'))
-  );
+  return unwrap(invalidFace('outline does'));
+}
+
+const invalidFace = (cause: string) =>
+  err(kernelError('FACE_BUILD_FAILED', `The ${cause} not bound a valid face on this surface`));
+
+/**
+ * A copy of the wire with curves in the parameters of the face. Without them, a wire on a curved
+ * surface bounds no area. The kernel writes them into the edges, so the caller's wire stays as it is.
+ */
+function fitWireOnFace<D extends Dimension>(
+  wire: ClosedWire<D>,
+  face: Face<D>,
+  scope: DisposalScope
+): Wire {
+  const kernel = getKernel();
+  const copy = scope.register(createWire(kernel.copyShape(wire.wrapped)));
+  return scope.register(createWire(kernel.fixWireOnFace(copy.wrapped, face.wrapped, 1e-9)));
 }
 
 /**
@@ -447,12 +457,17 @@ export function addHolesInFace<D extends Dimension = '3D'>(
   face: Face<D>,
   holes: ClosedWire<D>[]
 ): OrientedFace<D> {
-  return createFace<D>(
-    getKernel().addHolesInFace(
-      face.wrapped,
-      holes.map((h) => h.wrapped)
-    )
-  ) as OrientedFace<D>;
+  const kernel = getKernel();
+  const planar = isPlanarFace(face);
+  using scope = new DisposalScope();
+  const fitted = planar ? holes : holes.map((hole) => fitWireOnFace(hole, face, scope));
+  const result = kernel.addHolesInFace(
+    face.wrapped,
+    fitted.map((hole) => hole.wrapped)
+  );
+  if (planar || kernel.isValid(result)) return createFace<D>(result) as OrientedFace<D>;
+  kernel.dispose(result);
+  return unwrap(invalidFace('holes do'));
 }
 
 /**
