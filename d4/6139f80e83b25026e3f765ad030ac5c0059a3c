@@ -1,0 +1,65 @@
+.release-please-manifest.json
+  s_e657dd9f1dda20::t_516df98bb8d104 2
+CHANGELOG.md
+  s_e657dd9f1dda20::t_a387851d93f11d 3-9
+apps/docs/reference/errors.md
+  s_e657dd9f1dda20::t_12f78eb0d069f2 134
+package-lock.json
+  s_e657dd9f1dda20::t_74c5d0d5fe20c6 3,9
+package.json
+  s_e657dd9f1dda20::t_f4bffa5e5ff112 3
+src/2d/blueprints/blueprintCustomCorners.ts
+  s_e657dd9f1dda20::t_3ebb8346f2ff11 1-11,17,21,25-39,41,43-57,59-67,70-81,84-90,93,137,153
+src/2d/lib/customCorners.ts
+  s_e657dd9f1dda20::t_5e33ff24a1289c 18,72-83,85-86,88-93,97,99,129,131,133-149,157-192,196-197,206-207,213-214,217-218
+src/2d/lib/index.ts
+  s_e657dd9f1dda20::t_44b48d2cca5455 10
+src/2d/lib/intersections.ts
+  s_e657dd9f1dda20::t_f4ccf9017e4944 14-23,46
+src/2d/lib/joinLines.ts
+  s_e657dd9f1dda20::t_a08c55b7692299 1-39
+src/kernel/hullGeometry.ts
+  s_e657dd9f1dda20::t_2d68c16b8c4d86 20-30
+src/kernel/manifold/profileOps.ts
+  s_e657dd9f1dda20::t_615e01c6ea364f 61
+src/kernel/occt/hullOps.ts
+  s_e657dd9f1dda20::t_0287c31645f7ef 10,12,29-30
+src/kernel/occtWasm/constructionOps.ts
+  s_e657dd9f1dda20::t_56d7ce1fee5341 334-335,349
+src/kernel/occtWasm/hullOps.ts
+  s_e657dd9f1dda20::t_5a0928dd66435a 4,12,14-20,31,34-87,90,93-112,114-138,148,150-151
+src/sketching/sketchFns.ts
+  s_e657dd9f1dda20::t_a1a2020ad4c470 393-394
+src/topology/hullFns.ts
+  s_e657dd9f1dda20::t_ce48ffe7ffefaf 19-23,45-46
+src/topology/surfaceBuilders.ts
+  s_e657dd9f1dda20::t_c9014d7b355441 69,149,153-170,460-470
+tests/customCornerHandleLeaks.test.ts
+  s_e657dd9f1dda20::t_f07a53e0c07c90 16,19,116-129,160,165-169
+tests/drawingCorners.test.ts
+  s_e657dd9f1dda20::t_1b4184574f981e 1-110
+tests/helpers/kernelDivergences.ts
+  s_e657dd9f1dda20::t_12a731094b43bb 775-783
+tests/hullFns.test.ts
+  s_e657dd9f1dda20::t_6cf55262eaa55c 3,6-13,16,23,29,111-190
+tests/sketcher2d.test.ts
+  s_e657dd9f1dda20::t_8e3f490a7ddb72 43,764-792
+tests/wasmArenaDisposal.test.ts
+  s_e657dd9f1dda20::t_d055d0ea863c30 922-932
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d46139f80e83b25026e3f765ad030ac5c0059a3c",
+  "prompts": {},
+  "sessions": {
+    "s_e657dd9f1dda20": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0805d3f9-b8f1-46f5-895b-2cbf0a0976c8",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
