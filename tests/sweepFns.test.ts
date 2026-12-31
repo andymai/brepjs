@@ -1,12 +1,16 @@
 import { describe, expect, it, beforeAll } from 'vitest';
-import { initKernel } from './setup.js';
+import { currentKernel, initKernel } from './setup.js';
+import { skipIfDiverges } from './helpers/kernelDivergences.js';
 import {
+  guidedSweep,
   sketchCircle,
+  sketchRectangle,
   line,
   wire,
   castShape,
   sweep,
   helix,
+  isErr,
   isOk,
   unwrap,
   isSolid,
@@ -19,6 +23,8 @@ import {
   getKernel,
 } from '@/index.js';
 import type { ClosedWire, Wire } from '@/core/shapeTypes.js';
+import type { Result } from '@/core/result.js';
+import type { Vec3 } from '@/core/types.js';
 
 describe('sweepFns', () => {
   beforeAll(async () => {
@@ -64,6 +70,39 @@ describe('sweepFns', () => {
     const result = sweep(profile, spine, { transitionMode: 'round' });
     expect(isOk(result)).toBe(true);
     expect(isShape3D(unwrap(result))).toBe(true);
+  });
+
+  it('refuses a transformed sweep that is not valid', (ctx) => {
+    skipIfDiverges(ctx, 'guidedSweepFns');
+    using profile = sketchRectangle(2, 2).wire;
+    const at = (degrees: number) => {
+      const angle = (degrees * Math.PI) / 180;
+      const end: Vec3 = [10 * Math.sin(angle), 0, 10 + 10 * Math.cos(angle)];
+      return unwrap(wire([line([0, 0, 0], [0, 0, 10]), line([0, 0, 10], end)]));
+    };
+    const transformed = { transitionMode: 'transformed' } as const;
+    using corner = at(90);
+    const refused: Result<unknown>[] = [
+      sweep(profile, corner, transformed),
+      sweep(profile, corner, transformed, true),
+      guidedSweep(profile, corner, []),
+      guidedSweep(profile, corner, [], { solid: false }),
+    ];
+    for (const result of refused) {
+      // brepkit ignores the mode, and its result is valid.
+      expect(isOk(result)).toBe(currentKernel === 'brepkit');
+      if (!isErr(result)) continue;
+      expect(result.error.message).toContain("'transformed'");
+      expect(result.error.suggestion).toContain("'right'");
+    }
+
+    using bend = at(30);
+    using bent = unwrap(sweep(profile, bend, transformed));
+    expect(isValid(bent)).toBe(true);
+    using guided = unwrap(guidedSweep(profile, bend, []));
+    expect(isValid(guided)).toBe(true);
+    using right = unwrap(sweep(profile, corner, { transitionMode: 'right' }));
+    expect(unwrap(measureVolume(right)) / 80).toBeCloseTo(1, 1);
   });
 
   it('sweep with transition mode produces a solid with expected volume', () => {

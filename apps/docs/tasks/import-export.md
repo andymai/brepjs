@@ -159,6 +159,23 @@ All imports return `Result<Shape, BrepError>`. Failures during import almost alw
 
 A STEP or IGES file holding one solid imports as that `Solid`. An assembly, or any file with several parts, imports as a `Compound` of every part, each at the placement the file gives it; `getSolids` lists the parts. Part names and colors in the file are not read.
 
+### SVG: outlines for a 3D part
+
+`importSVGDrawings` gives one `Drawing` for each `<path>` that fills an area. A loop that runs in the opposite direction inside another loop is a hole, which is the default fill rule of SVG (`nonzero`):
+
+<!-- @run-test volume=128 -->
+
+```typescript
+import { importSVGDrawings, unwrap } from 'brepjs/quick';
+
+const svg = '<svg><path d="M0 0H10V10H0Z M2 2V8H8V2Z"/></svg>';
+const solids = unwrap(importSVGDrawings(svg)).map((ring) => ring.sketchOnPlane('XY').extrude(2));
+
+export default solids[0];
+```
+
+The function reads only the `d` attribute. `importSVG` gives the curves of each path without the fill.
+
 ### Always heal imported shapes
 
 Imports (especially STEP from third-party tools) often have minor invalidity: gaps between faces, edges with the wrong precision, vertices that don't quite match. Always heal before operating on imported shapes:
@@ -210,7 +227,7 @@ if (file) {
 }
 ```
 
-`File` is a `Blob` subtype; every `import*` that takes a `Blob` accepts both (`importSVG` takes the SVG text instead).
+`File` is a `Blob` subtype; every `import*` that takes a `Blob` accepts both (`importSVG` and `importSVGDrawings` take the SVG text instead).
 
 ### Node: read/write disk
 
