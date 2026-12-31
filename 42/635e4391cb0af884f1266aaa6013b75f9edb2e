@@ -4,12 +4,18 @@ packages/brepjs-families/src/resolve.ts
 packages/brepjs-bim/tests/familiesTypesAndAppearance.test.ts
   s_2c3aaa0c4bef42::t_9d766276b557bb 1304-1363,1366-1380
   s_2c3aaa0c4bef42::t_40eb7aed8a4aef 1364-1365
+  h_b755e1950659f4 1304-1321,1347-1353,1356-1360,1363,1366-1368,1380
 ---
 {
   "schema_version": "authorship/3.0.0",
   "git_ai_version": "1.7.8",
   "base_commit_sha": "42635e4391cb0af884f1266aaa6013b75f9edb2e",
   "prompts": {},
+  "humans": {
+    "h_b755e1950659f4": {
+      "author": "Andy Aragon <hi@andymai.com>"
+    }
+  },
   "sessions": {
     "s_2c3aaa0c4bef42": {
       "agent_id": {
