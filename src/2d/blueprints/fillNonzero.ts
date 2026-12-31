@@ -29,8 +29,11 @@ interface Piece {
   sum: Point2D;
 }
 
-const pointAt = (curve: Curve2D, fraction: number) =>
+export const pointAt = (curve: Curve2D, fraction: number) =>
   curve.value(curve.firstParameter + fraction * (curve.lastParameter - curve.firstParameter));
+
+export const hasLength = (c: Curve2D) =>
+  ![c.lastPoint, pointAt(c, 0.5)].every((p) => isJoined(p, c.firstPoint));
 
 /** Whether two boxes overlap or touch. A shared side is not exactly the same in both boxes. */
 function isNear(a: BoundingBox2d, b: BoundingBox2d): boolean {
@@ -220,8 +223,6 @@ function piecesOf(
   };
   const cut = (c: Curve2D) => c.splitAt(cuts.get(c) ?? [], PRECISION_INTERSECTION / 1000);
   const parts = outlines.map(({ curves }) => curves.flatMap(cut));
-  const hasLength = (c: Curve2D) =>
-    ![c.lastPoint, pointAt(c, 0.5)].every((p) => isJoined(p, c.firstPoint));
   const pieces = parts.map((own) => own.filter(hasLength).map(pieceOf));
   return { parts, pieces };
 }
@@ -255,6 +256,31 @@ export function fillNonzero(outlines: Blueprint[]): Blueprint[] {
     filled.flatMap(({ curves }) => curves)
   );
   return filled;
+}
+
+/**
+ * The same as {@link fillNonzero}, but the direction also counts for an outline that is fully
+ * inside another one. If both run in the same direction, the inner outline goes.
+ */
+export function fillNested(outlines: Blueprint[]): Blueprint[] {
+  const filled = fillNonzero(outlines);
+  if (filled !== outlines) return filled;
+  const traces = outlines.map(({ curves }) =>
+    curves.flatMap((c) => stepsAlong(c, c.firstParameter, c.lastParameter))
+  );
+  const kept = outlines.filter(({ curves: [curve] }, i) => {
+    if (!curve) return false;
+    const windings = outlines.map(({ boundingBox }, j) =>
+      isNear(boundingBox, curve.boundingBox) ? windingsAt(curve, traces[j] ?? []) : [0, 0]
+    );
+    const inner = windings[i]?.[0] ? 0 : 1;
+    const inside = windings.reduce((sum, winding) => sum + (winding[inner] ?? 0), 0);
+    const around = inside - (windings[i]?.[inner] ?? 0);
+    return (inside === 0) !== (around === 0);
+  });
+  const curvesOf = (all: Blueprint[]) => all.flatMap(({ curves }) => curves);
+  deleteUnused(curvesOf(outlines), curvesOf(kept));
+  return kept;
 }
 
 /**

@@ -9,7 +9,9 @@ import {
   face,
   importSVGPathD,
   importSVG,
+  importSVGDrawings,
   isClosedWire,
+  isSolid,
   isValid,
   measureVolume,
   translate,
@@ -290,9 +292,67 @@ describe('importSVG', () => {
   });
 });
 
+const RING_ICON =
+  'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z';
+
+describe('importSVGDrawings', () => {
+  const svgOf = (...paths: string[]) =>
+    `<svg>${paths.map((d) => `<path d="${d}"/>`).join('')}</svg>`;
+  // Manifold has a polygon in place of each curve.
+  const digits = currentKernel === 'manifold' ? 0 : 2;
+
+  it.each<[string, string, number]>([
+    ['a ring icon', RING_ICON, 113.1946],
+    ['a square ring', 'M0 0H10V10H0Z M2 2V8H8V2Z', 64],
+    ['two loops in the same direction', 'M0 0H10V10H0Z M2 2H8V8H2Z', 100],
+    ['two squares', 'M2 2H6V6H2Z M12 2H16V6H12Z', 32],
+    ['three squares', 'M2 2H6V6H2Z M12 2H16V6H12Z M2 12H6V16H2Z', 48],
+    ['a plate with two holes', 'M0 0H20V10H0Z M2 2V8H8V2Z M12 2V8H18V2Z', 128],
+    ['a hole with a part in it', 'M0 0H10V10H0Z M2 2V8H8V2Z M4 4H6V6H4Z', 68],
+    ['a hole in two loops of the same direction', 'M0 0H10V10H0Z M1 1H9V9H1Z M3 3V7H7V3Z', 100],
+    ['a hole that needs both loops', 'M0 0H10V10H0Z M1 1V9H9V1Z M3 3V7H7V3Z', 52],
+    ['two loops that cross', 'M0 0H6V6H0Z M4 4H10V10H4Z', 68],
+    ['a loop that crosses itself', 'M0 0L4 4V0L0 4Z', 8],
+    ['a loop without Z', 'M0 0H4V4H0', 16],
+    ['a loop after Z without M', 'M0 0H4V4H0Z h-2v-2h2z', 20],
+    ['a line and a triangle', 'M5 12h14 M12 5l7 7-7 7', 49],
+    ['a line without length', 'M0 0h0H4V4H0Z', 16],
+    ['arcs around a hole', 'M0 4A6 4 0 0 0 12 4A6 4 0 0 0 0 4Z M4 3H8V5H4Z', 24 * Math.PI - 8],
+    ['a hole of arcs', 'M0 0V8H12V0Z M4 4A2 1 30 0 1 8 4A2 1 30 0 1 4 4Z', 96 - 3.5 * Math.PI],
+  ])('%s gives a valid solid', (_, path, area) => {
+    const drawings = unwrap(importSVGDrawings(svgOf(path)));
+    expect(drawings).toHaveLength(1);
+    for (const drawing of drawings) {
+      using solid = (drawing.sketchOnPlane('XY') as Sketch).extrude(2);
+      expect(isValid(solid)).toBe(true);
+      expect(unwrap(measureVolume(solid))).toBeCloseTo(2 * area, digits);
+      drawing.delete();
+    }
+  });
+
+  it('gives one drawing for each path, and none for a path without an area', () => {
+    const drawings = unwrap(
+      importSVGDrawings(svgOf('M0 0H4V4H0Z', 'M5 12h14', 'M1 1', 'M2 0H4V4H2Z M9 0H8V4H9Z'))
+    );
+    expect(drawings.map(({ boundingBox }) => boundingBox.width)).toEqual([
+      expect.closeTo(4),
+      expect.closeTo(7),
+    ]);
+    const [square, two] = drawings.map((d) => (d.sketchOnPlane('XY') as Sketch).extrude(1));
+    expect(square && isSolid(square)).toBe(true);
+    expect(two && unwrap(measureVolume(two))).toBeCloseTo(12, 6);
+    for (const each of [...drawings, square, two]) each?.delete();
+  });
+
+  it('gives an error if no path fills an area', () => {
+    for (const svg of ['<svg><rect width="4" height="4"/></svg>', svgOf('M5 12h14')]) {
+      const result = importSVGDrawings(svg);
+      expect(!result.ok && result.error.code).toBe('SVG_NO_PATHS');
+    }
+  });
+});
+
 describe('a path with more than one loop', () => {
-  const RING_ICON =
-    'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z';
   const sketchOf = (path: string, z = 0) => {
     using drawing = new Drawing(unwrap(importSVGPathD(path)));
     return drawing.sketchOnPlane('XY', z) as Sketch;
