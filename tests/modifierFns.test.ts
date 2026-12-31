@@ -592,13 +592,15 @@ describe('fillet with array radius', () => {
     using b = box(40, 30, 20);
     const edge = getEdges(b).find((e) => {
       const { yMax, zMin } = getBounds(e);
-      return yMax < 1e-9 && zMin > 20 - 1e-9;
+      return yMax < 1e-6 && zMin > 20 - 1e-6;
     });
     if (!edge) throw new Error('box has no top edge at y = 0');
     const round = 24000 - ((1 - Math.PI / 4) * 40 * 16) / 3;
     for (const radius of [[4, 0] as [number, number], () => [0, 4] as [number, number]]) {
-      using rounded = unwrap(fillet(b, [edge], radius));
-      expect(unwrap(measureVolume(rounded))).toBeCloseTo(round, -1);
+      for (const trackEvolution of [true, false]) {
+        using rounded = unwrap(filletFn(b, [edge], radius, { trackEvolution }));
+        expect(unwrap(measureVolume(rounded))).toBeCloseTo(round, -1);
+      }
     }
   });
 

@@ -34,7 +34,7 @@ export function fillet(
         if (r > 0) builder.Add_2(r, downcast);
       } else {
         const [r1, r2] = r;
-        if (r1 > 0 && r2 > 0) builder.Add_3(r1, r2, downcast);
+        if (r1 > 0 || r2 > 0) builder.Add_3(r1, r2, downcast);
       }
     }
     const result = builder.Shape();
