@@ -3,10 +3,12 @@ import { initKernel } from './setup.js';
 import { shouldSkipSuite, skipIfDiverges } from './helpers/kernelDivergences.js';
 import {
   box,
+  bsplineApprox,
   circle,
   cut,
   cylinder,
   ellipsoid,
+  getBounds,
   intersect,
   rotate,
   sphere,
@@ -24,6 +26,7 @@ import {
   createSolid,
 } from '@/index.js';
 import type { Shape3D } from '@/core/shapeTypes.js';
+import type { Vec3 } from '@/core/types.js';
 
 describe.skipIf(shouldSkipSuite('hullFns'))('OCCT-specific: hullFns', () => {
   beforeAll(async () => {
@@ -162,6 +165,27 @@ describe.skipIf(shouldSkipSuite('hullFns'))('OCCT-specific: hullFns', () => {
       const volume = (Math.PI * 5 ** 2 * 10) / 3;
       expect(unwrap(measureVolume(cone))).toBeLessThan(volume);
       expect(unwrap(measureVolume(cone))).toBeGreaterThan(volume * 0.98);
+    });
+
+    it('follows each wave of a spline', (ctx) => {
+      skipIfDiverges(ctx, 'hullFns.edges');
+      const waves = Array.from({ length: 257 }, (_, i): Vec3 => {
+        return [(i / 256) * 40, Math.sin((i / 256) * 16 * Math.PI), 0];
+      });
+      const spline = unwrap(bsplineApprox(waves, { tolerance: 1e-4 }));
+      const solid = unwrap(hull([spline, vertex([20, 0, 10]), vertex([20, 0, -10])]));
+
+      const { yMin, yMax } = getBounds(solid);
+      expect(yMin).toBeCloseTo(-1, 1);
+      expect(yMax).toBeCloseTo(1, 1);
+    });
+
+    it('finishes with a very small tolerance', () => {
+      const ball = (4 / 3) * Math.PI * 5 ** 3;
+      const volume = unwrap(measureVolume(unwrap(hull([sphere(5)], { tolerance: 1e-8 }))));
+
+      expect(volume).toBeLessThan(ball);
+      expect(volume).toBeGreaterThan(ball * 0.997);
     });
 
     it('hull of mixed shape types (box and sphere)', () => {

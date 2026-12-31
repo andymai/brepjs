@@ -9,11 +9,15 @@
 
 import type { KernelShape } from '@/kernel/types.js';
 import type { OcctKernelWasm, OcctWasmModule } from './occtWasmTypes.js';
-import { quickHull, type Vec3 } from '@/kernel/hullGeometry.js';
+import { meshDeflection, quickHull, type Vec3 } from '@/kernel/hullGeometry.js';
 import { buildSolidFromFaces } from './constructionOps.js';
-import { reading, take, unwrap, withSubShapes } from './helpers.js';
+import { getNurbsCurveData } from './curveOps.js';
+import { boundingBox } from './measureOps.js';
+import { handle, reading, take, unwrap, withSubShapes } from './helpers.js';
 
 const SAME_POINT = 1e-6;
+const MAX_HALVINGS = 7;
+const SPLINES = new Set(['bspline', 'bezier']);
 
 export function hullFromPoints(
   k: OcctKernelWasm,
@@ -27,37 +31,53 @@ export function hullFromPoints(
   return buildSolidFromFaces(k, Module, [...hullPoints], [...faces], tolerance, true);
 }
 
-const midpointGap = (a: Vec3, b: Vec3, p: Vec3): number =>
-  Math.hypot(p.x - (a.x + b.x) / 2, p.y - (a.y + b.y) / 2, p.z - (a.z + b.z) / 2);
+interface Sample extends Vec3 {
+  readonly parameter: number;
+}
+
+/** A gap of a thirtieth of the line is an angle of 15 degrees on a circle. */
+function isNear(a: Vec3, b: Vec3, middle: Vec3, tolerance: number): boolean {
+  const gap = Math.hypot(
+    middle.x - (a.x + b.x) / 2,
+    middle.y - (a.y + b.y) / 2,
+    middle.z - (a.z + b.z) / 2
+  );
+  return gap <= Math.min(tolerance, Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) / 30);
+}
+
+/** The first parameters to look at. A spline can turn between each two of its knots. */
+function firstParameters(k: OcctKernelWasm, edge: number): number[] {
+  const [first = 0, last = 0] = take(k.curveParameters(edge));
+  const spline = SPLINES.has(k.curveType(edge)) ? getNurbsCurveData(k, handle('edge', edge)) : null;
+  const inside = spline?.knots.filter((knot) => knot > first && knot < last) ?? [];
+  const ends = [first, ...inside, last];
+  const parts = Math.max(spline?.degree ?? 1, Math.ceil(8 / (ends.length - 1)));
+  return ends.flatMap((end, i) => {
+    const next = ends[i + 1];
+    if (next === undefined) return [end];
+    return Array.from({ length: parts }, (_, part) => end + (part / parts) * (next - end));
+  });
+}
 
 /** Points between the ends of an edge. The curve stays within `tolerance` of the lines between them. */
 function pointsAlong(k: OcctKernelWasm, edge: number, tolerance: number): Vec3[] {
   if (k.curveType(edge) === 'line') return [];
-  const [first = 0, last = 0] = take(k.curveParameters(edge));
-  const at = (fraction: number): Vec3 => {
-    const [x = 0, y = 0, z = 0] = take(
-      k.curvePointAtParam(edge, first + fraction * (last - first))
-    );
-    return { x, y, z };
+  const at = (parameter: number): Sample => {
+    const [x = 0, y = 0, z = 0] = take(k.curvePointAtParam(edge, parameter));
+    return { x, y, z, parameter };
   };
-  // A gap of a thirtieth of the line is an angle of 15 degrees on a circle.
-  const isNear = (a: Vec3, b: Vec3, middle: Vec3) =>
-    midpointGap(a, b, middle) <=
-    Math.min(tolerance, Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) / 30);
-  let points = Array.from({ length: 9 }, (_, i) => at(i / 8));
-  for (let count = 8; count < 4096; count *= 2) {
-    const middles = points.slice(1).map((_, i) => at((i + 0.5) / count));
-    const isDone = middles.every((middle, i) => {
-      const [a, b] = [points[i], points[i + 1]];
-      return !a || !b || isNear(a, b, middle);
-    });
-    if (isDone) break;
-    points = points.flatMap((point, i) => {
-      const middle = middles[i];
-      return middle ? [point, middle] : [point];
-    });
-  }
-  return points.slice(1, -1);
+  const between = (a: Sample, b: Sample, halvings: number): Sample[] => {
+    const middle = at((a.parameter + b.parameter) / 2);
+    if (halvings === 0 || isNear(a, b, middle, tolerance)) return [];
+    return [...between(a, middle, halvings - 1), middle, ...between(middle, b, halvings - 1)];
+  };
+  const samples = firstParameters(k, edge).map(at);
+  return samples
+    .flatMap((a, i) => {
+      const b = samples[i + 1];
+      return b ? [a, ...between(a, b, MAX_HALVINGS)] : [];
+    })
+    .slice(1);
 }
 
 /** On these surfaces, each point is between two points of the edges, so the edges are enough. */
@@ -71,7 +91,8 @@ function pointsInside(
   tolerance: number
 ): Vec3[] {
   if (STRAIGHT_SURFACES.has(k.surfaceType(face).toLowerCase())) return [];
-  return reading(k.tessellate(face, tolerance, 0.5), (mesh) => {
+  const deflection = meshDeflection(boundingBox(k, handle('face', face)), tolerance);
+  return reading(k.tessellate(face, deflection, 0.5), (mesh) => {
     const from = mesh.getPositionsPtr() >> 2;
     const positions = Module.HEAPF32.slice(from, from + mesh.positionCount);
     const start = mesh.getIndicesPtr() >> 2;
