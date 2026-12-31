@@ -1,9 +1,11 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { currentKernel, initKernel } from './setup.js';
+import { withLiveCurves } from './helpers/curveHandles.js';
 import {
   draw,
   drawEllipse,
   drawPointsInterpolation,
+  drawRectangle,
   isValid,
   measureVolume,
   unwrap,
@@ -86,6 +88,17 @@ describe('offset() of an outline with a tight curve or a corner', () => {
   ])('%s', (_name, make, distance, area) => {
     const measured = areaOf(make().offset(distance));
     expect(Math.abs(measured - area) / area).toBeLessThan(TOLERANCE);
+  });
+
+  it.each<[string, () => Drawing, number]>([
+    ['with cusps', wavy, 2],
+    ['that is empty', ellipse, -30],
+    ['with parts that go away', drop, -1],
+    ['with joins at the corners', () => drawRectangle(10, 5), 1],
+  ])('frees each curve that is not in an offset %s', (_name, make, distance) => {
+    const outline = make();
+    const { result, live } = withLiveCurves(() => outline.offset(distance));
+    expect(live).toBe(result.toSVGPaths().length ? result.blueprint.curves.length : 0);
   });
 
   it.each([-7, -30])('gives nothing when an ellipse of 20 x 10 is too small for %s', (distance) => {
