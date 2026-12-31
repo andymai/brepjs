@@ -689,4 +689,33 @@ describe('declarative type identity, occurrence metadata, and appearance', () =>
       )
     ).toThrow(/brepjs-families: projected boolean tool/);
   });
+
+  it('lets a family with a typed OccurrenceIntent cut or join a host', () => {
+    const typed = (semantics: OccurrenceIntent) =>
+      family('Pipe', () => el('Box', { size: [200, 200, 400] }), { semantics });
+    const host = (tools: {
+      readonly voids?: readonly Element[];
+      readonly fuse?: readonly Element[];
+    }) => el('Box', { key: 'h', size: [1000, 1000, 400], ...tools });
+    const plain = el('Box', { size: [200, 200, 400] });
+    const cut = resolve(host({ voids: [plain] })).geometry;
+    const joined = resolve(host({ fuse: [plain] })).geometry;
+
+    for (const Pipe of [
+      typed({
+        kind: 'occurrence',
+        category: 'MEMBER',
+        definition: { key: 'pipe', name: 'Pipe DN100' },
+      }),
+      typed({ kind: 'occurrence', category: 'MEMBER', definitionKey: 'pipe' }),
+    ]) {
+      expect(resolve(host({ voids: [Pipe({})] })).geometry.structuralHash).toBe(cut.structuralHash);
+      expect(resolve(host({ fuse: [Pipe({})] })).geometry.structuralHash).toBe(
+        joined.structuralHash
+      );
+      expect(() => resolve(host({ voids: [Pipe({ definitionKey: 'pipe' })] }))).toThrow(
+        /brepjs-families: projected boolean tool/
+      );
+    }
+  });
 });

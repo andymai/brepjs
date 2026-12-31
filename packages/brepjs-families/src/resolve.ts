@@ -359,18 +359,10 @@ function baseGeometry(intrinsic: Element): csg.IRNode {
 }
 
 function assertNoProjectedToolIdentity(
-  rendered: {
-    readonly hasExplicitProjectedIdentity: boolean;
-    readonly semantics: EngineeringSemantics | undefined;
-  },
+  rendered: { readonly hasExplicitProjectedIdentity: boolean },
   path: string
 ): void {
-  const carriesRejected =
-    rendered.hasExplicitProjectedIdentity ||
-    (rendered.semantics?.kind === 'occurrence' &&
-      (rendered.semantics.definition !== undefined ||
-        rendered.semantics.definitionKey !== undefined));
-  if (carriesRejected) {
+  if (rendered.hasExplicitProjectedIdentity) {
     throw new Error(
       `brepjs-families: projected boolean tool '${path}' cannot carry appearance, definition, or definitionKey — plain voids, fuse entries, and opening cutters contribute geometry only`
     );
