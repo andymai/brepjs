@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.34.3](https://github.com/andymai/brepjs/compare/brepjs-v20.34.2...brepjs-v20.34.3) (2026-12-31)
+
+
+### Bug Fixes
+
+* **2d:** make a hole in a box with punchHole() ([#3099](https://github.com/andymai/brepjs/issues/3099)) ([1bae5d5](https://github.com/andymai/brepjs/commit/1bae5d5d8644893b1d42ed7cd86d94816c285746))
+
 ## [20.34.2](https://github.com/andymai/brepjs/compare/brepjs-v20.34.1...brepjs-v20.34.2) (2026-12-31)
 
 
