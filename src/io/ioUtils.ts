@@ -19,6 +19,10 @@ import { type MeshTopology, analyzeMesh, meshBodyOutline } from './meshTopology.
 
 type Vec3 = [number, number, number];
 
+/** The OCCT kernels make no edge between two points that are not farther apart than 1e-7. */
+const isSamePlace = (a: Vec3, b: Vec3): boolean =>
+  Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) <= 1e-7;
+
 /**
  * Sew faces into one solid per closed body.
  *
@@ -342,8 +346,8 @@ export function sewMeshToSolid(
 /**
  * The bodies of an indexed triangle mesh, as {@link sewMeshToSolid} builds
  * them: a solid per closed body, a shell per open one, and each sealed cavity
- * cut from the body around it. A triangle that names a missing vertex is
- * skipped.
+ * cut from the body around it. A triangle that names a missing vertex, or that
+ * has two corners at the same place, is skipped.
  *
  * Where sewing keeps orientation, the triangles are sewn. Elsewhere the kernel
  * builds the bodies from the indexed mesh (`buildSolidFromFaces`), which
@@ -360,6 +364,8 @@ export function indexedMeshToSolid(
   for (const triangle of indices) {
     const [va, vb, vc] = triangle.map((i) => vertices[i]);
     if (!va || !vb || !vc) continue;
+    // At the pole of a ball, a mesh has triangles with two corners at the same place.
+    if (isSamePlace(va, vb) || isSamePlace(vb, vc) || isSamePlace(vc, va)) continue;
     valid.push(triangle);
     triangles.push([va, vb, vc]);
   }
