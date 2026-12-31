@@ -1,0 +1,34 @@
+tests/sketcher2d.test.ts
+  s_e657dd9f1dda20::t_9aa8fdf0ef700a 3-8,33,36-37,39,54,56-59,395-475
+  s_e657dd9f1dda20::t_20f311a0e70861 476-477
+.release-please-manifest.json
+  s_e657dd9f1dda20::t_9aa8fdf0ef700a 2
+CHANGELOG.md
+  s_e657dd9f1dda20::t_9aa8fdf0ef700a 3-9
+package.json
+  s_e657dd9f1dda20::t_9aa8fdf0ef700a 3
+tests/helpers/kernelDivergences.ts
+  s_e657dd9f1dda20::t_9aa8fdf0ef700a 174-178
+src/2d/blueprints/blueprint.ts
+  s_e657dd9f1dda20::t_9aa8fdf0ef700a 3,23-32,35-38,43,46-48,64-104,379-384,396-400,416-418,420-427
+tests/wasmArenaDisposal.test.ts
+  s_e657dd9f1dda20::t_9aa8fdf0ef700a 934-943,945-947
+package-lock.json
+  s_e657dd9f1dda20::t_2e01c4698cb31b 3,9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5d04266ad825faaf87bceedbb279d5277e215e42",
+  "prompts": {},
+  "sessions": {
+    "s_e657dd9f1dda20": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0805d3f9-b8f1-46f5-895b-2cbf0a0976c8",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
