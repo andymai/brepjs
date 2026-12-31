@@ -5,8 +5,8 @@
  * @module
  */
 
-import type { KernelType } from '@/kernel/types.js';
-import type { Curve2dHandle, BBox2dHandle } from '@/kernel/kernel2dTypes.js';
+import type { KernelType } from './types.js';
+import type { Curve2dHandle, BBox2dHandle } from './kernel2dTypes.js';
 import type { Affine2d } from './geometry2d.js';
 import * as g2d from './geometry2d.js';
 
@@ -173,8 +173,8 @@ export function createMirrorGTrsf2d(
   cx: number,
   cy: number,
   mode: 'point' | 'axis',
-  originX = cx,
-  originY = cy,
+  originX = 0,
+  originY = 0,
   dirX = 0,
   dirY = 0
 ): KernelType {

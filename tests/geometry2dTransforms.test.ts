@@ -149,6 +149,17 @@ describe('the 2D functions of the adapters', () => {
     }
   );
 
+  it.each(Object.entries(adapters))(
+    'mirrors on an axis through the origin when the call gives no point (%s)',
+    (_name, ops) => {
+      const mirror = ops.createMirrorGTrsf2d(3, 4, 'axis', undefined, undefined, 1, 0);
+      const line = ops.transformCurve2dGeneral(ops.makeLine2d(1, 2, 4, 6), mirror);
+      const [x, y] = ops.evaluateCurve2d(line, 0);
+      expect(x).toBeCloseTo(1, 9);
+      expect(y).toBeCloseTo(-2, 9);
+    }
+  );
+
   it.each(Object.entries(adapters))('reads the data of a B-spline (%s)', (_name, ops) => {
     const spline = ops.makeBSpline2d([
       [0, 0],
