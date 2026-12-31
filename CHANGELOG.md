@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.33.36](https://github.com/andymai/brepjs/compare/brepjs-v20.33.35...brepjs-v20.33.36) (2026-12-31)
+
+
+### Bug Fixes
+
+* **io:** import a mesh that has triangles without area ([#3091](https://github.com/andymai/brepjs/issues/3091)) ([58c9734](https://github.com/andymai/brepjs/commit/58c9734bed7ccd1272aeec9eb8ff7ebda0af58c2))
+
 ## [20.33.35](https://github.com/andymai/brepjs/compare/brepjs-v20.33.34...brepjs-v20.33.35) (2026-12-31)
 
 
