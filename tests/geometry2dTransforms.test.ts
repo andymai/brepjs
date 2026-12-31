@@ -198,6 +198,22 @@ describe('the 2D functions of the adapters', () => {
     }
   );
 
+  it.each(Object.entries(adapters))(
+    'gives Bezier curves for a piece that is not in the range of its spline (%s)',
+    (_name, ops) => {
+      const bezier = ops.makeBezier2d([
+        [0, 0],
+        [1, 2],
+        [3, 0],
+      ]);
+      const spline = ops.approximateCurve2dAsBSpline(bezier, 1e-4, 'C0', 200);
+      const pieces = ops.decomposeBSpline2dToBeziers(ops.trimCurve2d(spline, 0.5, 2));
+      expect(new Set(pieces.map((piece) => ops.getCurve2dType(piece)))).toEqual(
+        new Set(['BEZIER_CURVE'])
+      );
+    }
+  );
+
   it.each(Object.entries(adapters))('reads the data of a B-spline (%s)', (_name, ops) => {
     const spline = ops.makeBSpline2d([
       [0, 0],
