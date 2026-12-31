@@ -1276,4 +1276,29 @@ describe('familiesToBim declarative types, metadata, and surface appearance', ()
       },
     });
   });
+
+  it('writes NOTDEFINED on occurrences that have no type', async () => {
+    const tree = resolve(
+      Storey({
+        key: 's',
+        children: [
+          Footing({ key: 'ft', length: 1200, width: 1200, thickness: 500 }),
+          Pile({ key: 'pl', length: 5000, profile: { kind: 'CIRCULAR', radius: 250 } }),
+          Roof({
+            key: 'rf',
+            length: 4000,
+            width: 3000,
+            thickness: 250,
+            predefinedType: 'NOTDEFINED',
+          }),
+        ],
+      })
+    );
+    using model = unwrap(familiesToBim(tree, { project: PROJECT })).model;
+    const step = new TextDecoder().decode(unwrap(await toIfc(model, META)));
+    for (const entity of ['IFCFOOTING', 'IFCPILE', 'IFCROOF']) {
+      const line = step.split('\n').find((l) => l.includes(`=${entity}(`));
+      expect(line, entity).toContain('.NOTDEFINED.');
+    }
+  });
 });
