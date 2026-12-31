@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { currentKernel, initKernel } from './setup.js';
 import { withLiveCurves } from './helpers/curveHandles.js';
@@ -6,7 +7,9 @@ import {
   drawEllipse,
   drawPointsInterpolation,
   drawRectangle,
+  drawText,
   isValid,
+  loadFont,
   measureVolume,
   unwrap,
 } from '@/index.js';
@@ -127,6 +130,19 @@ describe('offset() of an outline with a tight curve or a corner', () => {
     const outline = make();
     const { result, live } = withLiveCurves(() => outline.offset(distance));
     expect(live).toBe(result.toSVGPaths().length ? result.blueprint.curves.length : 0);
+  });
+
+  it.each([
+    ['s', 0.2, 51.583],
+    ['s', 0.5, 66.2075],
+    ['y', 0.2, 57.6567],
+  ])('gives a valid solid for the letter %s and %f', async (letter, distance, area) => {
+    const file = '../packages/brepjs-cad/assets/fonts/Inter-Bold.ttf';
+    const font = await readFile(new URL(file, import.meta.url));
+    unwrap(await loadFont(Uint8Array.from(font).buffer, 'Inter'));
+    const text = drawText(letter, { fontFamily: 'Inter', fontSize: 16 });
+    const measured = areaOf(text.offset(distance));
+    expect(Math.abs(measured - area) / area).toBeLessThan(TOLERANCE);
   });
 
   it.each([-7, -30])('gives nothing when an ellipse of 20 x 10 is too small for %s', (distance) => {
