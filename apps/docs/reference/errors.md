@@ -363,7 +363,7 @@ A fill-role element whose archetype is neither `door` nor `window` was placed in
 
 An element carried identity props that its projected IFC target cannot represent:
 
-- `FAMILIES_UNSUPPORTED_SPATIAL_IDENTITY`: a spatial container (`storey`, civil spatial node) or unrouted geometry helper (including an anonymous fill in a `PROXY`'s `voids`) carried type, appearance, classification, tag, objectType, or unsupported description props.
+- `FAMILIES_UNSUPPORTED_SPATIAL_IDENTITY`: a spatial container (`storey`, civil spatial node) or unrouted geometry helper (including an anonymous fill in a `PROXY`'s `voids`) carried type, appearance, tag, objectType, or unsupported description props. An unrouted helper also rejects a classification.
 - `FAMILIES_UNSUPPORTED_METADATA`: a `SPACE` element carried a `tag` (`IfcSpace` has no `Tag` attribute).
 - `FAMILIES_UNSUPPORTED_TYPE_DEFINITION`: a category that does not support shared BIM type definitions (such as `EARTHWORKS_FILL`) declared `definition` or `definitionKey`.
 - `FAMILIES_UNSUPPORTED_APPEARANCE`: a bodyless `ELEMENT_ASSEMBLY` declared `appearance`.

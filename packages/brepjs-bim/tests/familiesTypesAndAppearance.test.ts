@@ -1221,25 +1221,6 @@ describe('familiesToBim declarative types, metadata, and surface appearance', ()
       error: { code: 'FAMILIES_UNSUPPORTED_METADATA', metadata: { keyPath: 's-space/sp1' } },
     });
 
-    const storeyClassErr = familiesToBim(
-      resolve(
-        Storey({
-          key: 's-cls',
-          classification: { system: 'Uniclass', code: 'SL_10' },
-          children: [],
-        })
-      ),
-      { project: PROJECT }
-    );
-    if (storeyClassErr.ok) storeyClassErr.value.model[Symbol.dispose]();
-    expect(storeyClassErr).toMatchObject({
-      ok: false,
-      error: {
-        code: 'FAMILIES_UNSUPPORTED_SPATIAL_IDENTITY',
-        metadata: { keyPath: 's-cls' },
-      },
-    });
-
     const AnonymousCut = family('AnonymousCut', () => el('Box', { size: [400, 400, 400] }), {
       role: 'fill',
     });
@@ -1376,6 +1357,37 @@ describe('familiesToBim declarative types, metadata, and surface appearance', ()
       expect(spec, key).not.toHaveProperty('fireRating');
       expect(spec, key).not.toHaveProperty('classification');
       expect(['body-box', 'panel'], key).not.toContain(spec && 'name' in spec ? spec.name : '');
+    }
+  });
+
+  it('writes the classification of a storey and of a civil site', async () => {
+    const Site = family<{ readonly children?: readonly Element[] | undefined }>(
+      'Site',
+      (p) => el('Group', {}, p.children ?? []),
+      {
+        semantics: civilSemantics({
+          kind: 'site',
+          category: 'site',
+          role: 'transport-site',
+          composition: 'element',
+        }),
+      }
+    );
+    const classification = { system: 'Uniclass', code: 'SL_10', description: 'Level' };
+    for (const [element, entity] of [
+      [Storey({ key: 'a', classification }), 'IFCBUILDINGSTOREY'],
+      [Site({ key: 'a', classification }), 'IFCSITE'],
+    ] as const) {
+      using model = unwrap(familiesToBim(resolve(element), { project: PROJECT })).model;
+      const validated = unwrap(await toIfcValidated(model, { ...META, ifcSchema: 'IFC4X3' }));
+      expect(validated.report.issues.filter((i) => i.severity === 'error')).toEqual([]);
+      const lines = new TextDecoder().decode(validated.bytes).split('\n');
+      const id = lines.filter((l) => l.includes(`=${entity}(`)).map((l) => l.split('=')[0]);
+      const relation = lines.find((l) => l.includes('=IFCRELASSOCIATESCLASSIFICATION('));
+      expect(
+        lines.some((l) => l.includes('=IFCCLASSIFICATIONREFERENCE(') && l.includes('SL_10'))
+      ).toBe(true);
+      expect(id.some((ref) => ref !== undefined && relation?.includes(`(${ref})`))).toBe(true);
     }
   });
 });

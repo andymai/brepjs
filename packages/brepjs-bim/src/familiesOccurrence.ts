@@ -337,7 +337,7 @@ function applySurfaceAppearance(
   return styled.ok ? styled : err(withKeyPath(styled.error, keyPath));
 }
 
-function applyClassifications(
+export function applyClassifications(
   model: BimDocument,
   ref: RecordRef,
   keyPath: string,
