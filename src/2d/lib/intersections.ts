@@ -11,6 +11,16 @@ interface IntersectionResult {
   commonSegmentsPoints: Point2D[];
 }
 
+/** Whether the boxes of the two curves are more than `distance` from each other. */
+function areApart(first: Curve2D, second: Curve2D, distance: number): boolean {
+  const [[aMinX, aMinY], [aMaxX, aMaxY]] = first.boundingBox.bounds;
+  const [[bMinX, bMinY], [bMaxX, bMaxY]] = second.boundingBox.bounds;
+  return (
+    Math.max(aMinX - bMaxX, bMinX - aMaxX) > distance ||
+    Math.max(aMinY - bMaxY, bMinY - aMaxY) > distance
+  );
+}
+
 /**
  * Compute intersection points and common segments between two 2D curves.
  *
@@ -33,7 +43,7 @@ export const intersectCurves = (
   second: Curve2D,
   precision = 1e-9
 ): Result<IntersectionResult> => {
-  if (first.boundingBox.isOut(second.boundingBox))
+  if (areApart(first, second, precision))
     return ok({ intersections: [], commonSegments: [], commonSegmentsPoints: [] });
 
   const kernel = getKernel2D();
