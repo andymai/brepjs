@@ -42,11 +42,12 @@ interface PathToken {
 
 /**
  * The numbers of a command. The fourth and the fifth number of an arc are flags of one digit, and the
- * next number can follow them with no separator: `a2 2 0 012 2` is `a 2 2 0 0 1 2 2`.
+ * next number can follow them with no separator: `a2 2 0 012 2` is `a 2 2 0 0 1 2 2`. A flag such
+ * as `1.0` is not in the SVG grammar, but it is clear between two separators.
  */
 function parseArgs(text: string, isArc: boolean): number[] {
   const number = /[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/g;
-  const flag = /[01](?:\.0+(?=[\s,]|$))?/g;
+  const flag = /[\s,]([01])\.0+(?=[\s,]|$)|[01]/g;
   const args: number[] = [];
   let end = 0;
   for (;;) {
@@ -55,7 +56,7 @@ function parseArgs(text: string, isArc: boolean): number[] {
     pattern.lastIndex = end;
     const found = pattern.exec(text);
     if (!found) return args;
-    args.push(parseFloat(found[0]));
+    args.push(parseFloat(found[1] ?? found[0]));
     end = pattern.lastIndex;
   }
 }

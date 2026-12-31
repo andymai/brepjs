@@ -157,6 +157,7 @@ describe('importSVGPathD', () => {
       ['M0 0A5 5 0 01.5.5L0 4z', 'M 0 0 A 5 5 0 0 1 0.5 0.5 L 0 4 z'],
       ['M0 0a2 2 0 012 2 2 2 0 01-2 2z', 'M 0 0 a 2 2 0 0 1 2 2 a 2 2 0 0 1 -2 2 z'],
       ['M0 0a5 5 0 01.0-2z', 'M 0 0 a 5 5 0 0 1 0 -2 z'],
+      ['M0 0a5 5 0 01.0 2z', 'M 0 0 a 5 5 0 0 1 0 2 z'],
       ['M0,0a5,5,0,1.0,1.0,8,0z', 'M 0 0 a 5 5 0 1 1 8 0 z'],
     ])('%s is the same path as with separators', (compact, separated) => {
       const points = sampled(compact);
