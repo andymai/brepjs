@@ -523,37 +523,47 @@ function principalAxes(c: ConicC): { major: Vec2; minor: Vec2 } {
   };
 }
 
-/** Bezier first derivative B'(t) = n·Σ(P_{i+1}−P_i)·b_{i,n−1}(t). */
-function bezierD1(pts: Vec2[], t: number): Vec2 {
+/** The poles of the first derivative of a Bezier curve: n·(P_{i+1}−P_i). */
+function bezierSlopes(pts: Vec2[]): Vec2[] {
   const n = pts.length - 1;
-  if (n < 1) return [0, 0];
-  const diff: Vec2[] = [];
-  for (let i = 0; i < n; i++) {
-    const a = pts[i] ?? [0, 0];
-    const b = pts[i + 1] ?? [0, 0];
-    diff.push([n * (b[0] - a[0]), n * (b[1] - a[1])]);
+  return pts.slice(1).map((b, i) => {
+    const a = pts[i] ?? b;
+    return [n * (b[0] - a[0]), n * (b[1] - a[1])];
+  });
+}
+
+function bezierD1(pts: Vec2[], t: number): Vec2 {
+  return pts.length < 2 ? [0, 0] : bezierAt(bezierSlopes(pts), t);
+}
+
+/**
+ * The parameters where a Bezier curve turns back on one axis. Between two turns of its derivative,
+ * the derivative is zero at most once.
+ */
+function bezierTurns(poles: Vec2[], axis: 0 | 1): number[] {
+  if (poles.length < 2) return [];
+  const slopes = bezierSlopes(poles);
+  const slope = (t: number) => bezierAt(slopes, t)[axis];
+  const turns: number[] = [];
+  let start = 0;
+  for (const end of [...bezierTurns(slopes, axis), 1]) {
+    let [lo, hi] = [start, end];
+    start = end;
+    if (slope(lo) * slope(hi) > 0) continue;
+    while (hi - lo > 1e-9) {
+      const middle = (lo + hi) / 2;
+      if (slope(lo) * slope(middle) > 0) lo = middle;
+      else hi = middle;
+    }
+    turns.push(lo);
   }
-  return bezierAt(diff, t);
+  return turns;
 }
 
 /** The ends of a Bezier curve, and the points where it turns back in X or in Y. */
 function bezierExtremes(poles: Vec2[]): Vec2[] {
-  const found = [bezierAt(poles, 0), bezierAt(poles, 1)];
-  for (const axis of [0, 1] as const) {
-    const slope = (t: number) => bezierD1(poles, t)[axis];
-    for (let i = 0; i < 24; i++) {
-      let lo = i / 24;
-      let hi = (i + 1) / 24;
-      if (slope(lo) * slope(hi) > 0) continue;
-      while (hi - lo > 1e-9) {
-        const middle = (lo + hi) / 2;
-        if (slope(lo) * slope(middle) > 0) lo = middle;
-        else hi = middle;
-      }
-      found.push(bezierAt(poles, lo));
-    }
-  }
-  return found;
+  const at = [0, 1, ...bezierTurns(poles, 0), ...bezierTurns(poles, 1)];
+  return at.map((t) => bezierAt(poles, t));
 }
 
 /**
