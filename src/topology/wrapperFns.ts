@@ -659,9 +659,7 @@ function wrapResult<T extends Shape3D>(
 ): Wrapped3D<T> {
   const shape = unwrapOrThrow(result);
   // An operation that has nothing to do can return an operand, which belongs to the caller.
-  const isOwn =
-    isCompound(shape) &&
-    ![input, ...tools].some(({ wrapped }) => getKernel().isSame(wrapped, shape.wrapped));
+  const isOwn = isCompound(shape) && ![input, ...tools].some((s) => s.wrapped === shape.wrapped);
   return wrap3D(trustAsT<T>(isOwn ? takeOnlySolid(shape) : shape));
 }
 

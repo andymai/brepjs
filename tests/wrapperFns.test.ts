@@ -241,6 +241,13 @@ describe('Wrapped3D booleans', () => {
     expect(unwrap(measureVolume(input))).toBeCloseTo(1000, 3);
   });
 
+  it('linearPattern() with one copy gives the only solid of a compound', () => {
+    const input = compound([box(10, 10, 10)]);
+    const { val } = (shape(input) as Wrapped3D<Compound>).linearPattern([1, 0, 0], 1, 5);
+    expect(isSolid(val)).toBe(true);
+    expect(unwrap(measureVolume(input))).toBeCloseTo(1000, 3);
+  });
+
   it('fuseAll() keeps a loose vertex next to the only solid', () => {
     const input = compound([box(10, 10, 10), vertex([20, 0, 0])]);
     const { val } = (shape(input) as Wrapped3D<Compound>).fuseAll([]);
