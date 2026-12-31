@@ -19,6 +19,7 @@ import {
   samePoint,
   isPoint2D,
   approximateAsSvgCompatibleCurve,
+  withClosedGaps,
 } from '@/2d/lib/index.js';
 import type {
   AnyShape,
@@ -334,7 +335,7 @@ export default class Blueprint implements DrawingInterface {
   sketchOnPlane(inputPlane?: PlaneName | Plane, origin?: PointInput | number): SketchData {
     const plane = makePlane(inputPlane, origin);
 
-    const edges = curvesAsEdgesOnPlane(this.curves, plane);
+    const edges = withClosedGaps(this.curves, (curves) => curvesAsEdgesOnPlane(curves, plane));
     const wire = assembleWire(edges);
     // Edges are consumed into the wire (shared refcounted TShape); dispose the
     // per-curve edge handles so they don't leak an arena slot each.
@@ -357,7 +358,9 @@ export default class Blueprint implements DrawingInterface {
   sketchOnFace(face: Face, scaleMode?: ScaleMode): SketchData {
     const kernel = getKernel();
 
-    const edges = unwrap(curvesAsEdgesOnFace(this.curves, face, scaleMode));
+    const edges = withClosedGaps(this.curves, (curves) =>
+      unwrap(curvesAsEdgesOnFace(curves, face, scaleMode))
+    );
     const wire = assembleWire(edges);
     for (const e of edges) e[Symbol.dispose]();
 

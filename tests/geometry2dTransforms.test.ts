@@ -203,6 +203,29 @@ describe('a trim is independent of its source curve', () => {
     }
   );
 
+  it.each(Object.entries(adapters))(
+    'evaluates a B-spline correctly after it is reversed (%s)',
+    (_name, ops) => {
+      const spline = ops.makeBSpline2d([
+        [0, 0],
+        [1, 2],
+        [2, 0],
+        [9, 5],
+        [30, 0],
+        [31, 9],
+      ]);
+      const { first, last } = ops.getCurve2dBounds(spline);
+      const at = (u: number) => ops.evaluateCurve2d(spline, first + (last - first) * u);
+      const samples = [0, 0.1, 0.3, 0.5, 0.8, 1];
+      const before = samples.map(at);
+      ops.reverseCurve2d(spline);
+      samples.forEach((u, i) => {
+        expect(at(1 - u)[0]).toBeCloseTo(before[i]?.[0] ?? NaN, 9);
+        expect(at(1 - u)[1]).toBeCloseTo(before[i]?.[1] ?? NaN, 9);
+      });
+    }
+  );
+
   it.each(Object.entries(adapters))('trims the shared segment of two lines (%s)', (_name, ops) => {
     const a = ops.makeLine2d(0, 0, 10, 0);
     const b = ops.makeLine2d(5, 0, 15, 0);

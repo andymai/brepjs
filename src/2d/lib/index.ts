@@ -5,6 +5,7 @@ export * from './boundingBox2d.js';
 export * from './vectorOperations.js';
 export * from './intersections.js';
 export * from './curve2D.js';
+export * from './closeGap.js';
 export * from './customCorners.js';
 export * from './joinLines.js';
 export * from './makeCurves.js';
