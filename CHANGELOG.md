@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.34.8](https://github.com/andymai/brepjs/compare/brepjs-v20.34.7...brepjs-v20.34.8) (2026-12-31)
+
+
+### Bug Fixes
+
+* **2d:** give the correct offset of an ellipse, a Bezier curve or a loop ([#3108](https://github.com/andymai/brepjs/issues/3108)) ([a70131c](https://github.com/andymai/brepjs/commit/a70131c01c227b7b68be488ba73528cd1a082d0f))
+
 ## [20.34.7](https://github.com/andymai/brepjs/compare/brepjs-v20.34.6...brepjs-v20.34.7) (2026-12-31)
 
 
