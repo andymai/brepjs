@@ -37,8 +37,6 @@ function c2dWrap(obj: Curve2dObj): Curve2dHandle {
   return obj;
 }
 
-// ─── Projection and approximation ──────────────────────────────────────
-
 // brepjs-patterns-disable: max-function-lines
 export function projectPointOnCurve2d(
   curve: Curve2dHandle,
