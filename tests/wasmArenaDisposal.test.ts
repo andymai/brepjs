@@ -19,6 +19,7 @@ import {
   box,
   solid,
   castResultShape,
+  castShape,
   getBounds,
   removeFaces,
   measureDistance,
@@ -114,7 +115,9 @@ import {
   facesOfVertex,
   adjacentFaces,
   sharedEdges,
+  measureArea,
   measureVolume,
+  shape,
   measureLength,
   measureSurfaceProps,
   principalBoundingBox,
@@ -270,6 +273,88 @@ function perIterationLeak(op: () => void, iterations = 20): number {
   for (let i = 0; i < iterations; i++) op();
   return (arenaCount() - before) / iterations;
 }
+
+const forceGc = (globalThis as { gc?: () => void }).gc;
+
+/** Collects the garbage, also the shapes that only a lost shape held. */
+async function drainGc(): Promise<void> {
+  for (let i = 0; i < 6; i++) {
+    forceGc?.();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+}
+
+describe.skipIf(!isOcctWasm || !forceGc)('occt-wasm shapes that a program loses', () => {
+  const lostShapes: Array<[string, () => unknown]> = [
+    ['box()', () => box(1, 2, 3)],
+    ['fuse() of two boxes', () => unwrap(fuse(box(1, 2, 3), box(2, 1, 3)))],
+    [
+      'a chain of the wrapper',
+      () =>
+        shape(box(10, 10, 10))
+          .cut(box(5, 5, 50))
+          .fillet(0.5).val,
+    ],
+    ['getFaces()', () => getFaces(box(1, 2, 3))],
+    ['getBounds()', () => getBounds(box(1, 2, 3))],
+  ];
+
+  it.each(lostShapes)('garbage collection frees the shapes of %s', async (_name, make) => {
+    make();
+    await drainGc();
+    const before = arenaCount();
+    for (let i = 0; i < 20; i++) make();
+    expect(arenaCount()).toBeGreaterThan(before);
+    await drainGc();
+    expect(arenaCount()).toBe(before);
+  });
+
+  it.each(['first', 'second'])('a second handle keeps the shape: lose the %s', async (lost) => {
+    await drainGc();
+    const before = arenaCount();
+    const handles: Record<string, AnyShape<Dimension>> = {};
+    const make = () => {
+      handles['first'] = box(1, 2, 3);
+      handles['second'] = castShape(handles['first'].wrapped);
+    };
+    const volumes = () => Object.values(handles).map((s) => unwrap(measureVolume(s as Shape3D)));
+    make();
+    expect(volumes()).toHaveLength(2);
+    Reflect.deleteProperty(handles, lost);
+    await drainGc();
+    expect(arenaCount()).toBe(before + 1);
+    expect(volumes().map((volume) => volume.toFixed(6))).toEqual(['6.000000']);
+    for (const name of Object.keys(handles)) Reflect.deleteProperty(handles, name);
+    await drainGc();
+    expect(arenaCount()).toBe(before);
+  });
+
+  it('a face that a program found through its solid keeps the solid', async () => {
+    let faces: Array<Face<Dimension>> = [];
+    const findFaces = () => {
+      const solid = box(1, 2, 3);
+      const [edge] = getEdges(solid);
+      const [face] = getFaces(solid);
+      const [vertex] = getVertices(solid);
+      if (!edge || !face || !vertex) throw new Error('a box has edges, faces and vertices');
+      faces = [
+        ...facesOfEdge(solid, edge),
+        ...adjacentFaces(solid, face),
+        ...facesOfVertex(solid, vertex),
+      ];
+    };
+    const areas = () => faces.map((face) => Math.round(unwrap(measureArea(face))));
+    await drainGc();
+    const before = arenaCount();
+    findFaces();
+    await drainGc();
+    expect(areas()).toHaveLength(9);
+    expect(areas().filter((area) => ![2, 3, 6].includes(area))).toEqual([]);
+    faces = [];
+    await drainGc();
+    expect(arenaCount()).toBe(before);
+  });
+});
 
 describe.skipIf(!isOcctWasm)('occt-wasm arena disposal', () => {
   describe('using-scoped ops reclaim their arena slots', () => {

@@ -33,5 +33,6 @@
     "BEGIN_COMMIT_OVERRIDE"
   ],
   "holdLabels": ["needs-andy", "feature", "question"],
+  "personAsAuthor": true,
   "limits": { "addedLines": 400, "turns": 400 }
 }
