@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.34.10](https://github.com/andymai/brepjs/compare/brepjs-v20.34.9...brepjs-v20.34.10) (2026-12-31)
+
+
+### Bug Fixes
+
+* **io:** read arc flags without a separator in an SVG path ([#3118](https://github.com/andymai/brepjs/issues/3118)) ([ed70ff1](https://github.com/andymai/brepjs/commit/ed70ff1cb1d8da745a5e05920e3309250412d902))
+
 ## [20.34.9](https://github.com/andymai/brepjs/compare/brepjs-v20.34.8...brepjs-v20.34.9) (2026-12-31)
 
 
