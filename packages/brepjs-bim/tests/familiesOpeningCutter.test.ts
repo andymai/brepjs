@@ -1443,6 +1443,28 @@ describe('wall opening cutter alignment (#2845)', () => {
       }))
     ),
     {
+      // Leaf at x [1000, 1900]. The opening also holds a door that starts at x 1900.
+      label: 'a closed door with its origin at its right side, in a wide opening',
+      archetype: 'door',
+      size: [900, 2100],
+      node: csg.translate(leaf, [-900, 0, 0]),
+      move: [1900, 0, 0],
+      hasCutter: true,
+      sideGap: 900,
+      expected: [1000, 0],
+    },
+    {
+      // Turned around, and then moved back. The leaf is at x [1000, 1900].
+      label: 'a closed door that is turned around, in a wide opening',
+      archetype: 'door',
+      size: [900, 2100],
+      node: csg.translate(csg.rotate(leaf, 180), [900, 50, 0]),
+      move: [1000, 0, 0],
+      hasCutter: true,
+      sideGap: 900,
+      expected: [1000, 0],
+    },
+    {
       // The door starts at its centre, x 1450. The opening also holds a door that starts there.
       label: 'a door that starts at its centre, in a wide opening',
       archetype: 'door',

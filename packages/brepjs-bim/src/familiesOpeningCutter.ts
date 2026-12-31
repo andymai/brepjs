@@ -34,6 +34,10 @@ interface Cuboid {
   readonly edges: readonly [Vec3, Vec3, Vec3];
 }
 
+interface PlacedCuboid extends Cuboid {
+  readonly frame: RigidFrame;
+}
+
 interface Interval {
   readonly min: number;
   readonly max: number;
@@ -43,6 +47,12 @@ type Basis = readonly [Vec3, Vec3, Vec3];
 
 /** The start of a filler along the wall, and above the floor. */
 type Corner = readonly [number, number];
+
+interface FillerBox {
+  readonly corner: Corner;
+  /** The geometry of the fill turns the box around, by 180 degrees along the wall. */
+  readonly isTurned: boolean;
+}
 
 const DEFAULT_AXIS_X: Vec3 = [1, 0, 0];
 const DEFAULT_AXIS_Z: Vec3 = [0, 0, 1];
@@ -169,8 +179,8 @@ export function extractWallFillerOffsets(
   const localFrame = requireFrame(frameFromOps(fill.localTransforms));
   const origin = frameOrigin(localFrame);
   const own: Corner = [vecDot(origin, axisX), vecDot(origin, axisZ)];
-  const box = fillerBoxCorner(fill, localFrame, axisX, axisZ, opening);
-  const [along, vertical] = box && !isDrawnOpen(fill, own, box, opening) ? box : own;
+  const box = fillerBox(fill, localFrame, axisX, axisZ, opening);
+  const [along, vertical] = box && !isDrawnOpen(fill, own, box, opening) ? box.corner : own;
   return { offsetAlongWall: snapZero(along), offsetFromFloor: snapZero(vertical) };
 }
 
@@ -181,36 +191,41 @@ const inside = (i: Interval, min: number, size: number): boolean =>
   i.min >= min - THICKNESS_TOLERANCE_MM && i.max <= min + size + THICKNESS_TOLERANCE_MM;
 
 /**
- * Tells if a door leaf is drawn open, turned around its hinge or slid along the
- * wall. The door then fits into the opening at its `own` position too, and the
- * `box` of the leaf is more than half of its width beside that position. A leaf
- * that starts at its centre is exactly half of its width beside it. A door that
- * its transform leaves at the start of the wall has no position of its own.
+ * Tells if a door leaf is drawn open. The door then fits into the opening at its
+ * `own` position too, and the leaf is more than half of its width beside that
+ * position. A leaf that starts at its centre is exactly half of its width beside
+ * it. A leaf that is not turned must be on the side of the end of the wall,
+ * because a closed door can also have its origin at its other end.
+ *
+ * A door that its transform leaves at the start of the wall has no position of
+ * its own.
  */
 function isDrawnOpen(
   fill: ResolvedElement,
   own: Corner,
-  box: Corner,
+  { corner, isTurned }: FillerBox,
   opening: WallOpeningSpec
 ): boolean {
   const width = fill.props['width'];
   if (fill.archetype !== 'door' || same(own[0], 0)) return false;
-  if (typeof width !== 'number' || !same(own[1], box[1])) return false;
+  if (typeof width !== 'number' || !same(own[1], corner[1])) return false;
+  const moved = corner[0] - own[0];
   return (
     inside({ min: own[0], max: own[0] + width }, opening.offsetAlongWall, opening.width) &&
-    Math.abs(box[0] - own[0]) > width / 2 + THICKNESS_TOLERANCE_MM
+    (isTurned ? Math.abs(moved) : moved) > width / 2 + THICKNESS_TOLERANCE_MM
   );
 }
 
-function fillerBoxCorner(
+function fillerBox(
   fill: ResolvedElement,
   localFrame: RigidFrame,
   axisX: Vec3,
   axisZ: Vec3,
   opening: WallOpeningSpec
-): Corner | undefined {
+): FillerBox | undefined {
   if (fill.localGeometry === undefined) return undefined;
-  let found: Corner | undefined;
+  const alongFill = transformDir(localFrame, DEFAULT_AXIS_X);
+  let found: FillerBox | undefined;
   for (const cuboid of solidCuboids(fill.localGeometry, localFrame)) {
     const along = projectCuboid(cuboid, axisX);
     const vertical = projectCuboid(cuboid, axisZ);
@@ -218,10 +233,12 @@ function fillerBoxCorner(
     if (!same(vertical.max - vertical.min, fill.props['height'])) continue;
     if (!inside(along, opening.offsetAlongWall, opening.width)) continue;
     if (!inside(vertical, opening.offsetFromFloor, opening.height)) continue;
-    if (found !== undefined && !(same(along.min, found[0]) && same(vertical.min, found[1]))) {
+    const corner: Corner = [along.min, vertical.min];
+    if (found && !(same(corner[0], found.corner[0]) && same(corner[1], found.corner[1]))) {
       return undefined;
     }
-    found ??= [along.min, vertical.min];
+    const isTurned = vecDot(transformDir(cuboid.frame, DEFAULT_AXIS_X), alongFill) < -0.5;
+    found ??= { corner, isTurned };
   }
   return found;
 }
@@ -448,7 +465,7 @@ function wallThicknessInterval(
 }
 
 /** Cuboids that add material to `node`: union operands and the bases of cuts. */
-function solidCuboids(node: csg.IRNode, parent: RigidFrame): readonly Cuboid[] {
+function solidCuboids(node: csg.IRNode, parent: RigidFrame): readonly PlacedCuboid[] {
   const unwrapped = unwrapIrNode(node);
   if (unwrapped === null) return [];
   const composed = frameMul(parent, unwrapped.frame);
@@ -460,7 +477,7 @@ function solidCuboids(node: csg.IRNode, parent: RigidFrame): readonly Cuboid[] {
   if (base.kind === 'Fuse') return [base.a, base.b].flatMap((n) => solidCuboids(n, frame));
   if (base.kind === 'FuseAll') return base.shapes.flatMap((n) => solidCuboids(n, frame));
   const cuboid = extractBaseCuboid(base);
-  return cuboid === null ? [] : [transformCuboid(cuboid, frame)];
+  return cuboid === null ? [] : [{ ...transformCuboid(cuboid, frame), frame }];
 }
 
 function clipToWall(interval: Interval, wallExtent: number): Interval {
