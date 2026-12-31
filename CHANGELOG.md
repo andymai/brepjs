@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.34.7](https://github.com/andymai/brepjs/compare/brepjs-v20.34.6...brepjs-v20.34.7) (2026-12-31)
+
+
+### Performance Improvements
+
+* **2d:** find the holes in an outline with many curves faster ([#3104](https://github.com/andymai/brepjs/issues/3104)) ([ba82eb3](https://github.com/andymai/brepjs/commit/ba82eb3f359f7c7be728793adea3e4d242425ab0))
+
 ## [20.34.6](https://github.com/andymai/brepjs/compare/brepjs-v20.34.5...brepjs-v20.34.6) (2026-12-31)
 
 
