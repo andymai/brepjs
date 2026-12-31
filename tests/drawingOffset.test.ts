@@ -60,6 +60,29 @@ const drop = () =>
     )
     .close();
 const ellipse = () => drawEllipse(10, 5);
+const ring = (...points: [Point2D, ...Point2D[]]) =>
+  drawPointsInterpolation([...points, points[0]], {}, { closeShape: true });
+const smallCorner = () => ring([7, 0], [0, 8], [-8, 0], [0, -6]);
+const oneCurve = () =>
+  ring([9.4, 0], [5.8, 7.2], [-1.9, 8.3], [-8.2, 3.9], [-8.8, -4.3], [-1.7, -7.3], [5.7, -7.1]);
+const almostSmooth = () => ring([7.9, 0], [0, 7.9], [-8, 0], [0, -9.4]);
+const almostSmoothOut = () => ring([7.8, 0], [0, 9.3], [-7.8, 0], [0, -9.1]);
+
+/** A plate of 12 x 10 with a pocket of 8 x 5. The mouth of the pocket has a width of 1. */
+const pocket = () =>
+  draw([0, 0])
+    .hLine(12)
+    .vLine(10)
+    .hLine(-5.5)
+    .vLine(-2)
+    .hLine(3.5)
+    .vLine(-5)
+    .hLine(-8)
+    .vLine(5)
+    .hLine(3.5)
+    .vLine(2)
+    .hLine(-5.5)
+    .close();
 
 const areaOf = (drawing: Drawing) => {
   const solid = drawing.sketchOnPlane().extrude(1);
@@ -83,6 +106,11 @@ describe('offset() of an outline with a tight curve or a corner', () => {
     ['a loop with an inner corner', fin, 0.5, 193.0668],
     ['a loop with an inner corner, to the inside', fin, -1, 124.72],
     ['a Bezier loop, to the inside', drop, -1, 20.6749],
+    ['a pocket that becomes a hole', pocket, 0.6, 121.5319],
+    ['a loop with a corner of 1.5 degrees', smallCorner, 0.5, 191.7683],
+    ['a loop with a corner of 3 degrees, in one curve', oneCurve, 0.5, 281.2955],
+    ['a loop with a corner of 0.07 degrees', almostSmooth, 0.05, 223.2736],
+    ['a loop with a corner of 0.003 degrees, to the inside', almostSmoothOut, -0.5, 203.2071],
     ['an ellipse', ellipse, 1, 208.6632],
     ['an ellipse, with cusps', ellipse, -4, 14.3698],
   ])('%s', (_name, make, distance, area) => {
