@@ -108,18 +108,26 @@ function findCusps(curve: Curve2D, distance: number): number[] {
  * The offset of a curve. If the offset crosses itself, this gives the offsets of parts of the
  * curve, and no part crosses itself. {@link offsetBlueprint} then removes what is too near.
  */
-function offsetPairs(original: Curve2D, distance: number): OffsetCurvePair[] {
+function offsetPairs(original: Curve2D, distance: number, made: Curve2D[]): OffsetCurvePair[] {
+  const offsetOf = (curve: Curve2D) => {
+    const offset = make2dOffset(curve, distance);
+    if (offset instanceof Curve2D) made.push(offset);
+    return offset;
+  };
+  const split = (curve: Curve2D, parameters: number[]) => {
+    const parts = parameters.length ? curve.splitAt(parameters) : [curve];
+    made.push(...parts);
+    return parts;
+  };
   if (original.geomType === 'LINE' || original.geomType === 'CIRCLE') {
-    return [{ offset: make2dOffset(original, distance), original }];
+    return [{ offset: offsetOf(original), original }];
   }
   const halve = (part: Curve2D, depth: number): OffsetCurvePair[] => {
-    const offset = make2dOffset(part, distance);
+    const offset = offsetOf(part);
     if (offset instanceof Curve2D || depth === MAX_HALVINGS) return [{ offset, original: part }];
-    return part.splitAt([parameterAt(part, 0.5)]).flatMap((half) => halve(half, depth + 1));
+    return split(part, [parameterAt(part, 0.5)]).flatMap((half) => halve(half, depth + 1));
   };
-  const cusps = findCusps(original, distance);
-  const parts = cusps.length ? original.splitAt(cusps) : [original];
-  return parts.flatMap((part) => halve(part, 0));
+  return split(original, findCusps(original, distance)).flatMap((part) => halve(part, 0));
 }
 
 /** The points where the offsets of two neighbours cross each other, at an inner corner. */
@@ -239,19 +247,20 @@ const OFFSET_JOINERS = {
 function splitAtIntersection(
   previousCurve: OffsetCurvePair,
   curve: OffsetCurvePair,
-  intersections: Point2D[]
+  intersections: Point2D[],
+  made: Curve2D[]
 ): { splitPrevious: OffsetCurvePair; splitCurrent: OffsetCurvePair } {
   const intersection: Point2D =
     intersections.length === 1
       ? safeIndex(intersections, 0, 'rawOffsets')
       : selectClosestIntersection(intersections, previousCurve.original.lastPoint);
 
-  const splitPreviousCurve: Curve2D = safeIndex(
-    (previousCurve.offset as Curve2D).splitAt([intersection], PRECISION_OFFSET),
-    0,
-    'rawOffsets'
-  );
-  const splitCurve = (curve.offset as Curve2D).splitAt([intersection], PRECISION_OFFSET).at(-1);
+  const [previousParts, parts] = [previousCurve, curve].map(({ offset }) =>
+    (offset as Curve2D).splitAt([intersection], PRECISION_OFFSET)
+  ) as [Curve2D[], Curve2D[]];
+  made.push(...previousParts, ...parts);
+  const splitPreviousCurve = safeIndex(previousParts, 0, 'rawOffsets');
+  const splitCurve = parts.at(-1);
 
   if (!splitCurve) bug('offset.rawOffsets', 'Split produced no trailing curve segment');
 
@@ -350,6 +359,7 @@ function findSelfIntersections(offsettedArray: Curve2D[]): Map<number, Point2D[]
  * @param blueprint - The blueprint to offset.
  * @param offset - Offset distance (positive = outward, negative = inward).
  * @param offsetConfig - Join style configuration.
+ * @param made - Gets each curve that this function makes. The caller deletes those that it does not use.
  * @returns Array of offset curves (may contain self-intersections).
  *
  * @remarks This is the low-level building block used by {@link offsetBlueprint}.
@@ -358,10 +368,11 @@ function findSelfIntersections(offsettedArray: Curve2D[]): Map<number, Point2D[]
 export function rawOffsets(
   blueprint: Blueprint,
   offset: number,
-  offsetConfig: Offset2DConfig = {}
+  offsetConfig: Offset2DConfig,
+  made: Curve2D[]
 ): Curve2D[] {
   const correctedOffset = blueprint.orientation === 'clockwise' ? -offset : offset;
-  const offsetCurves = blueprint.curves.flatMap((c) => offsetPairs(c, correctedOffset));
+  const offsetCurves = blueprint.curves.flatMap((c) => offsetPairs(c, correctedOffset, made));
 
   // Ideally we would use the length of the curve to make sure it is
   // not only a point, but the algo we have access to are a bit to
@@ -383,6 +394,7 @@ export function rawOffsets(
 
     // if the curve is a Curve2D we just push it
     if (curve instanceof Curve2D) {
+      made.push(curve);
       offsettedArray.push(curve);
       return;
     }
@@ -395,7 +407,9 @@ export function rawOffsets(
       offsettedArray.push(curve.offset);
     } else if (!samePoint(curve.offset.firstPoint, curve.offset.lastPoint)) {
       // if the offset curve is collapsed we push a segment curve
-      offsettedArray.push(make2dSegmentCurve(curve.offset.firstPoint, curve.offset.lastPoint));
+      const segment = make2dSegmentCurve(curve.offset.firstPoint, curve.offset.lastPoint);
+      made.push(segment);
+      offsettedArray.push(segment);
     }
   }
 
@@ -431,7 +445,8 @@ export function rawOffsets(
       const { splitPrevious, splitCurrent } = splitAtIntersection(
         previousCurve,
         curve,
-        intersections
+        intersections,
+        made
       );
       appendCurve(splitPrevious);
       previousCurve = splitCurrent;
@@ -481,14 +496,35 @@ export function offsetBlueprint(
   offset: number,
   offsetConfig: Offset2DConfig = {}
 ): Shape2D {
-  const offsettedArray = rawOffsets(blueprint, offset, offsetConfig);
+  const made: Curve2D[] = [];
+  let outlines: Blueprint[] = [];
+  try {
+    outlines = resolveOffset(
+      blueprint,
+      offset,
+      rawOffsets(blueprint, offset, offsetConfig, made),
+      made
+    );
+    return outlines.length > 1 ? new Blueprints(outlines) : (outlines[0] ?? null);
+  } finally {
+    const inUse = new Set([blueprint, ...outlines].flatMap(({ curves }) => curves));
+    for (const curve of made) if (!inUse.has(curve)) curve.delete();
+  }
+}
 
+/** Removes the parts of an offset that cross each other or are too near to the outline. */
+function resolveOffset(
+  blueprint: Blueprint,
+  offset: number,
+  offsettedArray: Curve2D[],
+  made: Curve2D[]
+): Blueprint[] {
   const [onlyCurve] = offsettedArray;
   if (
     !onlyCurve ||
     (offsettedArray.length === 1 && !samePoint(onlyCurve.firstPoint, onlyCurve.lastPoint))
   ) {
-    return null;
+    return [];
   }
 
   // We remove the self intersections with the use the the algorithm as described in https://github.com/jbuckmccready/CavalierContours#offset-algorithm-and-stepwise-example
@@ -500,6 +536,7 @@ export function offsetBlueprint(
 
     const intersections = allIntersections.get(index) || [];
     const splitCurves = curve.splitAt(intersections, POINT_TOLERANCE);
+    made.push(...splitCurves);
     return splitCurves;
   });
 
@@ -528,26 +565,19 @@ export function offsetBlueprint(
     });
   });
 
-  if (!prunedCurves.length) return null;
+  if (!prunedCurves.length) return [];
 
   if (!allIntersections.size) {
     const offsettedBlueprint = new Blueprint(offsettedArray);
-    if (!blueprint.intersects(offsettedBlueprint)) return offsettedBlueprint;
-    return null;
+    return blueprint.intersects(offsettedBlueprint) ? [] : [offsettedBlueprint];
   }
 
   const curvesGrouped = stitchCurves(prunedCurves, POINT_TOLERANCE);
 
-  const blueprints = curvesGrouped
+  return curvesGrouped
     .filter((c) => c.length > 1)
     .map((c) => new Blueprint(c))
     .filter((b) => b.isClosed());
-
-  if (!blueprints.length) return null;
-  if (blueprints.length === 1) {
-    return safeIndex(blueprints, 0, 'offsetBlueprint');
-  }
-  return new Blueprints(blueprints);
 }
 
 const fuseAll = (blueprints: Shape2D[]): Shape2D => {
