@@ -25,6 +25,7 @@ import type {
 } from '@/core/shapeTypes.js';
 import type { PlanarFace, PlanarWire } from '@/core/validityTypes.js';
 import { DEG2RAD } from '@/core/constants.js';
+import { requireSizes } from '@/core/sizeChecks.js';
 import { vecNormalize, vecScale } from '@/core/vecOps.js';
 import {
   makeNSidedFace as _makeNSidedFace,
@@ -88,6 +89,7 @@ export interface BoxOptions {
  * @param width  - Size along X.
  * @param depth  - Size along Y.
  * @param height - Size along Z.
+ * @throws If a size is 0 or not finite.
  */
 export function box(
   width: number,
@@ -95,6 +97,7 @@ export function box(
   height: number,
   options?: BoxOptions
 ): ValidSolid {
+  requireSizes('box', { width, depth, height }, true);
   const solid = createSolid(getKernel().makeBox(width, depth, height)) as ValidSolid;
 
   const center = options?.at ?? (options?.centered ? ([0, 0, 0] as Vec3) : undefined);
@@ -117,8 +120,11 @@ export interface CylinderOptions {
 
 /**
  * Create a cylinder with the given radius and height.
+ *
+ * @throws If a size is not positive and finite.
  */
 export function cylinder(radius: number, height: number, options?: CylinderOptions): ValidSolid {
+  requireSizes('cylinder', { radius, height });
   const at = options?.at ?? [0, 0, 0];
   const axis = options?.axis ?? [0, 0, 1];
   const solid = _makeCylinder(radius, height, at, axis);
@@ -138,8 +144,11 @@ export interface SphereOptions {
 
 /**
  * Create a sphere with the given radius.
+ *
+ * @throws If the radius is not positive and finite.
  */
 export function sphere(radius: number, options?: SphereOptions): ValidSolid {
+  requireSizes('sphere', { radius });
   const solid = _makeSphere(radius);
   if (options?.at) {
     using base = solid; // dispose the origin sphere; translate returns a fresh one
@@ -164,6 +173,7 @@ export interface ConeOptions {
  * @param bottomRadius - Radius at the base.
  * @param topRadius    - Radius at the top (0 for a full cone).
  * @param height       - Height of the cone.
+ * @throws If the height or the larger radius is not positive and finite.
  */
 export function cone(
   bottomRadius: number,
@@ -171,6 +181,7 @@ export function cone(
   height: number,
   options?: ConeOptions
 ): ValidSolid {
+  requireSizes('cone', { 'larger radius': Math.max(bottomRadius, topRadius), height });
   const at = options?.at ?? [0, 0, 0];
   const axis = options?.axis ?? [0, 0, 1];
   const solid = _makeCone(bottomRadius, topRadius, height, at, axis);
@@ -192,12 +203,15 @@ export interface TorusOptions {
 
 /**
  * Create a torus with the given major and minor radii.
+ *
+ * @throws If a radius is not positive and finite.
  */
 export function torus(
   majorRadius: number,
   minorRadius: number,
   options?: TorusOptions
 ): ValidSolid {
+  requireSizes('torus', { 'major radius': majorRadius, 'minor radius': minorRadius });
   return _makeTorus(majorRadius, minorRadius, options?.at ?? [0, 0, 0], options?.axis ?? [0, 0, 1]);
 }
 
@@ -213,6 +227,7 @@ export interface EllipsoidOptions {
  * @param rx - Half-length along X.
  * @param ry - Half-length along Y.
  * @param rz - Half-length along Z.
+ * @throws If a half-length is 0 or not finite.
  */
 export function ellipsoid(
   rx: number,
@@ -220,6 +235,7 @@ export function ellipsoid(
   rz: number,
   options?: EllipsoidOptions
 ): ValidSolid {
+  requireSizes('ellipsoid', { rx, ry, rz }, true);
   const solid = _makeEllipsoid(rx, ry, rz);
   if (options?.at) {
     using base = solid; // dispose the origin ellipsoid; translate returns a fresh one

@@ -60,6 +60,8 @@ const ZERO3: Vec3 = [0, 0, 0];
 const EPS_JOIN = 1e-6;
 /** `close()` adds no line for a gap of 1e-6 on each axis, so a closed outline can have such a gap. */
 const MAX_CLOSED_GAP = 2e-6;
+/** The other kernels take a corner 1e-6 out of the plane of a wire, and refuse one at 1e-5. */
+const MAX_PLANE_DISTANCE = 2e-6;
 
 type Pts = Vec3[];
 
@@ -167,6 +169,43 @@ function ringNormal(ring: Pts): Vec3 {
   }
   const n: Vec3 = [nx, ny, nz];
   return length3(n) < 1e-12 ? [0, 0, 1] : normalize3(n);
+}
+
+/** The point for which `measure` gives the largest value. */
+function farthest(points: Pts, measure: (p: Vec3) => number): Vec3 {
+  let best = at3(points, 0);
+  let largest = -Infinity;
+  for (const p of points) {
+    const value = measure(p);
+    if (value > largest) {
+      largest = value;
+      best = p;
+    }
+  }
+  return best;
+}
+
+/**
+ * Says if all points are in one plane. Three points far apart give the plane, because the area
+ * normal of `ringNormal` is zero for two equal loops that cancel. The first of the three is the
+ * farthest from the center, because the start of the ring can be near the others, and the plane is
+ * then not exact. Points on one line are planar.
+ */
+function isPlanarRing(ring: Pts): boolean {
+  if (ring.length < 3) return false;
+  const center = scaleVec(ring.reduce(add, ZERO3), 1 / ring.length);
+  const origin = farthest(ring, (p) => length3(sub(p, center)));
+  const axis = normalize3(
+    sub(
+      farthest(ring, (p) => length3(sub(p, origin))),
+      origin
+    )
+  );
+  const normalTo = (p: Vec3): Vec3 => cross(axis, sub(p, origin));
+  const normal = normalTo(farthest(ring, (p) => length3(normalTo(p))));
+  if (length3(normal) <= MAX_PLANE_DISTANCE) return true;
+  const unit = normalize3(normal);
+  return ring.every((p) => Math.abs(dot(sub(p, origin), unit)) <= MAX_PLANE_DISTANCE);
 }
 
 function coincident(a: Vec3, b: Vec3): boolean {
@@ -439,15 +478,21 @@ export function makeProfileBuilders(module: ManifoldModule): ProfileBuilders {
     ) as KernelShape;
   }
 
+  /**
+   * A profile face is flat, so a wire that is not planar gives an error in each mode of
+   * `makeFace`. `isPlanarWire()` and `face()` need this error.
+   */
   function makeFace(wire: KernelShape): KernelShape {
     const ms = asManifoldShape(wire);
-    if (ms) {
-      const ring = (ms.node as { params?: { ring?: Pts } }).params?.ring ?? [];
-      if (ring.length >= 3) return faceFromRing(ring, nodeOf(ms));
+    let ring = (ms?.node as { params?: { ring?: Pts } } | undefined)?.params?.ring ?? [];
+    if (ring.length < 3) {
+      // OCCT wire from the 2D-delegated blueprint path → discretize its edges.
+      const occt = resolveOcct();
+      ring = occt ? discretizeOcctWire(occt, wire) : [];
     }
-    // OCCT wire from the 2D-delegated blueprint path → discretize its edges.
-    const occt = resolveOcct();
-    const ring = occt ? discretizeOcctWire(occt, wire) : [];
+    if (!isPlanarRing(ring)) {
+      throw new Error('manifold: makeFace: the wire is not planar, or has fewer than three points');
+    }
     return faceFromRing(ring, ms ? nodeOf(ms) : undefined);
   }
 
