@@ -1,4 +1,4 @@
-import { describe, expect, it, beforeAll } from 'vitest';
+import { describe, expect, it, beforeAll, vi } from 'vitest';
 import { currentKernel, initKernel } from './setup.js';
 import { skipIfDiverges } from './helpers/kernelDivergences.js';
 import {
@@ -7,6 +7,7 @@ import {
   drawRectangle,
   extrude,
   face,
+  getKernel,
   importSVGPathD,
   importSVG,
   importSVGDrawings,
@@ -19,6 +20,7 @@ import {
   type Sketch,
   Sketches,
 } from '@/index.js';
+import { Curve2D } from '@/2d/lib/index.js';
 import { DisposalScope } from '@/core/disposal.js';
 import { Drawing } from '@/sketching/drawing.js';
 
@@ -342,6 +344,20 @@ describe('importSVGDrawings', () => {
     expect(square && isSolid(square)).toBe(true);
     expect(two && unwrap(measureVolume(two))).toBeCloseTo(12, 6);
     for (const each of [...drawings, square, two]) each?.delete();
+  });
+
+  it.each([
+    ['a line', 'M5 12h14'],
+    ['a line without length', 'M0 0h0H4V4H0Z'],
+    ['an inner loop that goes', 'M0 0H10V10H0Z M2 2H8V8H2Z'],
+  ])('keeps no curve of %s', (_, path) => {
+    const made = vi.spyOn(getKernel(), 'wrapCurve2dHandle');
+    const deleted = vi.spyOn(Curve2D.prototype, 'delete');
+    const drawings = unwrap(importSVGDrawings(svgOf(path, 'M0 0H4V4H0Z')));
+    for (const drawing of drawings) drawing.delete();
+    const [all, freed] = [made.mock.calls.length, new Set(deleted.mock.contexts).size];
+    vi.restoreAllMocks();
+    expect(freed).toBe(all);
   });
 
   it('gives an error if no path fills an area', () => {

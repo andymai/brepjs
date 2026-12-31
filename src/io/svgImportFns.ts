@@ -15,7 +15,13 @@ import { make2dSegmentCurve, make2dBezierCurve, make2dThreePointArc } from '@/2d
 import { crossProduct2d, distance2d, subtract2d } from '@/2d/lib/vectorOperations.js';
 import Blueprint from '@/2d/blueprints/blueprint.js';
 import type { Shape2D } from '@/2d/blueprints/boolean2D.js';
-import { fillNested, hasLength, isJoined, pointAt } from '@/2d/blueprints/fillNonzero.js';
+import {
+  deleteUnused,
+  fillNested,
+  hasLength,
+  isJoined,
+  pointAt,
+} from '@/2d/blueprints/fillNonzero.js';
 import { groupByBoundingBoxOverlap, organiseBlueprints } from '@/2d/blueprints/lib.js';
 import {
   convertSvgEllipseParams,
@@ -503,9 +509,10 @@ function closedOutlines(loops: Curve2D[][]): Blueprint[] {
   return loops.flatMap((all) => {
     const loop = all.filter(hasLength);
     const [start, end] = [loop[0]?.firstPoint, loop.at(-1)?.lastPoint];
-    if (!start || !end) return [];
-    if (!isJoined(start, end)) loop.push(make2dSegmentCurve(end, start));
-    return isFlat(loop) ? [] : [new Blueprint(loop)];
+    if (start && end && !isJoined(start, end)) loop.push(make2dSegmentCurve(end, start));
+    const used = isFlat(loop) ? [] : loop;
+    deleteUnused([...new Set([...all, ...loop])], used);
+    return used.length ? [new Blueprint(used)] : [];
   });
 }
 

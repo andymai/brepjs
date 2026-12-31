@@ -278,8 +278,7 @@ export function fillNested(outlines: Blueprint[]): Blueprint[] {
     const around = inside - (windings[i]?.[inner] ?? 0);
     return (inside === 0) !== (around === 0);
   });
-  const curvesOf = (all: Blueprint[]) => all.flatMap(({ curves }) => curves);
-  deleteUnused(curvesOf(outlines), curvesOf(kept));
+  for (const outline of outlines) if (!kept.includes(outline)) outline.delete();
   return kept;
 }
 
