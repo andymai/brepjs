@@ -37,10 +37,11 @@ export interface RoofOptions {
 // Helpers
 // ---------------------------------------------------------------------------
 
-/** The corners of a closed wire. Its edges can have any order and any direction. */
-function extractPolygon(w: Wire<Dimension>): SkPoint2D[] {
+/** The corners of a closed wire, and its height. Its edges can have any order and any direction. */
+function extractPolygon(w: Wire<Dimension>): { polygon: SkPoint2D[]; z: number } {
   const rest = getEdges(w).map((e): [Vec3, Vec3] => [curveStartPoint(e), curveEndPoint(e)]);
   const length = rest.reduce((sum, [a, b]) => sum + vecDistance(a, b), 0);
+  const heights = rest.flatMap(([a, b]) => [a[2], b[2]]);
   const corners: SkPoint2D[] = [];
   const start: Vec3 = rest[0]?.[0] ?? [0, 0, 0];
   let at = start;
@@ -58,7 +59,11 @@ function extractPolygon(w: Wire<Dimension>): SkPoint2D[] {
   }
   gaps += vecDistance(at, start);
   if (gaps > 1e-5 * length) throw new Error('The edges of the wire do not form one closed loop');
-  return corners;
+  // The length alone would permit a steep strip when the strip is long and thin. The area prevents this.
+  const flat = Math.min(1e-5 * length, (1e-3 * Math.abs(signedArea(corners))) / length);
+  if (heights.some((z) => Math.abs(z - start[2]) > flat))
+    throw new Error('The wire is not horizontal. All its corners must have the same z');
+  return { polygon: corners, z: start[2] };
 }
 
 // ---------------------------------------------------------------------------
@@ -69,7 +74,7 @@ function extractPolygon(w: Wire<Dimension>): SkPoint2D[] {
  * Create a roof solid from a planar wire using the straight skeleton algorithm.
  * Each polygon edge produces a sloped face rising toward the skeleton ridge.
  *
- * @param w - A planar wire defining the roof footprint
+ * @param w - A horizontal wire defining the roof footprint. The roof stands at its height.
  * @param options - Optional angle (degrees) for the roof slope
  * @returns A Result containing the roof Solid, or an error
  */
@@ -81,7 +86,7 @@ export function roof(
   const tanAngle = Math.tan(angle);
 
   try {
-    const polygon = extractPolygon(w);
+    const { polygon, z } = extractPolygon(w);
     if (polygon.length < 3) {
       return err(
         kernelError(
@@ -111,9 +116,9 @@ export function roof(
     using scope = new DisposalScope();
     const faces: KernelShape[] = [];
     for (const points of [
-      skeleton.faces.flatMap(({ vertices: [p] }): Vec3[] => (p ? [[p.x, p.y, 0]] : [])).reverse(),
+      skeleton.faces.flatMap(({ vertices: [p] }): Vec3[] => (p ? [[p.x, p.y, z]] : [])).reverse(),
       ...skeleton.faces.map(({ vertices, heights }) =>
-        vertices.map(({ x, y }, i): Vec3 => [x, y, (heights[i] ?? 0) * tanAngle])
+        vertices.map(({ x, y }, i): Vec3 => [x, y, z + (heights[i] ?? 0) * tanAngle])
       ),
     ]) {
       const f = makePolygon(points);
