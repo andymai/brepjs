@@ -11,165 +11,24 @@
 
 import type { BrepkitKernel } from './brepkitWasmTypes.js';
 import type { KernelShape, KernelType } from '@/kernel/types.js';
-import type { KernelAdapter } from '@/kernel/interfaces/index.js';
-import type { Curve2dHandle, BBox2dHandle } from '@/kernel/kernel2dTypes.js';
+import type { Curve2dHandle, Kernel2DCapability } from '@/kernel/kernel2dTypes.js';
 import type { Curve2dObj } from '../geometry2d.js';
 import * as bk2d from '../geometry2d.js';
-import { splineThroughPoints2d } from '../bspline2dFit.js';
-import {
-  isBrepkitHandle,
-  noop,
-  unwrap,
-  edgeHandle,
-  faceHandle,
-  c2d,
-  c2dBasis,
-  bb2d,
-  edgeParamRange,
-} from './helpers.js';
+import * as pure2d from '../pure2dOps.js';
+import { isBrepkitHandle, unwrap, edgeHandle, faceHandle, edgeParamRange } from './helpers.js';
 import { makeLineEdge, interpolatePoints, makeNonPlanarFace } from './constructionOps.js';
 import { iterShapes } from './topologyOps.js';
 import { vec3At, wasmIndex } from '@/utils/vec3.js';
 
-// ═══════════════════════════════════════════════════════════════════════
-// Primitive 2D geometry constructors
-// ═══════════════════════════════════════════════════════════════════════
-
-export function createPoint2d(x: number, y: number): KernelType {
-  return { x, y };
-}
-
-export function createDirection2d(x: number, y: number): KernelType {
-  const l = Math.sqrt(x * x + y * y);
-  if (l < 1e-15) throw new Error('brepkit: createDirection2d called with zero-length vector');
-  return { x: x / l, y: y / l };
-}
-
-export function createVector2d(x: number, y: number): KernelType {
-  return { x, y };
-}
-
-export function createAxis2d(px: number, py: number, dx: number, dy: number): KernelType {
-  return { px, py, dx, dy, delete: noop } as KernelType;
-}
-
-export function wrapCurve2dHandle(handle: KernelType): Curve2dHandle {
-  return handle;
-}
-
-export function createCurve2dAdaptor(handle: Curve2dHandle): KernelType {
-  return handle;
-}
-
-// ═══════════════════════════════════════════════════════════════════════
-// 2D curve construction
-// ═══════════════════════════════════════════════════════════════════════
-
-export function makeLine2d(x1: number, y1: number, x2: number, y2: number): Curve2dHandle {
-  return bk2d.makeLine2d(x1, y1, x2, y2);
-}
-
-export function makeCircle2d(
-  cx: number,
-  cy: number,
-  radius: number,
-  sense?: boolean
-): Curve2dHandle {
-  return bk2d.makeCircle2d(cx, cy, radius, sense);
-}
-
-export function makeEllipse2d(
-  cx: number,
-  cy: number,
-  major: number,
-  minor: number,
-  xDirX?: number,
-  xDirY?: number,
-  sense?: boolean
-): Curve2dHandle {
-  return bk2d.makeEllipse2d(cx, cy, major, minor, xDirX, xDirY, sense);
-}
-
-export function makeEllipseArc2d(
-  cx: number,
-  cy: number,
-  major: number,
-  minor: number,
-  start: number,
-  end: number,
-  xDirX?: number,
-  xDirY?: number,
-  sense?: boolean
-): Curve2dHandle {
-  const ellipse = bk2d.makeEllipse2d(cx, cy, major, minor, xDirX, xDirY, sense);
-  return bk2d.trimEllipse(ellipse, start, end);
-}
-
-export function makeBezier2d(points: [number, number][]): Curve2dHandle {
-  return bk2d.makeBezier2d(points);
-}
-
-export function makeBSpline2d(
-  points: [number, number][],
-  options?: { degMax?: number }
-): Curve2dHandle {
-  return splineThroughPoints2d(points, options);
-}
-
-// ═══════════════════════════════════════════════════════════════════════
-// 2D curve evaluation & query
-// ═══════════════════════════════════════════════════════════════════════
-
-export function evaluateCurve2d(curve: Curve2dHandle, param: number): [number, number] {
-  return bk2d.evaluateCurve2d(c2d(curve), param);
-}
-
-export function evaluateCurve2dD1(
-  curve: Curve2dHandle,
-  param: number
-): { point: [number, number]; tangent: [number, number] } {
-  return {
-    point: bk2d.evaluateCurve2d(c2d(curve), param),
-    tangent: bk2d.tangentCurve2d(c2d(curve), param),
-  };
-}
-
-export function getCurve2dBounds(curve: Curve2dHandle): { first: number; last: number } {
-  return bk2d.curveBounds(c2d(curve));
-}
-
-export function getCurve2dType(curve: Curve2dHandle): string {
-  // Unwrap trimmed curves to report the basis type (matches OCCT adaptor behavior)
-  return bk2d.curveTypeName(c2dBasis(curve));
-}
+export * from '../pure2dOps.js';
 
 // ═══════════════════════════════════════════════════════════════════════
 // 2D curve manipulation
 // ═══════════════════════════════════════════════════════════════════════
 
-export function trimCurve2d(curve: Curve2dHandle, start: number, end: number): Curve2dHandle {
-  // A copied basis, as in Geom2d_TrimmedCurve, so an in-place reverse can't move this trim.
-  return {
-    __bk2d: 'trimmed',
-    basis: copyCurve2d(curve),
-    tStart: start,
-    tEnd: end,
-  } as Curve2dObj;
-}
-
-export function reverseCurve2d(curve: Curve2dHandle): void {
-  // In place (Geom2d_Curve::Reverse): the handle object takes the reversed fields.
-  const c = c2d(curve);
-  Object.assign(c, bk2d.reverseCurve2d(c));
-}
-
-export function copyCurve2d(curve: Curve2dHandle): Curve2dHandle {
-  return JSON.parse(JSON.stringify(curve));
-}
-
 export function offsetCurve2d(curve: Curve2dHandle, offset: number): Curve2dHandle {
   // Approximate: sample the curve, offset each point by the normal, rebuild
-  const c = c2d(curve);
+  const c: Curve2dObj = curve;
   const bounds = bk2d.curveBounds(c);
   const N = 30;
   const poles: [number, number][] = [];
@@ -185,235 +44,19 @@ export function offsetCurve2d(curve: Curve2dHandle, offset: number): Curve2dHand
       poles.push([px, py]);
     }
   }
-  return makeBSpline2d(poles);
-}
-
-export function translateCurve2d(curve: Curve2dHandle, dx: number, dy: number): Curve2dHandle {
-  return bk2d.translateCurve2d(c2d(curve), dx, dy);
-}
-
-export function rotateCurve2d(
-  curve: Curve2dHandle,
-  angle: number,
-  cx: number,
-  cy: number
-): Curve2dHandle {
-  return bk2d.rotateCurve2d(c2d(curve), angle, cx, cy);
-}
-
-export function scaleCurve2d(
-  curve: Curve2dHandle,
-  factor: number,
-  cx: number,
-  cy: number
-): Curve2dHandle {
-  return bk2d.scaleCurve2d(c2d(curve), factor, cx, cy);
-}
-
-export function mirrorCurve2dAtPoint(curve: Curve2dHandle, cx: number, cy: number): Curve2dHandle {
-  return bk2d.mirrorAtPoint(c2d(curve), cx, cy);
-}
-
-export function mirrorCurve2dAcrossAxis(
-  curve: Curve2dHandle,
-  ox: number,
-  oy: number,
-  dx: number,
-  dy: number
-): Curve2dHandle {
-  return bk2d.mirrorAcrossAxis(c2d(curve), ox, oy, dx, dy);
-}
-
-export function affinityTransform2d(
-  curve: Curve2dHandle,
-  ox: number,
-  oy: number,
-  dx: number,
-  dy: number,
-  ratio: number
-): Curve2dHandle {
-  return transformCurve2dGeneral(curve, createAffinityGTrsf2d(ox, oy, dx, dy, ratio));
-}
-
-// ═══════════════════════════════════════════════════════════════════════
-// General 2D transforms (stored as 3x3 matrices)
-// ═══════════════════════════════════════════════════════════════════════
-
-// All GTrsf2d methods return objects with a no-op .delete() to match OCCT's
-// Emscripten WASM objects, which callers (e.g. curves.ts) rely on for cleanup.
-
-function _gtrsf(m: number[], tx: number, ty: number): KernelType {
-  return { m, tx, ty, delete: noop } as KernelType;
-}
-
-export function createIdentityGTrsf2d(): KernelType {
-  return _gtrsf([1, 0, 0, 0, 1, 0, 0, 0, 1], 0, 0);
-}
-
-export function createAffinityGTrsf2d(
-  ox: number,
-  oy: number,
-  dx: number,
-  dy: number,
-  ratio: number
-): KernelType {
-  const len = Math.sqrt(dx * dx + dy * dy);
-  if (len < 1e-15) return createIdentityGTrsf2d();
-  const px = -dy / len,
-    py = dx / len; // perpendicular to axis
-  const k = ratio - 1;
-  const m = [1 + k * px * px, k * px * py, 0, k * py * px, 1 + k * py * py, 0, 0, 0, 1];
-  const txv = ox - wasmIndex(m, 0) * ox - wasmIndex(m, 1) * oy;
-  const tyv = oy - wasmIndex(m, 3) * ox - wasmIndex(m, 4) * oy;
-  return _gtrsf(m, txv, tyv);
-}
-
-export function createTranslationGTrsf2d(dx: number, dy: number): KernelType {
-  return _gtrsf([1, 0, 0, 0, 1, 0, 0, 0, 1], dx, dy);
-}
-
-export function createMirrorGTrsf2d(
-  cx: number,
-  cy: number,
-  mode: 'point' | 'axis',
-  ox?: number,
-  oy?: number,
-  dx?: number,
-  dy?: number
-): KernelType {
-  if (mode === 'axis' && dx !== undefined && dy !== undefined) {
-    // Mirror across axis through (ox ?? cx, oy ?? cy) with direction (dx, dy)
-    const len = Math.sqrt(dx * dx + dy * dy);
-    const nx = dx / len,
-      ny = dy / len;
-    // Reflection matrix: R = 2*n*nT - I
-    const m = [2 * nx * nx - 1, 2 * nx * ny, 0, 2 * nx * ny, 2 * ny * ny - 1, 0, 0, 0, 1];
-    const px = ox ?? cx,
-      py = oy ?? cy;
-    // Translation: p - R*p
-    const txv = px - wasmIndex(m, 0) * px - wasmIndex(m, 1) * py;
-    const tyv = py - wasmIndex(m, 3) * px - wasmIndex(m, 4) * py;
-    return _gtrsf(m, txv, tyv);
-  }
-  // Point mirror at (cx, cy)
-  return _gtrsf([-1, 0, 0, 0, -1, 0, 0, 0, 1], 2 * cx, 2 * cy);
-}
-
-export function createRotationGTrsf2d(angle: number, cx: number, cy: number): KernelType {
-  const c = Math.cos(angle),
-    s = Math.sin(angle);
-  return _gtrsf([c, -s, 0, s, c, 0, 0, 0, 1], cx - c * cx + s * cy, cy - s * cx - c * cy);
-}
-
-export function createScaleGTrsf2d(factor: number, cx: number, cy: number): KernelType {
-  return _gtrsf([factor, 0, 0, 0, factor, 0, 0, 0, 1], cx * (1 - factor), cy * (1 - factor));
-}
-
-export function setGTrsf2dTranslationPart(gtrsf: KernelType, dx: number, dy: number): void {
-  gtrsf.tx = dx;
-  gtrsf.ty = dy;
-}
-
-export function multiplyGTrsf2d(base: KernelType, other: KernelType): void {
-  // Full 3x3 matrix multiply: base = base * other
-  const a = base.m as number[],
-    b = other.m as number[];
-  const ai = (i: number) => wasmIndex(a, i);
-  const bi = (i: number) => wasmIndex(b, i);
-  base.m = [
-    ai(0) * bi(0) + ai(1) * bi(3) + ai(2) * bi(6),
-    ai(0) * bi(1) + ai(1) * bi(4) + ai(2) * bi(7),
-    ai(0) * bi(2) + ai(1) * bi(5) + ai(2) * bi(8),
-    ai(3) * bi(0) + ai(4) * bi(3) + ai(5) * bi(6),
-    ai(3) * bi(1) + ai(4) * bi(4) + ai(5) * bi(7),
-    ai(3) * bi(2) + ai(4) * bi(5) + ai(5) * bi(8),
-    ai(6) * bi(0) + ai(7) * bi(3) + ai(8) * bi(6),
-    ai(6) * bi(1) + ai(7) * bi(4) + ai(8) * bi(7),
-    ai(6) * bi(2) + ai(7) * bi(5) + ai(8) * bi(8),
-  ];
-  const oldTx = base.tx as number,
-    oldTy = base.ty as number;
-  const otx = Number(other.tx) || 0,
-    oty = Number(other.ty) || 0;
-  base.tx = ai(0) * otx + ai(1) * oty + oldTx;
-  base.ty = ai(3) * otx + ai(4) * oty + oldTy;
-}
-
-export function transformCurve2dGeneral(curve: Curve2dHandle, gtrsf: KernelType): Curve2dHandle {
-  const c = c2d(curve);
-  const m = (gtrsf.m as number[] | undefined) ?? [1, 0, 0, 0, 1, 0, 0, 0, 1];
-  const tx = Number(gtrsf.tx) || 0,
-    ty = Number(gtrsf.ty) || 0;
-  // If transform is just a translation, use fast path
-  const m0 = wasmIndex(m, 0),
-    m1 = wasmIndex(m, 1),
-    m3 = wasmIndex(m, 3),
-    m4 = wasmIndex(m, 4);
-  const isIdentityMatrix =
-    Math.abs(m0 - 1) < 1e-12 &&
-    Math.abs(m4 - 1) < 1e-12 &&
-    Math.abs(m1) < 1e-12 &&
-    Math.abs(m3) < 1e-12;
-  if (isIdentityMatrix) {
-    return bk2d.translateCurve2d(c, tx, ty);
-  }
-  // A similarity (uniform scale, rotation, reflection, translation) maps every
-  // curve kind onto itself; only a true affinity can turn a circle into an
-  // ellipse.
-  const colLen0 = Math.hypot(m0, m3);
-  const colLen1 = Math.hypot(m1, m4);
-  // Unit columns: a product of entries near 1e-162 is 0.
-  const [ux, uy, vx, vy] = [m0 / colLen0, m3 / colLen0, m1 / colLen1, m4 / colLen1];
-  // Relative to the column lengths, so a tiny anisotropic transform is still
-  // seen as an affinity.
-  const scaleRef = Math.max(colLen0, colLen1);
-  if (
-    colLen0 > 0 &&
-    colLen1 > 0 &&
-    Math.abs(colLen0 - colLen1) <= 1e-12 * scaleRef &&
-    Math.abs(ux * vx + uy * vy) <= 1e-12
-  ) {
-    const det = ux * vy - vx * uy;
-    const angle = Math.atan2(m3, m0);
-    let out = Math.abs(colLen0 - 1) < 1e-15 ? c : bk2d.scaleCurve2d(c, colLen0, 0, 0);
-    if (det > 0) {
-      if (Math.abs(angle) > 1e-15) out = bk2d.rotateCurve2d(out, angle, 0, 0);
-    } else {
-      // s * R(angle) * diag(1, -1) is one reflection across the axis at angle / 2.
-      out = bk2d.mirrorAcrossAxis(out, 0, 0, Math.cos(angle / 2), Math.sin(angle / 2));
-    }
-    return tx !== 0 || ty !== 0 ? bk2d.translateCurve2d(out, tx, ty) : out;
-  }
-  return bk2d.affineCurve2d(c, { a: m0, b: m1, c: m3, d: m4, tx, ty });
+  return pure2d.makeBSpline2d(poles);
 }
 
 // ═══════════════════════════════════════════════════════════════════════
 // 2D intersection & distance
 // ═══════════════════════════════════════════════════════════════════════
 
-export function intersectCurves2d(
-  c1: Curve2dHandle,
-  c2: Curve2dHandle,
-  tolerance: number
-): { points: [number, number][]; segments: Curve2dHandle[] } {
-  const result = bk2d.intersectCurves2dFn(c2d(c1), c2d(c2), tolerance);
-  // Wrap segment Curve2dObj as Curve2dHandle (add no-op delete for OCCT compat)
-  const segments: Curve2dHandle[] = result.segments.map((s) =>
-    Object.assign(s, {
-      delete() {
-        /* no-op */
-      },
-    })
-  );
-  return { points: result.points, segments };
-}
-
 export function projectPointOnCurve2d(
   curve: Curve2dHandle,
   x: number,
   y: number
 ): { param: number; distance: number } | null {
-  const c = c2d(curve);
+  const c: Curve2dObj = curve;
   const bounds = bk2d.curveBounds(c);
 
   // Analytic projection for untrimmed lines
@@ -475,8 +118,8 @@ export function distanceBetweenCurves2d(
   p2s: number,
   p2e: number
 ): number {
-  const curve1 = c2d(c1);
-  const curve2 = c2d(c2);
+  const curve1: Curve2dObj = c1;
+  const curve2: Curve2dObj = c2;
 
   // Phase 1: 50x50 grid scan
   let bestT1 = p1s;
@@ -539,7 +182,7 @@ export function approximateCurve2dAsBSpline(
   maxSeg: number
 ): Curve2dHandle {
   // Sample the curve densely and build a B-spline approximation
-  const c = c2d(curve);
+  const c: Curve2dObj = curve;
   const bounds = bk2d.curveBounds(c);
 
   // Map continuity to minimum degree
@@ -575,11 +218,11 @@ export function approximateCurve2dAsBSpline(
     if (maxErr > tol) N = Math.min(N * 2, 500);
   }
 
-  return makeBSpline2d(poles, { degMax: degree });
+  return pure2d.makeBSpline2d(poles, { degMax: degree });
 }
 
 export function decomposeBSpline2dToBeziers(curve: Curve2dHandle): Curve2dHandle[] {
-  const c = c2dBasis(curve);
+  const c = bk2d.unwrapCurve(curve);
   if (c.__bk2d === 'bezier') return [curve];
   if (c.__bk2d !== 'bspline') {
     // For other types, approximate as B-spline first, then decompose
@@ -590,7 +233,7 @@ export function decomposeBSpline2dToBeziers(curve: Curve2dHandle): Curve2dHandle
   // For multi-span B-splines, split at internal knots.
   // Use the original (possibly trimmed) curve bounds, not the basis bounds,
   // so only Bezier segments within the trim range are emitted.
-  const trimBounds = bk2d.curveBounds(c2d(curve));
+  const trimBounds = bk2d.curveBounds(curve);
   const first = trimBounds.first;
   const last = trimBounds.last;
   // Collect unique internal knots
@@ -625,131 +268,6 @@ export function decomposeBSpline2dToBeziers(curve: Curve2dHandle): Curve2dHandle
 }
 
 // ═══════════════════════════════════════════════════════════════════════
-// 2D bounding boxes
-// ═══════════════════════════════════════════════════════════════════════
-
-export function createBoundingBox2d(): BBox2dHandle {
-  return bk2d.createBBox2d();
-}
-
-export function addCurveToBBox2d(bbox: BBox2dHandle, curve: Curve2dHandle, tol: number): void {
-  bk2d.addCurveToBBox(bb2d(bbox), c2d(curve), tol);
-}
-
-export function getBBox2dBounds(bbox: BBox2dHandle): {
-  xMin: number;
-  yMin: number;
-  xMax: number;
-  yMax: number;
-} {
-  const b = bb2d(bbox);
-  return { xMin: b.xMin, yMin: b.yMin, xMax: b.xMax, yMax: b.yMax };
-}
-
-export function mergeBBox2d(target: BBox2dHandle, other: BBox2dHandle): void {
-  const t = bb2d(target),
-    o = bb2d(other);
-  t.xMin = Math.min(t.xMin, o.xMin);
-  t.yMin = Math.min(t.yMin, o.yMin);
-  t.xMax = Math.max(t.xMax, o.xMax);
-  t.yMax = Math.max(t.yMax, o.yMax);
-}
-
-export function isBBox2dOut(a: BBox2dHandle, b: BBox2dHandle): boolean {
-  const ba = bb2d(a),
-    bbb = bb2d(b);
-  return ba.xMax < bbb.xMin || bbb.xMax < ba.xMin || ba.yMax < bbb.yMin || bbb.yMax < ba.yMin;
-}
-
-export function isBBox2dOutPoint(bbox: BBox2dHandle, x: number, y: number): boolean {
-  const b = bb2d(bbox);
-  return x < b.xMin || x > b.xMax || y < b.yMin || y > b.yMax;
-}
-
-// ═══════════════════════════════════════════════════════════════════════
-// 2D type extraction
-// ═══════════════════════════════════════════════════════════════════════
-
-export function getCurve2dCircleData(
-  curve: Curve2dHandle
-): { cx: number; cy: number; radius: number; isDirect: boolean } | null {
-  const c = c2dBasis(curve);
-  if (c.__bk2d === 'circle') return { cx: c.cx, cy: c.cy, radius: c.radius, isDirect: c.sense };
-  return null;
-}
-
-export function getCurve2dEllipseData(
-  curve: Curve2dHandle
-): { majorRadius: number; minorRadius: number; xAxisAngle: number; isDirect: boolean } | null {
-  const c = c2dBasis(curve);
-  if (c.__bk2d === 'ellipse')
-    return {
-      majorRadius: c.majorRadius,
-      minorRadius: c.minorRadius,
-      xAxisAngle: c.xDirAngle,
-      isDirect: c.sense,
-    };
-  return null;
-}
-
-export function getCurve2dBezierPoles(curve: Curve2dHandle): [number, number][] | null {
-  const c = c2dBasis(curve);
-  if (c.__bk2d === 'bezier') return [...c.poles];
-  return null;
-}
-
-export function getCurve2dBezierDegree(curve: Curve2dHandle): number | null {
-  const c = c2dBasis(curve);
-  if (c.__bk2d === 'bezier') return c.poles.length - 1;
-  return null;
-}
-
-export function getCurve2dBSplineData(curve: Curve2dHandle): {
-  poles: [number, number][];
-  knots: number[];
-  multiplicities: number[];
-  degree: number;
-  isPeriodic: boolean;
-} | null {
-  const c = c2dBasis(curve);
-  if (c.__bk2d === 'bspline')
-    return {
-      poles: [...c.poles],
-      knots: [...c.knots],
-      multiplicities: [...c.multiplicities],
-      degree: c.degree,
-      isPeriodic: c.isPeriodic,
-    };
-  return null;
-}
-
-// ═══════════════════════════════════════════════════════════════════════
-// 2D serialization
-// ═══════════════════════════════════════════════════════════════════════
-
-export function serializeCurve2d(curve: Curve2dHandle): string {
-  return bk2d.serializeCurve2d(c2d(curve));
-}
-
-export function deserializeCurve2d(data: string): Curve2dHandle {
-  return bk2d.deserializeCurve2d(data);
-}
-
-// ═══════════════════════════════════════════════════════════════════════
-// 2D curve splitting
-// ═══════════════════════════════════════════════════════════════════════
-
-export function splitCurve2d(curve: Curve2dHandle, params: number[]): Curve2dHandle[] {
-  const bounds = bk2d.curveBounds(c2d(curve));
-  const sortedParams = [bounds.first, ...[...params].sort((a, b) => a - b), bounds.last];
-  const result: Curve2dHandle[] = [];
-  for (let i = 0; i < sortedParams.length - 1; i++) {
-    result.push(trimCurve2d(curve, wasmIndex(sortedParams, i), wasmIndex(sortedParams, i + 1)));
-  }
-  return result;
-}
-
-// ═══════════════════════════════════════════════════════════════════════
 // 2D -> 3D projection (requires brepkit kernel)
 // ═══════════════════════════════════════════════════════════════════════
 
@@ -760,7 +278,7 @@ export function liftCurve2dToPlane(
   planeZ: [number, number, number],
   planeX: [number, number, number]
 ): KernelShape {
-  const c = c2d(curve);
+  const c: Curve2dObj = curve;
   // Build Y axis from Z cross X
   const y: [number, number, number] = [
     planeZ[1] * planeX[2] - planeZ[2] * planeX[1],
@@ -919,7 +437,7 @@ export function buildEdgeOnSurface(
   if (!isBrepkitHandle(surface))
     throw new Error('brepkit: buildEdgeOnSurface requires a face handle as surface');
   const fid = unwrap(surface, 'face');
-  const c = c2d(curve);
+  const c: Curve2dObj = curve;
   const bounds = bk2d.curveBounds(c);
 
   // For NURBS curves on planar surfaces, we can lift control points directly.
@@ -1017,7 +535,7 @@ export function extractCurve2dFromEdge(
   const uvPoints: [number, number][] = uvSamples.map((s) => s.uv);
 
   if (uvPoints.length >= 2) {
-    return makeBSpline2d(uvPoints);
+    return pure2d.makeBSpline2d(uvPoints);
   }
 
   // Fallback: use edge vertices projected to UV
@@ -1095,84 +613,16 @@ export function fillSurface(
   return makeNonPlanarFace(bk, outerWire);
 }
 
-/** Co-located factory: returns the Kernel2D slice of {@link KernelAdapter} bound to `bk`. */
+/** Co-located factory: returns the Kernel2D slice of the adapter bound to `bk`. */
 // brepjs-patterns-disable: max-function-lines
 export function makeKernel2dOps(bk: BrepkitKernel) {
   return {
-    createPoint2d: (x, y) => createPoint2d(x, y),
-    createDirection2d: (x, y) => createDirection2d(x, y),
-    createVector2d: (x, y) => createVector2d(x, y),
-    createAxis2d: (px, py, dx, dy) => createAxis2d(px, py, dx, dy),
-    wrapCurve2dHandle: (handle) => wrapCurve2dHandle(handle),
-    createCurve2dAdaptor: (handle) => createCurve2dAdaptor(handle),
-    makeLine2d: (x1, y1, x2, y2) => makeLine2d(x1, y1, x2, y2),
-    makeCircle2d: (cx, cy, radius, sense) => makeCircle2d(cx, cy, radius, sense),
-    makeArc2dThreePoints: (x1, y1, xm, ym, x2, y2) =>
-      bk2d.makeArc2dThreePoints(x1, y1, xm, ym, x2, y2),
-    makeArc2dTangent: (sx, sy, tx, ty, ex, ey) => bk2d.makeArc2dTangent(sx, sy, tx, ty, ex, ey),
-    makeEllipse2d: (cx, cy, major, minor, xDirX, xDirY, sense) =>
-      makeEllipse2d(cx, cy, major, minor, xDirX, xDirY, sense),
-    makeEllipseArc2d: (cx, cy, major, minor, start, end, xDirX, xDirY, sense) =>
-      makeEllipseArc2d(cx, cy, major, minor, start, end, xDirX, xDirY, sense),
-    makeBezier2d: (points) => makeBezier2d(points),
-    makeBSpline2d: (points, options) => makeBSpline2d(points, options),
-    evaluateCurve2d: (curve, param) => evaluateCurve2d(curve, param),
-    evaluateCurve2dD1: (curve, param) => evaluateCurve2dD1(curve, param),
-    getCurve2dBounds: (curve) => getCurve2dBounds(curve),
-    getCurve2dType: (curve) => getCurve2dType(curve),
-    trimCurve2d: (curve, start, end) => trimCurve2d(curve, start, end),
-    reverseCurve2d: (curve) => {
-      reverseCurve2d(curve);
-    },
-    copyCurve2d: (curve) => copyCurve2d(curve),
-    offsetCurve2d: (curve, off) => offsetCurve2d(curve, off),
-    translateCurve2d: (curve, dx, dy) => translateCurve2d(curve, dx, dy),
-    rotateCurve2d: (curve, angle, cx, cy) => rotateCurve2d(curve, angle, cx, cy),
-    scaleCurve2d: (curve, factor, cx, cy) => scaleCurve2d(curve, factor, cx, cy),
-    mirrorCurve2dAtPoint: (curve, cx, cy) => mirrorCurve2dAtPoint(curve, cx, cy),
-    mirrorCurve2dAcrossAxis: (curve, ox, oy, dx, dy) =>
-      mirrorCurve2dAcrossAxis(curve, ox, oy, dx, dy),
-    affinityTransform2d: (curve, ox, oy, dx, dy, ratio) =>
-      affinityTransform2d(curve, ox, oy, dx, dy, ratio),
-    createIdentityGTrsf2d: () => createIdentityGTrsf2d(),
-    createAffinityGTrsf2d: (ox, oy, dx, dy, ratio) => createAffinityGTrsf2d(ox, oy, dx, dy, ratio),
-    createTranslationGTrsf2d: (dx, dy) => createTranslationGTrsf2d(dx, dy),
-    createMirrorGTrsf2d: (cx, cy, mode, ox, oy, dx, dy) =>
-      createMirrorGTrsf2d(cx, cy, mode, ox, oy, dx, dy),
-    createRotationGTrsf2d: (angle, cx, cy) => createRotationGTrsf2d(angle, cx, cy),
-    createScaleGTrsf2d: (factor, cx, cy) => createScaleGTrsf2d(factor, cx, cy),
-    setGTrsf2dTranslationPart: (gtrsf, dx, dy) => {
-      setGTrsf2dTranslationPart(gtrsf, dx, dy);
-    },
-    multiplyGTrsf2d: (base, other) => {
-      multiplyGTrsf2d(base, other);
-    },
-    transformCurve2dGeneral: (curve, gtrsf) => transformCurve2dGeneral(curve, gtrsf),
-    intersectCurves2d: (c1, c2, tolerance) => intersectCurves2d(c1, c2, tolerance),
-    projectPointOnCurve2d: (curve, x, y) => projectPointOnCurve2d(curve, x, y),
-    distanceBetweenCurves2d: (c1, c2, p1s, p1e, p2s, p2e) =>
-      distanceBetweenCurves2d(c1, c2, p1s, p1e, p2s, p2e),
-    approximateCurve2dAsBSpline: (curve, tol, cont, maxSeg) =>
-      approximateCurve2dAsBSpline(curve, tol, cont, maxSeg),
-    decomposeBSpline2dToBeziers: (curve) => decomposeBSpline2dToBeziers(curve),
-    createBoundingBox2d: () => createBoundingBox2d(),
-    addCurveToBBox2d: (bbox, curve, tol) => {
-      addCurveToBBox2d(bbox, curve, tol);
-    },
-    getBBox2dBounds: (bbox) => getBBox2dBounds(bbox),
-    mergeBBox2d: (target, other) => {
-      mergeBBox2d(target, other);
-    },
-    isBBox2dOut: (a, b) => isBBox2dOut(a, b),
-    isBBox2dOutPoint: (bbox, x, y) => isBBox2dOutPoint(bbox, x, y),
-    getCurve2dCircleData: (curve) => getCurve2dCircleData(curve),
-    getCurve2dEllipseData: (curve) => getCurve2dEllipseData(curve),
-    getCurve2dBezierPoles: (curve) => getCurve2dBezierPoles(curve),
-    getCurve2dBezierDegree: (curve) => getCurve2dBezierDegree(curve),
-    getCurve2dBSplineData: (curve) => getCurve2dBSplineData(curve),
-    serializeCurve2d: (curve) => serializeCurve2d(curve),
-    deserializeCurve2d: (data) => deserializeCurve2d(data),
-    splitCurve2d: (curve, params) => splitCurve2d(curve, params),
+    ...pure2d,
+    projectPointOnCurve2d,
+    distanceBetweenCurves2d,
+    approximateCurve2dAsBSpline,
+    decomposeBSpline2dToBeziers,
+    offsetCurve2d,
     liftCurve2dToPlane: (curve, origin, planeZ, planeX) =>
       liftCurve2dToPlane(bk, curve, origin, planeZ, planeX),
     buildEdgeOnSurface: (curve, surface) => buildEdgeOnSurface(bk, curve, surface),
@@ -1183,70 +633,5 @@ export function makeKernel2dOps(bk: BrepkitKernel) {
     },
     fixWireOnFace: (wire, face, tolerance) => fixWireOnFace(wire, face, tolerance),
     fillSurface: (wires, options) => fillSurface(bk, wires, options),
-  } satisfies Pick<
-    KernelAdapter,
-    | 'createPoint2d'
-    | 'createDirection2d'
-    | 'createVector2d'
-    | 'createAxis2d'
-    | 'wrapCurve2dHandle'
-    | 'createCurve2dAdaptor'
-    | 'makeLine2d'
-    | 'makeCircle2d'
-    | 'makeArc2dThreePoints'
-    | 'makeArc2dTangent'
-    | 'makeEllipse2d'
-    | 'makeEllipseArc2d'
-    | 'makeBezier2d'
-    | 'makeBSpline2d'
-    | 'evaluateCurve2d'
-    | 'evaluateCurve2dD1'
-    | 'getCurve2dBounds'
-    | 'getCurve2dType'
-    | 'trimCurve2d'
-    | 'reverseCurve2d'
-    | 'copyCurve2d'
-    | 'offsetCurve2d'
-    | 'translateCurve2d'
-    | 'rotateCurve2d'
-    | 'scaleCurve2d'
-    | 'mirrorCurve2dAtPoint'
-    | 'mirrorCurve2dAcrossAxis'
-    | 'affinityTransform2d'
-    | 'createIdentityGTrsf2d'
-    | 'createAffinityGTrsf2d'
-    | 'createTranslationGTrsf2d'
-    | 'createMirrorGTrsf2d'
-    | 'createRotationGTrsf2d'
-    | 'createScaleGTrsf2d'
-    | 'setGTrsf2dTranslationPart'
-    | 'multiplyGTrsf2d'
-    | 'transformCurve2dGeneral'
-    | 'intersectCurves2d'
-    | 'projectPointOnCurve2d'
-    | 'distanceBetweenCurves2d'
-    | 'approximateCurve2dAsBSpline'
-    | 'decomposeBSpline2dToBeziers'
-    | 'createBoundingBox2d'
-    | 'addCurveToBBox2d'
-    | 'getBBox2dBounds'
-    | 'mergeBBox2d'
-    | 'isBBox2dOut'
-    | 'isBBox2dOutPoint'
-    | 'getCurve2dCircleData'
-    | 'getCurve2dEllipseData'
-    | 'getCurve2dBezierPoles'
-    | 'getCurve2dBezierDegree'
-    | 'getCurve2dBSplineData'
-    | 'serializeCurve2d'
-    | 'deserializeCurve2d'
-    | 'splitCurve2d'
-    | 'liftCurve2dToPlane'
-    | 'buildEdgeOnSurface'
-    | 'extractSurfaceFromFace'
-    | 'extractCurve2dFromEdge'
-    | 'buildCurves3d'
-    | 'fixWireOnFace'
-    | 'fillSurface'
-  >;
+  } satisfies Kernel2DCapability;
 }

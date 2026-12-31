@@ -418,6 +418,7 @@ const EXPECTED_RUNTIME_EXPORTS: readonly string[] = [
   'importSTEP',
   'importSTL',
   'importSVG',
+  'importSVGDrawings',
   'importSVGPathD',
   'importThreeMF',
   'importURDF',
