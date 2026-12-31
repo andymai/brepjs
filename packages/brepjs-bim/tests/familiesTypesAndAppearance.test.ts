@@ -1390,4 +1390,26 @@ describe('familiesToBim declarative types, metadata, and surface appearance', ()
       expect(id.some((ref) => ref !== undefined && relation?.includes(`(${ref})`))).toBe(true);
     }
   });
+
+  it('writes one association for a classification that the intent and the call share', async () => {
+    const Brace = family('Brace', () => el('Box', { size: [1000, 100, 100] }), {
+      semantics: {
+        kind: 'occurrence',
+        category: 'MEMBER',
+        classifications: [{ system: 'Uniclass', code: 'Ss_25_10' }],
+      },
+    });
+    for (const [classification, count] of [
+      [{ code: 'Ss_25_10', system: 'Uniclass' }, 1],
+      [{ code: 'Ss_30_20', system: 'Uniclass' }, 2],
+    ] as const) {
+      const tree = resolve(Storey({ key: 's', children: [Brace({ key: 'b', classification })] }));
+      using evaluator = new csg.Evaluator();
+      using model = unwrap(
+        familiesToBim(tree, { project: PROJECT, bodyEvaluator: evaluator })
+      ).model;
+      const step = new TextDecoder().decode(unwrap(await toIfc(model, META)));
+      expect(step.match(/=IFCRELASSOCIATESCLASSIFICATION\(/g)).toHaveLength(count);
+    }
+  });
 });

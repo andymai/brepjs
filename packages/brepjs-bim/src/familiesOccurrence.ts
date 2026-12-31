@@ -711,10 +711,10 @@ export function projectOccurrence(
     if (!associated.ok) return associated;
   }
 
-  const classifications: ClassificationRef[] = [
-    ...(intent.classifications ?? []),
-    ...(identity.classification !== undefined ? [identity.classification] : []),
-  ];
+  const classifications: ClassificationRef[] = [...(intent.classifications ?? [])];
+  const own = identity.classification;
+  if (own && !classifications.some((c) => canonicalDataKey(c) === canonicalDataKey(own)))
+    classifications.push(own);
   const classified = applyClassifications(model, ref, element.keyPath, classifications);
   if (!classified.ok) return classified;
 
