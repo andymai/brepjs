@@ -1,0 +1,21 @@
+src/kernel/pure2dOps.ts
+  s_e657dd9f1dda20::t_81bdda3b6365ed 273-278,280,289-290
+tests/geometry2dTransforms.test.ts
+  s_e657dd9f1dda20::t_5d3e0eebd2068c 201-216
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d189ae72d98bb1ba48a273fd0fc346347a1807b9",
+  "prompts": {},
+  "sessions": {
+    "s_e657dd9f1dda20": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0805d3f9-b8f1-46f5-895b-2cbf0a0976c8",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
