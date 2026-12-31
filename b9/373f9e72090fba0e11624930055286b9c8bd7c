@@ -1,0 +1,29 @@
+src/kernel/geometry2d.ts
+  s_e657dd9f1dda20::t_ea9a6a72ac23c3 807-822
+src/kernel/occtWasm/kernel2dOps.ts
+  s_e657dd9f1dda20::t_3386b2064767bb 14-16,261
+src/kernel/occtWasm/occtWasmAdapter.ts
+  s_e657dd9f1dda20::t_9ba55079ff539d 2060,2063
+src/kernel/pure2dOps.ts
+  s_e657dd9f1dda20::t_06809c56dac16c 10,12,31,213-288
+tests/geometry2dTransforms.test.ts
+  s_e657dd9f1dda20::t_45a7c4d50f10d3 163-173
+tests/make2dOffset.test.ts
+  s_e657dd9f1dda20::t_544f52e1e38421 12,156-170
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b9373f9e72090fba0e11624930055286b9c8bd7c",
+  "prompts": {},
+  "sessions": {
+    "s_e657dd9f1dda20": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0805d3f9-b8f1-46f5-895b-2cbf0a0976c8",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
