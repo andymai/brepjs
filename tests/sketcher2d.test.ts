@@ -436,6 +436,10 @@ describe.skipIf(shouldSkipSuite('blueprint.punchHole'))('Drawing.punchHole()', (
     expect(removed(two, [0, 0, 1], { height: 5 })).toBeCloseTo(40, 6);
   });
 
+  it.each([-5, 0, NaN])('refuses a height of %f', (height) => {
+    expect(() => punched(drawRectangle(4, 2), [0, 0, 1], { height })).toThrow(/height must be/);
+  });
+
   it('refuses a draft angle that leaves no valid hole', () => {
     expect(() => punched(drawRectangle(4, 4), [0, 0, 1], { height: 15, draftAngle: 10 })).toThrow();
   });

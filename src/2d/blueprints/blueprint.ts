@@ -393,7 +393,7 @@ export default class Blueprint implements DrawingInterface {
    * @param shape - The solid to punch through.
    * @param face - The face on which the hole profile is placed.
    * @param options - Optional hole parameters.
-   * @param options.height - Hole depth; `null` (default) cuts through the entire solid.
+   * @param options.height - Hole depth, larger than 0; `null` (default) cuts through the entire solid.
    * @param options.origin - Point on the face for the origin of the blueprint (default: the center
    *   of the face).
    * @param options.draftAngle - Taper angle in degrees (0 = straight hole). A hole with a positive
@@ -413,6 +413,9 @@ export default class Blueprint implements DrawingInterface {
       draftAngle?: number;
     } = {}
   ) {
+    if (height !== null && !(height > 0)) {
+      throw new Error(`punchHole: the height must be larger than 0, got ${height}`);
+    }
     const foundFace = unwrap(getSingleFace(face, shape));
     using scope = new DisposalScope();
     const profile = scope.register(this.subFace(foundFace, origin));
