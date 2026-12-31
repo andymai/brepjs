@@ -1,8 +1,10 @@
+import { UnsupportedKernelOperationError } from '@/kernel/unsupported.js';
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- WASM module type gap
 export type ManifoldModule = any;
 
 export function notImplemented(method: string): never {
-  throw new Error(`manifold: ${method} is not implemented`);
+  throw new UnsupportedKernelOperationError(`manifold: ${method} is not implemented`);
 }
 
 // Ops whose exact intent the replay engine can reconstruct on a B-rep kernel.

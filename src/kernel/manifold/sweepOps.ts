@@ -14,6 +14,7 @@
 
 import type { KernelSweepOps } from '@/kernel/interfaces/sweepOps.js';
 import type { KernelShape, KernelType } from '@/kernel/types.js';
+import { UnsupportedKernelOperationError } from '@/kernel/unsupported.js';
 import type { ManifoldModule } from './helpers.js';
 import { notImplemented } from './helpers.js';
 import { makeNode, type OpNode } from './opGraph.js';
@@ -27,6 +28,7 @@ import {
   frameForNormal,
   length3,
   normalize3,
+  openEnds,
   orientPositive,
   placeRing,
   profileCrossSection,
@@ -290,13 +292,41 @@ function interpScale(scaleValues: number[]): ((t: number) => number) | undefined
   };
 }
 
+/**
+ * The section of a profile that makes a solid. An open wire makes a sheet, and
+ * Manifold has only solids, so it gives an error. `isClosedBy` says if the
+ * operation itself closes the outline between two such ends.
+ */
+function solidSection(
+  profile: KernelShape,
+  isClosedBy: (ends: readonly Vec3[]) => boolean = () => false
+): CrossSection {
+  const ends = openEnds(profile);
+  if (ends.length > 0 && !isClosedBy(ends)) {
+    throw new UnsupportedKernelOperationError(
+      'manifold: the profile is an open wire, and this kernel can only build solids'
+    );
+  }
+  return profileCrossSection(profile);
+}
+
+/** The largest distance between the axis and the end of a half section on it. */
+const ON_AXIS = 2e-6;
+
+function revolveSection(shape: KernelShape, origin: Vec3, direction: Vec3): CrossSection {
+  const axis = normalize3(direction);
+  return solidSection(shape, (ends) =>
+    ends.every((end) => length3(cross(sub(end, origin), axis)) <= ON_AXIS)
+  );
+}
+
 function extrudeOp(
   module: ManifoldModule,
   face: KernelShape,
   direction: [number, number, number],
   length: number
 ): KernelShape {
-  const section = profileCrossSection(face);
+  const section = solidSection(face);
   const dir = normalize3([direction[0], direction[1], direction[2]]);
   const height = length3([direction[0] * length, direction[1] * length, direction[2] * length]);
   // Outer contour plus any holes (CW-wound) → manifold subtracts the holes.
@@ -336,7 +366,7 @@ function revolveOp(
   op: string,
   params: Readonly<Record<string, unknown>>
 ): KernelShape {
-  const section = profileCrossSection(shape);
+  const section = revolveSection(shape, axisOrigin, axisDirection);
   const angleDeg = clampRevolveDeg(angleRad);
   const radial = profileRadialOutline(section, axisOrigin, axisDirection);
   let base = module.Manifold.revolve([radial], 0, angleDeg);
@@ -390,7 +420,7 @@ function loftOp(
   if (wires.length < 2) {
     throw new Error('manifold: loft requires at least two profiles');
   }
-  const sections = wires.map(profileCrossSection);
+  const sections = wires.map((wire) => solidSection(wire));
   // Sections may have different vertex counts (e.g. a circle vs a rounded rect).
   // Resample every outline to a shared count (the max, by arc length) so
   // skinRings can connect them by index.
@@ -426,7 +456,7 @@ function sweepAlong(
   extraParams: Readonly<Record<string, unknown>>,
   scaleAt?: (t: number) => number
 ): KernelShape {
-  const section = profileCrossSection(profile);
+  const section = solidSection(profile);
   const frames = rotationMinimizingFrames(path, section.xAxis);
   const n = frames.length;
   const rings: Vec3[][] = frames.map((f, i) => {
@@ -458,7 +488,7 @@ function draftPrismOp(
 ): KernelShape {
   if (height === null) return shape;
 
-  const section = profileCrossSection(face);
+  const section = solidSection(face);
   const normal = normalize3(cross(section.xAxis, section.yAxis));
   const taper = Math.tan(angleDeg * RAD_PER_DEG);
   const topFrame: SweepFrame = {

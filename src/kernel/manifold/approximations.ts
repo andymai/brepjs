@@ -154,6 +154,13 @@ export function profileCrossSection(profile: unknown): CrossSection {
   return crossSectionFromMesh(shape);
 }
 
+/** The two ends of a profile that is an open wire. */
+export function openEnds(profile: unknown): readonly Vec3[] {
+  const params = readNodeParams(asShape(profile));
+  const ring = params?.['ring'] as Vec3[] | undefined;
+  return params?.['closed'] === false && ring ? [...ring.slice(0, 1), ...ring.slice(-1)] : [];
+}
+
 /** Project a profile's mesh onto the XY plane to recover a coarse outline. */
 function crossSectionFromMesh(shape: ManifoldShape): CrossSection {
   const solid = unwrap(shape) as
