@@ -1,0 +1,21 @@
+src/kernel/manifold/replay.ts
+  s_e657dd9f1dda20::t_9b7228129bc0ba 86-90,95,97,100-107
+src/kernel/manifold/sweepOps.ts
+  s_e657dd9f1dda20::t_f991f8a8d7bbe4 361-366
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a366c1e8ee4acff7baf0f1d2efc0db0bae7e6eed",
+  "prompts": {},
+  "sessions": {
+    "s_e657dd9f1dda20": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0805d3f9-b8f1-46f5-895b-2cbf0a0976c8",
+        "model": "unknown"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
