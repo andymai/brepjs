@@ -6,6 +6,7 @@ export * from './vectorOperations.js';
 export * from './intersections.js';
 export * from './curve2D.js';
 export * from './customCorners.js';
+export * from './joinLines.js';
 export * from './makeCurves.js';
 export * from './utils.js';
 export * from './offset.js';
