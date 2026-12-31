@@ -390,15 +390,11 @@ const holedSweptSolid = (
 /** Build a face from a compound sketch (outer boundary with holes). */
 export function compoundSketchFace(sketch: CompoundSketch): OrientedFace & PlanarFace {
   requireClosed([sketch]);
-  const baseFace = sketch.outerSketch.face();
-  const newFace = addHolesInFace(
+  using baseFace = sketch.outerSketch.face();
+  return addHolesInFace(
     baseFace,
     sketch.innerSketches.map((s) => s.wire)
   );
-  // addHolesInFace returns a fresh face sharing baseFace's TShape — release the
-  // orphaned base (its slot would otherwise leak on arena kernels).
-  baseFace[Symbol.dispose]();
-  return newFace;
 }
 
 /** Return all wires (outer + holes) combined into a compound shape. */
