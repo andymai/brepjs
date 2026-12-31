@@ -436,12 +436,17 @@ function create3DBooleans<T extends Shape3D>(val: T): Wrapped3DBooleans<T> {
   return {
     // `unsafe: true` bypasses the ValidSolid requirement — fluent callers
     // express trust by chaining, runtime semantics catch genuine failures.
-    fuse: (tool, opts) => wrapResult(val, fuse(val, resolve(tool), { ...opts, unsafe: true })),
+    fuse: (tool, opts) => {
+      const other = resolve(tool);
+      return wrapResult(val, fuse(val, other, { ...opts, unsafe: true }), [other]);
+    },
     cut: (tool, opts) => wrapResult(val, cut(val, resolve(tool), { ...opts, unsafe: true })),
     intersect: (tool, opts) =>
       wrapResult(val, intersect(val, resolve(tool), { ...opts, unsafe: true })),
-    fuseAll: (tools, opts) =>
-      wrapResult(val, fuseAllFn([val, ...tools.map(resolve)], { ...opts, unsafe: true })),
+    fuseAll: (tools, opts) => {
+      const others = tools.map(resolve);
+      return wrapResult(val, fuseAllFn([val, ...others], { ...opts, unsafe: true }), others);
+    },
     cutAll: (tools, opts) => wrapResult(val, cutAllFn(val, tools, { ...opts, unsafe: true })),
     section: (plane, opts) => wrapAny(unwrapOrThrow(sectionFn(val, plane, opts)) as AnyShape),
     split: (tools) => wrapAny(unwrapOrThrow(splitFn(val, tools)) as AnyShape),
@@ -631,7 +636,7 @@ function takeOnlySolid(shape: Shape3D): Shape3D {
   const [first, second] = solids;
   if (first && !second) {
     const solid = castResultShapeWithKnownType(first, 'solid') as Solid;
-    const isAll = (['face', 'edge'] as const).every(
+    const isAll = (['face', 'edge', 'vertex'] as const).every(
       (type) => subShapeHashes(solid, type).length === subShapeHashes(shape, type).length
     );
     if (isAll) {
@@ -647,10 +652,16 @@ function takeOnlySolid(shape: Shape3D): Shape3D {
 }
 
 /** Wrap a result that a kernel can give in a compound, as a boolean does. */
-function wrapResult<T extends Shape3D>(input: T, result: Result<Shape3D>): Wrapped3D<T> {
+function wrapResult<T extends Shape3D>(
+  input: T,
+  result: Result<Shape3D>,
+  tools: Shape3D[] = []
+): Wrapped3D<T> {
   const shape = unwrapOrThrow(result);
-  // An operation that has nothing to do returns the input, which belongs to the caller.
-  const isOwn = isCompound(shape) && shape !== input;
+  // An operation that has nothing to do can return an operand, which belongs to the caller.
+  const isOwn =
+    isCompound(shape) &&
+    ![input, ...tools].some(({ wrapped }) => getKernel().isSame(wrapped, shape.wrapped));
   return wrap3D(trustAsT<T>(isOwn ? takeOnlySolid(shape) : shape));
 }
 

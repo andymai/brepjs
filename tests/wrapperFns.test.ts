@@ -20,10 +20,13 @@ import {
   cylinder,
   findFacesByTag,
   getFaceColor,
+  getFaceOrigins,
+  setShapeOrigin,
   isSolid,
   isValid,
   sphere,
   tagFaces,
+  vertex,
   cone,
   polygon,
   line,
@@ -236,6 +239,22 @@ describe('Wrapped3D booleans', () => {
     const wrapped = shape(input) as Wrapped3D<Compound>;
     expect(wrapped.cutAll([]).volume()).toBeCloseTo(1000, 3);
     expect(unwrap(measureVolume(input))).toBeCloseTo(1000, 3);
+  });
+
+  it('fuseAll() keeps a loose vertex next to the only solid', () => {
+    const input = compound([box(10, 10, 10), vertex([20, 0, 0])]);
+    const { val } = (shape(input) as Wrapped3D<Compound>).fuseAll([]);
+    expect(getVertices(val)).toHaveLength(9);
+  });
+
+  it('a boolean with an empty compound keeps the face origins of the other shape', () => {
+    const nothing = unwrap(cut(box(1, 1, 1), box(10, 10, 10)));
+    const input = compound([box(10, 10, 10)]);
+    setShapeOrigin(input, 7);
+    (shape(input) as Wrapped3D<Compound>).cut(nothing);
+    expect(getFaceOrigins(input)?.size).toBe(6);
+    (shape(nothing) as Wrapped3D<Shape3D>).fuse(input);
+    expect(getFaceOrigins(input)?.size).toBe(6);
   });
 
   it('cut() keeps the color and the tag of a face', () => {
