@@ -1,7 +1,8 @@
 import Flatbush from 'flatbush';
 
 import { bug, safeIndex } from '@/core/errors.js';
-import { unwrap } from '@/core/result.js';
+import { isOk, unwrap } from '@/core/result.js';
+import { getKernel } from '@/kernel/index.js';
 import { normalize2d } from '@/utils/vec2d.js';
 import { wasmIndex } from '@/utils/vec3.js';
 import type { Point2D } from '@/2d/lib/index.js';
@@ -20,6 +21,7 @@ import {
   rotate2d,
   scalarMultiply2d,
   subtract2d,
+  PRECISION_INTERSECTION,
   PRECISION_OFFSET,
 } from '@/2d/lib/index.js';
 import Blueprint from './blueprint.js';
@@ -27,14 +29,17 @@ import Blueprints from './blueprints.js';
 import CompoundBlueprint from './compoundBlueprint.js';
 import type { Shape2D } from './boolean2D.js';
 import { fuse2D, cut2D } from './boolean2D.js';
+import { organiseBlueprints } from './lib.js';
 
 /** Points that are nearer to each other are the same point. */
 const POINT_TOLERANCE = PRECISION_OFFSET * 100;
 
-const samePoint = (x: Point2D, y: Point2D) => defaultSamePoint(x, y, POINT_TOLERANCE);
+const samePoint = (x: Point2D, y: Point2D, tolerance = POINT_TOLERANCE) =>
+  defaultSamePoint(x, y, tolerance);
 
 const MAX_HALVINGS = 8;
 const CUSP_SAMPLES = 100;
+const MAX_NEWTON_STEPS = 20;
 
 /** Each offset that is not a line or a circle is approximate, see `approximateAsBSpline()`. */
 const APPROXIMATION_ERROR = 1e-4;
@@ -127,7 +132,36 @@ function offsetPairs(original: Curve2D, distance: number, made: Curve2D[]): Offs
     if (offset instanceof Curve2D || depth === MAX_HALVINGS) return [{ offset, original: part }];
     return split(part, [parameterAt(part, 0.5)]).flatMap((half) => halve(half, depth + 1));
   };
-  return split(original, findCusps(original, distance)).flatMap((part) => halve(part, 0));
+  const pairs = split(original, findCusps(original, distance)).flatMap((part) => halve(part, 0));
+  const [only] = pairs;
+  // The ends of a loop with a corner can cross, and a curve cannot be split at its own crossing.
+  if (!only || pairs.length > 1 || !(only.offset instanceof Curve2D)) return pairs;
+  const isLoop = samePoint(original.firstPoint, original.lastPoint);
+  if (!isLoop || samePoint(only.offset.firstPoint, only.offset.lastPoint)) return pairs;
+  return split(original, [parameterAt(original, 0.5)]).flatMap((half) => halve(half, 0));
+}
+
+/**
+ * The point near the end of `previous` where it crosses the start of `current`. The kernel does not
+ * find it when the corner is almost smooth, because the curves then cross at a very small angle.
+ */
+function crossingAtEnds(previous: Curve2D, current: Curve2D): Point2D[] {
+  const kernel = getKernel();
+  const inRange = (curve: Curve2D, parameter: number) =>
+    Math.min(Math.max(parameter, curve.firstParameter), curve.lastParameter);
+  let [end, start] = [previous.lastParameter, current.firstParameter];
+  for (let i = 0; i < MAX_NEWTON_STEPS; i++) {
+    const a = kernel.evaluateCurve2dD1(previous.wrapped, end);
+    const b = kernel.evaluateCurve2dD1(current.wrapped, start);
+    const gap = subtract2d(b.point, a.point);
+    if (samePoint(gap, [0, 0], PRECISION_INTERSECTION)) return [a.point];
+    const sine = crossProduct2d(normalize2d(a.tangent), normalize2d(b.tangent));
+    if (Math.abs(sine) < PRECISION_INTERSECTION) return [];
+    const slope = crossProduct2d(a.tangent, b.tangent);
+    end = inRange(previous, end + crossProduct2d(gap, b.tangent) / slope);
+    start = inRange(current, start + crossProduct2d(gap, a.tangent) / slope);
+  }
+  return [];
 }
 
 /** The points where the offsets of two neighbours cross each other, at an inner corner. */
@@ -149,7 +183,18 @@ function cornerCrossings(
   const { intersections, commonSegmentsPoints } = unwrap(
     intersectCurves(previous.offset, current.offset, PRECISION_OFFSET / 100)
   );
-  return [...intersections, ...commonSegmentsPoints];
+  const offsets = [previous.offset, current.offset];
+  // The two halves of a loop also touch at their other ends. That point is not at this corner.
+  const [farStart, farEnd] = [previous.offset.firstPoint, current.offset.lastPoint];
+  return [
+    ...crossingAtEnds(previous.offset, current.offset),
+    ...intersections,
+    ...commonSegmentsPoints,
+  ].filter(
+    (point) =>
+      !(samePoint(point, farStart) && samePoint(point, farEnd)) &&
+      offsets.every((offset) => isOk(offset.parameter(point, PRECISION_OFFSET)))
+  );
 }
 
 function joinRound(
@@ -255,9 +300,12 @@ function splitAtIntersection(
       ? safeIndex(intersections, 0, 'rawOffsets')
       : selectClosestIntersection(intersections, previousCurve.original.lastPoint);
 
-  const [previousParts, parts] = [previousCurve, curve].map(({ offset }) =>
-    (offset as Curve2D).splitAt([intersection], PRECISION_OFFSET)
-  ) as [Curve2D[], Curve2D[]];
+  const [previousParts, parts] = [previousCurve, curve].map((pair) => {
+    const offset = pair.offset as Curve2D;
+    const parameter = unwrap(offset.parameter(intersection, PRECISION_OFFSET));
+    // At an almost smooth corner, the crossing is very near to the end of the curve.
+    return offset.splitAt([parameter], PRECISION_OFFSET / 100);
+  }) as [Curve2D[], Curve2D[]];
   made.push(...previousParts, ...parts);
   const splitPreviousCurve = safeIndex(previousParts, 0, 'rawOffsets');
   const splitCurve = parts.at(-1);
@@ -505,7 +553,9 @@ export function offsetBlueprint(
       rawOffsets(blueprint, offset, offsetConfig, made),
       made
     );
-    return outlines.length > 1 ? new Blueprints(outlines) : (outlines[0] ?? null);
+    // An offset to the outside can close the mouth of a pocket, and the pocket is then a hole.
+    const organised = organiseBlueprints(outlines);
+    return organised.blueprints.length > 1 ? organised : (organised.blueprints[0] ?? null);
   } finally {
     const inUse = new Set([blueprint, ...outlines].flatMap(({ curves }) => curves));
     for (const curve of made) if (!inUse.has(curve)) curve.delete();
