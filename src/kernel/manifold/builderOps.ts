@@ -89,7 +89,8 @@ export function makeBuilderOps(module: ManifoldModule): KernelBuilderOps {
     makeArcEdge: (p1, p2, p3) => profile.makeArcEdge(p1, p2, p3),
     makeEllipseEdge: (center, normal, majorRadius, minorRadius, xDir) =>
       profile.makeEllipseEdge(center, normal, majorRadius, minorRadius, xDir),
-    makeEllipseArc: () => notImplemented('makeEllipseArc'),
+    makeEllipseArc: (center, normal, majorRadius, minorRadius, startAngle, endAngle, xDir) =>
+      profile.makeEllipseArc(center, normal, majorRadius, minorRadius, startAngle, endAngle, xDir),
     makeBezierEdge: (points) => profile.makeBezierEdge(points),
     makeTangentArc: (startPoint, startTangent, endPoint) =>
       profile.makeTangentArc(startPoint, startTangent, endPoint),

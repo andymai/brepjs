@@ -865,7 +865,6 @@ export interface BrepkitKernel {
 
   intersectWithOptions(a: number, b: number, simplify: boolean): number;
 
-  /** @unwired */
   makeCircleEdgeWithRef(
     cx: number,
     cy: number,
@@ -879,6 +878,7 @@ export interface BrepkitKernel {
     rz: number
   ): number;
 
+  /** @unwired */
   makeCircleEdge(
     cx: number,
     cy: number,
@@ -923,6 +923,7 @@ export interface BrepkitKernel {
     rz: number
   ): number;
 
+  /** @unwired */
   makeEllipseEdge(
     cx: number,
     cy: number,
