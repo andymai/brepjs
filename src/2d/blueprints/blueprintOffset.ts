@@ -1,7 +1,7 @@
 import Flatbush from 'flatbush';
 
 import { bug, safeIndex } from '@/core/errors.js';
-import { unwrap } from '@/core/result.js';
+import { isOk, unwrap } from '@/core/result.js';
 import { getKernel } from '@/kernel/index.js';
 import { normalize2d } from '@/utils/vec2d.js';
 import { wasmIndex } from '@/utils/vec3.js';
@@ -155,8 +155,9 @@ function crossingAtEnds(previous: Curve2D, current: Curve2D): Point2D[] {
     const b = kernel.evaluateCurve2dD1(current.wrapped, start);
     const gap = subtract2d(b.point, a.point);
     if (samePoint(gap, [0, 0], PRECISION_INTERSECTION)) return [a.point];
+    const sine = crossProduct2d(normalize2d(a.tangent), normalize2d(b.tangent));
+    if (Math.abs(sine) < PRECISION_INTERSECTION) return [];
     const slope = crossProduct2d(a.tangent, b.tangent);
-    if (Math.abs(slope) < Number.EPSILON) return [];
     end = inRange(previous, end + crossProduct2d(gap, b.tangent) / slope);
     start = inRange(current, start + crossProduct2d(gap, a.tangent) / slope);
   }
@@ -182,13 +183,18 @@ function cornerCrossings(
   const { intersections, commonSegmentsPoints } = unwrap(
     intersectCurves(previous.offset, current.offset, PRECISION_OFFSET / 100)
   );
+  const offsets = [previous.offset, current.offset];
   // The two halves of a loop also touch at their other ends. That point is not at this corner.
   const [farStart, farEnd] = [previous.offset.firstPoint, current.offset.lastPoint];
   return [
     ...crossingAtEnds(previous.offset, current.offset),
     ...intersections,
     ...commonSegmentsPoints,
-  ].filter((point) => !(samePoint(point, farStart) && samePoint(point, farEnd)));
+  ].filter(
+    (point) =>
+      !(samePoint(point, farStart) && samePoint(point, farEnd)) &&
+      offsets.every((offset) => isOk(offset.parameter(point, PRECISION_OFFSET)))
+  );
 }
 
 function joinRound(
