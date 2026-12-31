@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.34.0](https://github.com/andymai/brepjs/compare/brepjs-v20.33.36...brepjs-v20.34.0) (2026-12-31)
+
+
+### Features
+
+* **io:** make a drawing with its holes from each path of an SVG file ([#3092](https://github.com/andymai/brepjs/issues/3092)) ([05c0803](https://github.com/andymai/brepjs/commit/05c0803b23fd025c16de15032ec2b78d02435617))
+
 ## [20.33.36](https://github.com/andymai/brepjs/compare/brepjs-v20.33.35...brepjs-v20.33.36) (2026-12-31)
 
 
