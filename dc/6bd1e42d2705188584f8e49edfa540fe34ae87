@@ -1,0 +1,21 @@
+src/2d/lib/closeGap.ts
+  s_e657dd9f1dda20::t_75e137baaf6a07 14-15,17-18
+tests/drawingClose.test.ts
+  s_e657dd9f1dda20::t_f93d49e057efe8 15-21,122-142
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "dc6bd1e42d2705188584f8e49edfa540fe34ae87",
+  "prompts": {},
+  "sessions": {
+    "s_e657dd9f1dda20": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0805d3f9-b8f1-46f5-895b-2cbf0a0976c8",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
