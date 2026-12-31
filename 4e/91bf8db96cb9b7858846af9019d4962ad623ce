@@ -1,0 +1,63 @@
+.release-please-manifest.json
+  s_e657dd9f1dda20::t_0c4d6c7de491e0 2
+CHANGELOG.md
+  s_e657dd9f1dda20::t_47b339a2920dd0 3-16
+package-lock.json
+  s_e657dd9f1dda20::t_b9843a173706a6 3,9
+package.json
+  s_e657dd9f1dda20::t_f10f2b0e8fc2df 3
+src/2d/blueprints/blueprintCustomCorners.ts
+  s_e657dd9f1dda20::t_b2fc811bf830d2 1-11,17,21,25-39,41,43-57,59-67,70-81,84-90,93,137,153
+src/2d/lib/customCorners.ts
+  s_e657dd9f1dda20::t_8a97e0c6449608 13,18,72-83,85-86,88-93,97,99,129,131,133-149,157-192,196-197,206-207,213-214,217-218
+src/2d/lib/index.ts
+  s_e657dd9f1dda20::t_881535e4792189 9
+src/2d/lib/intersections.ts
+  s_e657dd9f1dda20::t_fc0ad62607fdd8 14-23,46
+src/2d/lib/joinLines.ts
+  s_e657dd9f1dda20::t_1b9b3d5fd73d90 1-39
+src/kernel/hullGeometry.ts
+  s_e657dd9f1dda20::t_07164bf5f3ed49 20-30
+src/kernel/occt/hullOps.ts
+  s_e657dd9f1dda20::t_caf01b15488191 10,12,29-30
+src/kernel/occtWasm/constructionOps.ts
+  s_e657dd9f1dda20::t_e56a619ccd964c 334-335,349
+src/kernel/occtWasm/hullOps.ts
+  s_e657dd9f1dda20::t_087bbdb6a3dc70 4,12,14-20,31,34-87,90,93-112,114-138,148,150-151
+src/sketching/sketchFns.ts
+  s_e657dd9f1dda20::t_2c2c97aee9ccb2 393-394
+src/topology/hullFns.ts
+  s_e657dd9f1dda20::t_a01ab380cba1e4 19-23,45-46
+src/topology/surfaceBuilders.ts
+  s_e657dd9f1dda20::t_2df08e84a8ff8d 149,153-170,460-470
+tests/customCornerHandleLeaks.test.ts
+  s_e657dd9f1dda20::t_f8e6d6e1589c1d 16,19,116-129,160,165-169
+tests/drawingCorners.test.ts
+  s_e657dd9f1dda20::t_70a674833c1ae9 1-110
+tests/helpers/curveHandles.ts
+  s_e657dd9f1dda20::t_ad98a11758ca12 1-24
+tests/helpers/kernelDivergences.ts
+  s_e657dd9f1dda20::t_58014e0882aae5 775-783
+tests/hullFns.test.ts
+  s_e657dd9f1dda20::t_2f4ecce19fb602 3,6-13,16,23,29,111-190
+tests/sketcher2d.test.ts
+  s_e657dd9f1dda20::t_ca8968bc4cb88e 44,770-798
+tests/wasmArenaDisposal.test.ts
+  s_e657dd9f1dda20::t_6b7d0542c2d265 922-932
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4e91bf8db96cb9b7858846af9019d4962ad623ce",
+  "prompts": {},
+  "sessions": {
+    "s_e657dd9f1dda20": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0805d3f9-b8f1-46f5-895b-2cbf0a0976c8",
+        "model": "unknown"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
