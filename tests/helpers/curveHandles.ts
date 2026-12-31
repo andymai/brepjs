@@ -10,10 +10,14 @@ export function withLiveCurves<T>(make: () => T): { result: T; live: number } {
     const handle = wrapHandle(raw);
     const free = handle.delete;
     live.add(handle);
-    handle.delete = () => {
-      live.delete(handle);
-      free?.call(handle);
-    };
+    // Manifold copies its curves with structuredClone, which refuses an enumerable function.
+    Object.defineProperty(handle, 'delete', {
+      configurable: true,
+      value: () => {
+        live.delete(handle);
+        free?.call(handle);
+      },
+    });
     return handle;
   });
   try {
