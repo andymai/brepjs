@@ -270,10 +270,14 @@ export function approximateCurve2dAsBSpline(
       g2d.makeBezier2d([g2d.evaluateCurve2d(cu, 0), g2d.evaluateCurve2d(cu, cu.len)])
     );
   }
-  const bounds = g2d.curveBounds(cu);
-  return fitBSpline2d((t) => g2d.evaluateCurve2d(cu, t), bounds.first, bounds.last, tolerance, {
+  return fitCurve2d(cu, tolerance, maxSegments);
+}
+
+function fitCurve2d(curve: Curve2dObj, tolerance: number, maxSegments: number): Curve2dHandle {
+  const { first, last } = g2d.curveBounds(curve);
+  return fitBSpline2d((t) => g2d.evaluateCurve2d(curve, t), first, last, tolerance, {
     maxSegments: Math.max(8, maxSegments),
-    breaks: g2d.curveKnotParams(cu),
+    breaks: g2d.curveKnotParams(curve),
   });
 }
 
@@ -282,7 +286,8 @@ export function decomposeBSpline2dToBeziers(curve: Curve2dHandle): Curve2dHandle
   const basis = cu.__bk2d === 'trimmed' ? cu.basis : cu;
   if (basis.__bk2d !== 'bspline') return [curve];
   const piece = cu.__bk2d === 'trimmed' ? g2d.trimmedPoleCurve(basis, cu.tStart, cu.tEnd) : basis;
-  if (!piece) return [curve];
+  // The exact slice needs a piece in the range of its curve, so a different piece is fitted first.
+  if (!piece) return decomposeBSpline2dToBeziers(fitCurve2d(cu, 1e-6, 200));
   return bezierSegments2d(piece).map((poles) => g2d.makeBezier2d(poles));
 }
 
