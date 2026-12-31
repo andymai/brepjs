@@ -85,7 +85,7 @@ if (!isOk(checked)) {
 }
 ```
 
-The type also does not tell you that the result is one solid. On the OCCT kernels, a boolean of two or more shapes returns a compound, so `isSolid(result)` is `false`. Count the solids with `getSolids(result).length`.
+The type also does not tell you that the result is one solid. On the OCCT kernels, a boolean of two or more shapes returns a compound, so `isSolid(result)` is `false`. Count the solids with `getSolids(result).length`. The fluent wrapper takes the solid out of the compound when the result has only one: `shape(part).cut(tool).val` is then a solid.
 
 ## When shapes go invalid
 

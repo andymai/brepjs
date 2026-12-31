@@ -12,7 +12,17 @@
 import type { Point2D } from '@/2d/lib/definitions.js';
 import type { Curve2D } from '@/2d/lib/curve2D.js';
 import { make2dSegmentCurve, make2dBezierCurve, make2dThreePointArc } from '@/2d/lib/makeCurves.js';
+import { crossProduct2d, distance2d, subtract2d } from '@/2d/lib/vectorOperations.js';
 import Blueprint from '@/2d/blueprints/blueprint.js';
+import type { Shape2D } from '@/2d/blueprints/boolean2D.js';
+import {
+  deleteUnused,
+  fillNested,
+  hasLength,
+  isJoined,
+  pointAt,
+} from '@/2d/blueprints/fillNonzero.js';
+import { groupByBoundingBoxOverlap, organiseBlueprints } from '@/2d/blueprints/lib.js';
 import {
   convertSvgEllipseParams,
   makeEllipseArcFromSvgParams,
@@ -418,11 +428,12 @@ function handleClosePath(cursor: PathCursor, curves: Curve2D[]): void {
 // ---------------------------------------------------------------------------
 
 /**
- * Parse SVG path data string into an array of Curve2D.
+ * Parse SVG path data string into one array of Curve2D for each loop.
  */
-function parseSVGPathToCurves(d: string): Curve2D[] {
+function parseSVGPathToLoops(d: string): Curve2D[][] {
   const tokens = tokenizeSVGPath(d);
-  const curves: Curve2D[] = [];
+  let curves: Curve2D[] = [];
+  const loops = [curves];
   const cursor: PathCursor = {
     cx: 0,
     cy: 0,
@@ -436,6 +447,11 @@ function parseSVGPathToCurves(d: string): Curve2D[] {
   for (const { command, args } of tokens) {
     const isRelative = command === command.toLowerCase();
     const cmd = command.toUpperCase();
+    // After Z, each command starts a new loop, also without M.
+    if (cmd === 'M' || cursor.lastCmd === 'Z') {
+      curves = [];
+      loops.push(curves);
+    }
 
     switch (cmd) {
       case 'M':
@@ -475,7 +491,82 @@ function parseSVGPathToCurves(d: string): Curve2D[] {
     }
   }
 
-  return curves;
+  return loops;
+}
+
+/** Whether a loop only goes back and forth along a line, and has no area. */
+function isFlat(loop: Curve2D[]): boolean {
+  const points = loop.flatMap((c) => [0, 0.25, 0.5, 0.75].map((f) => pointAt(c, f)));
+  const start = points[0] ?? [0, 0];
+  const farther = (a: Point2D, b: Point2D) => (distance2d(b, start) > distance2d(a, start) ? b : a);
+  const line = subtract2d(points.reduce(farther, start), start);
+  const limit = 1e-7 * distance2d(line);
+  return points.every((p) => Math.abs(crossProduct2d(line, subtract2d(p, start))) <= limit);
+}
+
+/** The closed outlines of the loops that have an area. A fill also closes an open loop. */
+function closedOutlines(loops: Curve2D[][]): Blueprint[] {
+  return loops.flatMap((all) => {
+    const loop = all.filter(hasLength);
+    const [start, end] = [loop[0]?.firstPoint, loop.at(-1)?.lastPoint];
+    if (start && end && !isJoined(start, end)) loop.push(make2dSegmentCurve(end, start));
+    const used = isFlat(loop) ? [] : loop;
+    deleteUnused([...new Set([...all, ...loop])], used);
+    return used.length ? [new Blueprint(used)] : [];
+  });
+}
+
+/** The `d` attribute of each `<path>` element. */
+function* pathDataOf(svgString: string): Generator<string> {
+  // indexOf-based tag extraction — O(n) guaranteed, no regex backtracking risk.
+  const dAttrRe = /\sd\s*=\s*(?:"([^"]*)"|'([^']*)')/;
+  const lower = svgString.toLowerCase();
+  let pos = 0;
+
+  while (pos < lower.length) {
+    const tagStart = lower.indexOf('<path', pos);
+    if (tagStart === -1) break;
+    // XML allows any whitespace after the element name (Inkscape writes a
+    // newline); any other character means a different element.
+    if (!/\s/.test(lower.charAt(tagStart + 5))) {
+      pos = tagStart + 5;
+      continue;
+    }
+    const tagEnd = svgString.indexOf('>', tagStart);
+    if (tagEnd === -1) break;
+
+    const tag = svgString.slice(tagStart, tagEnd + 1);
+    pos = tagEnd + 1;
+
+    const attrMatch = dAttrRe.exec(tag);
+    const d = attrMatch?.[1] ?? attrMatch?.[2];
+    if (d) yield d;
+  }
+}
+
+/**
+ * The outlines, with their holes, of each `<path>` element that fills an area by the rule
+ * `nonzero`.
+ */
+export function svgPathOutlines(svgString: string): Result<Shape2D[]> {
+  const paths: Shape2D[] = [];
+  for (const d of pathDataOf(svgString)) {
+    try {
+      const outlines = closedOutlines(parseSVGPathToLoops(d));
+      const filled = groupByBoundingBoxOverlap(outlines).flatMap(fillNested);
+      const parts = organiseBlueprints(filled);
+      const [first, second] = parts.blueprints;
+      if (first) paths.push(second ? parts : first);
+    } catch (e) {
+      const reason = e instanceof Error ? e.message : String(e);
+      const start = d.length > 60 ? `${d.slice(0, 60)}...` : d;
+      return err(ioError('SVG_PARSE_FAILED', `Failed to parse SVG path "${start}": ${reason}`));
+    }
+  }
+  if (!paths.length) {
+    return err(ioError('SVG_NO_PATHS', 'No <path> element that fills an area found in SVG'));
+  }
+  return ok(paths);
 }
 
 // ---------------------------------------------------------------------------
@@ -495,6 +586,9 @@ export interface SVGImportOptions {
  * (both absolute and relative). The Y axis is flipped to match
  * brepjs coordinates (Y up).
  *
+ * @remarks The Blueprint has the curves of all loops of the path in one list. For a path with
+ * holes or with more than one part, use {@link importSVGDrawings}.
+ *
  * @param pathD - The SVG path data string (e.g., `"M 0 0 L 10 0 L 10 10 Z"`).
  * @returns A `Result` wrapping the Blueprint, or an error if parsing fails.
  *
@@ -507,7 +601,7 @@ export interface SVGImportOptions {
  */
 export function importSVGPathD(pathD: string): Result<Blueprint> {
   try {
-    const curves = parseSVGPathToCurves(pathD);
+    const curves = parseSVGPathToLoops(pathD).flat();
     if (curves.length === 0) {
       return err(ioError('SVG_EMPTY_PATH', 'SVG path produced no curves'));
     }
@@ -530,7 +624,8 @@ export function importSVGPathD(pathD: string): Result<Blueprint> {
  *
  * @remarks Paths that fail to parse are silently skipped. Only the
  * successfully parsed paths appear in the result. If no paths are found
- * at all, an error `Result` is returned.
+ * at all, an error `Result` is returned. A Blueprint has the curves of all loops of its path in
+ * one list. For a path with holes or with more than one part, use {@link importSVGDrawings}.
  *
  * @param svgString - Complete SVG XML string.
  * @returns A `Result` wrapping an array of Blueprints (one per `<path>` element).
@@ -545,30 +640,8 @@ export function importSVGPathD(pathD: string): Result<Blueprint> {
  */
 export function importSVG(svgString: string): Result<Blueprint[]> {
   try {
-    // indexOf-based tag extraction — O(n) guaranteed, no regex backtracking risk.
-    const dAttrRe = /\sd\s*=\s*(?:"([^"]*)"|'([^']*)')/;
     const blueprints: Blueprint[] = [];
-    const lower = svgString.toLowerCase();
-    let pos = 0;
-
-    while (pos < lower.length) {
-      const tagStart = lower.indexOf('<path', pos);
-      if (tagStart === -1) break;
-      // XML allows any whitespace after the element name (Inkscape writes a
-      // newline); any other character means a different element.
-      if (!/\s/.test(lower.charAt(tagStart + 5))) {
-        pos = tagStart + 5;
-        continue;
-      }
-      const tagEnd = svgString.indexOf('>', tagStart);
-      if (tagEnd === -1) break;
-
-      const tag = svgString.slice(tagStart, tagEnd + 1);
-      pos = tagEnd + 1;
-
-      const attrMatch = dAttrRe.exec(tag);
-      const d = attrMatch?.[1] ?? attrMatch?.[2];
-      if (!d) continue;
+    for (const d of pathDataOf(svgString)) {
       const result = importSVGPathD(d);
       if (result.ok) {
         blueprints.push(result.value);

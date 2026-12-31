@@ -1049,7 +1049,7 @@ export function intersectCurves2dFn(
 }
 
 /** Unwrap trimmed wrappers to get the basis curve type. */
-function unwrapCurve(c: Curve2dObj): Curve2dObj {
+export function unwrapCurve(c: Curve2dObj): Curve2dObj {
   let cur = c;
   while (cur.__bk2d === 'trimmed') cur = cur.basis;
   return cur;

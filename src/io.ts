@@ -42,6 +42,7 @@ export {
 } from './io/threemfExportFns.js';
 
 export { importSVGPathD, importSVG, type SVGImportOptions } from './io/svgImportFns.js';
+export { importSVGDrawings } from './sketching/svgDrawingFns.js';
 
 export {
   exportSTEPConfigured,
