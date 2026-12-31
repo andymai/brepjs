@@ -1,0 +1,14 @@
+packages/brepjs-families/README.md
+  h_b755e1950659f4 58
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "12ab1c209467d6b13e4a0abeedfadd235aced9a2",
+  "prompts": {},
+  "humans": {
+    "h_b755e1950659f4": {
+      "author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
