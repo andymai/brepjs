@@ -1,0 +1,31 @@
+src/2d/blueprints/blueprintOffset.ts
+  s_4af2163ce81f7c::t_e4a1330c706eb9 111-121,123,126,128,130,250-251,258-263,362,371-372,375,397,410-412,448-449,499-513,515-521,527,539,568,572,577
+tests/drawingOffset.test.ts
+  s_4af2163ce81f7c::t_dd25e86e77053a 3,8,93-103
+tests/helpers/curveHandles.ts
+  s_e657dd9f1dda20::t_56b2c378ee27e5 1-24
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d400a6a64582ae723547562675af3d5a7131cfc3",
+  "prompts": {},
+  "sessions": {
+    "s_4af2163ce81f7c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7b1b2dd4-1870-4aa9-9917-8c4a24d4e4c8",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    },
+    "s_e657dd9f1dda20": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0805d3f9-b8f1-46f5-895b-2cbf0a0976c8",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
