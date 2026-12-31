@@ -9,7 +9,16 @@ import {
 } from '@/2d/lib/makeCurves.js';
 import { Curve2D } from '@/2d/lib/curve2D.js';
 import { unwrap } from '@/core/result.js';
-import { draw, measureArea, sketchFace, type Sketch } from '@/index.js';
+import {
+  draw,
+  drawEllipse,
+  drawPointsInterpolation,
+  measureArea,
+  measureVolume,
+  sketchFace,
+  type Drawing,
+  type Sketch,
+} from '@/index.js';
 
 beforeAll(async () => {
   await initKernel();
@@ -152,6 +161,27 @@ describe('make2dOffset', () => {
         expect(result).toHaveProperty('lastPoint');
       }
     });
+  });
+
+  const volumeOf = (drawing: Drawing) => {
+    using solid = drawing.sketchOnPlane().extrude(1);
+    return unwrap(measureVolume(solid));
+  };
+
+  it('gives an exact outline for the solid of a loop and of a flat ellipse', () => {
+    const loop = drawPointsInterpolation(
+      [
+        [7, 0],
+        [0, 10],
+        [-8, 0],
+        [0, -6],
+        [7, 0],
+      ],
+      {},
+      { closeShape: true }
+    );
+    expect(volumeOf(loop.offset(0.5))).toBeCloseTo(221.474, 2);
+    expect(volumeOf(drawEllipse(10, 2).offset(-1))).toBeCloseTo(24.205, 2);
   });
 
   it.each<[number, number]>([
