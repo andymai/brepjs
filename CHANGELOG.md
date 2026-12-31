@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.34.12](https://github.com/andymai/brepjs/compare/brepjs-v20.34.11...brepjs-v20.34.12) (2026-12-31)
+
+
+### Bug Fixes
+
+* **2d:** keep an outline with a small corner, and its holes, in offset() ([#3123](https://github.com/andymai/brepjs/issues/3123)) ([97ac0bb](https://github.com/andymai/brepjs/commit/97ac0bb80bf39f542a355546e0d2eb3c1903d435))
+
 ## [20.34.11](https://github.com/andymai/brepjs/compare/brepjs-v20.34.10...brepjs-v20.34.11) (2026-12-31)
 
 
