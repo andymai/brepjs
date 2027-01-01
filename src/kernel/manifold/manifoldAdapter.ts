@@ -102,32 +102,27 @@ export class ManifoldAdapter {
   constructor(module: ManifoldModule) {
     module = withVersion3Functions(module);
     this.oc = module;
-    Object.assign(
-      this,
-      makePrimitiveOps(module),
-      makeBooleanOps(module),
-      makeTransformOps(module),
-      makeBuilderOps(module),
-      makeSweepOps(module),
-      makeModifierOps(module),
-      makeMeshOps(module),
-      makeMeasureOps(module),
-      makeTopologyOps(module),
-      makeIoOps(module),
-      makeGeometryOps(module),
-      makeEvolutionOps(module),
-      makeRepairOps(module),
-      makeKernel2DOps(module),
-      makeConstraintSketchOps(module),
-      makeProjectionOps(module),
-      makeCoreOps(module)
-    );
+    // The type makes the compiler name each method that no factory has. The class cannot do that,
+    // because its interface already declares all of them.
+    const methods: Omit<ManifoldAdapter, 'oc' | 'kernelId' | 'capabilities' | 'setQuality'> = {
+      ...makePrimitiveOps(module),
+      ...makeBooleanOps(module),
+      ...makeTransformOps(module),
+      ...makeBuilderOps(module),
+      ...makeSweepOps(module),
+      ...makeModifierOps(module),
+      ...makeMeshOps(module),
+      ...makeMeasureOps(module),
+      ...makeTopologyOps(module),
+      ...makeIoOps(module),
+      ...makeGeometryOps(module),
+      ...makeEvolutionOps(module),
+      ...makeRepairOps(module),
+      ...makeKernel2DOps(module),
+      ...makeConstraintSketchOps(module),
+      ...makeProjectionOps(module),
+      ...makeCoreOps(module),
+    };
+    Object.assign(this, methods);
   }
 }
-
-type _AssertSatisfiesKernelAdapter = (
-  ...args: ConstructorParameters<typeof ManifoldAdapter>
-) => KernelAdapter;
-const _check: _AssertSatisfiesKernelAdapter = (m) => new ManifoldAdapter(m);
-// eslint-disable-next-line @typescript-eslint/no-meaningless-void-operator -- keeps the compile-time guard live under noUnusedLocals
-void _check;

@@ -214,7 +214,8 @@ describe('versions of manifold-3d', () => {
       } finally {
         for (const spy of spies) spy.mockRestore();
       }
-      const known: unknown[] = [input.wrapped.manifold, result?.manifold];
+      const known = [input.wrapped.manifold, result?.manifold].filter(Boolean);
+      expect(known.filter((solid) => solid.isDeleted())).toEqual([]);
       const left = [...seen].filter((solid) => !known.includes(solid) && !solid.isDeleted()).length;
       result?.manifold?.delete();
       return left;
