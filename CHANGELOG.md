@@ -1,5 +1,26 @@
 # Changelog
 
+## [20.34.15](https://github.com/andymai/brepjs/compare/brepjs-v20.34.14...brepjs-v20.34.15) (2027-01-01)
+
+
+### Bug Fixes
+
+* **kernel:** start an arc and an ellipse at the X axis on brepkit and Manifold ([#3132](https://github.com/andymai/brepjs/issues/3132)) ([dd93f26](https://github.com/andymai/brepjs/commit/dd93f26f778fce2430a774c3f17642d9c53300b8))
+
+## [20.34.14](https://github.com/andymai/brepjs/compare/brepjs-v20.34.13...brepjs-v20.34.14) (2027-01-01)
+
+
+### Bug Fixes
+
+* **occt:** make the fillet for a radius pair with a 0 ([#3131](https://github.com/andymai/brepjs/issues/3131)) ([0c87be9](https://github.com/andymai/brepjs/commit/0c87be97e4fe1210e230aa40cf4dc16e53040d30))
+
+## [20.34.13](https://github.com/andymai/brepjs/compare/brepjs-v20.34.12...brepjs-v20.34.13) (2027-01-01)
+
+
+### Bug Fixes
+
+* **mesh:** close the mesh at a flat face that is almost 0 wide ([#3129](https://github.com/andymai/brepjs/issues/3129)) ([e5c3bcf](https://github.com/andymai/brepjs/commit/e5c3bcf0e18a7c5f990283812e84b7dd586d4b92))
+
 ## [20.34.12](https://github.com/andymai/brepjs/compare/brepjs-v20.34.11...brepjs-v20.34.12) (2026-12-31)
 
 

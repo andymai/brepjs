@@ -17,6 +17,7 @@
 
 import type { KernelShape } from '@/kernel/types.js';
 import type { KernelAdapter } from '@/kernel/interfaces/index.js';
+import { conicAxes, type ConicAxes } from '@/kernel/conicAxes.js';
 import type { ManifoldModule } from './helpers.js';
 import { makeNode, type OpNode } from './opGraph.js';
 import { type CurveDesc, descPointAt } from './curveDesc.js';
@@ -77,34 +78,21 @@ function arcSegments(segmentsFor: SegmentCount, angleSpan: number, radius: numbe
   return Math.max(2, Math.ceil((Math.abs(angleSpan) / (2 * Math.PI)) * segmentsFor(radius)));
 }
 
-function pickPerp(n: Vec3): Vec3 {
-  const a: Vec3 = Math.abs(n[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0];
-  return normalize3(cross(n, a));
-}
-
-/** Sample a circular arc in the plane framed by `normal` about `center`. */
+/** Sample an arc of an ellipse, or of a circle when the two radii are the same. */
 function sampleArc(
   segmentsFor: SegmentCount,
   center: Vec3,
-  normal: Vec3,
-  radius: number,
+  { x, y }: { x: Vec3; y: Vec3 },
+  [rx, ry]: Vec2,
   startAngle: number,
-  endAngle: number,
-  xDir?: Vec3
+  endAngle: number
 ): Pts {
-  const n = normalize3(normal);
-  const x = xDir ? normalize3(xDir) : pickPerp(n);
-  const y = normalize3(cross(n, x));
   const span = endAngle - startAngle;
-  const segs = arcSegments(segmentsFor, span, radius);
-  const pts: Pts = [];
-  for (let i = 0; i <= segs; i++) {
+  const segs = arcSegments(segmentsFor, span, Math.max(rx, ry));
+  return Array.from({ length: segs + 1 }, (_, i) => {
     const a = startAngle + (span * i) / segs;
-    pts.push(
-      add(center, add(scaleVec(x, radius * Math.cos(a)), scaleVec(y, radius * Math.sin(a))))
-    );
-  }
-  return pts;
+    return add(center, add(scaleVec(x, rx * Math.cos(a)), scaleVec(y, ry * Math.sin(a))));
+  });
 }
 
 /** Circular arc through three points, sampled as a polyline p1..p2..p3. */
@@ -128,7 +116,7 @@ function circleFrom3(segmentsFor: SegmentCount, p1: Vec3, p2: Vec3, p3: Vec3): P
   const angleOf = (p: Vec3): number => Math.atan2(dot(sub(p, center), y), dot(sub(p, center), x));
   let a3 = angleOf(p3);
   if (a3 < 0) a3 += 2 * Math.PI;
-  const pts = sampleArc(segmentsFor, center, nn, radius, 0, a3, x);
+  const pts = sampleArc(segmentsFor, center, { x, y }, [radius, radius], 0, a3);
   // The center of a very flat arc is so far away that its end samples miss the next edge.
   return [p1, ...pts.slice(1, -1), p3];
 }
@@ -323,9 +311,9 @@ function chainEdges(edgePts: Pts[]): Chain & { ring: Pts; endsMeet: boolean; clo
 function frameFromRing(ring: Pts): { outline: Vec2[]; origin: Vec3; xAxis: Vec3; yAxis: Vec3 } {
   const normal = ringNormal(ring);
   const origin = at3(ring, 0);
-  let xAxis = ring.length > 1 ? normalize3(sub(at3(ring, 1), origin)) : pickPerp(normal);
+  let xAxis = ring.length > 1 ? normalize3(sub(at3(ring, 1), origin)) : conicAxes(normal).x;
   xAxis = normalize3(sub(xAxis, scaleVec(normal, dot(xAxis, normal))));
-  if (length3(xAxis) < 1e-9) xAxis = pickPerp(normal);
+  if (length3(xAxis) < 1e-9) xAxis = conicAxes(normal).x;
   const yAxis = normalize3(cross(normal, xAxis));
   const outline: Vec2[] = ensureCCW(
     ring.map((p) => {
@@ -379,6 +367,15 @@ export interface ProfileBuilders {
     minorRadius: number,
     xDir?: Vec3
   ): KernelShape;
+  makeEllipseArc(
+    center: Vec3,
+    normal: Vec3,
+    majorRadius: number,
+    minorRadius: number,
+    startAngle: number,
+    endAngle: number,
+    xDir?: Vec3
+  ): KernelShape;
   makeBezierEdge(points: Vec3[]): KernelShape;
   makeTangentArc(startPoint: Vec3, startTangent: Vec3, endPoint: Vec3): KernelShape;
   makeHelixWire(
@@ -404,11 +401,16 @@ export function makeProfileBuilders(module: ManifoldModule): ProfileBuilders {
     return wrap(PLACEHOLDER, makeNode('profileEdge', params, [])) as KernelShape;
   }
 
-  /** In-plane orthonormal frame (x, y) for a conic on a plane with the given normal. */
-  function conicFrame(normal: Vec3, xDir?: Vec3): { x: Vec3; y: Vec3 } {
-    const n = normalize3(normal);
-    const x = xDir ? normalize3(xDir) : pickPerp(n);
-    return { x, y: normalize3(cross(n, x)) };
+  /** An edge that is a full ellipse, a full circle, or a part of one. */
+  function conicEdge(
+    center: Vec3,
+    { x, y }: ConicAxes,
+    [rx, ry]: Vec2,
+    a0 = 0,
+    a1 = 2 * Math.PI
+  ): KernelShape {
+    const pts = sampleArc(segmentsFor, center, { x, y }, [rx, ry], a0, a1);
+    return edge(pts, { k: 'conic', center, x, y, rx, ry, a0, a1 });
   }
 
   /** Analytic conic descriptor for the circle through three points (or null if collinear). */
@@ -534,74 +536,19 @@ export function makeProfileBuilders(module: ManifoldModule): ProfileBuilders {
     ) as KernelShape;
   }
 
-  function ellipsePts(
-    center: Vec3,
-    normal: Vec3,
-    majorRadius: number,
-    minorRadius: number,
-    xDir?: Vec3
-  ): Pts {
-    const n = normalize3(normal);
-    const x = xDir ? normalize3(xDir) : pickPerp(n);
-    const y = normalize3(cross(n, x));
-    const pts: Pts = [];
-    const segs = segmentsFor(Math.max(majorRadius, minorRadius));
-    for (let i = 0; i <= segs; i++) {
-      const a = (2 * Math.PI * i) / segs;
-      pts.push(
-        add(
-          center,
-          add(scaleVec(x, majorRadius * Math.cos(a)), scaleVec(y, minorRadius * Math.sin(a)))
-        )
-      );
-    }
-    return pts;
-  }
-
   return {
     makeVertex: (x, y, z) => edge([[x, y, z]]),
     makeLineEdge: (p1, p2) => edge([p1, p2], { k: 'line', p1, p2 }),
-    makeCircleEdge: (center, normal, radius) => {
-      const { x, y } = conicFrame(normal);
-      return edge(sampleArc(segmentsFor, center, normal, radius, 0, 2 * Math.PI), {
-        k: 'conic',
-        center,
-        x,
-        y,
-        rx: radius,
-        ry: radius,
-        a0: 0,
-        a1: 2 * Math.PI,
-      });
-    },
-    makeCircleArc: (center, normal, radius, startAngle, endAngle) => {
-      const { x, y } = conicFrame(normal);
-      return edge(sampleArc(segmentsFor, center, normal, radius, startAngle, endAngle), {
-        k: 'conic',
-        center,
-        x,
-        y,
-        rx: radius,
-        ry: radius,
-        a0: startAngle,
-        a1: endAngle,
-      });
-    },
+    makeCircleEdge: (center, normal, radius) =>
+      conicEdge(center, conicAxes(normal), [radius, radius]),
+    makeCircleArc: (center, normal, radius, startAngle, endAngle) =>
+      conicEdge(center, conicAxes(normal), [radius, radius], startAngle, endAngle),
     makeArcEdge: (p1, p2, p3) =>
       edge(circleFrom3(segmentsFor, p1, p2, p3), conicDescFrom3(p1, p2, p3)),
-    makeEllipseEdge: (center, normal, majorRadius, minorRadius, xDir) => {
-      const { x, y } = conicFrame(normal, xDir);
-      return edge(ellipsePts(center, normal, majorRadius, minorRadius, xDir), {
-        k: 'conic',
-        center,
-        x,
-        y,
-        rx: majorRadius,
-        ry: minorRadius,
-        a0: 0,
-        a1: 2 * Math.PI,
-      });
-    },
+    makeEllipseEdge: (center, normal, majorRadius, minorRadius, xDir) =>
+      conicEdge(center, conicAxes(normal, xDir), [majorRadius, minorRadius]),
+    makeEllipseArc: (center, normal, majorRadius, minorRadius, startAngle, endAngle, xDir) =>
+      conicEdge(center, conicAxes(normal, xDir), [majorRadius, minorRadius], startAngle, endAngle),
     makeBezierEdge: (points) =>
       edge(sampleBezier(points), { k: 'bezier', points: points.map((p) => [...p]) }),
     // Tangent arcs are rare in gridfinity profiles; approximate as a chord for
@@ -616,9 +563,7 @@ export function makeProfileBuilders(module: ManifoldModule): ProfileBuilders {
       direction = [0, 0, 1],
       leftHanded = false
     ) => {
-      const axis = normalize3(direction);
-      const x = pickPerp(axis);
-      const y0 = normalize3(cross(axis, x));
+      const { normal: axis, x, y: y0 } = conicAxes(direction);
       const y = leftHanded ? scaleVec(y0, -1) : y0;
       const turns = pitch !== 0 ? height / pitch : 0;
       const desc: CurveDesc = { k: 'helix', center, axis, x, y, radius, pitch, turns };

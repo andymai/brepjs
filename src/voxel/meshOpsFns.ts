@@ -4,35 +4,13 @@ import type { KernelMeshResult } from '@/kernel/types.js';
 import type { AnyShape, Dimension } from '@/core/shapeTypes.js';
 import { type VoxelMeshInput, validateMesh, resolveEngine } from './signFns.js';
 import { shapeToMeshInput } from './shapeMesh.js';
+import { BOOLEAN_OP_CODES, resolveGridParams } from './gridParams.js';
 
 /** Voxel mesh-op tuning. `resolution` sizes the longest bbox axis in voxels;
  *  `padding` is the positive air-margin ring (>= 1) Surface Nets needs. */
 export interface VoxelOpOptions {
   resolution?: number;
   padding?: number;
-}
-
-const DEFAULT_RESOLUTION = 48;
-const DEFAULT_PADDING = 2;
-
-const BOOLEAN_OP_CODES: Record<'union' | 'intersection' | 'difference', number> = {
-  union: 0,
-  intersection: 1,
-  difference: 2,
-};
-
-function resolveGridParams(opts?: VoxelOpOptions): Result<{ resolution: number; padding: number }> {
-  const resolution = opts?.resolution ?? DEFAULT_RESOLUTION;
-  const padding = opts?.padding ?? DEFAULT_PADDING;
-  if (!Number.isInteger(resolution) || resolution < 1) {
-    return err(validationError('VOXEL_INVALID_RESOLUTION', 'resolution must be an integer >= 1.'));
-  }
-  if (!Number.isInteger(padding) || padding < 1) {
-    // Surface Nets needs >= 1 voxel of air margin on every face, else the
-    // extracted surface is clipped at the grid boundary.
-    return err(validationError('VOXEL_INVALID_PADDING', 'padding must be an integer >= 1.'));
-  }
-  return ok({ resolution, padding });
 }
 
 function meshFromResult(result: {

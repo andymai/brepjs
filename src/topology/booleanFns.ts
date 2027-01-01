@@ -33,6 +33,7 @@ import {
   getSuggestionForCode,
   BrepErrorCode,
 } from '@/core/errors.js';
+import { validateNotNull } from './validateNotNull.js';
 import type { Plane } from '@/core/planeTypes.js';
 import type { PlaneInput } from '@/core/planeTypes.js';
 import { resolvePlane } from '@/core/planeOps.js';
@@ -49,17 +50,6 @@ import {
   propagateMetadataThroughRelocation,
 } from './metadata/metadataPropagation.js';
 import { makeFace } from './surfaceBuilders.js';
-
-// ---------------------------------------------------------------------------
-// Pre-validation
-// ---------------------------------------------------------------------------
-
-function validateShape3D(shape: Shape3D, label: string): Result<undefined> {
-  if (getKernel().isNull(shape.wrapped)) {
-    return err(validationError(BrepErrorCode.NULL_SHAPE_INPUT, `${label} is a null shape`));
-  }
-  return ok(undefined);
-}
 
 // ---------------------------------------------------------------------------
 // Types
@@ -237,9 +227,9 @@ export function fuse(
   }: BooleanOptions = {}
 ): Result<Shape3D> {
   if (signal?.aborted) throw signal.reason;
-  const checkA = validateShape3D(a, 'fuse: first operand');
+  const checkA = validateNotNull(a, 'fuse: first operand');
   if (isErr(checkA)) return checkA;
-  const checkB = validateShape3D(b, 'fuse: second operand');
+  const checkB = validateNotNull(b, 'fuse: second operand');
   if (isErr(checkB)) return checkB;
 
   const resolved = { optimisation, simplify, fuzzyValue, trackEvolution };
@@ -338,9 +328,9 @@ export function cut(
   }: BooleanOptions = {}
 ): Result<Shape3D> {
   if (signal?.aborted) throw signal.reason;
-  const checkBase = validateShape3D(base, 'cut: base');
+  const checkBase = validateNotNull(base, 'cut: base');
   if (isErr(checkBase)) return checkBase;
-  const checkTool = validateShape3D(tool, 'cut: tool');
+  const checkTool = validateNotNull(tool, 'cut: tool');
   if (isErr(checkTool)) return checkTool;
 
   const resolved = { optimisation, simplify, fuzzyValue, trackEvolution };
@@ -433,9 +423,9 @@ export function intersect(
   }: BooleanOptions = {}
 ): Result<Shape3D> {
   if (signal?.aborted) throw signal.reason;
-  const checkA = validateShape3D(a, 'intersect: first operand');
+  const checkA = validateNotNull(a, 'intersect: first operand');
   if (isErr(checkA)) return checkA;
-  const checkB = validateShape3D(b, 'intersect: second operand');
+  const checkB = validateNotNull(b, 'intersect: second operand');
   if (isErr(checkB)) return checkB;
 
   const resolved = { simplify, fuzzyValue, trackEvolution };
@@ -640,7 +630,7 @@ export function fuseAll(
     return err(validationError('FUSE_ALL_EMPTY', 'fuseAll requires at least one shape'));
 
   for (let i = 0; i < shapes.length; i++) {
-    const check = validateShape3D(getAtOrThrow(shapes, i), `fuseAll: shape at index ${i}`);
+    const check = validateNotNull(getAtOrThrow(shapes, i), `fuseAll: shape at index ${i}`);
     if (isErr(check)) return check;
   }
 
@@ -750,10 +740,10 @@ export function cutAll(
 ): Result<Shape3D> {
   if (signal?.aborted) throw signal.reason;
 
-  const checkBase = validateShape3D(base, 'cutAll: base');
+  const checkBase = validateNotNull(base, 'cutAll: base');
   if (isErr(checkBase)) return checkBase;
   for (let i = 0; i < tools.length; i++) {
-    const check = validateShape3D(getAtOrThrow(tools, i), `cutAll: tool at index ${i}`);
+    const check = validateNotNull(getAtOrThrow(tools, i), `cutAll: tool at index ${i}`);
     if (isErr(check)) return check;
   }
 
