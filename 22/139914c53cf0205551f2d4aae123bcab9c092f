@@ -1,0 +1,85 @@
+.release-please-manifest.json
+  s_cafa1b29eba7d6::t_ba5544ac74f7db 2
+.size-limit.json
+  s_cafa1b29eba7d6::t_59986a5c583fa3 2
+CHANGELOG.md
+  s_cafa1b29eba7d6::t_80880704cf906b 3-37
+package-lock.json
+  s_cafa1b29eba7d6::t_dcdbebb876ad53 3,9,54,11260-11262
+package.json
+  s_cafa1b29eba7d6::t_5c3e989376c2fb 3,287
+src/2d/curves.ts
+  s_cafa1b29eba7d6::t_80ff42290052b5 37-48,52-53,60,157-158,162-187,190-192,202
+src/csg/evaluate.ts
+  s_cafa1b29eba7d6::t_f838ad996f677d 19,661-665
+src/csg/evaluators/shell.ts
+  s_cafa1b29eba7d6::t_a4ddef94a00902 2,35-37,39-41
+src/kernel/brepkit/geometryOps.ts
+  s_cafa1b29eba7d6::t_5b9142a3330e6f 28,58,60-63
+src/kernel/brepkit/helpers.ts
+  s_cafa1b29eba7d6::t_1f9d7b4ccde090 12,29-30,72-74,258-265,268,271-275,286-287,301-322
+src/kernel/brepkit/topologyOps.ts
+  s_cafa1b29eba7d6::t_e46a80923ef736 26,33,38,43,132-135,168,248,273-275
+src/kernel/manifold/approximations.ts
+  s_cafa1b29eba7d6::t_250cfda7122ac0 157,161-164
+src/sketching/faceSketcher.ts
+  s_cafa1b29eba7d6::t_de7a5ec9681e55 7,11,67,69,71-73
+src/sketching/sketcher.ts
+  s_cafa1b29eba7d6::t_83beeb767a564c 12,116-118
+src/topology/faceFns.ts
+  s_cafa1b29eba7d6::t_494a22a31b62b8 11,77,227,235
+src/topology/modifierFns.ts
+  s_cafa1b29eba7d6::t_e4fa16011c22ca 705-715,742-745,944
+src/topology/shapeRef/refResolveFns.ts
+  s_cafa1b29eba7d6::t_92877f206845a3 103-108,114
+src/topology/shapeUtils.ts
+  s_cafa1b29eba7d6::t_cdbc332a0689b2 32-33,35
+src/topology/topologyQueryFns.ts
+  s_cafa1b29eba7d6::t_09d673287fec03 23,36-39,42-49,265-269,274-289,292-294
+tests/brepkitAdapter.test.ts
+  s_cafa1b29eba7d6::t_8bd6a9843fcba3 813,820,822-823,846,848-849,1661,1663-1669,1674-1679
+tests/drawFaceOutline.test.ts
+  s_cafa1b29eba7d6::t_b8289a6029931c 6-8,15,17,19,45-68
+tests/faceFns.test.ts
+  s_cafa1b29eba7d6::t_34b4c7708b2540 12-15,90-122
+tests/helpers/kernelDivergences.ts
+  s_cafa1b29eba7d6::t_a8124e09d132c9 284-288
+tests/kernelHandles.test.ts
+  s_cafa1b29eba7d6::t_e9fcf05ddc3a02 1-95
+tests/manifoldProfileFace.test.ts
+  s_cafa1b29eba7d6::t_3d7b126241e847 9,40,598,601-604,630-633,637-639,646-656,659,675,681-698,703-705
+tests/manifoldRevolve.test.ts
+  s_dd1a7a8eded205::t_e54c3ce5f48f2e 2-3,27-34,37,50,74-76,86,96
+tests/metadataPropagation.test.ts
+  s_cafa1b29eba7d6::t_d5b7fbb6789fe4 24-26,31,203-232
+tests/sketcher2d.test.ts
+  s_cafa1b29eba7d6::t_1fd29463c72020 43,608-621,700-717
+tests/wasmArenaDisposal.test.ts
+  s_cafa1b29eba7d6::t_64706b95f395f5 165,168,302-303,312-315,1019-1045,1066-1130
+vite.config.ts
+  s_cafa1b29eba7d6::t_deb32403baa4fd 1,11-33,45,53-54
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "22139914c53cf0205551f2d4aae123bcab9c092f",
+  "prompts": {},
+  "sessions": {
+    "s_cafa1b29eba7d6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a32ef1b1-d640-4058-a083-975798c4f72a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    },
+    "s_dd1a7a8eded205": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9ce5c5c1-f4b9-4914-b06c-125ebb43235e",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
