@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import dts from 'vite-plugin-dts';
 import { resolve } from 'path';
 import { copyFileSync, mkdirSync } from 'node:fs';
@@ -19,10 +19,33 @@ function copyResolveHook() {
   };
 }
 
+// `exports` has a CommonJS file only for the library. The commands and the workers must find their
+// own path, and `import.meta.url` is empty in CommonJS, so a CommonJS copy of them does not work.
+function commonJsOnlyForLibrary(): Plugin {
+  return {
+    name: 'commonjs-only-for-library',
+    generateBundle({ format }, bundle) {
+      if (format !== 'cjs') return;
+      const used = new Set<string>();
+      const use = (name: string) => {
+        const file = bundle[name];
+        if (file?.type !== 'chunk' || used.has(name)) return;
+        used.add(name);
+        [...file.imports, ...file.dynamicImports].forEach(use);
+      };
+      use('brepjs-cad.cjs');
+      for (const [name, file] of Object.entries(bundle)) {
+        if (file.type === 'chunk' && !used.has(name)) delete bundle[name];
+      }
+    },
+  };
+}
+
 export default defineConfig({
   plugins: [
     dts({ rollupTypes: false, compilerOptions: { declarationMap: false } }),
     copyResolveHook(),
+    commonJsOnlyForLibrary(),
   ],
   build: {
     target: 'es2022',
