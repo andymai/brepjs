@@ -21,6 +21,8 @@ import {
   getFaces,
   getEdges,
   getBounds,
+  normalAt,
+  offset,
 } from '@/index.js';
 import type { Dimension, Face, Shape3D } from '@/core/shapeTypes.js';
 import type { ValidSolid } from '@/core/validityTypes.js';
@@ -193,6 +195,30 @@ describe('metadata propagation pipeline', () => {
       const color = getShapeColor(filleted);
       expect(color).toBeDefined();
       expect(color?.[2]).toBeCloseTo(1, 1); // blue channel
+    });
+  });
+
+  describe('full metadata propagation through an offset', () => {
+    it.each([2, -2])('keeps the tag, the color and the origin of each face for %s', (distance) => {
+      using block = box(20, 20, 20);
+      const sideOf = (face: Face<Dimension>) =>
+        normalAt(face as Face)
+          .map((value) => Math.round(value))
+          .join();
+      const sides = getFaces(block).map(sideOf);
+      getFaces(block).forEach((face, i) => {
+        tagFaces(block, [face], sideOf(face));
+        colorFaces(block, [face], [i / 10, 0, 0, 1]);
+      });
+      setShapeOrigin(block, 42);
+
+      using moved = unwrap(offset(block, distance));
+      for (const [i, side] of sides.entries()) {
+        const tagged = findFacesByTag(moved, side);
+        expect(tagged.map(sideOf)).toEqual([side]);
+        expect(tagged.map((face) => getFaceColor(moved, face))).toEqual([[i / 10, 0, 0, 1]]);
+      }
+      expect([...(getFaceOrigins(moved)?.values() ?? [])]).toEqual(Array(6).fill(42));
     });
   });
 
