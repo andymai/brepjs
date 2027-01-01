@@ -19,6 +19,11 @@ a `console.warn`**.
 The adapter supports versions 3 and 4. `moduleCompat.ts` adds the functions of version 3 to
 version 4. Use `withOwnId()` for a solid from `minkowskiSum`, and `meshWithFaces()` to read faces.
 
+With version 4, `simplify()` uses one tolerance for the full solid. When the solid contains an import,
+this tolerance is the precision of its 32-bit positions, about 1.2e-7 of the largest coordinate. Each
+part that is thinner goes away without an error, also a part that is not from the import. For example,
+a plate of 0.01 goes away next to an import at x = 100,000. Version 3 keeps such a part.
+
 ## Op-support matrix
 
 | Category                                                                                                    | Strategy                                               | Notes                                                                                                                                                |

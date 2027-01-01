@@ -591,7 +591,12 @@ export function heal<T extends AnyShape<Dimension>>(shape: Shapeable<T>): Result
   return healing.heal(resolve(shape));
 }
 
-/** Simplify a shape by merging same-domain faces/edges. */
+/**
+ * Simplify a shape by merging same-domain faces/edges.
+ *
+ * With an import in a solid, Manifold removes each part, also of other shapes, that is thinner than
+ * about 1.2e-7 of the largest coordinate of the import.
+ */
 export function simplify<T extends AnyShape<Dimension>>(shape: Shapeable<T>): Result<T> {
   return transforms.simplify(resolve(shape));
 }
