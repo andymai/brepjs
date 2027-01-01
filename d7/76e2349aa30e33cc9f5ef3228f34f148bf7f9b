@@ -1,0 +1,21 @@
+src/kernel/occtWasm/flatFaceMesh.ts
+  s_dd1a7a8eded205::t_89a0ceff9ade0e 210-213
+tests/flatFaceMesh.test.ts
+  s_dd1a7a8eded205::t_89a0ceff9ade0e 254-263,368-371,373-376
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d776e2349aa30e33cc9f5ef3228f34f148bf7f9b",
+  "prompts": {},
+  "sessions": {
+    "s_dd1a7a8eded205": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9ce5c5c1-f4b9-4914-b06c-125ebb43235e",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
