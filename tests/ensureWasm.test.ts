@@ -32,13 +32,15 @@ case " ${versions.join(' ')} " in *" $spec "*) ;; *) exit 1 ;; esac
   );
 }
 
-function run(): string {
+function run(CI = '', exitCode = 0): string {
+  const PATH = `${join(root, 'bin')}:${process.env['PATH']}`;
+  const env = { ...process.env, PATH, CI, ROOT: root };
   const { status, stdout, stderr } = spawnSync('bash', [script], {
     cwd: root,
-    env: { ...process.env, PATH: `${join(root, 'bin')}:${process.env['PATH']}`, ROOT: root },
+    env,
     encoding: 'utf8',
   });
-  expect(status, stderr).toBe(0);
+  expect(status, stderr).toBe(exitCode);
   return stdout;
 }
 
@@ -82,5 +84,13 @@ it('keeps the files when npm does not answer', () => {
   run();
   publish();
   expect(run()).toContain('stay at v0.15.6');
+  expect(run('true', 1)).toContain('Failed to find brepjs-opencascade@0.16.0');
   expect(downloads()).toEqual(['0.15.6']);
+});
+
+it('does not name a version of package.json that it cannot read', () => {
+  write('packages/brepjs-opencascade/package.json', '');
+  publish('0.15.6');
+  expect(run()).not.toContain('npm does not have');
+  expect(read(`${SRC}/.wasm-version`)).toBe('0.15.6');
 });

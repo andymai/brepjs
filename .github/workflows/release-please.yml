@@ -32,6 +32,7 @@ jobs:
       releases_created: ${{ steps.release.outputs.releases_created }}
       brepjs_release_created: ${{ steps.release.outputs.release_created }}
       brepjs_tag_name: ${{ steps.release.outputs.tag_name }}
+      brepjs_tag_sha: ${{ steps.release.outputs.sha }}
       brepjs_opencascade_release_created: ${{ steps.release.outputs['packages/brepjs-opencascade--release_created'] }}
       brepjs_cad_release_created: ${{ steps.release.outputs['packages/brepjs-cad--release_created'] }}
       brepjs_cad_tag_name: ${{ steps.release.outputs['packages/brepjs-cad--tag_name'] }}
@@ -184,7 +185,8 @@ jobs:
     # skipped (workflow_dispatch path).
     if: |
       always() && !cancelled() &&
-      (needs.release-please.outputs.brepjs_release_created == 'true' ||
+      ((needs.release-please.outputs.brepjs_release_created == 'true' &&
+        needs.release-please.outputs.brepjs_tag_sha == github.sha) ||
        (github.event_name == 'workflow_dispatch' && inputs.republish == true))
     environment: npm-publish
     permissions:
@@ -192,11 +194,6 @@ jobs:
       id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # release-please also finds a release PR that merged after the commit
-          # that started this run, so that commit can have the old version. A
-          # republish has no tag here, and an empty ref checks out its own ref.
-          ref: ${{ needs.release-please.outputs.brepjs_tag_name }}
       - name: Require main or the release tag
         uses: ./.github/actions/require-release-ref
         with:
@@ -212,6 +209,29 @@ jobs:
       # workflow filename on npmjs.com -> brepjs -> Trusted Publisher Mgmt).
       - name: Publish brepjs
         run: npm publish --provenance
+
+  # release-please also finds a release PR that merged after the commit that
+  # started this run. That commit can have the old version, and the provenance
+  # names the commit of the run, so the publish must run from the release tag.
+  publish-brepjs-from-tag:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    needs: [release-please]
+    if: >-
+      needs.release-please.outputs.brepjs_release_created == 'true' &&
+      needs.release-please.outputs.brepjs_tag_sha != github.sha
+    steps:
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        id: app-token
+        with:
+          app-id: ${{ secrets.BREPJS_BOT_APP_ID }}
+          private-key: ${{ secrets.BREPJS_BOT_PRIVATE_KEY }}
+      - name: Dispatch the republish of the release tag
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          GH_REPO: ${{ github.repository }}
+          GH_REF: ${{ needs.release-please.outputs.brepjs_tag_name }}
+        run: gh workflow run release-please.yml -f republish=true --ref "$GH_REF" --repo "$GH_REPO"
 
   # Auto-publish brepjs-cad by dispatching its own publish workflow rather
   # than inlining `npm publish` here. The npm OIDC trusted publisher for

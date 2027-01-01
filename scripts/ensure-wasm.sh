@@ -30,15 +30,16 @@ VERSION=""
 [ -z "$EXPECTED_VERSION" ] || VERSION=$(published "$EXPECTED_VERSION" version)
 [ -n "$VERSION" ] || VERSION=$(published latest version)
 if [ -z "$VERSION" ]; then
-  if [ -n "$CURRENT_VERSION" ]; then
+  # CI runs this script again when it fails.
+  if [ -n "$CURRENT_VERSION" ] && [ -z "$CI" ]; then
     echo "⚠ npm gives no version of brepjs-opencascade, so the WASM files stay at v$CURRENT_VERSION"
     exit 0
   fi
   echo "❌ Failed to find brepjs-opencascade@${EXPECTED_VERSION:-latest} on npm"
   exit 1
 fi
-if [ "$VERSION" != "$EXPECTED_VERSION" ]; then
-  echo "⚠ npm does not have brepjs-opencascade@${EXPECTED_VERSION:-(unknown)}, so the WASM files are v$VERSION"
+if [ -n "$EXPECTED_VERSION" ] && [ "$VERSION" != "$EXPECTED_VERSION" ]; then
+  echo "⚠ npm does not have brepjs-opencascade@$EXPECTED_VERSION, so the WASM files are v$VERSION"
 fi
 if [ "$VERSION" = "$CURRENT_VERSION" ]; then
   exit 0
