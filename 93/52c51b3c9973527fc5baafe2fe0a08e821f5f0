@@ -1,0 +1,33 @@
+src/kernel/manifold/README.md
+  s_cafa1b29eba7d6::t_1fc93c836e37b3 23-26
+src/kernel/manifold/kernel2dNative.ts
+  s_dd1a7a8eded205::t_dc1bb3e28fcb89 219,227,240-253,286,289-290
+src/topology/api.ts
+  s_cafa1b29eba7d6::t_22acf77bd0f36b 597-598
+tests/manifoldAlone.test.ts
+  s_dd1a7a8eded205::t_9afea2b0541da9 98-100,116-120
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9352c51b3c9973527fc5baafe2fe0a08e821f5f0",
+  "prompts": {},
+  "sessions": {
+    "s_cafa1b29eba7d6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a32ef1b1-d640-4058-a083-975798c4f72a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    },
+    "s_dd1a7a8eded205": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9ce5c5c1-f4b9-4914-b06c-125ebb43235e",
+        "model": "unknown"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
