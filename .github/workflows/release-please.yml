@@ -215,7 +215,7 @@ jobs:
   # names the commit of the run, so the publish must run from the release tag.
   publish-brepjs-from-tag:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 20
     needs: [release-please]
     if: >-
       needs.release-please.outputs.brepjs_release_created == 'true' &&
@@ -226,12 +226,16 @@ jobs:
         with:
           app-id: ${{ secrets.BREPJS_BOT_APP_ID }}
           private-key: ${{ secrets.BREPJS_BOT_PRIVATE_KEY }}
-      - name: Dispatch the republish of the release tag
+      # The next run on main can publish a package that needs this version, so
+      # this run ends only when npm has it.
+      - name: Dispatch the republish of the release tag and wait for npm
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           GH_REPO: ${{ github.repository }}
           GH_REF: ${{ needs.release-please.outputs.brepjs_tag_name }}
-        run: gh workflow run release-please.yml -f republish=true --ref "$GH_REF" --repo "$GH_REPO"
+        run: |
+          gh workflow run release-please.yml -f republish=true --ref "$GH_REF" --repo "$GH_REPO"
+          until npm view "brepjs@${GH_REF#brepjs-v}" version 2>/dev/null; do sleep 20; done
 
   # Auto-publish brepjs-cad by dispatching its own publish workflow rather
   # than inlining `npm publish` here. The npm OIDC trusted publisher for

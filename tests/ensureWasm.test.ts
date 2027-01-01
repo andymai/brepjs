@@ -32,9 +32,9 @@ case " ${versions.join(' ')} " in *" $spec "*) ;; *) exit 1 ;; esac
   );
 }
 
-function run(CI = '', exitCode = 0): string {
+function run(exitCode = 0): string {
   const PATH = `${join(root, 'bin')}:${process.env['PATH']}`;
-  const env = { ...process.env, PATH, CI, ROOT: root };
+  const env = { ...process.env, PATH, ROOT: root };
   const { status, stdout, stderr } = spawnSync('bash', [script], {
     cwd: root,
     env,
@@ -84,8 +84,12 @@ it('keeps the files when npm does not answer', () => {
   run();
   publish();
   expect(run()).toContain('stay at v0.15.6');
-  expect(run('true', 1)).toContain('Failed to find brepjs-opencascade@0.16.0');
   expect(downloads()).toEqual(['0.15.6']);
+});
+
+it('fails when there are no files and npm does not answer', () => {
+  publish();
+  expect(run(1)).toContain('Failed to find brepjs-opencascade@0.16.0');
 });
 
 it('does not name a version of package.json that it cannot read', () => {
