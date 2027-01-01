@@ -44,31 +44,31 @@ This is enforced by an ESLint `no-restricted-syntax` rule that bans `x.wrapped.m
 
 The `occt` adapter calls the raw OpenCascade API in these files in `occt/`. Each other adapter has its own `*Ops.ts` files in its directory.
 
-| File                        | Purpose                                                                                                                                            |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `constructorOps.ts`         | `makeVertex`, `makeEdge`, `makeWire`, `makeFace`, `makeBox`, `makeCylinder`, `makeSphere`                                                          |
-| `extendedConstructorOps.ts` | `makeLineEdge`, `makeCircleEdge`, `makeBezierEdge`, `makeHelixWire`, `makeCompound`, `solidFromShell`, `toBREP`, `fromBREP`, `dispose`             |
-| `sweepOps.ts`               | `extrude`, `revolve`, `loft`, `sweep`, `simplePipe`                                                                                                |
-| `modifierOps.ts`            | `fillet`, `chamfer`, `shell`, `thicken`, `offset`, `offsetWire2D`                                                                                  |
-| `booleanOps.ts`             | `fuse`, `cut`, `intersect`, `section`, `fuseAll`, `cutAll`, `split`                                                                                |
-| `booleanBatchOps.ts`        | `cppFuseAll`, `cppCutAll`: the fast path of `fuseAll` and `cutAll` when the WASM build has `BooleanBatch`                                          |
-| `booleanPipelineOps.ts`     | `booleanPipeline`, only when the WASM build has `BooleanPipeline`                                                                                  |
-| `transformOps.ts`           | `translate`, `rotate`, `mirror`, `scale`, `generalTransform`, `simplify`                                                                           |
-| `measureOps.ts`             | `volume`, `area`, `length`, `centerOfMass`, `boundingBox`, `distance`, `classifyPointOnFace`                                                       |
-| `geometryQueryOps.ts`       | `hashCode`, `isNull`, `surfaceType`, `vertexPosition`, `curvePointAtParam`, `curveIsClosed`, `curveType`, `reverseShape`, `getSurfaceCylinderData` |
-| `nurbsQueryOps.ts`          | `getNurbsCurveData`, `getNurbsSurfaceData`                                                                                                         |
-| `meshOps.ts`                | `mesh`, `meshEdges` (C++ bulk extraction via MeshExtractor/EdgeMeshExtractor)                                                                      |
-| `flatFaceMesh.ts`           | `addMissingFlatFaces`: triangles for the flat faces that BRepMesh leaves out. It reads the outline of the face from the kernel                     |
-| `triangulateFlat.ts`        | `triangulateFlat`: ear clipping for a flat area with holes. It calls no kernel                                                                     |
-| `topologyOps.ts`            | `iterShapes`, `iterShapeList`, `shapeType`, `isSame`, `isEqual`, `isValid`, `sew`                                                                  |
-| `ioOps.ts`                  | `exportSTEP`, `exportSTL`, `importSTEP`, `importSTL`, `exportIGES`, `importIGES`                                                                   |
-| `historyOps.ts`             | `*WithHistory` variants for all transforms and booleans (face hash tracking)                                                                       |
-| `advancedOps.ts`            | Patterns, XCAF documents, projection, surface construction, curvature                                                                              |
-| `healingOps.ts`             | `healSolid`, `healFace`, `healWire`                                                                                                                |
-| `curveOps.ts`               | `interpolatePoints`, `approximatePoints`                                                                                                           |
-| `evolutionOps.ts`           | `buildEvolution`, `transformWithEvolution`, `booleanWithEvolution`, `modifierWithEvolution`: face-tracking evolution for topology history          |
-| `hullOps.ts`                | `hull`, `hullFromPoints`, `buildSolidFromFaces`                                                                                                    |
-| `kernel2dOps.ts`            | All 2D curve operations: creation, evaluation, transforms, bounding boxes, circle/ellipse/bezier data extraction                                   |
+| File                        | Purpose                                                                                                                                               |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `constructorOps.ts`         | `makeVertex`, `makeEdge`, `makeWire`, `makeFace`, `makeBox`, `makeCylinder`, `makeSphere`                                                             |
+| `extendedConstructorOps.ts` | `makeLineEdge`, `makeCircleEdge`, `makeBezierEdge`, `makeHelixWire`, `makeCompound`, `solidFromShell`, `toBREP`, `fromBREP`, `dispose`                |
+| `sweepOps.ts`               | `extrude`, `revolve`, `loft`, `sweep`, `simplePipe`                                                                                                   |
+| `modifierOps.ts`            | `fillet`, `chamfer`, `shell`, `thicken`, `offset`, `offsetWire2D`                                                                                     |
+| `booleanOps.ts`             | `fuse`, `cut`, `intersect`, `section`, `fuseAll`, `cutAll`, `split`                                                                                   |
+| `booleanBatchOps.ts`        | `cppFuseAll`, `cppCutAll`: the fast path of `fuseAll` and `cutAll` when the WASM build has `BooleanBatch`                                             |
+| `booleanPipelineOps.ts`     | `booleanPipeline`, only when the WASM build has `BooleanPipeline`                                                                                     |
+| `transformOps.ts`           | `translate`, `rotate`, `mirror`, `scale`, `generalTransform`, `simplify`                                                                              |
+| `measureOps.ts`             | `volume`, `area`, `length`, `centerOfMass`, `boundingBox`, `distance`, `classifyPointOnFace`                                                          |
+| `geometryQueryOps.ts`       | `hashCode`, `isNull`, `surfaceType`, `vertexPosition`, `curvePointAtParam`, `curveIsClosed`, `curveType`, `reverseShape`, `getSurfaceCylinderData`    |
+| `nurbsQueryOps.ts`          | `getNurbsCurveData`, `getNurbsSurfaceData`                                                                                                            |
+| `meshOps.ts`                | `mesh`, `meshEdges` (C++ bulk extraction via MeshExtractor/EdgeMeshExtractor)                                                                         |
+| `flatFaceMesh.ts`           | `addMissingFlatFaces`: triangles for the flat faces that BRepMesh leaves out, or makes only in part. It reads the outline of the face from the kernel |
+| `triangulateFlat.ts`        | `triangulateFlat`: ear clipping for a flat area with holes. `completeFlat`: fills the narrow parts that have no triangles. They call no kernel        |
+| `topologyOps.ts`            | `iterShapes`, `iterShapeList`, `shapeType`, `isSame`, `isEqual`, `isValid`, `sew`                                                                     |
+| `ioOps.ts`                  | `exportSTEP`, `exportSTL`, `importSTEP`, `importSTL`, `exportIGES`, `importIGES`                                                                      |
+| `historyOps.ts`             | `*WithHistory` variants for all transforms and booleans (face hash tracking)                                                                          |
+| `advancedOps.ts`            | Patterns, XCAF documents, projection, surface construction, curvature                                                                                 |
+| `healingOps.ts`             | `healSolid`, `healFace`, `healWire`                                                                                                                   |
+| `curveOps.ts`               | `interpolatePoints`, `approximatePoints`                                                                                                              |
+| `evolutionOps.ts`           | `buildEvolution`, `transformWithEvolution`, `booleanWithEvolution`, `modifierWithEvolution`: face-tracking evolution for topology history             |
+| `hullOps.ts`                | `hull`, `hullFromPoints`, `buildSolidFromFaces`                                                                                                       |
+| `kernel2dOps.ts`            | All 2D curve operations: creation, evaluation, transforms, bounding boxes, circle/ellipse/bezier data extraction                                      |
 
 ## Kernel Registration
 

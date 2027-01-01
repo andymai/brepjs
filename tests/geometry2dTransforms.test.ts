@@ -160,6 +160,60 @@ describe('the 2D functions of the adapters', () => {
     }
   );
 
+  it.each(Object.entries(adapters))(
+    'finds a point on a piece that runs against its curve (%s)',
+    (_name, ops) => {
+      const line = ops.trimCurve2d(ops.makeLine2d(0, 0, 10, 0), 8, 2);
+      expect(ops.projectPointOnCurve2d(line, 5, 1).param).toBeCloseTo(0.5, 9);
+      const arc = ops.trimCurve2d(ops.makeCircle2d(0, 0, 10), Math.PI, 0);
+      expect(ops.projectPointOnCurve2d(arc, 0, 9).param).toBeCloseTo(0.5, 9);
+      expect(ops.projectPointOnCurve2d(arc, 0, 9).distance).toBeCloseTo(1, 9);
+    }
+  );
+
+  it.each(Object.entries(adapters))(
+    'approximates a piece that is not in the range of its curve (%s)',
+    (_name, ops) => {
+      const bezier = ops.makeBezier2d([
+        [0, 0],
+        [1, 2],
+        [3, 0],
+      ]);
+      for (const [from, to] of [
+        [2, 3],
+        [0.5, 2],
+      ] as const) {
+        const piece = ops.trimCurve2d(bezier, from, to);
+        const spline = ops.approximateCurve2dAsBSpline(piece, 1e-4, 'C0', 200);
+        const { first, last } = ops.getCurve2dBounds(spline);
+        for (const [end, t] of [
+          [first, from],
+          [last, to],
+        ] as const) {
+          const [x, y] = ops.evaluateCurve2d(spline, end);
+          const [ex, ey] = ops.evaluateCurve2d(bezier, t);
+          expect(Math.hypot(x - ex, y - ey)).toBeCloseTo(0, 6);
+        }
+      }
+    }
+  );
+
+  it.each(Object.entries(adapters))(
+    'gives Bezier curves for a piece that is not in the range of its spline (%s)',
+    (_name, ops) => {
+      const bezier = ops.makeBezier2d([
+        [0, 0],
+        [1, 2],
+        [3, 0],
+      ]);
+      const spline = ops.approximateCurve2dAsBSpline(bezier, 1e-4, 'C0', 200);
+      const pieces = ops.decomposeBSpline2dToBeziers(ops.trimCurve2d(spline, 0.5, 2));
+      expect(new Set(pieces.map((piece) => ops.getCurve2dType(piece)))).toEqual(
+        new Set(['BEZIER_CURVE'])
+      );
+    }
+  );
+
   it.each(Object.entries(adapters))('reads the data of a B-spline (%s)', (_name, ops) => {
     const spline = ops.makeBSpline2d([
       [0, 0],
@@ -188,6 +242,29 @@ describe('a trim is independent of its source curve', () => {
       const after = middles();
       before.forEach((value, i) => {
         expect(after[i]).toBeCloseTo(value, 9);
+      });
+    }
+  );
+
+  it.each(Object.entries(adapters))(
+    'evaluates a B-spline correctly after it is reversed (%s)',
+    (_name, ops) => {
+      const spline = ops.makeBSpline2d([
+        [0, 0],
+        [1, 2],
+        [2, 0],
+        [9, 5],
+        [30, 0],
+        [31, 9],
+      ]);
+      const { first, last } = ops.getCurve2dBounds(spline);
+      const at = (u: number) => ops.evaluateCurve2d(spline, first + (last - first) * u);
+      const samples = [0, 0.1, 0.3, 0.5, 0.8, 1];
+      const before = samples.map(at);
+      ops.reverseCurve2d(spline);
+      samples.forEach((u, i) => {
+        expect(at(1 - u)[0]).toBeCloseTo(before[i]?.[0] ?? NaN, 9);
+        expect(at(1 - u)[1]).toBeCloseTo(before[i]?.[1] ?? NaN, 9);
       });
     }
   );

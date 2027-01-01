@@ -1,6 +1,6 @@
 {
   "name": "brepjs",
-  "version": "20.34.7",
+  "version": "20.34.12",
   "description": "Exact B-Rep CAD in TypeScript on OpenCascade WebAssembly, with a pluggable geometry kernel",
   "keywords": [
     "cad",
@@ -284,7 +284,7 @@
     "knip": "6.27.0",
     "lint-staged": "17.7.0",
     "lz-string": "1.5.0",
-    "occt-wasm": "5.31.3",
+    "occt-wasm": "5.32.0",
     "prettier": "3.10.3",
     "puppeteer": "26.3.0",
     "sharp": "0.35.6",

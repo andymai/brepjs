@@ -34,8 +34,15 @@ export interface BimTypeDefinition extends BimTypeSpec {
   readonly guid: IfcGuid;
 }
 
-export function declaredRole(element: AnyBimElement): string | undefined {
+/** The PredefinedType to write, with an authored or default NOTDEFINED kept. */
+export function authoredRole(element: AnyBimElement): string | undefined {
   if (element.role !== undefined) return element.role;
   if (element.spec && 'predefinedType' in element.spec) return element.spec.predefinedType;
   return undefined;
+}
+
+/** The role that an assigned type must agree with. NOTDEFINED in a spec agrees with every role. */
+export function declaredRole(element: AnyBimElement): string | undefined {
+  const role = authoredRole(element);
+  return element.role === undefined && role === 'NOTDEFINED' ? undefined : role;
 }
