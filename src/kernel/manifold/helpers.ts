@@ -71,3 +71,18 @@ const REPLAYABLE_OPS = new Set<string>([
 export function opIsReplayable(op: string): boolean {
   return REPLAYABLE_OPS.has(op);
 }
+
+/** Runs `build`, and then frees each item that it gave to `keep`, also after an error. */
+export function withTemporaries<T>(
+  build: (keep: <S extends { delete(): void }>(item: S) => S) => T
+): T {
+  const items: { delete(): void }[] = [];
+  try {
+    return build((item) => {
+      items.push(item);
+      return item;
+    });
+  } finally {
+    for (const item of items) item.delete();
+  }
+}

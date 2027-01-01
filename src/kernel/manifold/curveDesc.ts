@@ -13,7 +13,6 @@
 
 import type { KernelShape } from '@/kernel/types.js';
 import { asManifoldShape, resolveOcct } from './meshHandle.js';
-import type { OpNode } from './opGraph.js';
 import type { WireParams } from './profileOps.js';
 
 type Vec3 = [number, number, number];
@@ -82,13 +81,6 @@ export function sidesWithoutOcct(shape: KernelShape): Array<Extract<CurveDesc, {
 export function wireSides({ ring = [], closed, endsMeet }: WireParams): Array<[Vec3, Vec3]> {
   const corners = closed !== false || endsMeet ? [...ring, ...ring.slice(0, 1)] : ring;
   return corners.slice(1).map((p2, i) => [[...(corners[i] ?? p2)], [...p2]]);
-}
-
-/** Says if a profile is a side that `getEdges()` gave without OCCT, or comes from such a side. */
-export function comesFromWireSide({ op, params, inputs }: OpNode): boolean {
-  return (
-    op.startsWith('profile') && (params['wireSide'] === true || inputs.some(comesFromWireSide))
-  );
 }
 
 export function descType(d: CurveDesc): string {
