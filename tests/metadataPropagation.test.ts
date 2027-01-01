@@ -21,12 +21,14 @@ import {
   getFaces,
   getEdges,
   getBounds,
+  getHashCode,
   normalAt,
   offset,
 } from '@/index.js';
 import type { Dimension, Face, Shape3D } from '@/core/shapeTypes.js';
 import type { ValidSolid } from '@/core/validityTypes.js';
 import { hasAnyMetadata } from '@/topology/metadata/metadataPropagation.js';
+import { getFaceRoles, setFaceRoles } from '@/topology/metadata/faceRoleFns.js';
 import { skipIfDiverges } from './helpers/kernelDivergences.js';
 
 beforeAll(async () => {
@@ -199,7 +201,8 @@ describe('metadata propagation pipeline', () => {
   });
 
   describe('full metadata propagation through an offset', () => {
-    it.each([2, -2])('keeps the tag, the color and the origin of each face for %s', (distance) => {
+    it.for([2, -2])('keeps the metadata of each face for %s', (distance, ctx) => {
+      skipIfDiverges(ctx, 'offset.faceHistory');
       using block = box(20, 20, 20);
       const sideOf = (face: Face<Dimension>) =>
         normalAt(face as Face)
@@ -211,12 +214,17 @@ describe('metadata propagation pipeline', () => {
         colorFaces(block, [face], [i / 10, 0, 0, 1]);
       });
       setShapeOrigin(block, 42);
+      setFaceRoles(
+        block,
+        new Map(getFaces(block).map((face) => [getHashCode(face), sideOf(face)]))
+      );
 
       using moved = unwrap(offset(block, distance));
       for (const [i, side] of sides.entries()) {
         const tagged = findFacesByTag(moved, side);
         expect(tagged.map(sideOf)).toEqual([side]);
         expect(tagged.map((face) => getFaceColor(moved, face))).toEqual([[i / 10, 0, 0, 1]]);
+        expect(tagged.map((face) => getFaceRoles(moved)?.get(getHashCode(face)))).toEqual([side]);
       }
       expect([...(getFaceOrigins(moved)?.values() ?? [])]).toEqual(Array(6).fill(42));
     });
