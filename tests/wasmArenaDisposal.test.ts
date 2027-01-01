@@ -1602,20 +1602,6 @@ describe.skipIf(!isOcctWasm)('occt-wasm arena disposal', () => {
       ).toBe(0);
     });
 
-    it('loft and loftAll leak nothing when they refuse an open wire', () => {
-      expect(
-        perIterationLeak(() => {
-          using e1 = line([0, 0, 0], [4, 0, 0]);
-          using e2 = line([4, 0, 0], [4, 2, 0]);
-          using bottom = unwrap(wire([e1, e2]));
-          using top = translate(bottom, [0, 0, 5]);
-          const wires = [bottom, top];
-          expect(unwrapErr(loft(wires)).code).toBe('WIRE_NOT_CLOSED');
-          expect(unwrapErr(loftAll([{ wires }, { wires }])).code).toBe('WIRE_NOT_CLOSED');
-        })
-      ).toBe(0);
-    });
-
     it('sweep leaks nothing', () => {
       expect(
         perIterationLeak(() => {

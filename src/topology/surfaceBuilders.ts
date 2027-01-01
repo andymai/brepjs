@@ -58,13 +58,12 @@ function hasOnlyLoops<D extends Dimension>(wire: Wire<D>): boolean {
  * @internal
  */
 export function openWireError<D extends Dimension>(
-  wires: ReadonlyArray<Wire<D>>,
-  task = 'build a face from'
+  wires: ReadonlyArray<Wire<D>>
 ): BrepError | undefined {
   if (wires.every((w) => isClosedWire(w) || hasOnlyLoops(w))) return undefined;
   return validationError(
     'WIRE_NOT_CLOSED',
-    `Cannot ${task} an open wire`,
+    'Cannot build a face from an open wire',
     undefined,
     undefined,
     'Join the end of the outline to its start. A sketch does this with close().'
