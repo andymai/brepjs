@@ -1,13 +1,17 @@
 import { describe, expect, it, beforeAll } from 'vitest';
-import { initKernel } from './setup.js';
+import { currentKernel, initKernel } from './setup.js';
 import {
   sketchRectangle,
   sketchCircle,
   castShape,
   translate,
   loft,
+  measureArea,
   measureVolume,
   isShape3D,
+  isShell,
+  isSolid,
+  isValid,
   isWire,
   isOk,
   isErr,
@@ -19,6 +23,7 @@ import {
   wire,
   type AnyShape,
   type Dimension,
+  type Shape3D,
   type Vec3,
   type Wire,
 } from '@/index.js';
@@ -189,6 +194,55 @@ describe('loft', () => {
     const result = loftDirect([wireOf(w1), wireOf(w2)], {}, true);
     expect(isOk(result)).toBe(true);
     expect(isShape3D(unwrap(result))).toBe(true);
+  });
+
+  // Manifold has only solids, so it gives an error for open wires.
+  describe.skipIf(currentKernel === 'manifold')('with open wires', () => {
+    const openWire = (z: number, width = 4): Wire => {
+      using front = line([0, 0, z], [width, 0, z]);
+      using side = line([width, 0, z], [width, 2, z]);
+      return unwrap(wire([front, side]));
+    };
+    const sheetArea = (shape: Shape3D): number => {
+      expect([isShell(shape), isValid(shape)]).toEqual([true, true]);
+      return unwrap(measureArea(shape));
+    };
+
+    it.each([true, false])('gives a shell without caps when ruled is %s', (ruled) => {
+      using bottom = openWire(0);
+      using top = openWire(5);
+      using sheet = unwrap(loft([bottom, top], { ruled }));
+      expect(sheetArea(sheet)).toBeCloseTo((4 + 2) * 5, 6);
+    });
+
+    it('gives a shell from three wires', () => {
+      using bottom = openWire(0);
+      using middle = openWire(5, 8);
+      using top = openWire(10);
+      using sheet = unwrap(loft([bottom, middle, top]));
+      expect(sheetArea(sheet)).toBeCloseTo(2 * (5 * 6 + 2 * Math.hypot(4, 5)), 6);
+    });
+
+    it.skipIf(currentKernel === 'brepkit')('gives a shell from a wire and a point', () => {
+      using bottom = openWire(0);
+      using sheet = unwrap(loft([bottom], { endPoint: [2, 1, 5] }));
+      expect(sheetArea(sheet)).toBeCloseTo(2 * Math.hypot(1, 5) + Math.hypot(2, 5), 6);
+    });
+
+    it('gives a shell from loftAll(), and a solid for the entry with closed wires', () => {
+      using square = sketchRectangle(4, 2).wire;
+      using squareAbove = translate(square, [0, 0, 5]);
+      using bottom = openWire(0);
+      using top = openWire(5);
+      const entries = [{ wires: [square, squareAbove] }, { wires: [bottom, top] }];
+      const [block, sheet] = unwrap(loftAll(entries));
+      if (!block || !sheet) throw new Error('expected two shapes');
+      expect(isSolid(block)).toBe(true);
+      expect(unwrap(measureVolume(block))).toBeCloseTo(4 * 2 * 5, 6);
+      expect(sheetArea(sheet)).toBeCloseTo((4 + 2) * 5, 6);
+      block[Symbol.dispose]();
+      sheet[Symbol.dispose]();
+    });
   });
 
   it('lofts with custom tolerance', () => {

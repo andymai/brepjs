@@ -224,7 +224,7 @@ For routes that should never SSR-render the brepjs component at all, factor the 
 
 ## Cloudflare Workers / Deno / Bun
 
-brepjs is just WASM + JS: these runtimes work for batch jobs (build a STEP file, return it as a response). The constraints:
+brepjs is just WASM + JS, so these runtimes are likely to work for batch jobs (build a STEP file, return it as a response). No test of brepjs covers them. The constraints:
 
 - **No DOM**: anything assuming `window`, `document`, or browser globals fails. brepjs's core doesn't use these, but the playground site does.
 - **Memory limits**: workers have caps (Cloudflare: 128 MB per isolate on every plan). Heavy operations may not fit.

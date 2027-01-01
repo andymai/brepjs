@@ -486,7 +486,7 @@ export function unregisterFromCleanup(deletable: Deletable): void {
  * ```ts
  * return withScopeResult((scope) => {
  *   const axis = scope.register(makeKernelAx1(origin, dir));
- *   return ok(castShape(getKernel().makeSomething(axis)) as Solid);
+ *   return ok(castResultShape(getKernel().makeSomething(axis)) as Solid);
  * });
  * ```
  */

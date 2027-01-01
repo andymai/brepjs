@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 import {
   kernelError,
@@ -110,6 +111,14 @@ describe('Error constructors', () => {
 });
 
 describe('BrepErrorCode', () => {
+  it('has the same codes as the list of llms-full.txt', () => {
+    const text = readFileSync('llms-full.txt', 'utf8');
+    const start = text.indexOf('const BrepErrorCode = {');
+    const list = text.slice(start, text.indexOf('} as const;', start)).replace(/\/\/.*/g, '');
+    const listed = new Set(list.match(/\b[A-Z][A-Z0-9_]+\b/g));
+    expect([...listed].sort()).toEqual(Object.values(BrepErrorCode).sort());
+  });
+
   it('contains all known error codes', () => {
     expect(BrepErrorCode.FUSE_FAILED).toBe('FUSE_FAILED');
     expect(BrepErrorCode.STEP_EXPORT_FAILED).toBe('STEP_EXPORT_FAILED');

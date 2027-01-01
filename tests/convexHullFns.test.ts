@@ -1,6 +1,15 @@
 import { describe, it, expect, beforeAll } from 'vitest';
-import { initKernel } from './setup.js';
-import { convexHull, measureVolume, isSolid, isOk, isErr, unwrap } from '@/index.js';
+import { initKernel, currentKernel } from './setup.js';
+import {
+  convexHull,
+  getVertices,
+  measureVolume,
+  isSolid,
+  isOk,
+  isErr,
+  isValid,
+  unwrap,
+} from '@/index.js';
 
 beforeAll(async () => {
   await initKernel();
@@ -45,5 +54,48 @@ describe('convexHull', () => {
     const solid = unwrap(result);
     expect(isSolid(solid)).toBe(true);
     expect(unwrap(measureVolume(solid))).toBeCloseTo(1000, 0);
+  });
+
+  it('builds a hull that is smaller than 0.1', () => {
+    using solid = unwrap(
+      convexHull([
+        [0, 0, 0],
+        [0.05, 0, 0],
+        [0, 0.05, 0],
+        [0, 0, 0.05],
+      ])
+    );
+    expect(isValid(solid)).toBe(true);
+    expect(unwrap(measureVolume(solid)) / (0.05 ** 3 / 6)).toBeCloseTo(1, 6);
+  });
+
+  it('keeps a corner that is near another corner', () => {
+    using solid = unwrap(
+      convexHull([
+        [0, 0, 0],
+        [10, 0, 0],
+        [0, 10, 0],
+        [0, 0, 10],
+        [0.05, 10, 0],
+      ])
+    );
+    expect(getVertices(solid)).toHaveLength(5);
+    expect(unwrap(measureVolume(solid))).toBeCloseTo(167.5, 6);
+  });
+
+  // brepkit's hull takes no tolerance.
+  it.skipIf(currentKernel === 'brepkit')('makes one corner from points nearer than 1e-7', () => {
+    using solid = unwrap(
+      convexHull([
+        [0, 0, 0],
+        [10, 0, 0],
+        [0, 10, 0],
+        [0, 0, 10],
+        [10, 0, 1e-9],
+        [0, 0, 10],
+      ])
+    );
+    expect(getVertices(solid)).toHaveLength(4);
+    expect(unwrap(measureVolume(solid))).toBeCloseTo(1000 / 6, 6);
   });
 });
