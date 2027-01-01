@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.34.25](https://github.com/andymai/brepjs/compare/brepjs-v20.34.24...brepjs-v20.34.25) (2027-01-01)
+
+
+### Bug Fixes
+
+* **manifold:** refuse an edge that is not on the solid, and find each crossing of two curves ([#3159](https://github.com/andymai/brepjs/issues/3159)) ([3ffe74c](https://github.com/andymai/brepjs/commit/3ffe74cf97d7fb26b4fc415fd129f1c3ccbaa898))
+
 ## [20.34.24](https://github.com/andymai/brepjs/compare/brepjs-v20.34.23...brepjs-v20.34.24) (2027-01-01)
 
 
