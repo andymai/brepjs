@@ -1,0 +1,45 @@
+packages/brepjs-cad/skills/brepjs-implement/references/operation-tiers.md
+  s_dd1a7a8eded205::t_f28a29c54a0c92 23-26
+src/kernel/manifold/ioOps.ts
+  s_dd1a7a8eded205::t_f28a29c54a0c92 8-10
+llms-full.txt
+  s_dd1a7a8eded205::t_f28a29c54a0c92 50
+src/core/kernelCall.ts
+  s_dd1a7a8eded205::t_f28a29c54a0c92 121
+src/kernel/manifold/measureOps.ts
+  s_dd1a7a8eded205::t_f28a29c54a0c92 7-9
+apps/docs/tasks/fillets.md
+  s_dd1a7a8eded205::t_4dd20fb763da04 186,189,194-198,201
+llms.txt
+  s_dd1a7a8eded205::t_f28a29c54a0c92 50
+packages/brepjs-bim/src/familiesOpeningCutter.ts
+  s_dd1a7a8eded205::t_f28a29c54a0c92 111
+packages/brepjs-bim/tests/familiesOpeningCutter.test.ts
+  s_dd1a7a8eded205::t_f28a29c54a0c92 684,694
+apps/docs/integration/compatibility.md
+  s_dd1a7a8eded205::t_f28a29c54a0c92 53-54
+tests/errors.test.ts
+  s_dd1a7a8eded205::t_f28a29c54a0c92 114,117-119
+apps/docs/families/openings.md
+  s_dd1a7a8eded205::t_f28a29c54a0c92 126
+src/kernel/manifold/README.md
+  s_dd1a7a8eded205::t_dc2a33bfd9c551 9-11,61-63
+  s_dd1a7a8eded205::t_4dd20fb763da04 24-49
+  s_dd1a7a8eded205::t_f28a29c54a0c92 7-8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bb90b9d58f8ddca1d3ea9124c897e3407769b3a5",
+  "prompts": {},
+  "sessions": {
+    "s_dd1a7a8eded205": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9ce5c5c1-f4b9-4914-b06c-125ebb43235e",
+        "model": "unknown"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
