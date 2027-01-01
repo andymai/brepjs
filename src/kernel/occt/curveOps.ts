@@ -27,7 +27,7 @@ export interface ApproximateOptions {
  * Uses GeomAPI_PointsToBSpline with tight tolerance as a high-fidelity
  * approximation, since GeomAPI_Interpolate requires TColgp_HArray1OfPnt
  * which may not be available in all WASM builds. A periodic curve is built from
- * the poles of {@link closedSpline}.
+ * the poles of {@link closedSpline}, without the last one, which is the first one again.
  */
 export function interpolatePoints(
   oc: KernelInstance,
@@ -36,8 +36,9 @@ export function interpolatePoints(
 ): KernelShape {
   const { tolerance = 1e-8 } = options;
   if (options.periodic) {
-    const spline = closedSpline(points);
-    return makeBSplineEdge3d(oc, spline, spline.poles);
+    const { degree, knots, poles } = closedSpline(points);
+    const periodic = { degree, knots, multiplicities: knots.map(() => degree), isPeriodic: true };
+    return makeBSplineEdge3d(oc, periodic, poles.slice(0, -1));
   }
 
   // Use high-precision approximation to effectively interpolate

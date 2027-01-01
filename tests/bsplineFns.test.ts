@@ -7,6 +7,8 @@ import {
   curveEndPoint,
   curveLength,
   curveIsClosed,
+  curveIsPeriodic,
+  curvePeriod,
   curvePointAt,
   curveTangentAt,
   isOk,
@@ -123,6 +125,8 @@ describe('interpolateCurve', () => {
     expectPoint(curveStartPoint(c), [0, 0, 0]);
     expectPoint(curveEndPoint(c), [0, 0, 0]);
     expect(curveIsClosed(c)).toBe(true);
+    expect(curveIsPeriodic(c)).toBe(true);
+    expect(curvePeriod(c)).toBeGreaterThan(0);
     const start = curveTangentAt(c, 0);
     const end = curveTangentAt(c, 1);
     for (const k of [0, 1, 2]) expect(end[k]).toBeCloseTo(start[k] ?? NaN, 6);
