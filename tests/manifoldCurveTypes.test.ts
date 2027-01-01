@@ -428,25 +428,28 @@ describe('manifold 2D crossings', () => {
       ]),
   };
 
-  it.each(Object.entries(curves))(
-    'finds a line that crosses a %s at a small and at a large angle',
-    (_name, make) => {
+  // Each place is its own test, because the search on a Bezier curve is slow.
+  const places = Object.entries(curves).flatMap(([name, make]) =>
+    [0.1, 0.2, 0.3, 0.4].map((part) => ({ name, make, part }))
+  );
+
+  it.each(places)(
+    'finds a line that crosses a $name at $part of its range at each angle from 5 to 175 degrees',
+    ({ make, part }) => {
       withKernel('manifold', () => {
         const k = getKernel2D();
         const curve = make();
         const { first, last } = k.getCurve2dBounds(curve);
-        for (const part of [0.1, 0.4]) {
-          const { point, tangent } = k.evaluateCurve2dD1(curve, first + part * (last - first));
-          const [x, y] = point;
-          for (const degrees of [5, 10, 20, 90, 160, 170, 175]) {
-            const direction = Math.atan2(tangent[1], tangent[0]) + (degrees * Math.PI) / 180;
-            const dx = Math.cos(direction);
-            const dy = Math.sin(direction);
-            const line = k.makeLine2d(x - 17 * dx, y - 17 * dy, x + 24 * dx, y + 24 * dy);
-            const { points } = k.intersectCurves2d(line, curve, 1e-9);
-            const nearest = Math.min(...points.map((p) => Math.hypot(p[0] - x, p[1] - y)));
-            expect(nearest, `${degrees} degrees at ${part}`).toBeLessThan(1e-9);
-          }
+        const { point, tangent } = k.evaluateCurve2dD1(curve, first + part * (last - first));
+        const [x, y] = point;
+        for (let degrees = 5; degrees < 180; degrees += 5) {
+          const direction = Math.atan2(tangent[1], tangent[0]) + (degrees * Math.PI) / 180;
+          const dx = Math.cos(direction);
+          const dy = Math.sin(direction);
+          const line = k.makeLine2d(x - 17 * dx, y - 17 * dy, x + 24 * dx, y + 24 * dy);
+          const { points } = k.intersectCurves2d(line, curve, 1e-9);
+          const nearest = Math.min(...points.map((p) => Math.hypot(p[0] - x, p[1] - y)));
+          expect(nearest, `${degrees} degrees at ${part}`).toBeLessThan(1e-9);
         }
       });
     }
