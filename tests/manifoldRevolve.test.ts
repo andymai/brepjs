@@ -1,5 +1,6 @@
 // @vitest-environment node
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { DisposalScope } from '@/core/disposal.js';
 import {
   CompoundSketch,
   Sketcher,
@@ -23,9 +24,17 @@ beforeAll(async () => {
   await initKernel('manifold');
 }, 60_000);
 
+let scope: DisposalScope;
+beforeEach(() => {
+  scope = new DisposalScope();
+});
+afterEach(() => {
+  scope[Symbol.dispose]();
+});
+
 function rectangle(plane: PlaneName, x: number, y: number, x2: number, y2: number) {
   const pen = new Sketcher(plane).movePointerTo([x, y]);
-  return pen.lineTo([x2, y]).lineTo([x2, y2]).lineTo([x, y2]).close();
+  return scope.register(pen.lineTo([x2, y]).lineTo([x2, y2]).lineTo([x, y2]).close());
 }
 
 const withHole = () =>
@@ -38,7 +47,7 @@ function placeOf(solid: Shape3D): number[] {
 
 async function replayed(build: () => Shape3D): Promise<Shape3D> {
   const file = withKernel('manifold', () => unwrap(exportSTEP(build())));
-  const solid = unwrap(await importSTEP(file));
+  const solid = scope.track(unwrap(await importSTEP(file)));
   if (!isShape3D(solid)) throw new Error('expected a solid');
   return solid;
 }
@@ -62,8 +71,9 @@ describe('revolve() on Manifold', () => {
     for (const at of points) {
       for (const angle of [2 * Math.PI, Math.PI / 2, -Math.PI / 2]) {
         const build = () => {
-          const sketch = rectangle(plane, 1, 1, 4, 2);
-          return placeOf(unwrap(revolve(sketch.face(), { axis, at, angle })));
+          using face = rectangle(plane, 1, 1, 4, 2).face();
+          using solid = unwrap(revolve(face, { axis, at, angle }));
+          return placeOf(solid);
         };
         const expected = withKernel('occt-wasm', build);
         const near = expected.map((value) => expect.closeTo(value, 1));
@@ -73,7 +83,7 @@ describe('revolve() on Manifold', () => {
   });
 
   it('keeps the holes of a face', async () => {
-    const build = () => withHole().revolve();
+    const build = () => scope.track(withHole().revolve());
     const volume = Math.PI * (35 * 5 - 5);
     withKernel('manifold', () => {
       expect(unwrap(measureVolume(build())) / volume).toBeCloseTo(1, 3);
@@ -83,7 +93,7 @@ describe('revolve() on Manifold', () => {
 });
 
 describe('extrude() on Manifold', () => {
-  const build = () => withHole().extrude(4);
+  const build = () => scope.track(withHole().extrude(4));
 
   it('keeps the holes of a face in the exact shape', async () => {
     expect(unwrap(measureVolume(await replayed(build)))).toBeCloseTo(96, 6);
