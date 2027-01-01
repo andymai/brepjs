@@ -108,7 +108,7 @@ export function extractWallOpeningSpec(
   if (rawCuboid === null) {
     return unsupportedCutter(
       opening,
-      `cutter '${unwrapped.base.kind}' is not a rectangular box — IFC wall openings require a rectangular Box cutter`
+      `cutter '${unwrapped.base.kind}' is not a rectangular box — IFC wall openings require a Box or an Extrude of a rectangle`
     );
   }
 

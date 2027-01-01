@@ -77,13 +77,13 @@ See [Vite, Next.js, Astro](./frameworks) for per-framework recipes.
 
 ## Server runtimes
 
-| Runtime                    | Status                                        |
-| -------------------------- | --------------------------------------------- |
-| Cloudflare Workers         | ✓ For batch operations; respect memory limits |
-| Vercel Edge Functions      | ✓ For batch operations                        |
-| Deno                       | ⚠ Likely works but untested                   |
-| Bun                        | ⚠ Likely works but untested                   |
-| Cloudflare Durable Objects | ⚠ WASM should work but untested               |
+| Runtime                    | Status                                     |
+| -------------------------- | ------------------------------------------ |
+| Cloudflare Workers         | ⚠ Likely works but untested; memory limits |
+| Vercel Edge Functions      | ⚠ Likely works but untested                |
+| Deno                       | ⚠ Likely works but untested                |
+| Bun                        | ⚠ Likely works but untested                |
+| Cloudflare Durable Objects | ⚠ WASM should work but untested            |
 
 For server-side STEP generation, edge compute is fine for one-off conversions but not for sustained workloads (memory pressure on every cold start).
 

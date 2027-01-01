@@ -2,12 +2,10 @@
  * Measurement operations for the manifold adapter.
  *
  * Manifold is a triangle-mesh kernel: it exposes exact `volume()` and
- * `surfaceArea()`, but has no B-rep notion of edges, faces, or surface
- * parametrization. Length, curvature, and witness-point distance are not
- * representable here; those queries are answered by the OCCT kernel via
- * op-graph replay at a higher layer. The methods below cover what the mesh
- * representation can answer directly. All measurements are read-only and
- * record no op-nodes.
+ * `surfaceArea()`. A distance is the distance between the two bounding boxes.
+ * The length comes from a mesh edge or from a profile edge. A curvature has no
+ * form in a mesh, so the OCCT kernel answers it after an op-graph replay. All
+ * measurements are read-only and record no op-nodes.
  * @module
  */
 

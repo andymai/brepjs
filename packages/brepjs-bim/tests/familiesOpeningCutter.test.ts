@@ -674,9 +674,14 @@ describe('wall opening cutter alignment (#2845)', () => {
         { role: 'fill', archetype: 'window', opening }
       );
 
-    const cases: ReadonlyArray<{ readonly label: string; readonly opening: () => Element }> = [
+    const cases: ReadonlyArray<{
+      readonly label: string;
+      readonly message: string;
+      readonly opening: () => Element;
+    }> = [
       {
         label: 'Cylinder cutter',
+        message: 'require a Box or an Extrude of a rectangle',
         opening: () =>
           el('Cylinder', {
             radius: 500,
@@ -686,6 +691,7 @@ describe('wall opening cutter alignment (#2845)', () => {
       },
       {
         label: 'boolean Cut cutter',
+        message: 'require a Box or an Extrude of a rectangle',
         opening: () =>
           el('Geometry', {
             node: csg.cut(csg.box(1200, 300, 1200), csg.box(200, 300, 200)),
@@ -694,6 +700,7 @@ describe('wall opening cutter alignment (#2845)', () => {
       },
       {
         label: 'tilted Box cutter',
+        message: 'must be axis-aligned to the wall',
         opening: () =>
           el('Box', {
             size: [1200, 300, 1200],
@@ -702,7 +709,7 @@ describe('wall opening cutter alignment (#2845)', () => {
       },
     ];
 
-    for (const { label, opening } of cases) {
+    for (const { label, message, opening } of cases) {
       const Fill = makeFill(label.replace(/\s+/g, ''), opening);
       const tree = resolve(
         Storey({
@@ -722,6 +729,7 @@ describe('wall opening cutter alignment (#2845)', () => {
       expect(result.ok, label).toBe(false);
       if (!result.ok) {
         expect(result.error.code, label).toBe('FAMILIES_UNSUPPORTED_OPENING_CUTTER');
+        expect(result.error.message, label).toContain(message);
       }
     }
   });

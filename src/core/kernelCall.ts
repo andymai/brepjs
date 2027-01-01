@@ -118,7 +118,7 @@ export function kernelCallRaw<T>(
  * return kernelCallScoped(
  *   (scope) => {
  *     const axis = scope.register(makeKernelAx1(origin, dir));
- *     return getKernel().revolveVec(...) // was: oc.BRepBuilderAPI_MakeRevol_1(shape.wrapped, axis).Shape();
+ *     return getKernel().revolveVec(...) // was: oc.BRepPrimAPI_MakeRevol_1(shape.wrapped, axis).Shape();
  *   },
  *   BrepErrorCode.REVOLUTION_NOT_3D,
  *   'Revolution failed'
