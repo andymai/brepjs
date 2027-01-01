@@ -1,0 +1,35 @@
+src/kernel/brepkit/geometryOps.ts
+  s_dd1a7a8eded205::t_fd8e055037ba4e 28-29,59,97-101
+src/kernel/brepkit/helpers.ts
+  s_dd1a7a8eded205::t_9716c383732889 301-303,305-306,308-309,314-322,324-326
+tests/drawFaceOutline.test.ts
+  s_dd1a7a8eded205::t_1a2ce745dff3db 53-55
+tests/faceFns.test.ts
+  s_cafa1b29eba7d6::t_5a56da8e180e2e 2,23,93-94,101-102,112-136,138-139
+tests/sketcher2d.test.ts
+  s_dd1a7a8eded205::t_005ae5965a26d0 687,689,694-696
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "036c44386fc20402bba199ac27db4c2e00e9b373",
+  "prompts": {},
+  "sessions": {
+    "s_cafa1b29eba7d6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a32ef1b1-d640-4058-a083-975798c4f72a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    },
+    "s_dd1a7a8eded205": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9ce5c5c1-f4b9-4914-b06c-125ebb43235e",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
