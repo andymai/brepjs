@@ -18,6 +18,7 @@ import type { KernelAdapter } from '@/kernel/interfaces/index.js';
 import { UnsupportedKernelOperationError } from '@/kernel/unsupported.js';
 import type { KernelShape } from '@/kernel/types.js';
 import type { ManifoldModule } from './helpers.js';
+import { cross, dot, normalize3 } from './approximations.js';
 import { asManifoldShape, brepCache, occtOrThrow, resolveOcct, unwrap } from './meshHandle.js';
 import { replay } from './replay.js';
 import { isNativeFace } from './nativeFaces.js';
@@ -122,6 +123,13 @@ function pointOnSides(sides: CurveDesc[], param: number): Vec3 | undefined {
   return side && descPointAt(side, (param - i) * descBounds(side).last);
 }
 
+/** The U and V of a point in a plane: X and Y when the plane is parallel to XY. */
+function pointInPlane(normal: Vec3, point: Vec3): [number, number] {
+  const [x, y, z] = normal;
+  const uAxis = normalize3(Math.abs(y) > 0.9 ? [y, -x, 0] : [z, 0, -x]);
+  return [dot(point, uAxis), dot(point, cross(normal, uAxis))];
+}
+
 // brepjs-patterns-disable: max-function-lines
 export function makeGeometryOps(_module: ManifoldModule): KernelCurveOps & KernelSurfaceOps {
   return {
@@ -221,7 +229,10 @@ export function makeGeometryOps(_module: ManifoldModule): KernelCurveOps & Kerne
         ? face.normal
         : (profileFaceNormal(face) ?? viaOcct(face, (s, occt) => occt.surfaceNormal(s, u, v))),
     pointOnSurface: (face, u, v) => viaOcct(face, (s, occt) => occt.pointOnSurface(s, u, v)),
-    uvFromPoint: (face, point) => viaOcct(face, (s, occt) => occt.uvFromPoint(s, point)),
+    uvFromPoint: (face, point) =>
+      isNativeFace(face)
+        ? pointInPlane(face.normal, point)
+        : viaOcct(face, (s, occt) => occt.uvFromPoint(s, point)),
     projectPointOnFace: (face, point) =>
       viaOcct(face, (s, occt) => occt.projectPointOnFace(s, point)),
     classifyPointOnFace: (face, u, v, tolerance) =>
