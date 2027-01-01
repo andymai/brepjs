@@ -27,7 +27,7 @@ import { validationError } from './errors.js';
 /**
  * Create a {@link Plane} from an origin, optional X direction, and a normal.
  *
- * If `xDirection` is omitted, the X axis is derived automatically via kernel `gp_Ax3`.
+ * If `xDirection` is omitted, the X axis comes from the normal. The kernel takes no part.
  *
  * @param origin - Origin point of the plane.
  * @param xDirection - Explicit X axis direction, or `null` to auto-derive.
@@ -44,7 +44,7 @@ export function createPlane(
 
   let xDir: Vec3;
   if (!xDirection) {
-    // Derive xDir perpendicular to zDir (same algorithm as kernel gp_Ax3)
+    // Derive xDir perpendicular to zDir
     const [nx, ny, nz] = zDir;
     const absX = Math.abs(nx),
       absY = Math.abs(ny),
