@@ -100,13 +100,18 @@ export function resolveLineageRef(
   return 'face' in r ? { ok: true, entity: r.face } : brokenResolution(r.reason, r.candidates);
 }
 
+/** The edges that a failed `result` gives to its caller. */
+export function failedEdgesOf(result: Result<unknown> | undefined): readonly Edge[] {
+  const failedEdges = result?.ok === false ? result.error.metadata?.['failedEdges'] : undefined;
+  return Array.isArray(failedEdges) ? (failedEdges as Edge[]) : [];
+}
+
 /**
  * Free the edges and vertices of a resolution. Its faces belong to the shape's topology cache.
  * An edge in `metadata.failedEdges` of a failed `result` stays: the caller of the operation gets it.
  */
 export function disposeResolution(resolution: LineageResolution, result?: Result<unknown>): void {
-  const failedEdges = result?.ok === false ? result.error.metadata?.['failedEdges'] : undefined;
-  const handedOut: readonly unknown[] = Array.isArray(failedEdges) ? failedEdges : [];
+  const handedOut: readonly unknown[] = failedEdgesOf(result);
   const entities = resolution.ok ? [resolution.entity] : (resolution.candidates ?? []);
   for (const entity of entities) {
     if (!isFace(entity) && !handedOut.includes(entity)) entity[Symbol.dispose]();
