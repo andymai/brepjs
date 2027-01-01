@@ -1,13 +1,15 @@
 import { describe, expect, it, beforeAll } from 'vitest';
-import { initKernel } from './setup.js';
+import { currentKernel, initKernel } from './setup.js';
 import {
   sketchRectangle,
   sketchCircle,
   castShape,
   translate,
   loft,
+  measureArea,
   measureVolume,
   isShape3D,
+  isShell,
   isWire,
   isOk,
   isErr,
@@ -189,6 +191,56 @@ describe('loft', () => {
     const result = loftDirect([wireOf(w1), wireOf(w2)], {}, true);
     expect(isOk(result)).toBe(true);
     expect(isShape3D(unwrap(result))).toBe(true);
+  });
+
+  describe('with open wires', () => {
+    const openWire = (z: number): Wire => {
+      using front = line([0, 0, z], [4, 0, z]);
+      using side = line([4, 0, z], [4, 2, z]);
+      return unwrap(wire([front, side]));
+    };
+    // brepkit makes a sheet from open wires: see openWireSheets.test.ts.
+    const refuses = it.skipIf(currentKernel === 'brepkit');
+
+    refuses.each([
+      ['a ruled loft', { ruled: true }],
+      ['a smooth loft', { ruled: false }],
+    ])('gives an error for %s', (_name, config) => {
+      using bottom = openWire(0);
+      using top = openWire(5);
+      expect(unwrapErr(loft([bottom, top], config)).code).toBe('WIRE_NOT_CLOSED');
+    });
+
+    refuses('gives an error when only one of the wires is open', () => {
+      using bottom = sketchRectangle(4, 2).wire;
+      using top = openWire(5);
+      expect(unwrapErr(loft([bottom, top])).code).toBe('WIRE_NOT_CLOSED');
+    });
+
+    refuses('gives an error for an open wire and a point', () => {
+      using bottom = openWire(0);
+      expect(unwrapErr(loft([bottom], { endPoint: [2, 1, 5] })).code).toBe('WIRE_NOT_CLOSED');
+    });
+
+    it.runIf(currentKernel === 'occt-wasm')('gives a shell when the caller asks for one', () => {
+      using bottom = openWire(0);
+      using top = openWire(5);
+      using sheet = unwrap(loftDirect([bottom, top], {}, true));
+      expect(isShell(sheet)).toBe(true);
+      expect(unwrap(measureArea(sheet))).toBeCloseTo((4 + 2) * 5, 6);
+    });
+
+    it.skipIf(currentKernel === 'brepkit' || currentKernel === 'manifold')(
+      'gives an error from loftAll()',
+      () => {
+        using closedBottom = sketchRectangle(4, 2).wire;
+        using closedTop = translate(closedBottom, [0, 0, 5]);
+        using bottom = openWire(0);
+        using top = openWire(5);
+        const result = loftAll([{ wires: [closedBottom, closedTop] }, { wires: [bottom, top] }]);
+        expect(unwrapErr(result).code).toBe('WIRE_NOT_CLOSED');
+      }
+    );
   });
 
   it('lofts with custom tolerance', () => {

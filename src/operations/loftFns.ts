@@ -7,9 +7,11 @@ import type { PointInput } from '@/core/types.js';
 import { toVec3 } from '@/core/types.js';
 import type { Dimension, Edge, Face, Wire, Shape3D } from '@/core/shapeTypes.js';
 import type { KernelLoftEnd } from '@/kernel/interfaces/sweepOps.js';
+import type { KernelShape } from '@/kernel/types.js';
 import { isUnsupportedKernelOperationError } from '@/kernel/unsupported.js';
-import { castResultShape, disposeResultShape, isShape3D } from '@/core/shapeTypes.js';
-import { type Result, ok, err } from '@/core/result.js';
+import { openWireError } from '@/topology/surfaceBuilders.js';
+import { castResultShape, disposeResultShape, isShape3D, isSolid } from '@/core/shapeTypes.js';
+import { type Result, ok, err, isErr } from '@/core/result.js';
 import {
   typeCastError,
   validationError,
@@ -69,6 +71,23 @@ function insufficientSections(
 }
 
 /**
+ * The loft that the kernel made. Open wires have no caps, so they can bound a sheet but not a
+ * solid. Some kernels make a solid from them without an error.
+ */
+function checkedLoft(
+  shape: KernelShape,
+  wires: readonly Wire<Dimension>[],
+  code = 'LOFT_NOT_3D',
+  label = 'Loft'
+): Result<Shape3D> {
+  const result = castResultShape(shape);
+  const openWire = isSolid(result) ? openWireError(wires) : undefined;
+  if (isShape3D(result) && !openWire) return ok(result);
+  disposeResultShape(result);
+  return err(openWire ?? typeCastError(code, `${label} did not produce a 3D shape`));
+}
+
+/**
  * Loft through a set of wire profiles to create a 3D shape.
  *
  * Builds a `BRepOffsetAPI_ThruSections` surface through the given wires,
@@ -76,7 +95,8 @@ function insufficientSections(
  * by default, or a shell when `returnShell` is `true`.
  *
  * @param wires - Ordered wire profiles to loft through: at least two, or one
- *   with a `startPoint` or an `endPoint`.
+ *   with a `startPoint` or an `endPoint`. A solid needs closed wires. Open wires
+ *   give a shell on brepkit, and the error `WIRE_NOT_CLOSED` on the other kernels.
  * @param config - Loft configuration (ruled interpolation, start/end points).
  * @param returnShell - When `true`, return a shell instead of a solid.
  * @returns `Result` containing the lofted 3D shape, or an error on failure.
@@ -118,12 +138,7 @@ export function loft(
       }
     );
 
-    const result = castResultShape(shape);
-    if (!isShape3D(result)) {
-      disposeResultShape(result);
-      return err(typeCastError('LOFT_NOT_3D', 'Loft did not produce a 3D shape'));
-    }
-    return ok(result);
+    return checkedLoft(shape, wires);
   } catch (e) {
     if (isUnsupportedKernelOperationError(e)) {
       return err(
@@ -135,14 +150,16 @@ export function loft(
         )
       );
     }
+    const openWire = returnShell ? undefined : openWireError(wires);
     return err(
-      kernelError(
-        'LOFT_FAILED',
-        'Loft operation failed',
-        e,
-        undefined,
-        'Common causes: wire profiles with different edge counts, self-intersecting result, or profiles too far apart. Ensure profiles are compatible and ordered.'
-      )
+      openWire ??
+        kernelError(
+          'LOFT_FAILED',
+          'Loft operation failed',
+          e,
+          undefined,
+          'Common causes: wire profiles with different edge counts, self-intersecting result, or profiles too far apart. Ensure profiles are compatible and ordered.'
+        )
     );
   } finally {
     if (startVertex) kernel.dispose(startVertex);
@@ -201,12 +218,7 @@ function loftGuided(
         end: kernelLoftEnd(end),
       }
     );
-    const result = castResultShape(shape);
-    if (!isShape3D(result)) {
-      disposeResultShape(result);
-      return err(typeCastError('LOFT_NOT_3D', 'Loft did not produce a 3D shape'));
-    }
-    return ok(result);
+    return checkedLoft(shape, wires);
   } catch (e) {
     if (isUnsupportedKernelOperationError(e)) return err(guidedLoftUnsupported(kernel.kernelId, e));
     const raw = e instanceof Error ? e.message : String(e);
@@ -274,17 +286,20 @@ export function loftAll(entries: readonly LoftAllEntry[]): Result<Shape3D[]> {
   try {
     const batch = kernel.loftBatch?.(kernelEntries);
     for (const [i, { wires, ...options }] of kernelEntries.entries()) {
-      const cast = castResultShape(batch?.[i] ?? kernel.loftAdvanced(wires, options));
-      if (!isShape3D(cast)) {
-        disposeResultShape(cast);
-        return err(typeCastError('LOFT_ALL_NOT_3D', 'Batch loft entry did not produce a 3D shape'));
-      }
-      results.push(cast);
+      const result = checkedLoft(
+        batch?.[i] ?? kernel.loftAdvanced(wires, options),
+        entries[i]?.wires ?? [],
+        'LOFT_ALL_NOT_3D',
+        'Batch loft entry'
+      );
+      if (isErr(result)) return result;
+      results.push(result.value);
     }
     isComplete = true;
     return ok(results);
   } catch (e) {
-    return err(kernelError('LOFT_ALL_FAILED', 'Batch loft operation failed', e));
+    const openWire = openWireError(entries.flatMap((entry) => entry.wires));
+    return err(openWire ?? kernelError('LOFT_ALL_FAILED', 'Batch loft operation failed', e));
   } finally {
     if (!isComplete) results.forEach(disposeResultShape);
     for (const v of verticesToDelete) kernel.dispose(v);
