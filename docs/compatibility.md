@@ -40,11 +40,13 @@
     "target": "ES2022",
     "module": "ESNext",
     "moduleResolution": "bundler",
-    "lib": ["ES2022", "ESNext.Disposable"],
+    "lib": ["ES2022", "DOM", "ESNext.Disposable"],
     "strict": true
   }
 }
 ```
+
+The types of brepjs use `Blob`. `DOM` gives this type. For a program without `DOM`, install `@types/node` or set `"skipLibCheck": true`.
 
 TypeScript 5.0 and 5.1 do not know `ESNext.Disposable`. With these versions, remove it from `lib`.
 

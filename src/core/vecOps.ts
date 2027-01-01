@@ -1,7 +1,6 @@
 /**
  * Pure vector operations on Vec3 tuples.
- * Replaces the old Vector class methods.
- * Zero dependencies — pure math functions.
+ * They import only a type.
  */
 
 import type { Vec3 } from './types.js';

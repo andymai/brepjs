@@ -129,7 +129,7 @@ A `chamfer` callback returned `{ distance, angle, face }` with a face the edge d
 
 ### `WIRE_NOT_CLOSED`
 
-`wireLoop` assembled a wire whose start and end points don't coincide, or a face got an open outline. A sketch that ends with `done()` stays open, so `face()`, `extrude()`, `revolve()` and `loftWith()` give this error for it. `sweepSketch()` accepts an open sketch as the path. These calls also accept an open sketch: `revolve()` when both ends lie on the axis, `extrude()` with a twist or a taper, and `loftWith()` when it makes a shell.
+`wireLoop` assembled a wire whose start and end points don't coincide, or a face got an open outline. `done()` adds no line, so the sketch is open when the last curve does not end at the start point. Then `face()`, `extrude()`, `revolve()` and `loftWith()` give this error. `sweepSketch()` accepts an open sketch as the path. These calls also accept an open sketch: `revolve()` when both ends lie on the axis, `extrude()` with a twist or a taper, and `loftWith()` when it makes a shell.
 
 **Fix**: Close the loop: add the missing edge, check the endpoints match, or end the sketch with `close()`. For a gap of 1e-6 or less, `close()` adds no line, but moves the end of the last curve to the start point.
 
@@ -255,7 +255,7 @@ The smart constructors (`closedWire`, `orientedFace`, `manifoldShell`, `validSol
 - `closedWire(w)`: "Wire is not closed: start and end points do not coincide". For `Sketcher` chains, call `.close()`.
 - `orientedFace(f)`: "Face orientation is inconsistent or face is invalid". For raw imported faces, run `autoHeal` first.
 - `manifoldShell(s)`: "Shell is not manifold: has free edges or is invalid".
-- `validSolid(s)`: "Solid failed BRepCheck validation". Heal the input; if it's deliberately invalid (e.g. an in-progress construction), don't call the smart constructor yet.
+- `validSolid(s)`: "Solid is not valid". Heal the input; if it's deliberately invalid (e.g. an in-progress construction), don't call the smart constructor yet.
 
 ## Memory / disposal
 

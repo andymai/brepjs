@@ -1,6 +1,6 @@
 /**
  * Rust-inspired Result<T, E> type for explicit error handling.
- * Zero internal imports — this is a pure foundation module.
+ * This is a pure foundation module: it imports only a type.
  */
 
 import type { BrepError } from './errors.js';

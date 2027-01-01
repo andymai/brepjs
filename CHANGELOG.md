@@ -1,5 +1,26 @@
 # Changelog
 
+## [20.34.18](https://github.com/andymai/brepjs/compare/brepjs-v20.34.17...brepjs-v20.34.18) (2027-01-01)
+
+
+### Bug Fixes
+
+* **operations:** keep the corners of a convex hull that are near each other ([#3142](https://github.com/andymai/brepjs/issues/3142)) ([6339dc2](https://github.com/andymai/brepjs/commit/6339dc291ca7dc9e82d1acf5fae4ab64ba5636f1))
+
+## [20.34.17](https://github.com/andymai/brepjs/compare/brepjs-v20.34.16...brepjs-v20.34.17) (2027-01-01)
+
+
+### Bug Fixes
+
+* **measurement:** return the exact closest points of two shapes on occt-wasm ([#3136](https://github.com/andymai/brepjs/issues/3136)) ([ff8efdf](https://github.com/andymai/brepjs/commit/ff8efdf64dca822d64efe869be78cd5831896435))
+
+## [20.34.16](https://github.com/andymai/brepjs/compare/brepjs-v20.34.15...brepjs-v20.34.16) (2027-01-01)
+
+
+### Performance Improvements
+
+* **build:** leave coverage comments and double helpers out of the bundle ([#3135](https://github.com/andymai/brepjs/issues/3135)) ([c1fac03](https://github.com/andymai/brepjs/commit/c1fac039b09961f7df5433ce5fc3520d52b2f762))
+
 ## [20.34.15](https://github.com/andymai/brepjs/compare/brepjs-v20.34.14...brepjs-v20.34.15) (2027-01-01)
 
 
