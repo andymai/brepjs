@@ -115,15 +115,17 @@ describe('the sources of the faces on Manifold', () => {
       const bound = 2 ** 31 - 1;
       const hashes = facesOf(base).map((face) => kernel.hashCode(face, bound));
       const moved = kernel.translateWithHistory(base.wrapped, 1, 2, 3, hashes, bound);
+      const thick = kernel.thickenWithHistory(base.wrapped, 2, hashes, bound);
       const holed = unwrap(cutWithEvolution(base, tool));
       using result = holed.shape;
-      const counts = [moved, holed].map(({ evolution }) => [
+      const counts = [moved, thick, holed].map(({ evolution }) => [
         [...evolution.modified.values()].flat().length,
         evolution.deleted.size,
       ]);
-      kernel.dispose(moved.shape);
+      for (const { shape } of [moved, thick]) kernel.dispose(shape);
       expect(facesOf(result)).toHaveLength(9);
       expect(counts).toEqual([
+        [6, 0],
         [6, 0],
         [9, 0],
       ]);

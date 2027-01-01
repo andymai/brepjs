@@ -86,7 +86,12 @@ export function makeEvolutionOps(module: ManifoldModule): KernelEvolutionOps {
     shellWithHistory: (shape, faces, thickness, hashes, bound, tolerance) =>
       partOf([shape], hashes, bound, modifier.shell(shape, faces, thickness, tolerance)),
     thickenWithHistory: (shape, thickness, hashes, bound) =>
-      partOf([shape], hashes, bound, modifier.thicken(shape, thickness)),
+      tracked(facesInPlane(Math.abs(thickness)))(
+        [shape],
+        hashes,
+        bound,
+        modifier.thicken(shape, thickness)
+      ),
     offsetWithHistory: (shape, distance, hashes, bound, tolerance) =>
       tracked(facesInPlane(distance))(
         [shape],
