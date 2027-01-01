@@ -20,6 +20,7 @@ import {
   exportSTEP,
   extrude,
   face,
+  getBounds,
   importSVGPathD,
   isClosedWire,
   isPlanarWire,
@@ -625,14 +626,16 @@ describe('a wire with three or more loops on Manifold', () => {
     });
   });
 
-  it.each(['XY', 'XZ', 'YZ'] as const)('finds the plane %s when the areas cancel', (plane) => {
+  it.each(['XY', 'XZ', 'YZ'] as const)('takes the first loop as outline in %s', (plane) => {
     if (!haveManifold) return;
     withKernel('manifold', () => {
-      // A loop in the opposite direction is a hole, also next to the others.
+      // The areas cancel. A loop in the opposite direction is a hole, also next to the others.
       const path = 'M0 0H4V4H0Z M10 0V4H14V0Z M0 10H4V14H0Z M10 10V14H14V10Z';
       using drawing = new Drawing(unwrap(importSVGPathD(path)));
       using solid = (drawing.sketchOnPlane(plane) as Sketch).extrude(2);
       expect(volumeOf(solid)).toBeCloseTo(64, 3);
+      const { xMax, yMax } = getBounds(solid);
+      expect(plane === 'YZ' ? yMax : xMax).toBeCloseTo(4, 3);
     });
   });
 
