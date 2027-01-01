@@ -17,7 +17,14 @@
  */
 
 import type { Vec3 } from '@/core/types.js';
-import { quatFromAxisAngle, quatRotate, quatMultiply } from '@/utils/quaternion.js';
+import {
+  anyPerpendicular,
+  cross,
+  normalize,
+  quatFromAxisAngle,
+  quatRotate,
+  quatMultiply,
+} from '@/utils/quaternion.js';
 import type { AssemblyNode } from './assemblyFns.js';
 import { walkAssembly } from './assemblyFns.js';
 
@@ -132,21 +139,6 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
-function unit(v: Vec3): Vec3 {
-  const l = Math.hypot(v[0], v[1], v[2]) || 1;
-  return [v[0] / l, v[1] / l, v[2] / l];
-}
-
-function cross(a: Vec3, b: Vec3): Vec3 {
-  return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-}
-
-/** A unit vector perpendicular to `v` (for the unspecified-reference case). */
-function anyPerpendicular(v: Vec3): Vec3 {
-  const ref: Vec3 = Math.abs(v[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0];
-  return unit(cross(v, ref));
-}
-
 /** Build one DOF, normalizing an inverted range and clamping the initial value. */
 function makeDof(
   kind: JointDOF['kind'],
@@ -161,7 +153,7 @@ function makeDof(
   const b = opts.max ?? defMax;
   const min = Math.min(a, b);
   const max = Math.max(a, b);
-  return { kind, axis: unit(axis), min, max, value: clamp(opts.value ?? 0, min, max) };
+  return { kind, axis: normalize(axis), min, max, value: clamp(opts.value ?? 0, min, max) };
 }
 
 /** Assemble a Joint from its DOFs, mirroring the primary DOF into the top level. */
@@ -177,7 +169,7 @@ function buildJoint(
     type,
     parent,
     child,
-    axis: { origin: axis.origin, direction: unit(axis.direction) },
+    axis: { origin: axis.origin, direction: normalize(axis.direction) },
     min: primary.min,
     max: primary.max,
     value: primary.value,
@@ -243,7 +235,7 @@ export function planarJoint(
   plane: JointAxis,
   opts: PlanarOptions = {}
 ): Joint {
-  const normal = unit(plane.direction);
+  const normal = normalize(plane.direction);
   // Project a requested u-direction onto the plane; fall back to an arbitrary
   // in-plane axis. v completes a right-handed in-plane basis.
   let u: Vec3;
@@ -258,11 +250,11 @@ export function planarJoint(
     u =
       Math.hypot(inPlane[0], inPlane[1], inPlane[2]) < 1e-9
         ? anyPerpendicular(normal)
-        : unit(inPlane);
+        : normalize(inPlane);
   } else {
     u = anyPerpendicular(normal);
   }
-  const v = unit(cross(normal, u));
+  const v = normalize(cross(normal, u));
   return buildJoint('planar', parent, child, { origin: plane.origin, direction: normal }, [
     makeDof('translation', u, opts.u ?? {}, -100, 100),
     makeDof('translation', v, opts.v ?? {}, -100, 100),

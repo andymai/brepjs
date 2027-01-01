@@ -1,27 +1,13 @@
 import { type Result, ok, err, isErr } from '@/core/result.js';
-import { validationError, computationError, moduleInitError } from '@/core/errors.js';
+import { validationError, computationError } from '@/core/errors.js';
 import { createKernelHandle, type Deletable } from '@/core/disposal.js';
-import { getVoxel } from '@/voxel/registry.js';
+import { resolveEngine } from '@/voxel/signFns.js';
 import { makeFieldHandle } from '@/voxel/fieldFns.js';
 import type { VoxelEngine, WasmSdf, WasmScalarField } from '@/voxel/engine.js';
 import type { VoxelFieldHandle, VoxelFieldOptions } from '@/voxel/fieldFns.js';
 
 const DEFAULT_RESOLUTION = 48;
 const DEFAULT_PADDING = 2;
-
-function resolveEngine(id: string | undefined): Result<VoxelEngine> {
-  try {
-    return ok(getVoxel(id));
-  } catch (cause) {
-    return err(
-      moduleInitError(
-        'VOXEL_NOT_INITIALIZED',
-        cause instanceof Error ? cause.message : 'voxel engine not initialized',
-        cause
-      )
-    );
-  }
-}
 
 function resolveGridParams(
   opts?: VoxelFieldOptions
