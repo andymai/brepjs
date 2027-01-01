@@ -5,8 +5,10 @@
  * mesh — they never replay onto a B-rep kernel. Imported meshes are raw-mesh
  * origins, so their op-node is `replayable: false`.
  *
- * B-rep formats (STEP/IGES/BREP/XCAF) and GLB/3MF remain stubs; the replay
- * phase implements the former and GLB/3MF have no manifold-3d encoder.
+ * B-rep formats (STEP/IGES/BREP, and XCAF for the export) go through a registered
+ * OCCT kernel. An export replays the op-graph there, or makes a faceted solid when
+ * the graph has no replay. An import takes the mesh of the result.
+ * GLB is encoded and decoded here. 3MF throws.
  * @module
  */
 
