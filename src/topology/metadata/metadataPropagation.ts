@@ -66,9 +66,7 @@ export function allInputFaceHashes(inputs: readonly AnyShape<Dimension>[]): numb
   // Only the face hashes are needed (a membership set for the kernel), so use
   // subShapeHashes: the native occt-wasm 3.7.0 path reads them without a
   // handle for each face.
-  const hashes: number[] = [];
-  for (const input of inputs) hashes.push(...subShapeHashes(input, 'face'));
-  return hashes;
+  return inputs.flatMap((input) => subShapeHashes(input, 'face'));
 }
 
 // ---------------------------------------------------------------------------
