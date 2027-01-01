@@ -9,21 +9,21 @@
 export type Vec3 = readonly [number, number, number];
 export type Quat = readonly [number, number, number, number];
 
-function dot(a: Vec3, b: Vec3): number {
+export function dot(a: Vec3, b: Vec3): number {
   return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 }
 
-function cross(a: Vec3, b: Vec3): Vec3 {
+export function cross(a: Vec3, b: Vec3): Vec3 {
   return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 }
 
-function normalize(a: Vec3): Vec3 {
+export function normalize(a: Vec3): Vec3 {
   const l = Math.hypot(a[0], a[1], a[2]) || 1;
   return [a[0] / l, a[1] / l, a[2] / l];
 }
 
 /** A unit vector perpendicular to `v` (for the 180°/parallel degenerate cases). */
-function anyPerpendicular(v: Vec3): Vec3 {
+export function anyPerpendicular(v: Vec3): Vec3 {
   const ref: Vec3 = Math.abs(v[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0];
   return normalize(cross(v, ref));
 }
