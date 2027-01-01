@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.199.10](https://github.com/andymai/brepjs/compare/brepjs-cad-v0.199.9...brepjs-cad-v0.199.10) (2027-01-01)
+
+
+### Bug Fixes
+
+* **cad:** leave the CommonJS files that do nothing out of the package ([#3156](https://github.com/andymai/brepjs/issues/3156)) ([e027f5c](https://github.com/andymai/brepjs/commit/e027f5ceee5b388039853bae68650636db0307dd))
+
 ## [0.199.9](https://github.com/andymai/brepjs/compare/brepjs-cad-v0.199.8...brepjs-cad-v0.199.9) (2026-12-28)
 
 

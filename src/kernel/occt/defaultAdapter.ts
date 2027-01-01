@@ -6,10 +6,9 @@
  * alongside their underlying free functions in each `*Ops.ts` module.
  *
  * Declaration merging (`interface DefaultAdapter extends KernelAdapter`) tells
- * TypeScript that the runtime-assigned methods are present on the type. If a
- * method is forgotten across every factory, the class fails to satisfy
- * `KernelAdapter` and the union check at the bottom of this file errors at
- * compile time.
+ * TypeScript that the runtime-assigned methods are present on the type. So the
+ * class satisfies `KernelAdapter` also without them. The constructor puts the
+ * factories in one typed object, and the compiler names a method that it misses.
  *
  * @see docs/decisions/0007-kernel-interface-segregation.md
  */
@@ -164,40 +163,31 @@ export class DefaultAdapter {
 
   constructor(oc: KernelInstance) {
     this.oc = oc;
-    Object.assign(
-      this,
-      makeBooleanOps(oc),
-      makeBooleanPipelineOps(oc),
-      makeHullOps(oc),
-      makeConstructorOps(oc),
-      makeExtendedConstructorOps(oc),
-      makeSweepOps(oc),
-      makeModifierOps(oc),
-      makeTransformOps(oc),
-      makeMeshOps(oc),
-      makeIoOps(oc),
-      makeMeasureOps(oc),
-      makeTopologyOps(oc),
-      makeGeometryQueryOps(oc),
-      makeNurbsQueryOps(oc),
-      makeCurveOps(oc),
-      makeHealingOps(oc),
-      makeHistoryOps(oc),
-      makeAdvancedOps(oc),
-      makeKernel2dOps(oc),
-      makeDraftAdapter(oc),
-      makeBrepkitOnlyStubs()
-    );
+    // The type makes the compiler name each method that no factory has. The class cannot do that,
+    // because its interface already declares all of them.
+    const methods: Omit<DefaultAdapter, 'oc' | 'kernelId' | 'capabilities'> = {
+      ...makeBooleanOps(oc),
+      ...makeBooleanPipelineOps(oc),
+      ...makeHullOps(oc),
+      ...makeConstructorOps(oc),
+      ...makeExtendedConstructorOps(oc),
+      ...makeSweepOps(oc),
+      ...makeModifierOps(oc),
+      ...makeTransformOps(oc),
+      ...makeMeshOps(oc),
+      ...makeIoOps(oc),
+      ...makeMeasureOps(oc),
+      ...makeTopologyOps(oc),
+      ...makeGeometryQueryOps(oc),
+      ...makeNurbsQueryOps(oc),
+      ...makeCurveOps(oc),
+      ...makeHealingOps(oc),
+      ...makeHistoryOps(oc),
+      ...makeAdvancedOps(oc),
+      ...makeKernel2dOps(oc),
+      ...makeDraftAdapter(oc),
+      ...makeBrepkitOnlyStubs(),
+    };
+    Object.assign(this, methods);
   }
 }
-
-// --- Compile-time guard --------------------------------------------------
-// If any method is missing across every factory, `new DefaultAdapter(...)`
-// won't satisfy `KernelAdapter` and TS errors here with a precise list of
-// missing properties. (No runtime cost — strictly compile-time.)
-type _AssertSatisfiesKernelAdapter = (
-  ...args: ConstructorParameters<typeof DefaultAdapter>
-) => KernelAdapter;
-const _check: _AssertSatisfiesKernelAdapter = (oc) => new DefaultAdapter(oc);
-// eslint-disable-next-line @typescript-eslint/no-meaningless-void-operator -- keeps the compile-time guard live under noUnusedLocals
-void _check;

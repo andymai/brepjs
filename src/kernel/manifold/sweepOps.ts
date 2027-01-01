@@ -14,6 +14,7 @@
 
 import type { KernelSweepOps } from '@/kernel/interfaces/sweepOps.js';
 import type { KernelShape, KernelType } from '@/kernel/types.js';
+import { UnsupportedKernelOperationError } from '@/kernel/unsupported.js';
 import type { ManifoldModule } from './helpers.js';
 import { notImplemented } from './helpers.js';
 import { makeNode, type OpNode } from './opGraph.js';
@@ -21,12 +22,17 @@ import { type ManifoldShape, nodeOf, unwrap, wrap } from './meshHandle.js';
 import {
   type CrossSection,
   type SweepFrame,
+  type Vec2,
   type Vec3,
   add,
   cross,
+  dot,
+  ensureCCW,
+  ensureCW,
   frameForNormal,
   length3,
   normalize3,
+  openEnds,
   orientPositive,
   placeRing,
   profileCrossSection,
@@ -52,7 +58,7 @@ function asShape(shape: KernelShape): ManifoldShape {
 
 function clampRevolveDeg(angleRad: number): number {
   const deg = angleRad * (180 / Math.PI);
-  return deg > 360 ? 360 : deg;
+  return Math.min(Math.max(deg, -360), 360);
 }
 
 interface GpComponent {
@@ -98,6 +104,7 @@ function toPolygon(section: CrossSection): Array<[number, number]> {
 function serializeSection(section: CrossSection): Record<string, unknown> {
   return {
     outline: section.outline,
+    ...(section.holes && { holes: section.holes }),
     origin: section.origin,
     xAxis: section.xAxis,
     yAxis: section.yAxis,
@@ -202,56 +209,65 @@ export function orientExtrusion(
   return solid.transform(matrix) as ManifoldOriented;
 }
 
-/**
- * Express the section outline as (radius, axialOffset) pairs relative to the
- * revolution axis, suitable for Manifold.revolve (which spins about local Y).
- */
-function profileRadialOutline(
+/** The directions of a revolve at its start: away from the axis, the way it turns, and along the axis. */
+interface RevolveFrame {
+  origin: Vec3;
+  radial: Vec3;
+  turning: Vec3;
+  axis: Vec3;
+}
+
+function worldPoint(section: CrossSection, [x, y]: Vec2): Vec3 {
+  const inPlane = add(scaleVec(section.xAxis, x), scaleVec(section.yAxis, y));
+  return add(section.origin, inPlane);
+}
+
+function fromAxis(point: Vec3, origin: Vec3, axis: Vec3): Vec3 {
+  const rel = sub(point, origin);
+  return sub(rel, scaleVec(axis, dot(rel, axis)));
+}
+
+/** A negative angle turns the other way, so the solid then starts at the end of the turn. */
+function revolveFrame(
   section: CrossSection,
-  axisOrigin: Vec3,
-  axisDirection: Vec3
-): Array<[number, number]> {
-  const axis = normalize3(axisDirection);
-  return section.outline.map((p): [number, number] => {
-    const world = add(
-      section.origin,
-      add(scaleVec(section.xAxis, p[0]), scaleVec(section.yAxis, p[1]))
-    );
-    const rel = sub(world, axisOrigin);
-    const axial = rel[0] * axis[0] + rel[1] * axis[1] + rel[2] * axis[2];
-    const radius = length3(sub(rel, scaleVec(axis, axial)));
-    return [radius, axial];
+  origin: Vec3,
+  direction: Vec3,
+  angleDeg: number
+): RevolveFrame {
+  const axis = normalize3(direction);
+  const offsets = section.outline.map((p) => fromAxis(worldPoint(section, p), origin, axis));
+  const away = normalize3(offsets.reduce((far, o) => (length3(o) > length3(far) ? o : far)));
+  const side = cross(axis, away);
+  const start = Math.min(angleDeg, 0) * RAD_PER_DEG;
+  const radial = add(scaleVec(away, Math.cos(start)), scaleVec(side, Math.sin(start)));
+  return { origin, radial, turning: cross(axis, radial), axis };
+}
+
+/** Each point as its distance from the axis and its position along the axis. */
+function radialLoop(
+  section: CrossSection,
+  loop: readonly Vec2[],
+  { origin, axis }: RevolveFrame
+): Vec2[] {
+  return loop.map((p) => {
+    const world = worldPoint(section, p);
+    return [length3(fromAxis(world, origin, axis)), dot(sub(world, origin), axis)];
   });
 }
 
-/**
- * Re-base a Manifold.revolve result (spun about local +Y at origin) onto the
- * world revolution axis: rotate local +Y onto the axis direction via a single
- * rotation about their cross product, then translate to the axis origin.
- */
-function orientRevolution(
+/** `Manifold.revolve` turns the outline from local X to local Y, around local Z. */
+function placeRevolution(
   solid: ManifoldOriented,
-  axisOrigin: Vec3,
-  axisDirection: Vec3
+  { origin, radial, turning, axis }: RevolveFrame
 ): ManifoldOriented {
-  let placed = solid;
-  const axis = normalize3(axisDirection);
-  const alignedY = Math.abs(axis[0]) < 1e-9 && Math.abs(axis[2]) < 1e-9 && axis[1] > 0;
-  if (!alignedY) {
-    const angle = Math.acos(Math.max(-1, Math.min(1, axis[1]))) * (180 / Math.PI);
-    let rotAxis = cross([0, 1, 0], axis);
-    if (length3(rotAxis) < 1e-9) rotAxis = [1, 0, 0];
-    rotAxis = normalize3(rotAxis);
-    placed = placed.rotate([
-      rotAxis[0] * angle,
-      rotAxis[1] * angle,
-      rotAxis[2] * angle,
-    ]) as ManifoldOriented;
-  }
-  if (axisOrigin[0] !== 0 || axisOrigin[1] !== 0 || axisOrigin[2] !== 0) {
-    placed = placed.translate([axisOrigin[0], axisOrigin[1], axisOrigin[2]]) as ManifoldOriented;
-  }
-  return placed;
+  // prettier-ignore
+  const matrix = [
+    ...radial, 0,
+    ...turning, 0,
+    ...axis, 0,
+    ...origin, 1,
+  ];
+  return solid.transform(matrix) as ManifoldOriented;
 }
 
 function helicalPath(
@@ -290,13 +306,41 @@ function interpScale(scaleValues: number[]): ((t: number) => number) | undefined
   };
 }
 
+/**
+ * The section of a profile that makes a solid. An open wire makes a sheet, and
+ * Manifold has only solids, so it gives an error. `isClosedBy` says if the
+ * operation itself closes the outline between two such ends.
+ */
+function solidSection(
+  profile: KernelShape,
+  isClosedBy: (ends: readonly Vec3[]) => boolean = () => false
+): CrossSection {
+  const ends = openEnds(profile);
+  if (ends.length > 0 && !isClosedBy(ends)) {
+    throw new UnsupportedKernelOperationError(
+      'manifold: the profile is an open wire, and this kernel can only build solids'
+    );
+  }
+  return profileCrossSection(profile);
+}
+
+/** The largest distance between the axis and the end of a half section on it. */
+const ON_AXIS = 2e-6;
+
+function revolveSection(shape: KernelShape, origin: Vec3, direction: Vec3): CrossSection {
+  const axis = normalize3(direction);
+  return solidSection(shape, (ends) =>
+    ends.every((end) => length3(cross(sub(end, origin), axis)) <= ON_AXIS)
+  );
+}
+
 function extrudeOp(
   module: ManifoldModule,
   face: KernelShape,
   direction: [number, number, number],
   length: number
 ): KernelShape {
-  const section = profileCrossSection(face);
+  const section = solidSection(face);
   const dir = normalize3([direction[0], direction[1], direction[2]]);
   const height = length3([direction[0] * length, direction[1] * length, direction[2] * length]);
   // Outer contour plus any holes (CW-wound) → manifold subtracts the holes.
@@ -336,17 +380,20 @@ function revolveOp(
   op: string,
   params: Readonly<Record<string, unknown>>
 ): KernelShape {
-  const section = profileCrossSection(shape);
+  const section = revolveSection(shape, axisOrigin, axisDirection);
   const angleDeg = clampRevolveDeg(angleRad);
-  const radial = profileRadialOutline(section, axisOrigin, axisDirection);
-  let base = module.Manifold.revolve([radial], 0, angleDeg);
-  // Manifold gives an empty solid for a profile that runs clockwise.
-  if (base.isEmpty()) {
+  const frame = revolveFrame(section, axisOrigin, axisDirection, angleDeg);
+  const loops = [
+    ensureCCW(radialLoop(section, section.outline, frame)),
+    ...(section.holes ?? []).map((hole) => ensureCW(radialLoop(section, hole, frame))),
+  ];
+  const base = module.Manifold.revolve(loops, 0, Math.abs(angleDeg));
+  try {
+    const solid = placeRevolution(base as ManifoldOriented, frame);
+    return wrap(solid, makeNode(op, params, [nodeOf(asShape(shape))]));
+  } finally {
     base.delete();
-    base = module.Manifold.revolve([radial.reverse()], 0, angleDeg);
   }
-  const solid = orientRevolution(base as ManifoldOriented, axisOrigin, axisDirection);
-  return wrap(solid, makeNode(op, params, [nodeOf(asShape(shape))]));
 }
 
 /**
@@ -390,7 +437,7 @@ function loftOp(
   if (wires.length < 2) {
     throw new Error('manifold: loft requires at least two profiles');
   }
-  const sections = wires.map(profileCrossSection);
+  const sections = wires.map((wire) => solidSection(wire));
   // Sections may have different vertex counts (e.g. a circle vs a rounded rect).
   // Resample every outline to a shared count (the max, by arc length) so
   // skinRings can connect them by index.
@@ -426,7 +473,7 @@ function sweepAlong(
   extraParams: Readonly<Record<string, unknown>>,
   scaleAt?: (t: number) => number
 ): KernelShape {
-  const section = profileCrossSection(profile);
+  const section = solidSection(profile);
   const frames = rotationMinimizingFrames(path, section.xAxis);
   const n = frames.length;
   const rings: Vec3[][] = frames.map((f, i) => {
@@ -458,7 +505,7 @@ function draftPrismOp(
 ): KernelShape {
   if (height === null) return shape;
 
-  const section = profileCrossSection(face);
+  const section = solidSection(face);
   const normal = normalize3(cross(section.xAxis, section.yAxis));
   const taper = Math.tan(angleDeg * RAD_PER_DEG);
   const topFrame: SweepFrame = {

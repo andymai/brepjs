@@ -70,6 +70,7 @@ jobs:
             site:
               - 'src/**'
               - 'packages/**'
+              - 'apps/mesh2solid/**'
               - 'apps/playground/**'
               - 'apps/docs/**'
               - 'scripts/**'
