@@ -1,5 +1,47 @@
 # Changelog
 
+## [20.34.23](https://github.com/andymai/brepjs/compare/brepjs-v20.34.22...brepjs-v20.34.23) (2027-01-01)
+
+
+### Bug Fixes
+
+* **topology:** keep the tags and the colors of the faces after offset() ([#3153](https://github.com/andymai/brepjs/issues/3153)) ([22c3234](https://github.com/andymai/brepjs/commit/22c3234ac1566669330dcf9db4ce39b0008800a4))
+
+## [20.34.22](https://github.com/andymai/brepjs/compare/brepjs-v20.34.21...brepjs-v20.34.22) (2027-01-01)
+
+
+### Bug Fixes
+
+* **brepkit:** give a planar face its own range, and an edge its direction in the wire ([#3147](https://github.com/andymai/brepjs/issues/3147)) ([21f63a0](https://github.com/andymai/brepjs/commit/21f63a0a2ef82f5fe90007e25dea195ea91b6992))
+
+## [20.34.21](https://github.com/andymai/brepjs/compare/brepjs-v20.34.20...brepjs-v20.34.21) (2027-01-01)
+
+
+### Performance Improvements
+
+* **build:** leave the indentation out of the published files ([#3149](https://github.com/andymai/brepjs/issues/3149)) ([f36ed49](https://github.com/andymai/brepjs/commit/f36ed492d383c3e00667e74441826796f14c50c5))
+
+## [20.34.20](https://github.com/andymai/brepjs/compare/brepjs-v20.34.19...brepjs-v20.34.20) (2027-01-01)
+
+
+### Bug Fixes
+
+* **topology:** free the shapes that some functions kept in the kernel ([#3146](https://github.com/andymai/brepjs/issues/3146)) ([a0bae88](https://github.com/andymai/brepjs/commit/a0bae8889df56790e73d32a1ad48fc9c74420f24))
+
+## [20.34.19](https://github.com/andymai/brepjs/compare/brepjs-v20.34.18...brepjs-v20.34.19) (2027-01-01)
+
+
+### Bug Fixes
+
+* **operations:** give a shell for a loft of open wires ([#3141](https://github.com/andymai/brepjs/issues/3141)) ([7905121](https://github.com/andymai/brepjs/commit/79051210c84d28c4dd5a19ba43a1ba7bfeb1bfc8))
+
+## [20.34.18](https://github.com/andymai/brepjs/compare/brepjs-v20.34.17...brepjs-v20.34.18) (2027-01-01)
+
+
+### Bug Fixes
+
+* **operations:** keep the corners of a convex hull that are near each other ([#3142](https://github.com/andymai/brepjs/issues/3142)) ([6339dc2](https://github.com/andymai/brepjs/commit/6339dc291ca7dc9e82d1acf5fae4ab64ba5636f1))
+
 ## [20.34.17](https://github.com/andymai/brepjs/compare/brepjs-v20.34.16...brepjs-v20.34.17) (2027-01-01)
 
 

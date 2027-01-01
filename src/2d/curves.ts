@@ -34,22 +34,30 @@ export const curvesBoundingBox = (curves: Curve2D[]): BoundingBox2d => {
   return new BoundingBox2d(boundBox);
 };
 
+/** One edge for each curve. When the kernel fails for one of them, the edges before it are freed. */
+function edgesFromCurves(curves: Curve2D[], makeEdge: (curve: KernelType) => KernelType): Edge[] {
+  const edges: Edge[] = [];
+  try {
+    for (const curve of curves) edges.push(createEdge(makeEdge(curve.wrapped)));
+    return edges;
+  } catch (e) {
+    for (const edge of edges) edge[Symbol.dispose]();
+    throw e;
+  }
+}
+
 /** Convert 2D curves to 3D edges by projecting them onto a plane. */
 export function curvesAsEdgesOnPlane(curves: Curve2D[], plane: Plane): Edge[] {
   const kernel = getKernel();
-  return curves.map((curve: Curve2D) =>
-    createEdge(
-      kernel.liftCurve2dToPlane(curve.wrapped, [...plane.origin], [...plane.zDir], [...plane.xDir])
-    )
+  return edgesFromCurves(curves, (curve) =>
+    kernel.liftCurve2dToPlane(curve, [...plane.origin], [...plane.zDir], [...plane.xDir])
   );
 }
 
 /** Convert 2D curves to 3D edges by mapping them onto a parametric surface. */
 export const curvesAsEdgesOnSurface = (curves: Curve2D[], geomSurf: KernelType): Edge[] => {
   const kernel = getKernel();
-  return curves.map((curve: Curve2D) =>
-    createEdge(kernel.buildEdgeOnSurface(curve.wrapped, geomSurf))
-  );
+  return edgesFromCurves(curves, (curve) => kernel.buildEdgeOnSurface(curve, geomSurf));
 };
 
 /** Apply an opaque gp_GTrsf2d transformation to an array of 2D curves. */
@@ -146,57 +154,52 @@ export function curvesAsEdgesOnFace(
   scale: ScaleMode = 'original'
 ): Result<Edge[]> {
   const kernel = getKernel();
-  let geomSurf = kernel.extractSurfaceFromFace(face.wrapped);
-  const faceSurf = geomSurf;
-
-  const bounds = uvBounds(face);
-
+  const faceSurf = kernel.extractSurfaceFromFace(face.wrapped);
+  let geomSurf = faceSurf;
   // eslint-disable-next-line @typescript-eslint/no-redundant-type-constituents -- KernelType is any but null is a valid sentinel
   let transformation: KernelType | null = null;
 
-  if (scale === 'original' && faceGeomType(face) !== 'PLANE') {
-    if (faceGeomType(face) !== 'CYLINDRE')
-      return err(
-        validationError(
-          'UNSUPPORTED_FACE_TYPE',
-          'Only planar and cylindrical faces can be unwrapped for sketching'
-        )
-      );
+  try {
+    const bounds = uvBounds(face);
 
-    const cylData = kernel.getSurfaceCylinderData(geomSurf);
-    if (!cylData) {
-      return err(
-        validationError(
-          'UNSUPPORTED_FACE_TYPE',
-          'Could not extract cylinder data from face surface'
-        )
-      );
-    }
-    if (!cylData.isDirect) {
-      geomSurf = kernel.reverseSurfaceU(geomSurf);
-    }
-    // Scale the u (circumferential, X) coordinate from arc length to angle.
-    transformation = stretchTransform2d(1 / cylData.radius, [1, 0]);
-  }
+    if (scale === 'original' && faceGeomType(face) !== 'PLANE') {
+      if (faceGeomType(face) !== 'CYLINDRE')
+        return err(
+          validationError(
+            'UNSUPPORTED_FACE_TYPE',
+            'Only planar and cylindrical faces can be unwrapped for sketching'
+          )
+        );
 
-  if (scale === 'bounds') {
-    // The rightmost factor applies first: scale [0, 1] to the UV range, then move it to the minimum.
-    transformation = translationTransform2d([bounds.uMin, bounds.vMin]);
-    try {
+      const cylData = kernel.getSurfaceCylinderData(geomSurf);
+      if (!cylData) {
+        return err(
+          validationError(
+            'UNSUPPORTED_FACE_TYPE',
+            'Could not extract cylinder data from face surface'
+          )
+        );
+      }
+      if (!cylData.isDirect) {
+        geomSurf = kernel.reverseSurfaceU(geomSurf);
+      }
+      // Scale the u (circumferential, X) coordinate from arc length to angle.
+      transformation = stretchTransform2d(1 / cylData.radius, [1, 0]);
+    }
+
+    if (scale === 'bounds') {
+      // The rightmost factor applies first: scale [0, 1] to the UV range, then move it to the minimum.
+      transformation = translationTransform2d([bounds.uMin, bounds.vMin]);
       multiplyByStretch(transformation, bounds.uMax - bounds.uMin, [1, 0]);
       multiplyByStretch(transformation, bounds.vMax - bounds.vMin, [0, 1]);
-    } catch (e) {
-      transformation.delete();
-      throw e;
     }
-  }
 
-  try {
     const modifiedCurves = transformCurves(curves, transformation);
     return ok(curvesAsEdgesOnSurface(modifiedCurves, geomSurf));
   } finally {
     if (transformation) transformation.delete();
     if (geomSurf !== faceSurf) kernel.dispose(geomSurf);
+    if (faceSurf !== face.wrapped) kernel.dispose(faceSurf);
   }
 }
 

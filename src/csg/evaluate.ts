@@ -16,6 +16,7 @@ import type { Vec3 } from '@/utils/vec3.js';
 import { quatFromAxisAngle, quatMultiply, quatRotate, type Quat } from '@/utils/quaternion.js';
 import { getFaces } from '@/topology/topologyQueryFns.js';
 import { getHashCode } from '@/topology/shapeFns.js';
+import { failedEdgesOf } from '@/topology/shapeRef/refResolveFns.js';
 import {
   mesh,
   scaleDefaultTolerance,
@@ -657,7 +658,11 @@ export class Evaluator implements Disposable {
   private defaultToleranceFor(node: IRNode, env: Env, base: number): number {
     const { inner } = peelRigid(node, env);
     const source = this.evaluate(inner, env);
-    if (!source.ok) return base;
+    if (!source.ok) {
+      // The caller gets the error of the whole node, with other handles of these edges.
+      for (const edge of failedEdgesOf(source)) edge[Symbol.dispose]();
+      return base;
+    }
     return scaleDefaultTolerance(base, source.value);
   }
 

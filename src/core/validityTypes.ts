@@ -178,7 +178,7 @@ export function manifoldShell(shell: Shell): Result<ManifoldShell, string> {
  */
 export function validSolid(solid: Solid): Result<ValidSolid, string> {
   if (isValidSolid(solid)) return ok(solid);
-  return err('Solid failed BRepCheck validation');
+  return err('Solid is not valid');
 }
 
 // ---------------------------------------------------------------------------

@@ -25,6 +25,7 @@ import {
   toArray,
   dist3,
   edgeParamRange,
+  faceRange,
   warnOnce,
   nextSyntheticId,
   syntheticCompounds,
@@ -54,12 +55,12 @@ export function uvBounds(
   bk: BrepkitKernel,
   face: KernelShape
 ): { uMin: number; uMax: number; vMin: number; vMax: number } {
-  const domain = bk.getSurfaceDomain(unwrap(face, 'face'));
+  const range = faceRange(bk, unwrap(face, 'face'));
   return {
-    uMin: wasmIndex(domain, 0),
-    uMax: wasmIndex(domain, 1),
-    vMin: wasmIndex(domain, 2),
-    vMax: wasmIndex(domain, 3),
+    uMin: wasmIndex(range, 0),
+    uMax: wasmIndex(range, 1),
+    vMin: wasmIndex(range, 2),
+    vMax: wasmIndex(range, 3),
   };
 }
 
