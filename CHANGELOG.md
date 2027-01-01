@@ -1,5 +1,33 @@
 # Changelog
 
+## [20.34.17](https://github.com/andymai/brepjs/compare/brepjs-v20.34.16...brepjs-v20.34.17) (2027-01-01)
+
+
+### Bug Fixes
+
+* **measurement:** return the exact closest points of two shapes on occt-wasm ([#3136](https://github.com/andymai/brepjs/issues/3136)) ([ff8efdf](https://github.com/andymai/brepjs/commit/ff8efdf64dca822d64efe869be78cd5831896435))
+
+## [20.34.16](https://github.com/andymai/brepjs/compare/brepjs-v20.34.15...brepjs-v20.34.16) (2027-01-01)
+
+
+### Performance Improvements
+
+* **build:** leave coverage comments and double helpers out of the bundle ([#3135](https://github.com/andymai/brepjs/issues/3135)) ([c1fac03](https://github.com/andymai/brepjs/commit/c1fac039b09961f7df5433ce5fc3520d52b2f762))
+
+## [20.34.15](https://github.com/andymai/brepjs/compare/brepjs-v20.34.14...brepjs-v20.34.15) (2027-01-01)
+
+
+### Bug Fixes
+
+* **kernel:** start an arc and an ellipse at the X axis on brepkit and Manifold ([#3132](https://github.com/andymai/brepjs/issues/3132)) ([dd93f26](https://github.com/andymai/brepjs/commit/dd93f26f778fce2430a774c3f17642d9c53300b8))
+
+## [20.34.14](https://github.com/andymai/brepjs/compare/brepjs-v20.34.13...brepjs-v20.34.14) (2027-01-01)
+
+
+### Bug Fixes
+
+* **occt:** make the fillet for a radius pair with a 0 ([#3131](https://github.com/andymai/brepjs/issues/3131)) ([0c87be9](https://github.com/andymai/brepjs/commit/0c87be97e4fe1210e230aa40cf4dc16e53040d30))
+
 ## [20.34.13](https://github.com/andymai/brepjs/compare/brepjs-v20.34.12...brepjs-v20.34.13) (2027-01-01)
 
 

@@ -7,6 +7,7 @@ import { BrepWrapperError } from '@/topology/wrapperFns.js';
 import { type VoxelMeshInput, validateMesh, resolveEngine } from './signFns.js';
 import type { WasmVoxelField } from './engine.js';
 import { shapeToMeshInput } from './shapeMesh.js';
+import { BOOLEAN_OP_CODES, resolveGridParams } from './gridParams.js';
 
 /** Field tuning. `resolution` sizes the longest bbox axis in voxels; `padding`
  *  is the air-margin ring (>= 1) Surface Nets needs AND the headroom an outward
@@ -19,29 +20,6 @@ export interface VoxelFieldOptions {
 
 /** Boolean op selector for {@link fieldBoolean} / {@link VoxelFieldHandle.boolean}. */
 export type VoxelBooleanOp = 'union' | 'intersection' | 'difference';
-
-const DEFAULT_RESOLUTION = 48;
-const DEFAULT_PADDING = 2;
-
-const BOOLEAN_OP_CODES: Record<VoxelBooleanOp, number> = {
-  union: 0,
-  intersection: 1,
-  difference: 2,
-};
-
-function resolveGridParams(
-  opts?: VoxelFieldOptions
-): Result<{ resolution: number; padding: number }> {
-  const resolution = opts?.resolution ?? DEFAULT_RESOLUTION;
-  const padding = opts?.padding ?? DEFAULT_PADDING;
-  if (!Number.isInteger(resolution) || resolution < 1) {
-    return err(validationError('VOXEL_INVALID_RESOLUTION', 'resolution must be an integer >= 1.'));
-  }
-  if (!Number.isInteger(padding) || padding < 1) {
-    return err(validationError('VOXEL_INVALID_PADDING', 'padding must be an integer >= 1.'));
-  }
-  return ok({ resolution, padding });
-}
 
 /**
  * Copy the buffers out of a WASM {@link VoxelRepairResult} into a plain

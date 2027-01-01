@@ -35,6 +35,7 @@ export type BrepErrorKind =
 export const BrepErrorCode = {
   // kernel operation errors
   BSPLINE_FAILED: 'BSPLINE_FAILED',
+  ELLIPSE_FAILED: 'ELLIPSE_FAILED',
   FACE_BUILD_FAILED: 'FACE_BUILD_FAILED',
   EDGE_ON_FACE_FAILED: 'EDGE_ON_FACE_FAILED',
   SWEEP_FAILED: 'SWEEP_FAILED',

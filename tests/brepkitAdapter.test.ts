@@ -146,7 +146,7 @@ function createMockBrepKernel() {
     makeVertex: vi.fn((_x: number, _y: number, _z: number) => allocId()),
     makeLineEdge: vi.fn(() => allocId()),
     makeNurbsEdge: vi.fn<BrepkitKernel['makeNurbsEdge']>(() => allocId()),
-    makeCircleEdge: vi.fn(() => allocId()),
+    makeCircleEdgeWithRef: vi.fn(() => allocId()),
     makeCircleArc3d: vi.fn(() => allocId()),
     makeWire: vi.fn((_edges: number[], _closed: boolean) => allocId()),
     makeFaceFromWire: vi.fn((_wire: number) => allocId()),
@@ -1696,7 +1696,7 @@ describe('BrepkitAdapter', () => {
       const edge = adapter.makeCircleEdge([0, 0, 0], [0, 0, 1], 5);
 
       expect((edge as BrepkitHandle).type).toBe('edge');
-      expect(mock.makeCircleEdge).toHaveBeenCalled();
+      expect(mock.makeCircleEdgeWithRef).toHaveBeenCalled();
     });
 
     it('makeCircleArc creates partial arc', () => {
