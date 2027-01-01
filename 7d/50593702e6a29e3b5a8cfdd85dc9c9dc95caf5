@@ -1,0 +1,29 @@
+src/kernel/manifold/evolutionOps.ts
+  s_dd1a7a8eded205::t_ca875a432781a5 4-6,11,14,16,25,30-56,59-103
+src/kernel/manifold/faceHistory.ts
+  s_dd1a7a8eded205::t_b7d2707108a659 1-120
+src/kernel/manifold/geometryOps.ts
+  s_dd1a7a8eded205::t_89fe331f321db9 21,126-132,232-235
+src/topology/metadata/metadataPropagation.ts
+  s_dd1a7a8eded205::t_d4c42b618cdbfa 69
+src/topology/modifierFns.ts
+  s_dd1a7a8eded205::t_6a882e1573c8ae 690
+tests/manifoldFaceHistory.test.ts
+  s_dd1a7a8eded205::t_2cef5322278062 1-139
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7d50593702e6a29e3b5a8cfdd85dc9c9dc95caf5",
+  "prompts": {},
+  "sessions": {
+    "s_dd1a7a8eded205": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9ce5c5c1-f4b9-4914-b06c-125ebb43235e",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
