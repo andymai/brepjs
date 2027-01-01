@@ -2,6 +2,7 @@ import { type Result, ok, err, isErr } from '@/core/result.js';
 import { validationError, computationError } from '@/core/errors.js';
 import type { KernelMeshResult } from '@/kernel/types.js';
 import { type VoxelMeshInput, validateMesh, resolveEngine } from './signFns.js';
+import { resolveGridParams } from './gridParams.js';
 
 /** Voxel-repair tuning. `resolution` sizes the longest bbox axis in voxels;
  *  `padding` is the positive air-margin ring (>= 1) Surface Nets needs. */
@@ -9,9 +10,6 @@ export interface RepairOptions {
   resolution?: number;
   padding?: number;
 }
-
-const DEFAULT_RESOLUTION = 48;
-const DEFAULT_PADDING = 2;
 
 /**
  * Repair a (possibly non-watertight) triangle-soup mesh into a closed surface:
@@ -36,16 +34,9 @@ export function repairMesh(
     );
   }
 
-  const resolution = opts?.resolution ?? DEFAULT_RESOLUTION;
-  const padding = opts?.padding ?? DEFAULT_PADDING;
-  if (!Number.isInteger(resolution) || resolution < 1) {
-    return err(validationError('VOXEL_INVALID_RESOLUTION', 'resolution must be an integer >= 1.'));
-  }
-  if (!Number.isInteger(padding) || padding < 1) {
-    // Surface Nets needs >= 1 voxel of air margin on every face, else the
-    // extracted surface is clipped at the grid boundary.
-    return err(validationError('VOXEL_INVALID_PADDING', 'padding must be an integer >= 1.'));
-  }
+  const params = resolveGridParams(opts);
+  if (isErr(params)) return params;
+  const { resolution, padding } = params.value;
 
   const engine = resolveEngine(id);
   if (isErr(engine)) return engine;
