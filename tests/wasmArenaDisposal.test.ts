@@ -162,8 +162,10 @@ import {
   sectionToFace,
   sketchFaceOffset,
   transformCopy,
+  sewShells,
 } from '@/index.js';
 import * as csg from '@/csg/index.js';
+import type { KernelShape } from '@/kernel/types.js';
 import { fillet as filletFn } from '@/topology/modifierFns.js';
 import {
   cutAllBisectWith,
@@ -297,6 +299,8 @@ describe.skipIf(!isOcctWasm || !forceGc)('occt-wasm shapes that a program loses'
     ],
     ['getFaces()', () => getFaces(box(1, 2, 3))],
     ['getBounds()', () => getBounds(box(1, 2, 3))],
+    ['an iterator after its first edge', () => iterEdges(box(1, 2, 3)).next()],
+    ['an iterator after its first face', () => iterFaces(box(1, 2, 3)).next()],
   ];
 
   it.each(lostShapes)('garbage collection frees the shapes of %s', async (_name, make) => {
@@ -305,8 +309,10 @@ describe.skipIf(!isOcctWasm || !forceGc)('occt-wasm shapes that a program loses'
     const before = arenaCount();
     for (let i = 0; i < 20; i++) make();
     expect(arenaCount()).toBeGreaterThan(before);
-    await drainGc();
-    expect(arenaCount()).toBe(before);
+    await vi.waitFor(async () => {
+      await drainGc();
+      expect(arenaCount()).toBe(before);
+    }, 10_000);
   });
 
   it.each(['first', 'second'])('a second handle keeps the shape: lose the %s', async (lost) => {
@@ -1010,6 +1016,33 @@ describe.skipIf(!isOcctWasm)('occt-wasm arena disposal', () => {
           return [];
         },
       ],
+      [
+        'a CSG shell with a reference to an edge',
+        ({ edgeRef }) => {
+          using evaluator = new csg.Evaluator();
+          const node: object = { ...csg.shell(csg.box(20, 20, 20), [], 1), refs: [edgeRef] };
+          const error = unwrapErr(evaluator.evaluate(node as csg.IRNode));
+          expect(error.message).toContain('resolved to a non-face');
+          return [];
+        },
+      ],
+      [
+        'the mesh of a CSG fillet that fails',
+        ({ edgeRef }) => {
+          using evaluator = new csg.Evaluator();
+          const node = csg.fillet(csg.box(20, 20, 20), edgeRef, 100);
+          const { metadata } = unwrapErr(evaluator.evaluateMesh(node));
+          return metadata?.['failedEdges'] as AnyShape<Dimension>[];
+        },
+      ],
+      [
+        'sewShells, when the faces do not touch',
+        ({ shapes }) => {
+          using far = translate(shapes.top, [100, 0, 0]);
+          expect(isErr(sewShells([shapes.top, far]))).toBe(true);
+          return [];
+        },
+      ],
     ])('%s', (_name, op) => {
       expect(
         perIterationLeak(() => {
@@ -1028,6 +1061,71 @@ describe.skipIf(!isOcctWasm)('occt-wasm arena disposal', () => {
         expect(works(input), name).toBe(true);
       }
     });
+  });
+
+  describe('a query frees its shapes when the kernel stops in the middle of the list', () => {
+    it.each<[string, (shape: AnyShape<Dimension>) => unknown]>([
+      ['getEdges', getEdges],
+      ['getFaces', getFaces],
+      ['getWires', getWires],
+      ['getVertices', getVertices],
+      [
+        'iterEdges',
+        (solid) => {
+          for (const edge of iterEdges(solid)) edge[Symbol.dispose]();
+        },
+      ],
+    ])('%s', (_name, query) => {
+      const kernel = getKernel();
+      const downcast = kernel.downcast.bind(kernel);
+      const spy = vi.spyOn(kernel, 'downcast');
+      try {
+        expect(
+          perIterationLeak(() => {
+            using solid = box(1, 2, 3);
+            let entry = 0;
+            spy.mockImplementation((...args) => {
+              if (++entry === 4) throw new Error('kernel stopped');
+              return downcast(...args);
+            });
+            expect(() => query(solid)).toThrow('kernel stopped');
+            spy.mockImplementation(downcast);
+          })
+        ).toBe(0);
+      } finally {
+        spy.mockRestore();
+      }
+    });
+  });
+
+  it.each<[string, 'buildEdgeOnSurface' | 'liftCurve2dToPlane', (side: Face) => unknown]>([
+    [
+      'a round face',
+      'buildEdgeOnSurface',
+      (side) => drawRectangle(1, 1).sketchOnFace(side, 'original'),
+    ],
+    ['a plane', 'liftCurve2dToPlane', () => drawRectangle(1, 1).sketchOnPlane()],
+  ])('a sketch on %s frees its edges when %s() stops at the third one', (_name, method, sketch) => {
+    const kernel = getKernel();
+    const makeEdge = kernel[method].bind(kernel) as (...args: unknown[]) => KernelShape;
+    using tube = cylinder(5, 20);
+    const side = getFaces(tube).find((f) => faceGeomType(f) === 'CYLINDRE');
+    if (!side) throw new Error('expected a round face');
+    const spy = vi.spyOn(kernel, method);
+    try {
+      expect(
+        perIterationLeak(() => {
+          let edges = 0;
+          spy.mockImplementation((...args: unknown[]) => {
+            if (++edges === 3) throw new Error('kernel stopped');
+            return makeEdge(...args);
+          });
+          expect(() => sketch(side)).toThrow('kernel stopped');
+        })
+      ).toBe(0);
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   describe('disposing a parent releases its cached topology', () => {

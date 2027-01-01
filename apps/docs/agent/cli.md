@@ -170,13 +170,13 @@ For buildings, the server can also hold a model open. `open_model` builds a [fam
 
 ## Troubleshooting
 
-**`cannot load TypeScript part … (ESM)`**: Author parts in an ESM context. Node strips types natively (requires Node 24+) but only under ESM, so a part in a CommonJS project fails. Fix: set `"type": "module"` in `package.json`, or rename the part to `.mts`. A transpiler fallback is intentionally not used; it would load `brepjs` in a separate module realm and hand the part an uninitialized kernel.
+**`cannot load TypeScript part … (ESM)`**: Author parts in an ESM context. Node strips types natively, but only under ESM, so a part in a CommonJS project fails. Fix: set `"type": "module"` in `package.json`, or rename the part to `.mts`. A transpiler fallback is intentionally not used; it would load `brepjs` in a separate module realm and hand the part an uninitialized kernel.
 
 **`kernel not initialized` / version skew**: The runtime prefers your project-local `brepjs` + `occt-wasm` when present, else its own bundled copies, routing both the tool and the part through one instance. Keep `brepjs` and `occt-wasm` in the same project as the part so the resolve hook version-matches them.
 
 **Snapshots / judge skipped**: Install `puppeteer` (it fetches Chromium on first use) to enable `--snapshot` and the live-eval visual judge. Without it, verification still runs on measurements alone.
 
-**Node version**: Native TypeScript type-stripping for `.brep.ts` requires Node 24+. Older Node needs the part precompiled to `.mjs`.
+**Node version**: brepjs requires Node 24+. Each Node that it supports runs a `.brep.ts` part without a flag.
 
 ## Next steps
 

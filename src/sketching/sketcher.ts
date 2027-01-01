@@ -9,10 +9,9 @@ import { curvesAsEdgesOnPlane } from '@/2d/curves.js';
 import { samePoint, type Point2D } from '@/2d/lib/index.js';
 import type { GenericSketcher } from '@/2d/blueprints/genericSketcher.js';
 import type { ClosedWire, PlanarWire, Wire } from '@/core/shapeTypes.js';
-import { createWire } from '@/core/shapeTypes.js';
+import { castResultShape } from '@/core/shapeTypes.js';
 import type { PointInput } from '@/core/types.js';
 import type { Curve2D } from '@/2d/lib/index.js';
-import { downcast } from '@/topology/cast.js';
 import { getKernel } from '@/kernel/index.js';
 import { toVec3 } from '@/core/types.js';
 import Sketch from './sketch.js';
@@ -114,10 +113,9 @@ export default class Sketcher extends BaseSketcher2d implements GenericSketcher<
     const startToEndVector = vecNormalize(diff);
     const normal = vecCross(startToEndVector, this.plane.zDir);
 
-    const clonedWrapped = unwrap(downcast(wire.wrapped));
-    const mirroredRaw = getKernel().mirror(clonedWrapped, toVec3(pointer3d), toVec3(normal));
-    const mirroredWrapped = unwrap(downcast(mirroredRaw));
-    using mirroredWire = createWire(mirroredWrapped);
+    using mirroredWire = castResultShape(
+      getKernel().mirror(wire.wrapped, toVec3(pointer3d), toVec3(normal))
+    ) as Wire;
 
     const combinedWire = unwrap(assembleWire([wire, mirroredWire]));
 

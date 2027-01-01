@@ -9,6 +9,10 @@ import {
   sketchRectangle,
   castShape,
   getFaces,
+  getVertices,
+  vertexPosition,
+  rotate,
+  measureArea,
   getSurfaceType,
   faceGeomType,
   faceOrientation,
@@ -82,6 +86,39 @@ describe('uvBounds', () => {
     const b = uvBounds(f);
     expect(b.uMax).toBeGreaterThan(b.uMin);
     expect(b.vMax).toBeGreaterThan(b.vMin);
+  });
+
+  it('gives the size of each face of a box', () => {
+    using solid = box(4, 6, 8, { at: [1, 2, 3] });
+    for (const f of getFaces(solid)) {
+      const { uMin, uMax, vMin, vMax } = uvBounds(f);
+      expect((uMax - uMin) * (vMax - vMin)).toBeCloseTo(unwrap(measureArea(f)), 6);
+    }
+  });
+
+  it.each([0, 30, 77])('is around the middle of each face of a box turned by %s', (angle) => {
+    using solid = box(4, 6, 8, { at: [1, 2, 3] });
+    using turned = rotate(solid, angle, { axis: [1, 1, 0] });
+    for (const f of getFaces(turned)) {
+      const corners = getVertices(f).map((corner) => vertexPosition(corner));
+      const middle = [0, 1, 2].map((k) => corners.reduce((sum, p) => sum + (p[k] ?? 0), 0) / 4);
+      pointOnSurface(f, 0.5, 0.5).forEach((value, k) => {
+        expect(value).toBeCloseTo(middle[k] ?? 0, 6);
+      });
+    }
+  });
+
+  it('includes the bulge of an arc', () => {
+    using solid = cylinder(5, 10, { at: [1, 2, 3] });
+    const top = getFaces(solid).find(
+      (f) => faceGeomType(f) === 'PLANE' && pointOnSurface(f, 0.5, 0.5)[2] > 10
+    );
+    if (!top) throw new Error('no top face');
+    const { uMin, uMax, vMin, vMax } = uvBounds(top);
+    expect([uMax - uMin, vMax - vMin].map((size) => Math.round(size * 1e6) / 1e6)).toEqual([
+      10, 10,
+    ]);
+    expect(pointOnSurface(top, 0.5, 0.5)[0]).toBeCloseTo(1, 6);
   });
 });
 

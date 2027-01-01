@@ -54,7 +54,7 @@ sheets('sheets from open wires', () => {
     expect(unwrap(measureArea(sheet))).toBeCloseTo(100 * Math.PI, 6);
   });
 
-  it.runIf(isBrepkit)('lofts two open wires into a shell', () => {
+  it('lofts two open wires into a shell', () => {
     using a = lineWire([0, 0, 0], [10, 0, 0]);
     using b = lineWire([0, 5, 10], [10, 5, 10]);
     using sheet = unwrap(loft([a, b]));

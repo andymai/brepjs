@@ -7,6 +7,7 @@ import type { BrepkitKernel } from './brepkitWasmTypes.js';
 import type { KernelShape, KernelType } from '@/kernel/types.js';
 import type { KernelAdapter } from '@/kernel/interfaces/index.js';
 import { closedSpline } from '@/kernel/closedSpline.js';
+import { conicAxes } from '@/kernel/conicAxes.js';
 import { UnsupportedKernelOperationError } from '@/kernel/unsupported.js';
 import {
   type BrepkitHandle,
@@ -181,23 +182,23 @@ export function makeLineEdge(bk: BrepkitKernel, p1: Vec3, p2: Vec3): KernelShape
   return edgeHandle(id);
 }
 
+/** The peer range still admits brepkit-wasm versions that take no start direction. */
+function hasRefDirection(bk: BrepkitKernel): boolean {
+  return typeof bk.makeCircleEdgeWithRef === 'function';
+}
+
 export function makeCircleEdge(
   bk: BrepkitKernel,
   center: [number, number, number],
   normal: [number, number, number],
   radius: number
 ): KernelShape {
-  const nLen = Math.sqrt(normal[0] ** 2 + normal[1] ** 2 + normal[2] ** 2);
-  const id = bk.makeCircleEdge(
-    center[0],
-    center[1],
-    center[2],
-    normal[0] / nLen,
-    normal[1] / nLen,
-    normal[2] / nLen,
-    radius
+  const { normal: n, x } = conicAxes(normal);
+  return edgeHandle(
+    hasRefDirection(bk)
+      ? bk.makeCircleEdgeWithRef(...center, ...n, radius, ...x)
+      : bk.makeCircleEdge(...center, ...n, radius)
   );
-  return edgeHandle(id);
 }
 
 export function makeCircleArc(
@@ -216,46 +217,17 @@ export function makeCircleArc(
   const sweep = endAngle - startAngle;
   const EPS = 1e-9;
   if (sweep > EPS && sweep < 2 * Math.PI - EPS) {
-    const nLen = Math.hypot(normal[0], normal[1], normal[2]);
-    const nz: [number, number, number] = [normal[0] / nLen, normal[1] / nLen, normal[2] / nLen];
-    const ref: [number, number, number] = Math.abs(nz[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0];
-    const xRaw: [number, number, number] = [
-      nz[1] * ref[2] - nz[2] * ref[1],
-      nz[2] * ref[0] - nz[0] * ref[2],
-      nz[0] * ref[1] - nz[1] * ref[0],
-    ];
-    const xLen = Math.hypot(xRaw[0], xRaw[1], xRaw[2]);
-    const xAxis: [number, number, number] = [xRaw[0] / xLen, xRaw[1] / xLen, xRaw[2] / xLen];
-    const yAxis: [number, number, number] = [
-      nz[1] * xAxis[2] - nz[2] * xAxis[1],
-      nz[2] * xAxis[0] - nz[0] * xAxis[2],
-      nz[0] * xAxis[1] - nz[1] * xAxis[0],
-    ];
+    const { normal: n, x, y } = conicAxes(normal);
     const at = (angle: number): [number, number, number] => {
       const c = Math.cos(angle);
       const s = Math.sin(angle);
       return [
-        center[0] + radius * (c * xAxis[0] + s * yAxis[0]),
-        center[1] + radius * (c * xAxis[1] + s * yAxis[1]),
-        center[2] + radius * (c * xAxis[2] + s * yAxis[2]),
+        center[0] + radius * (c * x[0] + s * y[0]),
+        center[1] + radius * (c * x[1] + s * y[1]),
+        center[2] + radius * (c * x[2] + s * y[2]),
       ];
     };
-    const start = at(startAngle);
-    const end = at(endAngle);
-    const id = bk.makeCircleArc3d(
-      start[0],
-      start[1],
-      start[2],
-      end[0],
-      end[1],
-      end[2],
-      center[0],
-      center[1],
-      center[2],
-      nz[0],
-      nz[1],
-      nz[2]
-    );
+    const id = bk.makeCircleArc3d(...at(startAngle), ...at(endAngle), ...center, ...n);
     return edgeHandle(id);
   }
   return makeCircleNurbs(bk, center, normal, radius, startAngle, endAngle);
@@ -359,35 +331,12 @@ export function makeEllipseEdge(
   minorRadius: number,
   xDir?: [number, number, number]
 ): KernelShape {
-  const nLen = Math.sqrt(normal[0] ** 2 + normal[1] ** 2 + normal[2] ** 2);
-  if (xDir !== undefined) {
-    const xLen = Math.sqrt(xDir[0] ** 2 + xDir[1] ** 2 + xDir[2] ** 2);
-    const id = bk.makeEllipseEdgeWithRef(
-      center[0],
-      center[1],
-      center[2],
-      normal[0] / nLen,
-      normal[1] / nLen,
-      normal[2] / nLen,
-      majorRadius,
-      minorRadius,
-      xDir[0] / xLen,
-      xDir[1] / xLen,
-      xDir[2] / xLen
-    );
-    return edgeHandle(id);
-  }
-  const id = bk.makeEllipseEdge(
-    center[0],
-    center[1],
-    center[2],
-    normal[0] / nLen,
-    normal[1] / nLen,
-    normal[2] / nLen,
-    majorRadius,
-    minorRadius
+  const { normal: n, x } = conicAxes(normal, xDir);
+  return edgeHandle(
+    xDir || hasRefDirection(bk)
+      ? bk.makeEllipseEdgeWithRef(...center, ...n, majorRadius, minorRadius, ...x)
+      : bk.makeEllipseEdge(...center, ...n, majorRadius, minorRadius)
   );
-  return edgeHandle(id);
 }
 
 export function makeEllipseArc(
@@ -448,17 +397,6 @@ export function makeTangentArc(
   return edgeHandle(id);
 }
 
-/** The X axis occt's `gp_Ax3(P, V)` picks when given only a direction, so a helix starts where occt-wasm's does. */
-function occtDefaultXDir(a: number, b: number, c: number): [number, number, number] {
-  const [aa, ba, ca] = [Math.abs(a), Math.abs(b), Math.abs(c)];
-  let x: [number, number, number];
-  if (ba <= aa && ba <= ca) x = aa > ca ? [-c, 0, a] : [c, 0, -a];
-  else if (aa <= ba && aa <= ca) x = ba > ca ? [0, -c, b] : [0, c, -b];
-  else x = aa > ba ? [-b, a, 0] : [b, -a, 0];
-  const len = Math.hypot(x[0], x[1], x[2]);
-  return [x[0] / len, x[1] / len, x[2] / len];
-}
-
 export function makeHelixWire(
   bk: BrepkitKernel,
   pitch: number,
@@ -472,15 +410,7 @@ export function makeHelixWire(
   const nSamplesPerTurn = 16;
   const nSamples = Math.max(4, Math.ceil(turns * nSamplesPerTurn));
   const [cx, cy, cz] = center ?? [0, 0, 0];
-  const [dx, dy, dz] = direction ?? [0, 0, 1];
-  const dLen = Math.hypot(dx, dy, dz);
-  const z: [number, number, number] = [dx / dLen, dy / dLen, dz / dLen];
-  const x = occtDefaultXDir(z[0], z[1], z[2]);
-  const y: [number, number, number] = [
-    z[1] * x[2] - z[2] * x[1],
-    z[2] * x[0] - z[0] * x[2],
-    z[0] * x[1] - z[1] * x[0],
-  ];
+  const { normal: z, x, y } = conicAxes(direction ?? [0, 0, 1]);
   const sign = leftHanded ? -1 : 1;
 
   const points: [number, number, number][] = [];
@@ -937,24 +867,7 @@ function makeCircleNurbs(
   startAngle: number,
   endAngle: number
 ): KernelShape {
-  // Inline the axis math to avoid Vec3 helper allocations in this hot path
-  // (called per circle in sweeps; was the source of a 17% regression).
-  const nLen = Math.sqrt(normal[0] ** 2 + normal[1] ** 2 + normal[2] ** 2);
-  const nz: [number, number, number] = [normal[0] / nLen, normal[1] / nLen, normal[2] / nLen];
-  const ref: [number, number, number] = Math.abs(nz[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0];
-  const xRaw: [number, number, number] = [
-    nz[1] * ref[2] - nz[2] * ref[1],
-    nz[2] * ref[0] - nz[0] * ref[2],
-    nz[0] * ref[1] - nz[1] * ref[0],
-  ];
-  const xLen = Math.sqrt(xRaw[0] ** 2 + xRaw[1] ** 2 + xRaw[2] ** 2);
-  const xAxis: [number, number, number] = [xRaw[0] / xLen, xRaw[1] / xLen, xRaw[2] / xLen];
-  const yAxis: [number, number, number] = [
-    nz[1] * xAxis[2] - nz[2] * xAxis[1],
-    nz[2] * xAxis[0] - nz[0] * xAxis[2],
-    nz[0] * xAxis[1] - nz[1] * xAxis[0],
-  ];
-
+  const { x: xAxis, y: yAxis } = conicAxes(normal);
   const nSegments = Math.ceil(Math.abs(endAngle - startAngle) / (Math.PI / 2));
   const dAngle = (endAngle - startAngle) / nSegments;
 
@@ -1018,30 +931,7 @@ function makeEllipseNurbs(
   endAngle: number,
   xDir?: Vec3
 ): KernelShape {
-  // Inline math (same hot-path concern as makeCircleNurbs).
-  const nLen = Math.sqrt(normal[0] ** 2 + normal[1] ** 2 + normal[2] ** 2);
-  const nz: [number, number, number] = [normal[0] / nLen, normal[1] / nLen, normal[2] / nLen];
-
-  let xAxis: [number, number, number];
-  if (xDir) {
-    const xl = Math.sqrt(xDir[0] ** 2 + xDir[1] ** 2 + xDir[2] ** 2);
-    xAxis = [xDir[0] / xl, xDir[1] / xl, xDir[2] / xl];
-  } else {
-    const ref: [number, number, number] = Math.abs(nz[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0];
-    const xRaw: [number, number, number] = [
-      nz[1] * ref[2] - nz[2] * ref[1],
-      nz[2] * ref[0] - nz[0] * ref[2],
-      nz[0] * ref[1] - nz[1] * ref[0],
-    ];
-    const xLen = Math.sqrt(xRaw[0] ** 2 + xRaw[1] ** 2 + xRaw[2] ** 2);
-    xAxis = [xRaw[0] / xLen, xRaw[1] / xLen, xRaw[2] / xLen];
-  }
-  const yAxis: [number, number, number] = [
-    nz[1] * xAxis[2] - nz[2] * xAxis[1],
-    nz[2] * xAxis[0] - nz[0] * xAxis[2],
-    nz[0] * xAxis[1] - nz[1] * xAxis[0],
-  ];
-
+  const { x: xAxis, y: yAxis } = conicAxes(normal, xDir);
   const nSegments = Math.ceil(Math.abs(endAngle - startAngle) / (Math.PI / 2));
   const dAngle = (endAngle - startAngle) / nSegments;
 

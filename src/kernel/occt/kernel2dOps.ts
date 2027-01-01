@@ -13,7 +13,7 @@ import type { Curve2dHandle, Kernel2DCapability } from '@/kernel/kernel2dTypes.j
 import type { Curve2dObj } from '../geometry2d.js';
 import * as g2d from '../geometry2d.js';
 import * as pure2d from '../pure2dOps.js';
-import { makeBezierEdge } from './extendedConstructorOps.js';
+import { makeArcEdge, makeBezierEdge, makeLineEdge } from './extendedConstructorOps.js';
 import { withOwned } from './owned.js';
 import { iterShapes } from './topologyOps.js';
 import { downcast } from './geometryQueryOps.js';
@@ -25,45 +25,6 @@ export * from '../pure2dOps.js';
 // ═══════════════════════════════════════════════════════════════════════
 // 3D edge helpers for bridge methods (private)
 // ═══════════════════════════════════════════════════════════════════════
-
-/** Create a straight 3D edge between two points. */
-function makeLineEdge3d(
-  oc: KernelInstance,
-  p1: [number, number, number],
-  p2: [number, number, number]
-): KernelShape {
-  const gp1 = new oc.gp_Pnt_3(p1[0], p1[1], p1[2]);
-  const gp2 = new oc.gp_Pnt_3(p2[0], p2[1], p2[2]);
-  const builder = new oc.BRepBuilderAPI_MakeEdge_3(gp1, gp2);
-  const edge = builder.Edge();
-  builder.delete();
-  gp1.delete();
-  gp2.delete();
-  return edge;
-}
-
-/** Create a circular arc edge through 3 points. */
-function makeCircleArcEdge3d(
-  oc: KernelInstance,
-  startPt: [number, number, number],
-  midPt: [number, number, number],
-  endPt: [number, number, number]
-): KernelShape {
-  const gpStart = new oc.gp_Pnt_3(startPt[0], startPt[1], startPt[2]);
-  const gpMid = new oc.gp_Pnt_3(midPt[0], midPt[1], midPt[2]);
-  const gpEnd = new oc.gp_Pnt_3(endPt[0], endPt[1], endPt[2]);
-  const arcMaker = new oc.GC_MakeArcOfCircle_4(gpStart, gpMid, gpEnd);
-  const arcGeom = arcMaker.Value().get();
-  const curveHandle = new oc.Handle_Geom_Curve_2(arcGeom);
-  const edgeBuilder = new oc.BRepBuilderAPI_MakeEdge_24(curveHandle);
-  const edge = edgeBuilder.Edge();
-  edgeBuilder.delete();
-  curveHandle.delete();
-  gpStart.delete();
-  gpMid.delete();
-  gpEnd.delete();
-  return edge;
-}
 
 /** An edge on the 3D BSpline with the knots and the degree of `curve`, and with the given poles. */
 export function makeBSplineEdge3d(
@@ -142,7 +103,7 @@ export function liftCurve2dToPlane(
 
   // Lines: exact 3D line edge
   if (c.__bk2d === 'line') {
-    return makeLineEdge3d(oc, lift(c.ox, c.oy), lift(c.ox + c.dx * c.len, c.oy + c.dy * c.len));
+    return makeLineEdge(oc, lift(c.ox, c.oy), lift(c.ox + c.dx * c.len, c.oy + c.dy * c.len));
   }
 
   // Circles/arcs: use exact Circle3D edges when the basis is a circle
@@ -180,7 +141,7 @@ export function liftCurve2dToPlane(
       const [su, sv] = g2d.evaluateCurve2d(c, bounds.first);
       const [mu, mv] = g2d.evaluateCurve2d(c, (bounds.first + bounds.last) / 2);
       const [eu, ev] = g2d.evaluateCurve2d(c, bounds.last);
-      return makeCircleArcEdge3d(oc, lift(su, sv), lift(mu, mv), lift(eu, ev));
+      return makeArcEdge(oc, lift(su, sv), lift(mu, mv), lift(eu, ev));
     }
     // Non-circle trimmed: fall through to generic sampling
   }
@@ -189,7 +150,7 @@ export function liftCurve2dToPlane(
   // points of the 3D curve
   if (c.__bk2d === 'bezier' || c.__bk2d === 'bspline') {
     const pts3d = c.poles.map(([u, v]) => lift(u, v));
-    if (pts3d.length === 2) return makeLineEdge3d(oc, wasmIndex(pts3d, 0), wasmIndex(pts3d, 1));
+    if (pts3d.length === 2) return makeLineEdge(oc, wasmIndex(pts3d, 0), wasmIndex(pts3d, 1));
     return c.__bk2d === 'bezier' ? makeBezierEdge(oc, pts3d) : makeBSplineEdge3d(oc, c, pts3d);
   }
 

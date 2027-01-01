@@ -13,7 +13,7 @@
 import type { DistanceResult, KernelShape } from '@/kernel/types.js';
 import type { BulkMeasurement, Matrix3 } from '@/kernel/interfaces/measureOps.js';
 import type { OcctKernelWasm, OcctWasmModule } from './occtWasmTypes.js';
-import { noop, unwrap } from './helpers.js';
+import { noop, take, unwrap } from './helpers.js';
 
 export function volume(k: OcctKernelWasm, shape: KernelShape): number {
   return k.getVolume(unwrap(shape));
@@ -214,12 +214,15 @@ export function distance(
 ): DistanceResult {
   const id1 = unwrap(shape1);
   const id2 = unwrap(shape2);
+  if (k.closestPoints) {
+    const [value = 0, x1 = 0, y1 = 0, z1 = 0, x2 = 0, y2 = 0, z2 = 0] = take(
+      k.closestPoints(id1, id2)
+    );
+    return { value, point1: [x1, y1, z1], point2: [x2, y2, z2] };
+  }
   const value = k.distanceBetween(id1, id2);
-  // Witness points: the C++ facade returns only a scalar distance, so we
-  // sample each shape (topological vertices + face tessellation) and pick
-  // the closest pair. The `value` above stays exact (from BRepExtrema);
-  // `point1`/`point2` are an approximation whose error scales with the
-  // tessellation deflection.
+  // Kernels before 5.32 return only the distance, so the two points are the closest pair of
+  // samples (vertices and mesh points). Their error is about the deflection of the mesh.
   const samples1 = collectDistanceSamples(k, mod, id1);
   const samples2 = collectDistanceSamples(k, mod, id2);
   if (samples1.length === 0 || samples2.length === 0) {

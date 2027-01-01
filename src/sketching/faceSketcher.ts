@@ -4,10 +4,11 @@ import { getKernel } from '@/kernel/index.js';
 import { assembleWire, makeFace, makeNewFaceWithinFace } from '@/topology/shapeHelpers.js';
 import { isOk, unwrap } from '@/core/result.js';
 import type { ClosedWire, Wire, Face, PlanarWire } from '@/core/shapeTypes.js';
-import { createEdge, createFace } from '@/core/shapeTypes.js';
+import { createFace } from '@/core/shapeTypes.js';
 import { uvBounds, pointOnSurface, normalAt } from '@/topology/faceFns.js';
 import { curveStartPoint, curveIsClosed } from '@/topology/curveFns.js';
 import { copyShape } from '@/topology/cast.js';
+import { curvesAsEdgesOnSurface } from '@/2d/curves.js';
 import type { GenericSketcher } from '@/2d/blueprints/genericSketcher.js';
 import type { KernelType } from '@/kernel/types.js';
 import type { Curve2D, Point2D } from '@/2d/lib/index.js';
@@ -63,11 +64,13 @@ export default class FaceSketcher extends BaseSketcher2d implements GenericSketc
    */
   protected buildWire(): Wire {
     const kernel = getKernel();
+    using scope = new DisposalScope();
     const geomSurf = this._adaptSurface();
+    if (geomSurf !== this.face.wrapped) scope.register(geomSurf);
 
-    const edges = this.pendingCurves.map((curve) => {
-      return createEdge(kernel.buildEdgeOnSurface(curve.wrapped, geomSurf));
-    });
+    const edges = curvesAsEdgesOnSurface(this.pendingCurves, geomSurf).map((e) =>
+      scope.register(e)
+    );
     const wire = unwrap(assembleWire(edges));
     kernel.buildCurves3d(wire.wrapped);
 

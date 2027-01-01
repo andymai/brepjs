@@ -38,6 +38,7 @@ import {
   BrepErrorCode,
 } from '@/core/errors.js';
 import { withMetadata } from './booleanFns.js';
+import { validateNotNull } from './validateNotNull.js';
 import { getEdges, isSameShape } from './shapeFns.js';
 import { getFaces, subShapeHashes } from './topologyQueryFns.js';
 import {
@@ -59,20 +60,6 @@ import type { Plane, PlaneInput } from '@/core/planeTypes.js';
 import { resolvePlane } from '@/core/planeOps.js';
 import type { DraftAngle, FaceDistance, MoveFacesOptions } from './apiTypes.js';
 import type { KernelShape, ShapeEvolution } from '@/kernel/types.js';
-
-// ---------------------------------------------------------------------------
-// Pre-validation
-// ---------------------------------------------------------------------------
-
-function validateNotNull(
-  shape: { wrapped: { IsNull(): boolean } },
-  label: string
-): Result<undefined> {
-  if (getKernel().isNull(shape.wrapped)) {
-    return err(validationError(BrepErrorCode.NULL_SHAPE_INPUT, `${label} is a null shape`));
-  }
-  return ok(undefined);
-}
 
 type ValuePair = readonly [number, number];
 
@@ -715,6 +702,17 @@ export function refuseForeignFaces(
   );
 }
 
+/** A draft or an offset only moves the faces, but OCCT says that it generates each from its old face. */
+function movedAsModified({ modified, generated, deleted }: ShapeEvolution): ShapeEvolution {
+  const all = new Map(modified);
+  for (const [hash, faces] of generated) all.set(hash, [...(all.get(hash) ?? []), ...faces]);
+  return {
+    modified: all,
+    generated: new Map(),
+    deleted: new Set([...deleted].filter((hash) => !generated.has(hash))),
+  };
+}
+
 function acceptThickResult(
   input: ValidSolid,
   cast: AnyShape,
@@ -741,7 +739,10 @@ function acceptThickResult(
     disposeResultShape(cast);
     return checked;
   }
-  if (evolution && propagateMetadata) propagateAllMetadata(evolution, [input], cast);
+  if (evolution && propagateMetadata) {
+    const history = spec.operation === 'offset' ? movedAsModified(evolution) : evolution;
+    propagateAllMetadata(history, [input], cast);
+  }
   return ok(cast as ValidSolid);
 }
 
@@ -895,17 +896,6 @@ function validateDraftInputs(
   return undefined;
 }
 
-/** A draft makes no new face, but OCCT says that a tilted face is generated from its old face. */
-function tiltedAsModified({ modified, generated, deleted }: ShapeEvolution): ShapeEvolution {
-  const all = new Map(modified);
-  for (const [hash, faces] of generated) all.set(hash, [...(all.get(hash) ?? []), ...faces]);
-  return {
-    modified: all,
-    generated: new Map(),
-    deleted: new Set([...deleted].filter((hash) => !generated.has(hash))),
-  };
-}
-
 /**
  * Take the one valid solid out of a draft result, or release the result.
  * Metadata moves to that solid and not to `resultShape`, which can be a
@@ -951,7 +941,7 @@ function acceptDraftResult(
       )
     );
   }
-  propagateAllMetadata(tiltedAsModified(evolution), [input], solid);
+  propagateAllMetadata(movedAsModified(evolution), [input], solid);
   return ok(solid as ValidSolid);
 }
 
