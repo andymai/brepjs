@@ -5,11 +5,11 @@
  */
 
 import { getKernel } from '@/kernel/index.js';
-import type { KernelShape } from '@/kernel/types.js';
 import type { Solid, AnyShape, Dimension } from '@/core/shapeTypes.js';
 import { castResultShape, disposeResultShape, isSolid } from '@/core/shapeTypes.js';
 import { type Result, ok, err, isErr } from '@/core/result.js';
 import { validationError, kernelError, BrepErrorCode } from '@/core/errors.js';
+import { validateNotNull } from './validateNotNull.js';
 
 // ---------------------------------------------------------------------------
 // Options
@@ -22,17 +22,6 @@ export interface HullOptions {
    * On a curved face or edge, the distance can always be 1/2000 of the size of the face or edge.
    */
   tolerance?: number;
-}
-
-// ---------------------------------------------------------------------------
-// Pre-validation
-// ---------------------------------------------------------------------------
-
-function validateNotNull(shape: { wrapped: KernelShape }, label: string): Result<undefined> {
-  if (getKernel().isNull(shape.wrapped)) {
-    return err(validationError(BrepErrorCode.NULL_SHAPE_INPUT, `${label} is a null shape`));
-  }
-  return ok(undefined);
 }
 
 // ---------------------------------------------------------------------------

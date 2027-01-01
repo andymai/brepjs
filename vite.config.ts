@@ -1,6 +1,12 @@
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import dts from 'vite-plugin-dts';
 import { resolve } from 'path';
+
+/** Leave out the comments that only the coverage tool reads. */
+const withoutCoverageComments: Plugin = {
+  name: 'without-coverage-comments',
+  transform: (code) => ({ code: code.replace(/\/\* v8 ignore .*?\*\//gs, ''), map: null }),
+};
 
 // flatbush has no CommonJS build. A bundled copy keeps `require('brepjs')` working in tools that
 // cannot load an ES module with `require()`. `external` is the same for all formats of one build,
@@ -11,8 +17,12 @@ export default defineConfig(({ mode }) => ({
       '@': resolve(import.meta.dirname, 'src'),
     },
   },
-  plugins:
-    mode === 'cjs' ? [] : [dts({ rollupTypes: false, compilerOptions: { declarationMap: false } })],
+  plugins: [
+    withoutCoverageComments,
+    ...(mode === 'cjs'
+      ? []
+      : [dts({ rollupTypes: false, compilerOptions: { declarationMap: false } })]),
+  ],
   build: {
     emptyOutDir: mode !== 'cjs',
     target: 'es2022',
