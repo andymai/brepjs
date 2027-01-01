@@ -1658,15 +1658,25 @@ describe('BrepkitAdapter', () => {
       expect(result.tangent).toEqual([1, 0, 0]);
     });
 
-    it('iterShapes face→edge returns edges', () => {
+    it('iterShapes face→edge returns edges with their direction in the wire', () => {
       const mock = createMockBrepKernel();
-      const adapter = new BrepkitAdapter(mock);
+      const wires: Record<number, number[]> = { 400: [200, 201, 200], 401: [202, 203] };
+      const adapter = new BrepkitAdapter({
+        ...mock,
+        getFaceWires: () => Object.keys(wires).map(Number),
+        getWireEdges: (wire: number) => wires[wire],
+        isEdgeForwardInWire: (edge: number, wire: number) => edge !== 203 || wire !== 401,
+      });
       const box = adapter.makeBox(1, 1, 1);
       const face = adapter.iterShapes(box, 'face')[0];
       const edges = adapter.iterShapes(face, 'edge');
 
-      expect(edges.length).toBe(4);
-      expect((edges[0] as BrepkitHandle).type).toBe('edge');
+      expect(edges.map((edge) => (edge as BrepkitHandle).type)).toEqual(Array(4).fill('edge'));
+      expect(edges.map((edge) => (edge as BrepkitHandle).id)).toEqual([200, 201, 202, 203]);
+      const copies = edges.map((edge) => adapter.copyShape(edge));
+      expect([...edges, ...copies].map((edge) => adapter.shapeOrientation(edge))).toEqual(
+        Array(2).fill(['forward', 'forward', 'forward', 'reversed']).flat()
+      );
     });
 
     it('iterShapes face→vertex returns vertices', () => {
