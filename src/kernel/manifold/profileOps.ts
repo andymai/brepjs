@@ -143,7 +143,10 @@ function sampleBezier(points: Pts): Pts {
   return out;
 }
 
-/** Newell's method: area-weighted normal of a (possibly non-convex) planar ring. */
+/**
+ * Newell's method: area-weighted normal of a (possibly non-convex) planar ring. The areas of loops in
+ * opposite directions can cancel. Then three points of the ring give the plane.
+ */
 function ringNormal(ring: Pts): Vec3 {
   let nx = 0;
   let ny = 0;
@@ -156,7 +159,10 @@ function ringNormal(ring: Pts): Vec3 {
     nz += (a[0] - b[0]) * (a[1] + b[1]);
   }
   const n: Vec3 = [nx, ny, nz];
-  return length3(n) < 1e-12 ? [0, 0, 1] : normalize3(n);
+  const { normal } = planeOf(ring);
+  if (length3(n) > 1e-9 * length3(normal)) return normalize3(n);
+  if (length3(normal) < 1e-12) return [0, 0, 1];
+  return normalize3(scaleVec(normal, dot(normal, [1, 1, 1]) < 0 ? -1 : 1));
 }
 
 /** The point for which `measure` gives the largest value. */
@@ -174,13 +180,11 @@ function farthest(points: Pts, measure: (p: Vec3) => number): Vec3 {
 }
 
 /**
- * Says if all points are in one plane. Three points far apart give the plane, because the area
- * normal of `ringNormal` is zero for two equal loops that cancel. The first of the three is the
- * farthest from the center, because the start of the ring can be near the others, and the plane is
- * then not exact. Points on one line are planar.
+ * The plane through three points far apart. The first of the three is the farthest from the center,
+ * because the start of the ring can be near the others, and the plane is then not exact. For points
+ * on one line, the normal has the length 0.
  */
-function isPlanarRing(ring: Pts): boolean {
-  if (ring.length < 3) return false;
+function planeOf(ring: Pts): { origin: Vec3; normal: Vec3 } {
   const center = scaleVec(ring.reduce(add, ZERO3), 1 / ring.length);
   const origin = farthest(ring, (p) => length3(sub(p, center)));
   const axis = normalize3(
@@ -190,7 +194,13 @@ function isPlanarRing(ring: Pts): boolean {
     )
   );
   const normalTo = (p: Vec3): Vec3 => cross(axis, sub(p, origin));
-  const normal = normalTo(farthest(ring, (p) => length3(normalTo(p))));
+  return { origin, normal: normalTo(farthest(ring, (p) => length3(normalTo(p)))) };
+}
+
+/** Says if all points are in one plane. Points on one line are planar. */
+function isPlanarRing(ring: Pts): boolean {
+  if (ring.length < 3) return false;
+  const { origin, normal } = planeOf(ring);
   if (length3(normal) <= MAX_PLANE_DISTANCE) return true;
   const unit = normalize3(normal);
   return ring.every((p) => Math.abs(dot(sub(p, origin), unit)) <= MAX_PLANE_DISTANCE);
@@ -236,8 +246,10 @@ function splitAtGaps(path: Pts, gaps: number[] = []): Pts[] {
  * The ring of a wire as one outline. The outline goes from loop to loop, and then back the same way,
  * so the lines between the loops enclose no area.
  */
-function outlineRing({ ring = [], gaps = [] }: WireParams): Pts {
+function outlineRing({ ring = [], gaps = [], endsMeet }: WireParams): Pts {
   const starts = gaps.slice(0, -1).map((gap) => at3(ring, gap));
+  // The last loop is then not closed in the ring, because it ends at the first point.
+  if (endsMeet && starts.length > 0) starts.push(at3(ring, 0));
   return [...ring, ...starts.reverse()];
 }
 

@@ -614,6 +614,7 @@ describe('a wire with three or more loops on Manifold', () => {
     ['four squares', 'M0 0H4V4H0Z M10 0H14V4H10Z M0 10H4V14H0Z M10 10H14V14H10Z', 128],
     ['a plate with two holes', 'M0 0H20V10H0Z M2 2V8H8V2Z M12 2V8H18V2Z', 256],
     ['three squares in a row', 'M0 0H4V4H0Z M10 0H14V4H10Z M20 0H24V4H20Z', 96],
+    ['a last square at the first corner', 'M0 0H4V4H0Z M20 0H24V4H20Z M0 0H-4V-4H0Z', 96],
   ])('extrudes %s', (_name, path, volume) => {
     if (!haveManifold) return;
     withKernel('manifold', () => {
@@ -621,6 +622,17 @@ describe('a wire with three or more loops on Manifold', () => {
       using solid = (drawing.sketchOnPlane('XY') as Sketch).extrude(2);
       expect(isValid(solid)).toBe(true);
       expect(volumeOf(solid)).toBeCloseTo(volume, 3);
+    });
+  });
+
+  it.each(['XY', 'XZ', 'YZ'] as const)('finds the plane %s when the areas cancel', (plane) => {
+    if (!haveManifold) return;
+    withKernel('manifold', () => {
+      // A loop in the opposite direction is a hole, also next to the others.
+      const path = 'M0 0H4V4H0Z M10 0V4H14V0Z M0 10H4V14H0Z M10 10V14H14V10Z';
+      using drawing = new Drawing(unwrap(importSVGPathD(path)));
+      using solid = (drawing.sketchOnPlane(plane) as Sketch).extrude(2);
+      expect(volumeOf(solid)).toBeCloseTo(64, 3);
     });
   });
 
