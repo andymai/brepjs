@@ -1,7 +1,7 @@
 // The adapter uses the functions of manifold-3d 3. This file adds them to version 4.
 
 import { largestCoordinate, nextInTriangle } from './coplanarFaces.js';
-import type { ManifoldModule } from './helpers.js';
+import { withTemporaries, type ManifoldModule } from './helpers.js';
 import type { ManifoldSolid } from './meshHandle.js';
 import type { ManifoldMesh } from './nativeFaces.js';
 
@@ -9,11 +9,10 @@ import type { ManifoldMesh } from './nativeFaces.js';
 // of 1.2e-7 loses thin parts, and the 1e-12 of version 3 makes small fillets wrong.
 export function withOwnId(solid: ManifoldSolid): ManifoldSolid {
   if (typeof solid.getMesh64 !== 'function') return solid;
-  const original = solid.asOriginal();
-  const result = original.withPrecision(1e-10);
-  solid.delete();
-  original.delete();
-  return result;
+  return withTemporaries((keep) => {
+    const original = keep(keep(solid).asOriginal());
+    return original.withPrecision(1e-10);
+  });
 }
 
 // Version 3 drops a triangle with two corners at one place. Version 4 drops it only when

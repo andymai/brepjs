@@ -156,6 +156,22 @@ function nativeAt(c: LineC | ConicC | BezierC, t: number): Vec2 {
   ];
 }
 
+/** The derivative at a parameter. On a line this is a unit vector. */
+function tangentAt(c: LineC | ConicC | BezierC, t: number): Vec2 {
+  if (c.k === 'line') {
+    const dx = c.p2[0] - c.p1[0];
+    const dy = c.p2[1] - c.p1[1];
+    const len = Math.hypot(dx, dy) || 1;
+    return [dx / len, dy / len];
+  }
+  if (c.k === 'bezier') return bezierD1(c.pts, t);
+  // d/dθ (C + U cosθ + V sinθ) = −U sinθ + V cosθ
+  return [
+    -c.u[0] * Math.sin(t) + c.v[0] * Math.cos(t),
+    -c.u[1] * Math.sin(t) + c.v[1] * Math.cos(t),
+  ];
+}
+
 /** Golden-section minimum of a unimodal f over [lo, hi]. */
 function goldenMin(lo: number, hi: number, f: (t: number) => number): number {
   const phi = (Math.sqrt(5) - 1) / 2;
@@ -181,10 +197,8 @@ function goldenMin(lo: number, hi: number, f: (t: number) => number): number {
  * Curve-curve intersection over the shim's own polyline discretization.
  *
  * Manifold has no exact curve algebra, so candidate crossings come from
- * segment pairs and are then refined by alternating projection: each point is
- * projected onto the other curve until it stops moving. That converges to a
- * genuine crossing when the segments really cross, and to the closest approach
- * when they only nearly touch — which the tolerance check then rejects.
+ * segment pairs, and `crossingFrom` refines them. The tolerance check rejects a
+ * candidate where the curves only nearly touch.
  */
 function intersectNative(
   a: NativeCurve,
@@ -199,21 +213,24 @@ function intersectNative(
     for (let j = 0; j + 1 < pb.length; j++) {
       const hit = segSeg(pa[i] as Vec2, pa[i + 1] as Vec2, pb[j] as Vec2, pb[j + 1] as Vec2);
       if (!hit) continue;
-      let p = hit;
-      for (let k = 0; k < 24; k++) {
-        const ta = closestParamOn(a, p[0], p[1]);
-        const qa = nativeAt(a, ta);
-        const tb = closestParamOn(b, qa[0], qa[1]);
-        const qb = nativeAt(b, tb);
-        const moved = Math.hypot(qb[0] - p[0], qb[1] - p[1]);
-        p = [(qa[0] + qb[0]) / 2, (qa[1] + qb[1]) / 2];
-        if (moved < 1e-12) break;
+      const rangeA = rangeOfPart(a, i, pa.length - 1);
+      const rangeB = rangeOfPart(b, j, pb.length - 1);
+      const near: Vec2 = [closestParamOn(a, ...hit), closestParamOn(b, ...hit)];
+      const tries: [Vec2, Range, Range][] = [
+        [near, rangeA, rangeB],
+        // Near a tangency, the steps can stop at an end of a range.
+        [[rangeA[0], rangeB[0]], rangeA, rangeB],
+        [[rangeA[1], rangeB[1]], rangeA, rangeB],
+        // Two curves can cross just outside the parts whose chords cross.
+        [near, rangeOfPart(a, 0, 1), rangeOfPart(b, 0, 1)],
+      ];
+      const isFar = ({ gap }: { gap: number }) => gap > Math.max(tol, 1e-7);
+      let crossing = { p: near, ta: 0, gap: Infinity };
+      for (const [start, onA, onB] of tries) {
+        if (isFar(crossing)) crossing = crossingFrom(start, [a, onA], [b, onB]);
       }
-      const ta = closestParamOn(a, p[0], p[1]);
-      const tb = closestParamOn(b, p[0], p[1]);
-      const d = sub2(nativeAt(a, ta), nativeAt(b, tb));
-      const gap = Math.hypot(d[0], d[1]);
-      if (gap > Math.max(tol, 1e-7)) continue;
+      if (isFar(crossing)) continue;
+      const { p, ta } = crossing;
       if (points.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) <= Math.max(tol, 1e-9))) continue;
       points.push(p);
       params.push(ta);
@@ -221,6 +238,52 @@ function intersectNative(
   }
   const contacts = contactRuns(a, b, tol, points, params);
   return dropOverlapPoints(points, params, contacts, tol);
+}
+
+type Range = readonly [from: number, to: number];
+
+/** The parameters of one of the equal parts that `sample` makes. */
+function rangeOfPart(c: NativeCurve, index: number, parts: number): Range {
+  const { first, last } = nativeBounds(c);
+  const step = (last - first) / parts;
+  return [first + index * step, first + (index + 1) * step];
+}
+
+/**
+ * Newton steps to the point where both curves meet: each step goes to the
+ * crossing of the two tangents. Projections from one curve to the other do not
+ * reach a crossing at a small angle. The ranges keep two crossings near a
+ * tangency apart.
+ */
+function crossingFrom(
+  start: Vec2,
+  [a, rangeA]: readonly [NativeCurve, Range],
+  [b, rangeB]: readonly [NativeCurve, Range]
+): { p: Vec2; ta: number; gap: number } {
+  const clamp = ([from, to]: Range, t: number) => Math.min(Math.max(t, from), to);
+  let ta = clamp(rangeA, start[0]);
+  let tb = clamp(rangeB, start[1]);
+  let pa = nativeAt(a, ta);
+  let pb = nativeAt(b, tb);
+  for (let k = 0; k < 24; k++) {
+    const between = sub2(pb, pa);
+    const da = tangentAt(a, ta);
+    const db = tangentAt(b, tb);
+    const across = cross2(da, db);
+    if (Math.abs(across) <= 1e-12 * Math.hypot(...da) * Math.hypot(...db)) break;
+    ta = clamp(rangeA, ta + cross2(between, db) / across);
+    tb = clamp(rangeB, tb + cross2(between, da) / across);
+    const [fromA, fromB] = [pa, pb];
+    pa = nativeAt(a, ta);
+    pb = nativeAt(b, tb);
+    // One curve can stop at an end of its range while the other one still moves.
+    if (Math.hypot(...sub2(pa, fromA), ...sub2(pb, fromB)) < 1e-14) break;
+  }
+  return {
+    p: [(pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2],
+    ta,
+    gap: Math.hypot(...sub2(pa, pb)),
+  };
 }
 
 /**
@@ -315,6 +378,10 @@ function dropOverlapPoints(
 
 function sub2(a: Vec2, b: Vec2): Vec2 {
   return [a[0] - b[0], a[1] - b[1]];
+}
+
+function cross2(a: Vec2, b: Vec2): number {
+  return a[0] * b[1] - a[1] * b[0];
 }
 
 /** Intersection point of two segments, or null when they do not cross. */
@@ -805,27 +872,10 @@ function makeNativeKernel2DOps(
         c.c[1] + c.u[1] * Math.cos(param) + c.v[1] * Math.sin(param),
       ];
     },
-    evaluateCurve2dD1: (h, param) => {
-      const c = asC(h);
-      if (c.k === 'line') {
-        const dx = c.p2[0] - c.p1[0];
-        const dy = c.p2[1] - c.p1[1];
-        const len = Math.hypot(dx, dy) || 1;
-        return {
-          point: [c.p1[0] + (dx * param) / len, c.p1[1] + (dy * param) / len],
-          tangent: [dx / len, dy / len], // unit tangent (distance parametrization)
-        };
-      }
-      if (c.k === 'bezier')
-        return { point: bezierAt(c.pts, param), tangent: bezierD1(c.pts, param) };
-      const ct = Math.cos(param);
-      const st = Math.sin(param);
-      return {
-        point: [c.c[0] + c.u[0] * ct + c.v[0] * st, c.c[1] + c.u[1] * ct + c.v[1] * st],
-        // d/dθ (C + U cosθ + V sinθ) = −U sinθ + V cosθ
-        tangent: [-c.u[0] * st + c.v[0] * ct, -c.u[1] * st + c.v[1] * ct],
-      };
-    },
+    evaluateCurve2dD1: (h, param) => ({
+      point: nativeAt(asC(h), param),
+      tangent: tangentAt(asC(h), param),
+    }),
     getCurve2dBounds: (h) => {
       const c = asC(h);
       if (c.k === 'conic') return { first: c.a0, last: c.a1 };

@@ -111,10 +111,7 @@ function isNull(shape: KernelShape): boolean {
 
 function edgesWithoutOcct(wire: ManifoldShape): KernelShape[] {
   return sidesWithoutOcct(wire).map((curve, index) => ({
-    ...wrap(
-      unwrap(wire),
-      makeNode('profileEdge', { pts: [curve.p1, curve.p2], curve, wireSide: true }, [])
-    ),
+    ...wrap(unwrap(wire), makeNode('profileEdge', { pts: [curve.p1, curve.p2], curve }, [])),
     __manifoldSub: true,
     index,
     parent: wire.node,
