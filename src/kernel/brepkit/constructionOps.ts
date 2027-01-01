@@ -181,6 +181,11 @@ export function makeLineEdge(bk: BrepkitKernel, p1: Vec3, p2: Vec3): KernelShape
   return edgeHandle(id);
 }
 
+/** The peer range still admits brepkit-wasm versions that take no start direction. */
+function hasRefDirection(bk: BrepkitKernel): boolean {
+  return typeof bk.makeCircleEdgeWithRef === 'function';
+}
+
 export function makeCircleEdge(
   bk: BrepkitKernel,
   center: [number, number, number],
@@ -188,7 +193,11 @@ export function makeCircleEdge(
   radius: number
 ): KernelShape {
   const { normal: n, x } = conicAxes(normal);
-  return edgeHandle(bk.makeCircleEdgeWithRef(...center, ...n, radius, ...x));
+  return edgeHandle(
+    hasRefDirection(bk)
+      ? bk.makeCircleEdgeWithRef(...center, ...n, radius, ...x)
+      : bk.makeCircleEdge(...center, ...n, radius)
+  );
 }
 
 export function makeCircleArc(
@@ -322,7 +331,11 @@ export function makeEllipseEdge(
   xDir?: [number, number, number]
 ): KernelShape {
   const { normal: n, x } = conicAxes(normal, xDir);
-  return edgeHandle(bk.makeEllipseEdgeWithRef(...center, ...n, majorRadius, minorRadius, ...x));
+  return edgeHandle(
+    xDir || hasRefDirection(bk)
+      ? bk.makeEllipseEdgeWithRef(...center, ...n, majorRadius, minorRadius, ...x)
+      : bk.makeEllipseEdge(...center, ...n, majorRadius, minorRadius)
+  );
 }
 
 export function makeEllipseArc(

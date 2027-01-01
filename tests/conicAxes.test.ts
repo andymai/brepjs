@@ -2,7 +2,7 @@
  * An arc, a circle, an ellipse and a helix take only a normal. Each kernel must start the angles
  * at the same point, or the same call puts the curve in another place.
  */
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { initKernel } from './setup.js';
 import {
   castShape,
@@ -17,8 +17,11 @@ import {
   helix,
   importDXF,
   unwrap,
+  unwrapErr,
 } from '@/index.js';
 import type { Edge } from '@/core/shapeTypes.js';
+import type { BrepkitKernel } from '@/kernel/brepkit/brepkitWasmTypes.js';
+import * as brepkit from '@/kernel/brepkit/constructionOps.js';
 import type { Vec3 } from '@/core/types.js';
 
 beforeAll(async () => {
@@ -121,6 +124,25 @@ it.each([
   });
 });
 
+it.each([
+  ['an xDir parallel to the axis', { xDir: [0, 0, 1] as Vec3 }],
+  ['an axis of 0', { axis: [0, 0, 0] as Vec3 }],
+])('an ellipse with %s gives an error', (_name, options) => {
+  for (const result of [ellipse(5, 3, options), ellipseArc(5, 3, 0, 90, options)]) {
+    expect(unwrapErr(result).code).toBe('ELLIPSE_FAILED');
+  }
+});
+
+it('brepkit-wasm 2.88 has no start direction, and it still builds a circle and an ellipse', () => {
+  const makeCircleEdge = vi.fn(() => 1);
+  const makeEllipseEdge = vi.fn(() => 2);
+  const old = { makeCircleEdge, makeEllipseEdge } as unknown as BrepkitKernel;
+  brepkit.makeCircleEdge(old, [1, 2, 3], [0, 0, 7], 5);
+  expect(makeCircleEdge).toHaveBeenCalledWith(1, 2, 3, 0, 0, 1, 5);
+  brepkit.makeEllipseEdge(old, [1, 2, 3], [0, 0, 7], 5, 3);
+  expect(makeEllipseEdge).toHaveBeenCalledWith(1, 2, 3, 0, 0, 1, 5, 3);
+});
+
 it('importDXF() puts an ARC between the lines that touch it', async () => {
   const dxf = [
     ...['0', 'SECTION', '2', 'ENTITIES'],
@@ -132,6 +154,7 @@ it('importDXF() puts an ARC between the lines that touch it', async () => {
   const [wire, ...others] = unwrap(await importDXF(new Blob([dxf])));
   expect(others).toHaveLength(0);
   if (!wire) throw new Error('no wire');
+  using _wire = wire;
   const { xMin, xMax, yMin, yMax } = getBounds(wire);
   [xMin, xMax, yMin, yMax].forEach((value, i) => {
     expect(value).toBeCloseTo([0, 5, 0, 5][i] ?? 0, 3);
