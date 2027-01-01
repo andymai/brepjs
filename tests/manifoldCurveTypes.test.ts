@@ -14,8 +14,10 @@ import {
   draw,
   drawCircle,
   drawEllipse,
+  drawRectangle,
   drawSingleEllipse,
   getCurveType,
+  measureVolume,
   unwrap,
   withKernel,
 } from '@/index.js';
@@ -411,5 +413,62 @@ describe('manifold 3D curve types', () => {
       k.dispose(prism);
     });
     for (const shape of [wire, ...edges]) occt.dispose(shape);
+  });
+});
+
+describe('manifold 2D crossings', () => {
+  const curves = {
+    circle: () => getKernel2D().makeCircle2d(5, 0, 5),
+    Bezier: () =>
+      getKernel2D().makeBezier2d([
+        [0, 0],
+        [2, 8],
+        [8, 8],
+        [10, 0],
+      ]),
+  };
+
+  it.each(Object.entries(curves))(
+    'finds a line that crosses a %s at each angle from 5 to 175 degrees',
+    (_name, make) => {
+      withKernel('manifold', () => {
+        const k = getKernel2D();
+        const curve = make();
+        const { first, last } = k.getCurve2dBounds(curve);
+        for (const part of [0.1, 0.2, 0.3, 0.4]) {
+          const { point, tangent } = k.evaluateCurve2dD1(curve, first + part * (last - first));
+          const [x, y] = point;
+          for (let degrees = 5; degrees < 180; degrees += 5) {
+            const direction = Math.atan2(tangent[1], tangent[0]) + (degrees * Math.PI) / 180;
+            const dx = Math.cos(direction);
+            const dy = Math.sin(direction);
+            const line = k.makeLine2d(x - 17 * dx, y - 17 * dy, x + 24 * dx, y + 24 * dy);
+            const { points } = k.intersectCurves2d(line, curve, 1e-9);
+            const nearest = Math.min(...points.map((p) => Math.hypot(p[0] - x, p[1] - y)));
+            expect(nearest, `${degrees} degrees at ${part}`).toBeLessThan(1e-9);
+          }
+        }
+      });
+    }
+  );
+
+  it('finds both crossings of a line just below the top of a curve', () => {
+    withKernel('manifold', () => {
+      const k = getKernel2D();
+      const line = k.makeLine2d(0, 5.9999, 10, 5.9999);
+      const { points } = k.intersectCurves2d(line, curves.Bezier(), 1e-9);
+      expect(points).toHaveLength(2);
+    });
+  });
+
+  it('cuts a disk from the middle of a turned rectangle', () => {
+    withKernel('manifold', () => {
+      const sketch = drawRectangle(20, 10).rotate(30).cut(drawCircle(6)).sketchOnPlane();
+      // The disk without its two parts above and below the rectangle.
+      const outside = 36 * Math.acos(5 / 6) - 5 * Math.sqrt(11);
+      const removed = 36 * Math.PI - 2 * outside;
+      using solid = sketch.extrude(1);
+      expect(unwrap(measureVolume(solid))).toBeCloseTo(200 - removed, 0);
+    });
   });
 });
