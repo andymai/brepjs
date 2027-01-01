@@ -2,7 +2,7 @@ import type { KernelModifierOps } from '@/kernel/interfaces/modifierOps.js';
 import type { KernelShape } from '@/kernel/types.js';
 import { UnsupportedKernelOperationError } from '@/kernel/unsupported.js';
 import type { ManifoldModule } from './helpers.js';
-import { notImplemented } from './helpers.js';
+import { notImplemented, withTemporaries } from './helpers.js';
 import type { ManifoldShape, ManifoldSolid } from './meshHandle.js';
 import { asManifoldShape, cloneSolid, nodeOf, unwrap, wrap } from './meshHandle.js';
 import { meshWithFaces } from './coplanarFaces.js';
@@ -25,19 +25,19 @@ function approxFilletMesh(
   solid: ManifoldSolid,
   radius: number
 ): ManifoldSolid {
-  if (!(radius > 0)) return cloneSolid(solid);
-  const ball = roundingBall(module, radius);
-  if (ball === undefined) return cloneSolid(solid);
   if (
+    !(radius > 0) ||
     typeof solid?.minkowskiDifference !== 'function' ||
     typeof solid?.minkowskiSum !== 'function'
   ) {
     return cloneSolid(solid);
   }
-  const inner = solid.minkowskiDifference(ball);
-  const rounded = withOwnId(inner.minkowskiSum(ball));
-  [inner, ball].forEach((used) => used.delete());
-  return rounded;
+  const ball = roundingBall(module, radius);
+  if (ball === undefined) return cloneSolid(solid);
+  return withTemporaries((keep) => {
+    const inner = keep(solid.minkowskiDifference(keep(ball)));
+    return withOwnId(inner.minkowskiSum(ball));
+  });
 }
 
 // Offset the surface outward (distance > 0) or inward (distance < 0) via a
@@ -50,9 +50,11 @@ function approxOffsetMesh(
   if (distance === 0) return cloneSolid(solid);
   const ball = roundingBall(module, Math.abs(distance));
   if (ball === undefined) return cloneSolid(solid);
-  const result = distance > 0 ? solid?.minkowskiSum?.(ball) : solid?.minkowskiDifference?.(ball);
-  ball.delete();
-  return result ? withOwnId(result) : cloneSolid(solid);
+  return withTemporaries((keep) => {
+    keep(ball);
+    const result = distance > 0 ? solid?.minkowskiSum?.(ball) : solid?.minkowskiDifference?.(ball);
+    return result ? withOwnId(result) : cloneSolid(solid);
+  });
 }
 
 // Hollow the solid (subtract an inward offset). `keepSolid` instead grows it
@@ -65,8 +67,10 @@ function approxShellMesh(
 ): ManifoldSolid {
   if (thickness === 0) return cloneSolid(solid);
   if (keepSolid) return approxOffsetMesh(module, solid, Math.abs(thickness));
-  const inner = approxOffsetMesh(module, solid, -Math.abs(thickness));
-  return typeof solid?.subtract === 'function' ? solid.subtract(inner) : cloneSolid(solid);
+  if (typeof solid?.subtract !== 'function') return cloneSolid(solid);
+  return withTemporaries((keep) =>
+    solid.subtract(keep(approxOffsetMesh(module, solid, -Math.abs(thickness))))
+  );
 }
 
 function roundingBall(module: ManifoldModule, radius: number): ManifoldSolid | undefined {
@@ -271,27 +275,28 @@ function extrudeOpenTopShell(
   }
   const t = Math.abs(thickness);
   try {
-    const cs = new module.CrossSection([outline.map((q) => [q[0], q[1]] as [number, number])]);
-    const inner = cs.offset(-t, undefined, undefined, module.circularQuality);
-    if (typeof inner.isEmpty === 'function' && inner.isEmpty()) return undefined;
-    const cavity = module.Manifold.extrude(inner, length) as {
-      rotate(r: Vec3): unknown;
-      translate(t: Vec3): unknown;
-    };
-    const dlen = Math.hypot(dir[0], dir[1], dir[2]) || 1;
-    const alignedZ = Math.abs(dir[0]) < 1e-9 && Math.abs(dir[1]) < 1e-9 && dir[2] > 0;
-    let placed = cavity;
-    if (!alignedZ) {
-      const pitch = Math.atan2(Math.hypot(dir[0], dir[1]), dir[2]) * (180 / Math.PI);
-      const yaw = Math.atan2(dir[1], dir[0]) * (180 / Math.PI);
-      placed = placed.rotate([0, pitch, yaw]) as typeof placed;
-    }
-    placed = placed.translate([
-      origin[0] + (dir[0] / dlen) * t,
-      origin[1] + (dir[1] / dlen) * t,
-      origin[2] + (dir[2] / dlen) * t,
-    ]) as typeof placed;
-    return orientPositive(module, unwrap(input).subtract(placed as ManifoldSolid));
+    return withTemporaries((keep) => {
+      const loop = outline.map((q) => [q[0], q[1]] as [number, number]);
+      const section = keep(new module.CrossSection([loop]));
+      const inner = keep(section.offset(-t, undefined, undefined, module.circularQuality));
+      if (typeof inner.isEmpty === 'function' && inner.isEmpty()) return undefined;
+      let cavity = keep(module.Manifold.extrude(inner, length));
+      const dlen = Math.hypot(dir[0], dir[1], dir[2]) || 1;
+      const alignedZ = Math.abs(dir[0]) < 1e-9 && Math.abs(dir[1]) < 1e-9 && dir[2] > 0;
+      if (!alignedZ) {
+        const pitch = Math.atan2(Math.hypot(dir[0], dir[1]), dir[2]) * (180 / Math.PI);
+        const yaw = Math.atan2(dir[1], dir[0]) * (180 / Math.PI);
+        cavity = keep(cavity.rotate([0, pitch, yaw]));
+      }
+      const placed = keep(
+        cavity.translate([
+          origin[0] + (dir[0] / dlen) * t,
+          origin[1] + (dir[1] / dlen) * t,
+          origin[2] + (dir[2] / dlen) * t,
+        ])
+      );
+      return orientPositive(module, unwrap(input).subtract(placed));
+    });
   } catch {
     return undefined;
   }

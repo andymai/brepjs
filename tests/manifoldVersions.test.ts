@@ -9,6 +9,9 @@ import { meshWithFaces } from '@/kernel/manifold/coplanarFaces.js';
 import { withOwnId, withVersion3Functions } from '@/kernel/manifold/moduleCompat.js';
 import { isWellFormed } from '@/kernel/manifold/repairOps.js';
 
+type Kernel = ReturnType<typeof getKernel>;
+type Input = brepjs.AnyShape['wrapped'];
+
 const profile = (...points: [number, number][]) =>
   unwrap(brepjs.polygon(points.map(([x, y]): Vec3 => [x, y, 0])));
 const fromSquare = <T>(build: (face: ReturnType<typeof profile>) => brepjs.Result<T>): T => {
@@ -68,6 +71,44 @@ describe('versions of manifold-3d', () => {
     using simplified = unwrap(brepjs.simplify(scaled));
     expect(mesh(simplified).triangles.length / 3).toBeLessThan(60);
     expect(unwrap(brepjs.measureVolume(simplified)) / factor ** 3).toBeCloseTo(1000.01, 3);
+  });
+
+  const importedBox = (at: Vec3, turn = 0) => {
+    using cube = box(10, 10, 10, { at });
+    using turned = brepjs.rotate(cube, turn, { axis: [1, 2, 3] });
+    const manifold = turned.wrapped.manifold.refine(10);
+    const file = getKernel().exportOBJ({ ...cube.wrapped, manifold }, 1);
+    manifold.delete();
+    return brepjs.castShape(getKernel().importOBJ(file)) as brepjs.ValidSolid;
+  };
+
+  it('keeps a part that is a little thicker than the tolerance', () => {
+    using thin = box(10, 10, 3e-4, { at: [1e6, 0, 0] });
+    using alone = unwrap(brepjs.simplify(thin));
+    expect(unwrap(brepjs.measureVolume(alone))).toBeCloseTo(0.03, 4);
+
+    using imported = importedBox([1e4, 0, 0]);
+    using plate = box(10, 10, 4e-3, { at: [1e4, 0, 30] });
+    using joined = unwrap(fuse(imported, plate));
+    using simplified = unwrap(brepjs.simplify(joined));
+    expect(unwrap(brepjs.measureVolume(simplified))).toBeCloseTo(1000.4, 2);
+  });
+
+  it.each([0, 1, 2])('simplifies a turned import after a stretch along axis %d', (axis) => {
+    using imported = importedBox([0, 0, 0], 40);
+    const [x, y, z] = [0, 1, 2].map((i) => (i === axis ? 1000 : 1)) as [number, number, number];
+    const matrix = { linear: [x, 0, 0, 0, y, 0, 0, 0, z], translation: [0, 0, 0] } as const;
+    using stretched = unwrap(brepjs.applyMatrix(imported, matrix));
+    using simplified = unwrap(brepjs.simplify(stretched));
+    expect(mesh(simplified).triangles.length / 3).toBeLessThan(60);
+  });
+
+  it('simplifies an import that is the second input of a boolean', () => {
+    using plate = box(10, 10, 10, { at: [0, 0, 100] });
+    using imported = importedBox([0, 0, 0], 40);
+    using joined = unwrap(fuse(plate, imported));
+    using simplified = unwrap(brepjs.simplify(joined));
+    expect(mesh(simplified).triangles.length / 3).toBeLessThan(60);
   });
 
   it.each<{ name: string; build: (blank: brepjs.ValidSolid) => brepjs.Shape3D }>([
@@ -139,14 +180,61 @@ describe('versions of manifold-3d', () => {
     expect([0, 1].map(isValid)).toEqual([true, false]);
   });
 
-  it('frees the temporary solids of a fillet and of an offset', () => {
-    using cube = box(5, 5, 5);
-    const [kernel, shape] = [getKernel(), cube.wrapped];
-    const free = vi.spyOn(Object.getPrototypeOf(shape.manifold), 'delete');
-    const made = [kernel.offset(shape, 1), kernel.offset(shape, -1), kernel.fillet(shape, [], 1)];
-    // The ball and the result each replace two solids. A fillet has one more.
-    expect(free).toHaveBeenCalledTimes(3 * (2 + 2 + 1) + 1);
-    free.mockRestore();
-    made.forEach(({ manifold }) => manifold.delete());
+  describe('temporary solids', () => {
+    /** Counts the solids that stay after `call`, without its input and its result. The method `failAt` throws. */
+    function solidsLeft(input: brepjs.AnyShape, call: () => unknown, failAt?: string): number {
+      const { Manifold, CrossSection } = getKernel().oc;
+      const seen = new Set<{ isDeleted(): boolean }>();
+      const see = (values: unknown[]) => {
+        values.forEach((value) => {
+          const solid = value as { isDeleted?(): boolean } | undefined;
+          if (typeof solid?.isDeleted === 'function') seen.add(solid as { isDeleted(): boolean });
+        });
+      };
+      const spies = [Manifold, CrossSection].flatMap((type) => {
+        const prototype = Object.getPrototypeOf(type.prototype);
+        return Object.getOwnPropertyNames(prototype)
+          .filter((name) => name !== 'constructor' && typeof prototype[name] === 'function')
+          .map((name) => {
+            const original = prototype[name];
+            return vi.spyOn(prototype, name).mockImplementation(function (...args: unknown[]) {
+              see([this, ...args]);
+              if (name === failAt) throw new Error(`${name} failed`);
+              const result = original.apply(this, args);
+              see([result]);
+              return result;
+            });
+          });
+      });
+      let result: { manifold?: { delete(): void } } | undefined;
+      try {
+        result = call() as typeof result;
+      } catch (error) {
+        expect(String(error)).toContain(`${failAt} failed`);
+      } finally {
+        for (const spy of spies) spy.mockRestore();
+      }
+      const known: unknown[] = [input.wrapped.manifold, result?.manifold];
+      const left = [...seen].filter((solid) => !known.includes(solid) && !solid.isDeleted()).length;
+      result?.manifold?.delete();
+      return left;
+    }
+
+    it.each<{ name: string; call: (kernel: Kernel, input: Input) => unknown }>([
+      { name: 'a fillet', call: (kernel, input) => kernel.fillet(input, [], 1) },
+      { name: 'an outward offset', call: (kernel, input) => kernel.offset(input, 1) },
+      { name: 'an inward offset', call: (kernel, input) => kernel.offset(input, -1) },
+      { name: 'a shell', call: (kernel, input) => kernel.shell(input, [], 1) },
+    ])('frees them after $name, also when a method throws', ({ call }) => {
+      using cube = box(5, 5, 5);
+      using prism = fromSquare((face) => brepjs.extrude(face, 10));
+      const methods = ['minkowskiSum', 'minkowskiDifference', 'asOriginal', 'withPrecision'];
+      const left = [undefined, ...methods, 'subtract', 'translate', 'offset'].flatMap((failAt) =>
+        [cube, prism].map((input) =>
+          solidsLeft(input, () => call(getKernel(), input.wrapped), failAt)
+        )
+      );
+      expect(left).toEqual(left.map(() => 0));
+    });
   });
 });
