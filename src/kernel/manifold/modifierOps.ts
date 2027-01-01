@@ -5,12 +5,17 @@ import type { ManifoldModule } from './helpers.js';
 import { notImplemented } from './helpers.js';
 import type { ManifoldShape, ManifoldSolid } from './meshHandle.js';
 import { asManifoldShape, cloneSolid, nodeOf, unwrap, wrap } from './meshHandle.js';
-import { comesFromWireSide } from './curveDesc.js';
+import { meshWithFaces } from './coplanarFaces.js';
+import { extractEdges } from './nativeEdges.js';
+import { extractFaces } from './nativeFaces.js';
 import { makeNode } from './opGraph.js';
 import { orientPositive } from './approximations.js';
 import { withOwnId } from './moduleCompat.js';
 
 const ROUNDING_BALL_SEGMENTS = 16;
+
+/** The coordinates of a mesh have 32 bits. */
+const MESH_PRECISION = 1e-6;
 
 // Rolling-ball preview: Minkowski shrink-then-grow rounds convex edges by
 // `radius`. Falls back to a clone of the input solid when the build lacks
@@ -121,22 +126,51 @@ function readWitness(handle: KernelShape): Vec3 | undefined {
   return box === undefined ? undefined : boxCenter(box);
 }
 
-/** Leaves out each edge of a wire. A list of only such edges is an error, and not all edges. */
-function withoutWireSides<T>(items: readonly T[], handleOf: (item: T) => KernelShape): T[] {
+interface PartHandle {
+  /** The node of the shape that gave this part. */
+  readonly parent?: object;
+  readonly box?: { readonly min: Vec3; readonly max: Vec3 };
+}
+
+const isSameBox = (a: NonNullable<PartHandle['box']>, b: NonNullable<PartHandle['box']>) =>
+  [...a.min, ...a.max].every((value, i) => {
+    const other = [...b.min, ...b.max][i] ?? NaN;
+    return Math.abs(value - other) <= MESH_PRECISION * Math.max(1, Math.abs(value));
+  });
+
+function facesAndEdges(solid: ManifoldSolid) {
+  const mesh = meshWithFaces(solid);
+  return [...extractFaces(mesh), ...extractEdges(mesh)];
+}
+
+/**
+ * Leaves out each shape that is no part of the solid, such as an edge of a wire. A list of only such
+ * shapes is an error, because an empty selection is the full solid.
+ */
+function onlyPartsOf<T>(
+  { manifold, node }: ManifoldShape,
+  items: readonly T[],
+  handleOf: (item: T) => KernelShape
+): T[] {
+  let boxes: ReturnType<typeof facesAndEdges> | undefined;
   const kept = items.filter((item) => {
-    const profile = asManifoldShape(handleOf(item));
-    return !profile || !comesFromWireSide(profile.node);
+    const handle = handleOf(item);
+    if (asManifoldShape(handle)) return false;
+    const { parent, box } = handle as PartHandle;
+    if (parent === node || !box) return true;
+    boxes ??= facesAndEdges(manifold);
+    return boxes.some((own) => isSameBox(own, box));
   });
   if (kept.length === 0 && items.length > 0) {
     throw new UnsupportedKernelOperationError(
-      'manifold: an edge of a wire selects no part of the solid'
+      'manifold: a shape that is not on the solid selects no part of it'
     );
   }
   return kept;
 }
 
-function describeSelection(selected: readonly KernelShape[]): Selection {
-  const handles = withoutWireSides(selected, (handle) => handle);
+function describeSelection(input: ManifoldShape, selected: readonly KernelShape[]): Selection {
+  const handles = onlyPartsOf(input, selected, (handle) => handle);
   const count = handles.length;
   if (count === 0) return { kind: 'all', count };
 
@@ -190,7 +224,7 @@ function rounded(
 ): ManifoldShape {
   const input = asShape(shape);
   const value = normalizeRadius(radius);
-  const selection = describeSelection(edges);
+  const selection = describeSelection(input, edges);
   const manifold = approxFilletMesh(module, unwrap(input), scalarRadius(value));
   return wrap(manifold, makeNode(op, { radius: value, selection }, [nodeOf(input)]));
 }
@@ -203,7 +237,7 @@ function chamferDistAngle(
   angleDeg: number
 ): ManifoldShape {
   const input = asShape(shape);
-  const selection = describeSelection(edges);
+  const selection = describeSelection(input, edges);
   const manifold = approxFilletMesh(module, unwrap(input), distance);
   return wrap(
     manifold,
@@ -271,7 +305,7 @@ function shell(
   tolerance: number | undefined
 ): ManifoldShape {
   const input = asShape(shape);
-  const selection = describeSelection(faces);
+  const selection = describeSelection(input, faces);
   const manifold =
     extrudeOpenTopShell(module, input, thickness) ??
     approxShellMesh(module, unwrap(input), thickness, false);
@@ -315,7 +349,7 @@ function draft(
     notImplemented('draft (per-face angle callback)');
   }
   const input = asShape(shape);
-  const selection = describeSelection(faces);
+  const selection = describeSelection(input, faces);
   return wrap(
     cloneSolid(unwrap(input)),
     makeNode('draft', { pullDirection, neutralPlane, angleDeg, selection }, [nodeOf(input)])
@@ -324,7 +358,7 @@ function draft(
 
 function defeature(shape: KernelShape, faces: readonly KernelShape[]): ManifoldShape {
   const input = asShape(shape);
-  const selection = describeSelection(faces);
+  const selection = describeSelection(input, faces);
   return wrap(cloneSolid(unwrap(input)), makeNode('defeature', { selection }, [nodeOf(input)]));
 }
 
@@ -353,8 +387,11 @@ function filletBatchEntry(
   }
 ): ManifoldShape {
   const input = asShape(entry.shape);
-  const edges = withoutWireSides(entry.edges, (e) => e.edge);
-  const selection = describeSelection(edges.map((e) => e.edge));
+  const edges = onlyPartsOf(input, entry.edges, (e) => e.edge);
+  const selection = describeSelection(
+    input,
+    edges.map((e) => e.edge)
+  );
   const radii = edges.map((e) =>
     e.r2 === undefined ? e.radius : ([e.radius, e.r2] as [number, number])
   );
