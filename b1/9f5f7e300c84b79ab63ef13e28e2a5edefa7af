@@ -1,0 +1,23 @@
+src/kernel/manifold/approximations.ts
+  s_dd1a7a8eded205::t_5a191ac3e8f85c 91-94,97,101-103,105
+src/kernel/manifold/profileOps.ts
+  s_dd1a7a8eded205::t_099408498541cb 146-147,158-168,186-189,191-192,202
+tests/manifoldProfileFace.test.ts
+  s_dd1a7a8eded205::t_77377341545c4c 23,629,632,637-638
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b19f5f7e300c84b79ab63ef13e28e2a5edefa7af",
+  "prompts": {},
+  "sessions": {
+    "s_dd1a7a8eded205": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9ce5c5c1-f4b9-4914-b06c-125ebb43235e",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
