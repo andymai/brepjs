@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.34.13](https://github.com/andymai/brepjs/compare/brepjs-v20.34.12...brepjs-v20.34.13) (2027-01-01)
+
+
+### Bug Fixes
+
+* **mesh:** close the mesh at a flat face that is almost 0 wide ([#3129](https://github.com/andymai/brepjs/issues/3129)) ([e5c3bcf](https://github.com/andymai/brepjs/commit/e5c3bcf0e18a7c5f990283812e84b7dd586d4b92))
+
 ## [20.34.12](https://github.com/andymai/brepjs/compare/brepjs-v20.34.11...brepjs-v20.34.12) (2026-12-31)
 
 
