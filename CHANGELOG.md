@@ -1,5 +1,40 @@
 # Changelog
 
+## [20.34.12](https://github.com/andymai/brepjs/compare/brepjs-v20.34.11...brepjs-v20.34.12) (2026-12-31)
+
+
+### Bug Fixes
+
+* **2d:** keep an outline with a small corner, and its holes, in offset() ([#3123](https://github.com/andymai/brepjs/issues/3123)) ([97ac0bb](https://github.com/andymai/brepjs/commit/97ac0bb80bf39f542a355546e0d2eb3c1903d435))
+
+## [20.34.11](https://github.com/andymai/brepjs/compare/brepjs-v20.34.10...brepjs-v20.34.11) (2026-12-31)
+
+
+### Bug Fixes
+
+* **brepkit:** make the offset of a curved outline exact ([#3121](https://github.com/andymai/brepjs/issues/3121)) ([f175016](https://github.com/andymai/brepjs/commit/f1750169409a2307bea76c56e06b2006741b5cf4))
+
+## [20.34.10](https://github.com/andymai/brepjs/compare/brepjs-v20.34.9...brepjs-v20.34.10) (2026-12-31)
+
+
+### Bug Fixes
+
+* **io:** read arc flags without a separator in an SVG path ([#3118](https://github.com/andymai/brepjs/issues/3118)) ([ed70ff1](https://github.com/andymai/brepjs/commit/ed70ff1cb1d8da745a5e05920e3309250412d902))
+
+## [20.34.9](https://github.com/andymai/brepjs/compare/brepjs-v20.34.8...brepjs-v20.34.9) (2026-12-31)
+
+
+### Bug Fixes
+
+* **sketching:** close an outline that ends almost at its start ([#3113](https://github.com/andymai/brepjs/issues/3113)) ([45286bf](https://github.com/andymai/brepjs/commit/45286bf20a130c942891096859d96878a44f82ab))
+
+## [20.34.8](https://github.com/andymai/brepjs/compare/brepjs-v20.34.7...brepjs-v20.34.8) (2026-12-31)
+
+
+### Bug Fixes
+
+* **2d:** give the correct offset of an ellipse, a Bezier curve or a loop ([#3108](https://github.com/andymai/brepjs/issues/3108)) ([a70131c](https://github.com/andymai/brepjs/commit/a70131c01c227b7b68be488ba73528cd1a082d0f))
+
 ## [20.34.7](https://github.com/andymai/brepjs/compare/brepjs-v20.34.6...brepjs-v20.34.7) (2026-12-31)
 
 

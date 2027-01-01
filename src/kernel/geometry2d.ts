@@ -15,7 +15,13 @@
  * @module
  */
 
-import { asBSpline2d, bezierSegments2d, fitBSpline2d, subBSpline2d } from './bspline2dFit.js';
+import {
+  asBSpline2d,
+  bezierSegments2d,
+  fitBSpline2d,
+  fullKnotVector,
+  subBSpline2d,
+} from './bspline2dFit.js';
 
 // ---------------------------------------------------------------------------
 // 2D Curve types
@@ -805,6 +811,24 @@ export function curveKnotParams(c: Curve2dObj): number[] {
 }
 
 /**
+ * The exact B-spline of a Bezier or B-spline basis over its trim range, traversed
+ * from `from` to `to`; null for an empty range, or a range that is not in the basis.
+ */
+export function trimmedPoleCurve(
+  basis: Bezier2d | BSpline2d,
+  from: number,
+  to: number
+): BSpline2d | null {
+  const [low, high] = [Math.min(from, to), Math.max(from, to)];
+  const { first, last } = curveBounds(basis);
+  if (low === high || low < first - 1e-9 || high > last + 1e-9) return null;
+  const sub = subBSpline2d(asBSpline2d(basis), low, high);
+  if (from < to) return sub;
+  const reversed = reverseCurve2d(sub);
+  return reversed.__bk2d === 'bspline' ? reversed : null;
+}
+
+/**
  * Offset `distance` to the right of the direction of travel (OCCT
  * `Geom2d_OffsetCurve`: a counter-clockwise circle grows). Lines and circles
  * are offset exactly; other curves are fitted within `tolerance` (by default
@@ -840,7 +864,8 @@ export function offsetCurve2d(c: Curve2dObj, distance: number, tolerance?: numbe
   }
 
   const { first, last } = curveBounds(flat);
-  const tol = tolerance ?? 1e-9 * Math.max(1, curveExtent(flat) + Math.abs(distance));
+  // The kernel measures a solid wrongly when one of its edges has thousands of poles.
+  const tol = tolerance ?? 1e-8 * Math.max(1, curveExtent(flat) + Math.abs(distance));
   return fitBSpline2d(
     (t) => {
       const [px, py] = evaluateCurve2d(flat, t);
@@ -1384,8 +1409,15 @@ function numericalIntersect(
     pts2.push({ t: t2, x: x2, y: y2 });
   }
 
+  // A sampled piece is nearer to its curve than the length of the longest piece.
+  const longest = (pts: { x: number; y: number }[]) =>
+    pts.reduce((max, p, i) => {
+      const next = pts[i + 1] ?? p;
+      return Math.max(max, Math.hypot(next.x - p.x, next.y - p.y));
+    }, 0);
+  const crossTol = Math.max(tolerance * 100, longest(pts1), longest(pts2));
+
   // Pre-compute segment bounds for curve2 (avoids recomputing N times in inner loop)
-  const crossTol = Math.max(tolerance * 100, 0.5);
   const seg2Bounds = new Float64Array(N * 6); // xmin, xmax, ymin, ymax, tmid, _pad per segment
   for (let j = 0; j < N; j++) {
     /* eslint-disable @typescript-eslint/no-non-null-assertion -- known array index */
@@ -1647,15 +1679,16 @@ function evaluateBezier(poles: [number, number][], t: number): [number, number] 
   /* eslint-enable @typescript-eslint/no-non-null-assertion */
 }
 
+/** The key is the list of knots, because `reverseCurve2d()` of an adapter changes the curve in place. */
+const fullKnotsOf = new WeakMap<readonly number[], number[]>();
+
 function evaluateBSpline2d(c: BSpline2d, t: number): [number, number] {
   /* eslint-disable @typescript-eslint/no-non-null-assertion -- knot-vector indices known valid by loop bounds */
-  // Expand knots with multiplicities
-  const fullKnots: number[] = [];
-  for (let i = 0; i < c.knots.length; i++) {
-    const mult = c.multiplicities[i] ?? 1;
-    for (let j = 0; j < mult; j++) {
-      fullKnots.push(c.knots[i]!);
-    }
+  // The offset of a curve can have thousands of knots, and each operation evaluates it many times.
+  let fullKnots = fullKnotsOf.get(c.knots);
+  if (!fullKnots) {
+    fullKnots = fullKnotVector(c);
+    fullKnotsOf.set(c.knots, fullKnots);
   }
 
   // De Boor evaluation
@@ -1668,13 +1701,12 @@ function evaluateBSpline2d(c: BSpline2d, t: number): [number, number] {
 
   // Find span
   let span = p;
-  for (let i = p; i < k - p - 1; i++) {
-    if (tClamped >= fullKnots[i]! && tClamped < fullKnots[i + 1]!) {
-      span = i;
-      break;
-    }
+  let high = k - p - 2;
+  while (span < high) {
+    const middle = (span + high + 1) >> 1;
+    if (fullKnots[middle]! <= tClamped) span = middle;
+    else high = middle - 1;
   }
-  if (tClamped >= fullKnots[k - p - 1]!) span = k - p - 2;
 
   // Extract relevant control points
   const d: [number, number][] = [];

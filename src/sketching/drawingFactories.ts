@@ -1,5 +1,5 @@
 import { unwrap } from '@/core/result.js';
-import { bug } from '@/core/errors.js';
+import { bug, safeIndex } from '@/core/errors.js';
 import {
   make2dCircle,
   make2dEllipse,
@@ -133,10 +133,12 @@ export const drawPointsInterpolation = (
       `Need at least 2 points for interpolation, got ${points.length}`
     );
   }
-  const curves = [unwrap(make2dInerpolatedBSplineCurve(points, approximationConfig))];
-  const firstPoint = points[0];
-  const lastPoint = points[points.length - 1];
-  if (options.closeShape && firstPoint && lastPoint && !samePoint(firstPoint, lastPoint)) {
+  const firstPoint = safeIndex(points, 0, 'drawPointsInterpolation');
+  const lastPoint = safeIndex(points, points.length - 1, 'drawPointsInterpolation');
+  const endsAtStart = options.closeShape && samePoint(firstPoint, lastPoint);
+  const path = endsAtStart ? [...points.slice(0, -1), firstPoint] : points;
+  const curves = [unwrap(make2dInerpolatedBSplineCurve(path, approximationConfig))];
+  if (options.closeShape && !endsAtStart) {
     curves.push(make2dSegmentCurve(lastPoint, firstPoint));
   }
 

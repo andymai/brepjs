@@ -41,11 +41,18 @@ export type CivilEngineeringSemantics =
 
 export type EngineeringSemantics = CivilEngineeringSemantics | OccurrenceIntent;
 
+export function parseEngineeringSemantics(value: unknown): EngineeringSemantics {
+  if (isRecord(value) && value['kind'] === 'occurrence') {
+    return occurrenceIntent.parse(value) as unknown as OccurrenceIntent;
+  }
+  validateCivilSemantics(value);
+  return value;
+}
+
 export function validateEngineeringSemantics(
   value: unknown
 ): asserts value is EngineeringSemantics {
-  if (isRecord(value) && value['kind'] === 'occurrence') occurrenceIntent.parse(value);
-  else validateCivilSemantics(value);
+  parseEngineeringSemantics(value);
 }
 
 function invalid(path: string, expectation: string): never {

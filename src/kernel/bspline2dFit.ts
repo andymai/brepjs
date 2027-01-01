@@ -323,7 +323,7 @@ export function fitBSpline2d(
   );
 }
 
-function fullKnotVector(c: BSpline2d): number[] {
+export function fullKnotVector(c: BSpline2d): number[] {
   const U: number[] = [];
   c.knots.forEach((k, i) => {
     for (let m = 0; m < (c.multiplicities[i] ?? 1); m++) U.push(k);
