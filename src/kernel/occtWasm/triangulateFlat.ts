@@ -9,6 +9,9 @@ import type { Vec3 } from '@/utils/vec3.js';
 /** A corner in the plane of the face, with the index of its 3D point. */
 type Corner = { x: number; y: number; index: number };
 
+/** The normal of a flat area, and the indices of its triangles into the points of all outlines. */
+export type FlatTriangles = { normal: Vec3; triangles: number[] };
+
 const turn = (a: Corner, b: Corner, c: Corner) =>
   (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
 
@@ -120,11 +123,10 @@ function withoutShortEdges(ring: Corner[], shortest: number): Corner[] {
 }
 
 /**
- * Triangles for a flat area. Each outline is closed, and the area is on its left side.
- *
- * @returns The normal, and the indices into the points of all outlines. Null if the outlines cross.
+ * The corners of the outlines in their plane, with the area on the left side, and its normal. The
+ * normal of an area of 0 is the Z axis.
  */
-export function triangulateFlat(outlines: Vec3[][]): { normal: Vec3; triangles: number[] } | null {
+function flatten(outlines: Vec3[][]) {
   let [nx, ny, nz] = [0, 0, 0];
   for (const outline of outlines) {
     outline.forEach((p, i) => {
@@ -135,8 +137,7 @@ export function triangulateFlat(outlines: Vec3[][]): { normal: Vec3; triangles: 
     });
   }
   const length = Math.hypot(nx, ny, nz);
-  if (!(length > 0)) return null;
-  const normal: Vec3 = [nx / length, ny / length, nz / length];
+  const normal: Vec3 = length > 0 ? [nx / length, ny / length, nz / length] : [0, 0, 1];
 
   // Leave out the longest component of the normal, and keep the area on the left side.
   const sizes = normal.map(Math.abs);
@@ -147,9 +148,83 @@ export function triangulateFlat(outlines: Vec3[][]): { normal: Vec3; triangles: 
   const rings = outlines.map((outline) =>
     outline.map((p): Corner => ({ x: p[u] ?? 0, y: p[v] ?? 0, index: index++ }))
   );
+  return { normal, length, rings };
+}
+
+/**
+ * Triangles for a flat area. Each outline is closed, and the area is on its left side.
+ *
+ * @returns The normal, and the indices into the points of all outlines. Null if the outlines cross.
+ */
+export function triangulateFlat(outlines: Vec3[][]): FlatTriangles | null {
+  const { normal, length, rings } = flatten(outlines);
   // An outline with very short edges can cross itself there, by less than the kernel tolerance.
   const shortest = Math.sqrt(length) * 1e-5;
   const triangles =
     trianglesOf(rings) ?? trianglesOf(rings.map((ring) => withoutShortEdges(ring, shortest)));
   return triangles && { normal, triangles };
+}
+
+/** Cut off the corner with the shortest third side first, so that a narrow ring gets short triangles. */
+function clipNarrowRing(ring: Corner[]): number[] {
+  const triangles: number[] = [];
+  while (ring.length > 2) {
+    const all = ring.map((b, at) => {
+      const a = ring.at(at - 1) ?? b;
+      const c = ring[(at + 1) % ring.length] ?? b;
+      return { at, abc: [a, b, c], turn: turn(a, b, c), side: Math.hypot(a.x - c.x, a.y - c.y) };
+    });
+    // Where two sides cross, the corner to cut off can turn a little to the right.
+    const ears = all.filter((corner) => corner.turn >= -0.1 * corner.side ** 2);
+    const ear = (ears.length ? ears : all).reduce((p, q) => (q.side < p.side ? q : p));
+    triangles.push(...ear.abc.map((p) => p.index));
+    ring.splice(ear.at, 1);
+  }
+  return triangles;
+}
+
+/**
+ * The triangles `own` of a flat area, and triangles for the parts that they leave out. `own` has
+ * three points for each triangle, and each of them is a point of an outline.
+ *
+ * Each edge of the result has a triangle on its left side, also where the outlines cross. Null if
+ * one of the parts goes around a hole.
+ */
+export function completeFlat(outlines: Vec3[][], own: Vec3[]): FlatTriangles | null {
+  const { normal, rings } = flatten(outlines);
+  const corners = rings.flat();
+  const keyOf = (p: Vec3) => String(p.map(Math.fround));
+  const indices = new Map(outlines.flat().map((p, i) => [keyOf(p), i]));
+  const indexOf = (p: Vec3) => indices.get(keyOf(p)) ?? -1;
+  const triangles = own.map(indexOf);
+  if (triangles.includes(-1)) return null;
+
+  const edge = (from: number, to: number) => from * corners.length + to;
+  const sides = outlines.map((outline) =>
+    outline.map((p, i) => edge(indexOf(p), indexOf(outline[(i + 1) % outline.length] ?? p)))
+  );
+  // The edges that have no triangle on their left side.
+  const open = new Set(sides.flat());
+  triangles.forEach((from, i) => {
+    const to = triangles[i % 3 < 2 ? i + 1 : i - 2] ?? from;
+    if (!open.delete(edge(from, to))) open.add(edge(to, from));
+  });
+  if (sides.length > 1 && sides.some((side) => side.every((e) => open.has(e)))) return null;
+
+  const startOf = (e: number) => Math.floor(e / corners.length);
+  for (const first of open) {
+    const ring: Corner[] = [];
+    let at = first;
+    let to = -1;
+    while (to !== startOf(first)) {
+      open.delete(at);
+      const corner = corners[startOf(at)];
+      if (corner) ring.push(corner);
+      to = at % corners.length;
+      if (to !== startOf(first)) at = [...open].find((e) => startOf(e) === to) ?? -1;
+      if (at < 0) return null;
+    }
+    triangles.push(...clipNarrowRing(ring));
+  }
+  return { normal, triangles };
 }
