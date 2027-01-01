@@ -684,15 +684,16 @@ const patchPoints = (u0: number, u1: number, v0: number, v1: number): Point2D[] 
 
 describe('FaceSketcher', () => {
   it('draws a closed rectangle in the middle of each box face', () => {
-    const b = box(20, 20, 20);
+    using b = box(20, 20, 20);
     for (const face of getFaces(b)) {
-      const sketched = new FaceSketcher(face)
+      const sketch = new FaceSketcher(face)
         .movePointerTo([0.2, 0.2])
         .lineTo([0.8, 0.2])
         .lineTo([0.8, 0.8])
         .lineTo([0.2, 0.8])
-        .close()
-        .face();
+        .close();
+      using sketched = sketch.face();
+      sketch.delete();
       expect(unwrap(measureArea(sketched))).toBeCloseTo(144, 6);
       const { xMin, xMax, yMin, yMax, zMin, zMax } = getBounds(sketched);
       const middle = [(xMin + xMax) / 2, (yMin + yMax) / 2, (zMin + zMax) / 2];

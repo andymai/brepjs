@@ -1,5 +1,5 @@
 import { describe, expect, it, beforeAll } from 'vitest';
-import { initKernel } from './setup.js';
+import { currentKernel, initKernel } from './setup.js';
 import {
   box,
   cylinder,
@@ -20,6 +20,7 @@ import {
   uvBounds,
   pointOnSurface,
   uvCoordinates,
+  classifyPointOnFace,
   projectPointOnFace,
   normalAt,
   faceCenter,
@@ -89,14 +90,16 @@ describe('uvBounds', () => {
   });
 
   it('gives the size of each face of a box', () => {
-    for (const f of getFaces(box(4, 6, 8, { at: [1, 2, 3] }))) {
+    using solid = box(4, 6, 8, { at: [1, 2, 3] });
+    for (const f of getFaces(solid)) {
       const { uMin, uMax, vMin, vMax } = uvBounds(f);
       expect((uMax - uMin) * (vMax - vMin)).toBeCloseTo(unwrap(measureArea(f)), 6);
     }
   });
 
   it.each([0, 30, 77])('is around the middle of each face of a box turned by %s', (angle) => {
-    const turned = rotate(box(4, 6, 8, { at: [1, 2, 3] }), angle, { axis: [1, 1, 0] });
+    using solid = box(4, 6, 8, { at: [1, 2, 3] });
+    using turned = rotate(solid, angle, { axis: [1, 1, 0] });
     for (const f of getFaces(turned)) {
       const corners = getVertices(f).map((corner) => vertexPosition(corner));
       const middle = [0, 1, 2].map((k) => corners.reduce((sum, p) => sum + (p[k] ?? 0), 0) / 4);
@@ -106,8 +109,34 @@ describe('uvBounds', () => {
     }
   });
 
+  it.each([0, 30, 77])('agrees with the UV of a point on a box turned by %s', (angle) => {
+    using solid = box(4, 6, 8, { at: [1, 2, 3] });
+    using turned = rotate(solid, angle, { axis: [1, 1, 0] });
+    for (const f of getFaces(turned)) {
+      const { uMin, uMax, vMin, vMax } = uvBounds(f);
+      const point = pointOnSurface(f, 0.25, 0.7);
+      const [u, v] = uvCoordinates(f, point);
+      expect((u - uMin) / (uMax - uMin)).toBeCloseTo(0.25, 6);
+      expect((v - vMin) / (vMax - vMin)).toBeCloseTo(0.7, 6);
+    }
+  });
+
+  // The opencascade.js build has no face classifier.
+  it.skipIf(currentKernel === 'occt')(
+    'holds the middle of each face, and no point beside it',
+    () => {
+      using solid = box(4, 6, 8, { at: [1, 2, 3] });
+      using turned = rotate(solid, 30, { axis: [1, 1, 0] });
+      for (const f of [...getFaces(solid), ...getFaces(turned)]) {
+        expect(classifyPointOnFace(f, pointOnSurface(f, 0.5, 0.5))).toBe('in');
+        expect(classifyPointOnFace(f, pointOnSurface(f, 1.2, 0.5))).toBe('out');
+      }
+    }
+  );
+
   it('includes the bulge of an arc', () => {
-    const top = getFaces(cylinder(5, 10, { at: [1, 2, 3] })).find(
+    using solid = cylinder(5, 10, { at: [1, 2, 3] });
+    const top = getFaces(solid).find(
       (f) => faceGeomType(f) === 'PLANE' && pointOnSurface(f, 0.5, 0.5)[2] > 10
     );
     if (!top) throw new Error('no top face');

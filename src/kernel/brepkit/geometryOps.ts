@@ -25,7 +25,8 @@ import {
   toArray,
   dist3,
   edgeParamRange,
-  planarRange,
+  faceRange,
+  planeFrame,
   warnOnce,
   nextSyntheticId,
   syntheticCompounds,
@@ -55,9 +56,7 @@ export function uvBounds(
   bk: BrepkitKernel,
   face: KernelShape
 ): { uMin: number; uMax: number; vMin: number; vMax: number } {
-  const id = unwrap(face, 'face');
-  // The domain of a plane has no relation to the face: it is the same for each plane.
-  const range = bk.getSurfaceType(id) === 'plane' ? planarRange(bk, id) : bk.getSurfaceDomain(id);
+  const range = faceRange(bk, unwrap(face, 'face'));
   return {
     uMin: wasmIndex(range, 0),
     uMax: wasmIndex(range, 1),
@@ -95,7 +94,11 @@ export function uvFromPoint(
   point: [number, number, number]
 ): [number, number] | null {
   try {
-    const result = bk.projectPointOnSurface(unwrap(face, 'face'), point[0], point[1], point[2]);
+    const id = unwrap(face, 'face');
+    // For a plane, brepkit gives the X and Y of the point as its U and V.
+    const plane = planeFrame(bk, id);
+    if (plane) return plane.uvOf(point);
+    const result = bk.projectPointOnSurface(id, point[0], point[1], point[2]);
     return [wasmIndex(result, 0), wasmIndex(result, 1)];
   } catch (e: unknown) {
     console.warn('brepkit: uvFromPoint failed:', e);

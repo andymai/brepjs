@@ -1800,7 +1800,6 @@ describe('BrepkitAdapter', () => {
   describe('production-quality upgrades (Phase 12-14)', () => {
     it('uvBounds queries actual surface domain', () => {
       const mock = createMockBrepKernel();
-      mock.getSurfaceType.mockReturnValue('cylinder');
       const adapter = new BrepkitAdapter(mock);
       const box = adapter.makeBox(1, 1, 1);
       const face = adapter.iterShapes(box, 'face')[0];

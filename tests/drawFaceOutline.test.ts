@@ -50,7 +50,9 @@ describe.skipIf(shouldSkipSuite('drawFaceOutline.exactCurves'))('drawFaceOutline
     expect(ends).toHaveLength(2);
     for (const end of ends) {
       const sketch = drawFaceOutline(end).sketchOnPlane() as Sketch;
-      expect(unwrap(measureArea(sketch.face()))).toBeCloseTo(400 - 18 * Math.PI, 6);
+      using outline = sketch.face();
+      expect(unwrap(measureArea(outline))).toBeCloseTo(400 - 18 * Math.PI, 6);
+      sketch.delete();
     }
   });
 
