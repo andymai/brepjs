@@ -215,7 +215,7 @@ onBeforeUnmount(() => observer?.disconnect());
       <section class="hero">
         <div class="wrap hero-top">
           <h1>
-            Exact CAD geometry,<br class="h1-break" /><span class="grad"
+            Exact CAD geometry, <br class="h1-break" /><span class="grad"
               >written in TypeScript.</span
             >
           </h1>
