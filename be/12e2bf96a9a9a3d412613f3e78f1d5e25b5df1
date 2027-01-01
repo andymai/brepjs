@@ -1,0 +1,25 @@
+src/kernel/manifold/helpers.ts
+  s_dd1a7a8eded205::t_964336b3c76ea8 72-86
+src/kernel/manifold/modifierOps.ts
+  s_dd1a7a8eded205::t_a41b52ae0000e8 5,29,35-40,53-57,70-73,278-299
+src/kernel/manifold/moduleCompat.ts
+  s_dd1a7a8eded205::t_ad77da08e17c38 4,12-15
+tests/manifoldVersions.test.ts
+  s_dd1a7a8eded205::t_d3812aa370e174 12-14,76-113,183-238
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "be12e2bf96a9a9a3d412613f3e78f1d5e25b5df1",
+  "prompts": {},
+  "sessions": {
+    "s_dd1a7a8eded205": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9ce5c5c1-f4b9-4914-b06c-125ebb43235e",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
