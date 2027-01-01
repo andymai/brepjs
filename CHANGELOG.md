@@ -1,5 +1,19 @@
 # Changelog
 
+## [20.34.19](https://github.com/andymai/brepjs/compare/brepjs-v20.34.18...brepjs-v20.34.19) (2027-01-01)
+
+
+### Bug Fixes
+
+* **operations:** give a shell for a loft of open wires ([#3141](https://github.com/andymai/brepjs/issues/3141)) ([7905121](https://github.com/andymai/brepjs/commit/79051210c84d28c4dd5a19ba43a1ba7bfeb1bfc8))
+
+## [20.34.18](https://github.com/andymai/brepjs/compare/brepjs-v20.34.17...brepjs-v20.34.18) (2027-01-01)
+
+
+### Bug Fixes
+
+* **operations:** keep the corners of a convex hull that are near each other ([#3142](https://github.com/andymai/brepjs/issues/3142)) ([6339dc2](https://github.com/andymai/brepjs/commit/6339dc291ca7dc9e82d1acf5fae4ab64ba5636f1))
+
 ## [20.34.17](https://github.com/andymai/brepjs/compare/brepjs-v20.34.16...brepjs-v20.34.17) (2027-01-01)
 
 
