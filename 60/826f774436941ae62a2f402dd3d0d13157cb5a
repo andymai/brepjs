@@ -1,0 +1,21 @@
+src/operations/convexHullFns.ts
+  s_dd1a7a8eded205::t_aa6fc4c0a52500 15-17,23,51
+tests/convexHullFns.test.ts
+  s_dd1a7a8eded205::t_fa112d6144e0e8 2-12,58-100
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "60826f774436941ae62a2f402dd3d0d13157cb5a",
+  "prompts": {},
+  "sessions": {
+    "s_dd1a7a8eded205": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9ce5c5c1-f4b9-4914-b06c-125ebb43235e",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
