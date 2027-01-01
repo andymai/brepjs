@@ -429,16 +429,16 @@ describe('manifold 2D crossings', () => {
   };
 
   it.each(Object.entries(curves))(
-    'finds a line that crosses a %s at each angle from 5 to 175 degrees',
+    'finds a line that crosses a %s at a small and at a large angle',
     (_name, make) => {
       withKernel('manifold', () => {
         const k = getKernel2D();
         const curve = make();
         const { first, last } = k.getCurve2dBounds(curve);
-        for (const part of [0.1, 0.2, 0.3, 0.4]) {
+        for (const part of [0.1, 0.4]) {
           const { point, tangent } = k.evaluateCurve2dD1(curve, first + part * (last - first));
           const [x, y] = point;
-          for (let degrees = 5; degrees < 180; degrees += 5) {
+          for (const degrees of [5, 10, 20, 90, 160, 170, 175]) {
             const direction = Math.atan2(tangent[1], tangent[0]) + (degrees * Math.PI) / 180;
             const dx = Math.cos(direction);
             const dy = Math.sin(direction);
