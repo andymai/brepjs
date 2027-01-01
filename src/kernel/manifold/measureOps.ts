@@ -80,11 +80,12 @@ function boxOf(shape: KernelShape): ManifoldBox {
   // Sub-shape witnesses (iterShapes) carry their precomputed OCCT AABB.
   const w = shape as { __manifoldSub?: boolean; box?: ManifoldBox } | null;
   if (w && w.__manifoldSub && w.box) return w.box;
-  // Profile placeholders (edge/wire/face/vertex) have no manifold solid; derive
-  // the AABB from the recorded outline/ring/pts.
-  const pts = profileWorldPoints(shape);
-  if (pts) return aabbOfPoints(pts);
-  return solidOf(shape).boundingBox() as ManifoldBox;
+  // A solid can also record the outline that it came from, so its own box comes first.
+  const solid = solidOf(shape) as { boundingBox?: () => ManifoldBox };
+  if (typeof solid.boundingBox === 'function') return solid.boundingBox();
+  const points = profileWorldPoints(shape);
+  if (!points) throw new Error('manifold: the shape has no solid and no points');
+  return aabbOfPoints(points);
 }
 
 function meshOf(shape: KernelShape): ManifoldMeshLike | undefined {
