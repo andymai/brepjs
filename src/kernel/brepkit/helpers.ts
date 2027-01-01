@@ -26,6 +26,8 @@ export interface BrepkitHandle {
   readonly type: ShapeType;
   /** Raw u32 arena index. */
   readonly id: number;
+  /** The wire that an edge was read from. Only the wire knows the direction of its edges. */
+  readonly wire?: number;
   /** No-op -- arena-based allocation doesn't free individual handles.
    *  Present for compatibility with OCCT's wasm-bindgen `.delete()` convention. */
   delete(): void;
@@ -66,6 +68,9 @@ export function faceHandle(id: number): BrepkitHandle {
 }
 export function edgeHandle(id: number): BrepkitHandle {
   return handle('edge', id);
+}
+export function wireEdgeHandles(bk: BrepkitKernel, wire: number): BrepkitHandle[] {
+  return toArray(bk.getWireEdges(wire)).map((id) => ({ ...edgeHandle(id), wire }));
 }
 export function wireHandle(id: number): BrepkitHandle {
   return handle('wire', id);
