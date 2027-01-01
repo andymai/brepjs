@@ -26,6 +26,8 @@ jobs:
     with:
       scan-args: |-
         --lockfile=package-lock.json
+        --lockfile=packages/brepjs-mesh2solid/engine/Cargo.lock
+        --lockfile=packages/brepjs-voxel-wasm/Cargo.lock
     permissions:
       actions: read
       contents: read
@@ -38,6 +40,8 @@ jobs:
     with:
       scan-args: |-
         --lockfile=package-lock.json
+        --lockfile=packages/brepjs-mesh2solid/engine/Cargo.lock
+        --lockfile=packages/brepjs-voxel-wasm/Cargo.lock
     permissions:
       actions: read
       contents: read
