@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.34.27](https://github.com/andymai/brepjs/compare/brepjs-v20.34.26...brepjs-v20.34.27) (2027-01-01)
+
+
+### Bug Fixes
+
+* **manifold:** give a face with three or more loops the correct area ([#3165](https://github.com/andymai/brepjs/issues/3165)) ([accf918](https://github.com/andymai/brepjs/commit/accf918a4d385fe08f633f5f744884dcad1bb7d5))
+
 ## [20.34.26](https://github.com/andymai/brepjs/compare/brepjs-v20.34.25...brepjs-v20.34.26) (2027-01-01)
 
 
