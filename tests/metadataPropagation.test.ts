@@ -201,8 +201,7 @@ describe('metadata propagation pipeline', () => {
   });
 
   describe('full metadata propagation through an offset', () => {
-    it.for([2, -2])('keeps the metadata of each face for %s', (distance, ctx) => {
-      skipIfDiverges(ctx, 'offset.faceHistory');
+    it.each([2, -2])('keeps the metadata of each face for %s', (distance) => {
       using block = box(20, 20, 20);
       const sideOf = (face: Face<Dimension>) =>
         normalAt(face as Face)
