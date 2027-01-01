@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.34.26](https://github.com/andymai/brepjs/compare/brepjs-v20.34.25...brepjs-v20.34.26) (2027-01-01)
+
+
+### Bug Fixes
+
+* **occt:** close the curve of interpolateCurve() with the option periodic ([#3161](https://github.com/andymai/brepjs/issues/3161)) ([4d8c772](https://github.com/andymai/brepjs/commit/4d8c77219000e7e383cc3f8c2eb239e1be5210b7))
+
 ## [20.34.25](https://github.com/andymai/brepjs/compare/brepjs-v20.34.24...brepjs-v20.34.25) (2027-01-01)
 
 
