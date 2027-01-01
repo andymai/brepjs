@@ -605,6 +605,20 @@ describe('pen arcs on a plane', () => {
 });
 
 describe('Projection and face outline', () => {
+  it.each([
+    ['front', 40, 30],
+    ['top', 40, 10],
+    ['right', 10, 30],
+  ] as const)(
+    'drawProjection gives the %s view its width and its height',
+    (view, width, height) => {
+      using block = box(40, 10, 30);
+      const { boundingBox } = drawProjection(block, view).visible;
+      expect(boundingBox.width).toBeCloseTo(width, 5);
+      expect(boundingBox.height).toBeCloseTo(height, 5);
+    }
+  );
+
   it('drawProjection returns visible and hidden drawings', () => {
     const result = drawProjection(makeBaseBox(10, 10, 10), 'front');
     expect(result.visible).toBeInstanceOf(Drawing);

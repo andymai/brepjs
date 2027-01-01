@@ -26,7 +26,6 @@ import {
   dist3,
   edgeParamRange,
   faceRange,
-  planeFrame,
   warnOnce,
   nextSyntheticId,
   syntheticCompounds,
@@ -94,11 +93,7 @@ export function uvFromPoint(
   point: [number, number, number]
 ): [number, number] | null {
   try {
-    const id = unwrap(face, 'face');
-    // For a plane, brepkit gives the X and Y of the point as its U and V.
-    const plane = planeFrame(bk, id);
-    if (plane) return plane.uvOf(point);
-    const result = bk.projectPointOnSurface(id, point[0], point[1], point[2]);
+    const result = bk.projectPointOnSurface(unwrap(face, 'face'), point[0], point[1], point[2]);
     return [wasmIndex(result, 0), wasmIndex(result, 1)];
   } catch (e: unknown) {
     console.warn('brepkit: uvFromPoint failed:', e);
@@ -502,8 +497,18 @@ export function classifyPointOnFace(
       'classifyPointOnFace() tolerance parameter is not supported; brepkit uses domain-based classification.'
     );
   }
-  const { uMin, uMax, vMin, vMax } = uvBounds(bk, face);
-  return u < uMin || u > uMax || v < vMin || v > vMax ? 'out' : 'in';
+  const faceId = unwrap(face, 'face');
+  const domain = bk.getSurfaceDomain(faceId);
+  // domain = [uMin, uMax, vMin, vMax]
+  if (
+    u < wasmIndex(domain, 0) ||
+    u > wasmIndex(domain, 1) ||
+    v < wasmIndex(domain, 2) ||
+    v > wasmIndex(domain, 3)
+  ) {
+    return 'out';
+  }
+  return 'in';
 }
 
 export function classifyPointRobust(

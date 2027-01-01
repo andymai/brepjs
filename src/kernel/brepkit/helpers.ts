@@ -302,28 +302,21 @@ export function edgeBoxPoints(
 const PLANE_RANGE = 1e6;
 
 /**
- * The U and V axes of a plane, and the U and V of a point along them, or `undefined` for another
- * surface. For a plane that is not parallel to X, Y or Z, brepkit gives axes that are shorter than 1.
+ * The ranges of a face along U and V. For a plane, they come from its outline and from the axes of
+ * `evaluateSurface()`. These are shorter than 1 when the plane is not parallel to X, Y or Z.
  */
-export function planeFrame(bk: BrepkitKernel, faceId: number) {
-  if (Math.abs(wasmIndex(bk.getSurfaceDomain(faceId), 0)) < PLANE_RANGE) return undefined;
+export function faceRange(bk: BrepkitKernel, faceId: number): ArrayLike<number> {
+  const domain = bk.getSurfaceDomain(faceId);
+  if (Math.abs(wasmIndex(domain, 0)) < PLANE_RANGE) return domain;
   const at = (u: number, v: number) => vec3At(bk.evaluateSurface(faceId, u, v));
   const origin = at(0, 0);
   const fromOrigin = ([x, y, z]: Point): Point => [x - origin[0], y - origin[1], z - origin[2]];
   const axes: [Point, Point] = [fromOrigin(at(1, 0)), fromOrigin(at(0, 1))];
-  const along = (axis: Point, p: Point) => dot3(fromOrigin(p), axis) / dot3(axis, axis);
-  const uvOf = (p: Point): [number, number] => [along(axes[0], p), along(axes[1], p)];
-  return { axes, uvOf };
-}
-
-/** The ranges of a face along U and V. */
-export function faceRange(bk: BrepkitKernel, faceId: number): ArrayLike<number> {
-  const plane = planeFrame(bk, faceId);
-  if (!plane) return bk.getSurfaceDomain(faceId);
   const points = toArray(bk.getWireEdges(bk.getFaceOuterWire(faceId)))
-    .flatMap((edgeId) => edgeBoxPoints(bk, edgeId, plane.axes))
-    .map(plane.uvOf);
-  const [us, vs] = [points.map(([u]) => u), points.map(([, v]) => v)];
+    .flatMap((edgeId) => edgeBoxPoints(bk, edgeId, axes))
+    .map(fromOrigin);
+  const along = (axis: Point) => points.map((p) => dot3(p, axis) / dot3(axis, axis));
+  const [us, vs] = [along(axes[0]), along(axes[1])];
   return [Math.min(...us), Math.max(...us), Math.min(...vs), Math.max(...vs)];
 }
 
