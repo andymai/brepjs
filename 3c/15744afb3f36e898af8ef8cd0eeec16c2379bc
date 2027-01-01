@@ -1,0 +1,31 @@
+docs/errors.md
+  s_dd1a7a8eded205::t_5e44159258af0a 66
+src/core/errors.ts
+  s_dd1a7a8eded205::t_25e1b8c8c6bfaa 38
+src/kernel/brepkit/constructionOps.ts
+  s_dd1a7a8eded205::t_73ec8bd215bf24 184-188,196-200,334-338
+src/kernel/conicAxes.ts
+  s_dd1a7a8eded205::t_f82b3d9daf17da 15,17,33,38-40
+src/topology/curveBuilders.ts
+  s_dd1a7a8eded205::t_4ad423ec1238b2 6,31,40-46,89,99-116,123-127
+src/topology/primitiveFns.ts
+  s_dd1a7a8eded205::t_827df18cbbc4a2 283,345
+tests/conicAxes.test.ts
+  s_dd1a7a8eded205::t_3a2adb04d1081c 5,20,23-24,127-145,157
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3c15744afb3f36e898af8ef8cd0eeec16c2379bc",
+  "prompts": {},
+  "sessions": {
+    "s_dd1a7a8eded205": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9ce5c5c1-f4b9-4914-b06c-125ebb43235e",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
