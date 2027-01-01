@@ -1,0 +1,35 @@
+.github/workflows/ci.yml
+  s_dd1a7a8eded205::t_c3992e4fc1612e 73
+.github/workflows/osv-scan.yml
+  s_dd1a7a8eded205::t_4d69a434c048e5 29-30,43-44
+.github/workflows/release-please.yml
+  s_dd1a7a8eded205::t_fc8515ab38336c 34,195-199
+scripts/ensure-wasm.sh
+  s_cafa1b29eba7d6::t_4b96b4c085ba70 7-8,16,19-20,22-34,37-44,51,53,55,66-67
+tests/ensureWasm.test.ts
+  s_cafa1b29eba7d6::t_c75d52f5673be7 1-86
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7f71e0528ab13d7c26b254e92c4fae9ae4ab5616",
+  "prompts": {},
+  "sessions": {
+    "s_cafa1b29eba7d6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a32ef1b1-d640-4058-a083-975798c4f72a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    },
+    "s_dd1a7a8eded205": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9ce5c5c1-f4b9-4914-b06c-125ebb43235e",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
