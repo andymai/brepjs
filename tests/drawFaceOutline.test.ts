@@ -3,14 +3,20 @@ import { initKernel } from './setup.js';
 import { shouldSkipSuite } from './helpers/kernelDivergences.js';
 import {
   box,
+  curveEndPoint,
+  curveStartPoint,
+  cut,
   cylinder,
   draw,
   drawFaceOutline,
   drawProjection,
   drawRectangle,
   faceGeomType,
+  getEdges,
   getFaces,
+  getOrientation,
   measureArea,
+  normalAt,
   translate,
   unwrap,
   type Sketch,
@@ -33,6 +39,30 @@ describe.skipIf(shouldSkipSuite('drawFaceOutline.exactCurves'))('drawFaceOutline
     for (const end of ends) {
       const sketch = drawFaceOutline(end).offset(1).sketchOnPlane() as Sketch;
       expect(unwrap(measureArea(sketch.face()))).toBeCloseTo(36 * Math.PI, 6);
+    }
+  });
+
+  it('keeps the outline in one piece when two faces use an edge in opposite directions', () => {
+    using block = box(20, 20, 5);
+    using tool = cylinder(6, 20, { at: [20, 10, -5] });
+    using plate = unwrap(cut(block, tool));
+    const ends = getFaces(plate).filter((f) => Math.abs(normalAt(f)[2]) > 0.9);
+    expect(ends).toHaveLength(2);
+    for (const end of ends) {
+      const sketch = drawFaceOutline(end).sketchOnPlane() as Sketch;
+      using outline = sketch.face();
+      expect(unwrap(measureArea(outline))).toBeCloseTo(400 - 18 * Math.PI, 6);
+      sketch.delete();
+    }
+  });
+
+  it('gives each edge of a face its direction in the outline', () => {
+    using block = box(10, 20, 30);
+    for (const face of getFaces(block)) {
+      const starts = getEdges(face).map((edge) =>
+        (getOrientation(edge) === 'forward' ? curveStartPoint(edge) : curveEndPoint(edge)).join()
+      );
+      expect(new Set(starts).size).toBe(4);
     }
   });
 

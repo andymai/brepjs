@@ -40,6 +40,7 @@ import {
   isValid,
   getEdges,
   getFaces,
+  getBounds,
   getWires,
   measureArea,
   measureVolume,
@@ -604,6 +605,20 @@ describe('pen arcs on a plane', () => {
 });
 
 describe('Projection and face outline', () => {
+  it.each([
+    ['front', 40, 30],
+    ['top', 40, 10],
+    ['right', 10, 30],
+  ] as const)(
+    'drawProjection gives the %s view its width and its height',
+    (view, width, height) => {
+      using block = box(40, 10, 30);
+      const { boundingBox } = drawProjection(block, view).visible;
+      expect(boundingBox.width).toBeCloseTo(width, 5);
+      expect(boundingBox.height).toBeCloseTo(height, 5);
+    }
+  );
+
   it('drawProjection returns visible and hidden drawings', () => {
     const result = drawProjection(makeBaseBox(10, 10, 10), 'front');
     expect(result.visible).toBeInstanceOf(Drawing);
@@ -682,18 +697,24 @@ const patchPoints = (u0: number, u1: number, v0: number, v1: number): Point2D[] 
 ];
 
 describe('FaceSketcher', () => {
-  it('draws a closed rectangle on a box face', () => {
-    const b = box(20, 20, 20);
-    const face = getFaces(b)[0]!; // eslint-disable-line @typescript-eslint/no-non-null-assertion
-    const sketch = new FaceSketcher(face)
-      .movePointerTo([0.2, 0.2])
-      .lineTo([0.8, 0.2])
-      .lineTo([0.8, 0.8])
-      .lineTo([0.2, 0.8])
-      .close();
-    expect(sketch).toBeDefined();
-    const area = unwrap(measureArea(sketch.face()));
-    expect(area).toBeGreaterThan(0);
+  it('draws a closed rectangle in the middle of each box face', () => {
+    using b = box(20, 20, 20);
+    for (const face of getFaces(b)) {
+      const sketch = new FaceSketcher(face)
+        .movePointerTo([0.2, 0.2])
+        .lineTo([0.8, 0.2])
+        .lineTo([0.8, 0.8])
+        .lineTo([0.2, 0.8])
+        .close();
+      using sketched = sketch.face();
+      sketch.delete();
+      expect(unwrap(measureArea(sketched))).toBeCloseTo(144, 6);
+      const { xMin, xMax, yMin, yMax, zMin, zMax } = getBounds(sketched);
+      const middle = [(xMin + xMax) / 2, (yMin + yMax) / 2, (zMin + zMax) / 2];
+      faceCenter(face).forEach((value, k) => {
+        expect(middle[k]).toBeCloseTo(value, 6);
+      });
+    }
   });
 
   it('done returns an open sketch with default direction', () => {
