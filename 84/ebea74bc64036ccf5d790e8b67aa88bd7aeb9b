@@ -1,0 +1,70 @@
+src/core/planeOps.ts
+  s_dd1a7a8eded205::t_063450f33337ed 30,47
+src/core/result.ts
+  s_dd1a7a8eded205::t_063450f33337ed 3
+src/core/vecOps.ts
+  s_dd1a7a8eded205::t_063450f33337ed 3
+apps/docs/agent/cli.md
+  s_dd1a7a8eded205::t_bf3b6c0f4855b7 173,179
+packages/brepjs-cad/skills/brepjs-implement/references/operation-tiers.md
+  s_dd1a7a8eded205::t_b4bcd03643ceb8 23-25
+src/kernel/manifold/measureOps.ts
+  s_dd1a7a8eded205::t_7486c052c6b544 5-8
+apps/docs/integration/frameworks.md
+  s_dd1a7a8eded205::t_f17c6a8b8a5b06 227
+src/core/validityTypes.ts
+  s_dd1a7a8eded205::t_063450f33337ed 181
+packages/brepjs-bim/src/familiesOpeningCutter.ts
+  s_dd1a7a8eded205::t_6e985497b54841 111
+llms.txt
+  s_dd1a7a8eded205::t_bf3b6c0f4855b7 50
+src/kernel/manifold/ioOps.ts
+  s_dd1a7a8eded205::t_063450f33337ed 8-10
+apps/docs/tasks/parametric-csg.md
+  s_dd1a7a8eded205::t_bf3b6c0f4855b7 84
+src/core/disposal.ts
+  s_dd1a7a8eded205::t_7486c052c6b544 489
+src/kernel/manifold/README.md
+  s_dd1a7a8eded205::t_b8ef17cadca8de 38
+  s_dd1a7a8eded205::t_063450f33337ed 6-10,12-16,59-63
+  s_dd1a7a8eded205::t_7486c052c6b544 23-37,39-48
+llms-full.txt
+  s_dd1a7a8eded205::t_a1da28c7845463 1952,1957-1959,1962-1977,1980-1989,1993,1995,1997,2000,2003,2006,2009,2013-2016,2018-2019,2021-2022,2024-2025,2027-2028,2030-2051
+  s_dd1a7a8eded205::t_bf3b6c0f4855b7 50
+  s_dd1a7a8eded205::t_8c4cd987fe3e86 1953-1956
+apps/docs/integration/compatibility.md
+  s_dd1a7a8eded205::t_6ae319cdfd2f1e 80-86
+packages/brepjs-bim/tests/familiesOpeningCutter.test.ts
+  s_dd1a7a8eded205::t_6632a076ca2bf9 677-681,684,694,703,712,732
+tests/errors.test.ts
+  s_dd1a7a8eded205::t_21a2348dce6455 1,114-121
+apps/docs/reference/errors.md
+  s_dd1a7a8eded205::t_7486c052c6b544 258
+  s_dd1a7a8eded205::t_bf3b6c0f4855b7 132
+src/core/kernelCall.ts
+  s_dd1a7a8eded205::t_063450f33337ed 121
+apps/docs/tasks/fillets.md
+  s_dd1a7a8eded205::t_b4bcd03643ceb8 184-186,189,194-196,198
+  s_dd1a7a8eded205::t_5c299ffdfc7cd8 144,182
+apps/docs/families/openings.md
+  s_dd1a7a8eded205::t_012fbaffc7e113 126
+docs/compatibility.md
+  s_dd1a7a8eded205::t_bf3b6c0f4855b7 43,49
+  s_dd1a7a8eded205::t_eed80c8b05d770 50
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "84ebea74bc64036ccf5d790e8b67aa88bd7aeb9b",
+  "prompts": {},
+  "sessions": {
+    "s_dd1a7a8eded205": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9ce5c5c1-f4b9-4914-b06c-125ebb43235e",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
