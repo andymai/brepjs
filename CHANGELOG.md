@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.34.14](https://github.com/andymai/brepjs/compare/brepjs-v20.34.13...brepjs-v20.34.14) (2027-01-01)
+
+
+### Bug Fixes
+
+* **occt:** make the fillet for a radius pair with a 0 ([#3131](https://github.com/andymai/brepjs/issues/3131)) ([0c87be9](https://github.com/andymai/brepjs/commit/0c87be97e4fe1210e230aa40cf4dc16e53040d30))
+
 ## [20.34.13](https://github.com/andymai/brepjs/compare/brepjs-v20.34.12...brepjs-v20.34.13) (2027-01-01)
 
 
