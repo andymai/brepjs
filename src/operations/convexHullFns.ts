@@ -12,11 +12,15 @@ import { type Result, ok, err } from '@/core/result.js';
 import { validationError, kernelError, BrepErrorCode } from '@/core/errors.js';
 import { getKernel } from '@/kernel/index.js';
 
+/** The tolerance of the kernel. Points that are nearer to each other are the same point. */
+const SAME_POINT = 1e-7;
+
 /**
  * Compute the 3D convex hull of a point cloud.
  *
  * Returns the tightest convex solid enclosing all given points.
  * At least 4 non-coplanar points are required to form a solid.
+ * Points that are nearer to each other than 1e-7 are one point, but not on brepkit.
  *
  * @param points - Array of 3D coordinates.
  * @returns `Result<Solid>` — the convex hull solid, or an error.
@@ -44,7 +48,7 @@ export function convexHull(points: ReadonlyArray<Vec3>): Result<Solid> {
   try {
     const kernel = getKernel();
     const objPoints = points.map((p) => ({ x: p[0], y: p[1], z: p[2] }));
-    const result = kernel.hullFromPoints(objPoints, 0.1);
+    const result = kernel.hullFromPoints(objPoints, SAME_POINT);
     const cast = castResultShape(result);
 
     if (!isSolid(cast)) {
