@@ -3,6 +3,7 @@ import { getKernel } from '@/kernel/index.js';
 import { bug } from '@/core/errors.js';
 import {
   chamferCurves,
+  closeGaps,
   Curve2D,
   dogboneFilletCurves,
   filletCurves,
@@ -456,7 +457,13 @@ export class BaseSketcher2d {
   protected _closeSketch(): void {
     if (!samePoint(this.pointer, this.firstPoint)) {
       this.lineTo(this.firstPoint);
+      return;
     }
+    // The curves can have other units than the pen, as on a face.
+    const gap = distance2d(this._convertToUV(this.pointer), this._convertToUV(this.firstPoint));
+    const curves = this.pendingCurves;
+    this.pendingCurves = closeGaps(curves, 2 * gap);
+    for (const curve of curves) if (!this.pendingCurves.includes(curve)) curve.delete();
   }
 
   protected _closeWithMirror(): void {
