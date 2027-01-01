@@ -47,7 +47,9 @@ export function makeEvolutionOps(module: ManifoldModule): KernelEvolutionOps {
         for (const source of sources) {
           const hash = topology.hashCode(source, bound);
           deleted.delete(hash);
-          modified.set(hash, [...(modified.get(hash) ?? []), topology.hashCode(faces[i], bound)]);
+          const results = modified.get(hash) ?? [];
+          results.push(topology.hashCode(faces[i], bound));
+          modified.set(hash, results);
         }
       });
       return { shape, evolution, diagnostics: NO_DIAGNOSTICS };

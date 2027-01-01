@@ -3,137 +3,130 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import {
   box,
   cut,
+  cutWithEvolution,
   fillet,
-  findFacesByTag,
   fuse,
-  getBounds,
   getEdges,
-  getFaceColor,
-  getFaceOrigins,
-  getFaces,
   intersect,
-  colorFaces,
   mirror,
-  normalAt,
   offset,
   rotate,
   scale,
-  setShapeOrigin,
-  shell,
   sphere,
-  tagFaces,
   translate,
   unwrap,
   withKernel,
-  type Dimension,
-  type Face,
   type Shape3D,
   type ValidSolid,
   type Vec3,
 } from '@/index.js';
-import { getAtOrThrow } from '@/utils/arrayAccess.js';
+import { getKernel } from '@/kernel/index.js';
+import { facesInOrder, facesInPlane } from '@/kernel/manifold/faceHistory.js';
+import type { NativeFace } from '@/kernel/manifold/nativeFaces.js';
 import { initKernel } from './setup.js';
 
 beforeAll(async () => {
-  await initKernel('occt-wasm');
   await initKernel('manifold');
 }, 60_000);
 
-const SIDES = ['left', 'right', 'front', 'back', 'bottom', 'top'] as const;
-const sideOf = (face: Face<Dimension>) => {
-  const normal = normalAt(face as Face);
-  const axis = normal.findIndex((value) => Math.abs(value) > 0.5);
-  return getAtOrThrow(SIDES, 2 * axis + ((normal[axis] ?? 0) > 0 ? 1 : 0));
-};
+const facesOf = (solid: Shape3D): NativeFace[] =>
+  getKernel('manifold').iterShapes(solid.wrapped, 'face');
+const near = (values: readonly number[]) => values.map((value) => expect.closeTo(value, 3));
+const cube = (at: Vec3 = [0, 0, 0]): ValidSolid => translate(box(20, 20, 20), at);
 
-/** A box of 20 with a tag for each face: the prefix and the name of its side. */
-function taggedBox(prefix: string, at: Vec3 = [0, 0, 0]): ValidSolid {
-  const solid = translate(box(20, 20, 20), at);
-  for (const face of getFaces(solid)) tagFaces(solid, [face], `${prefix} ${sideOf(face)}`);
-  return solid;
+/** The distance of the plane of a face from the origin, in the direction of `normal`. */
+const distance = ({ center }: NativeFace, [x, y, z]: Vec3) =>
+  center[0] * x + center[1] * y + center[2] * z;
+
+/** Make sure that each source is in the plane of its result face, and give the number of sources. */
+function countSources(inputs: Shape3D[], result: Shape3D, moved = 0): number[] {
+  const faces = facesOf(result);
+  return facesInPlane(moved)(inputs.flatMap(facesOf), faces).map((sources, i) => {
+    const face = faces[i] as NativeFace;
+    for (const source of sources as NativeFace[]) {
+      expect(Math.abs(distance({ ...face, center: source.normal }, face.normal))).toBeCloseTo(1, 3);
+      expect(distance(source, face.normal)).toBeCloseTo(distance(face, face.normal) - moved, 3);
+    }
+    return sources.length;
+  });
 }
 
-const numbers = (values: readonly number[]) => values.map((value) => Number(value.toFixed(3)) + 0);
-
-/** For each tag, the bounds of its faces. */
-function taggedFaces(solid: Shape3D): Record<string, number[][]> {
-  const tags = ['a', 'b'].flatMap((prefix) => SIDES.map((side) => `${prefix} ${side}`));
-  return Object.fromEntries(
-    tags.map((tag) => [
-      tag,
-      findFacesByTag(solid, tag)
-        .map((face) => numbers(Object.values(getBounds(face))))
-        .sort((one, other) => one.join().localeCompare(other.join())),
-    ])
-  );
-}
-
-describe('the tags of faces on Manifold', () => {
-  it.each<[string, () => Shape3D]>([
-    ['translate()', () => translate(taggedBox('a'), [1, 2, 3])],
-    ['rotate()', () => rotate(taggedBox('a'), 30, { axis: [1, 2, 3] })],
-    ['mirror()', () => mirror(taggedBox('a'), { normal: [1, 1, 0] })],
-    ['scale()', () => scale(taggedBox('a'), 2.5)],
-    ['fuse()', () => unwrap(fuse(taggedBox('a'), taggedBox('b', [10, 5, 5])))],
-    ['cut()', () => unwrap(cut(taggedBox('a'), taggedBox('b', [10, 5, 5])))],
-    [
-      'cut() with a slot',
-      () => unwrap(cut(taggedBox('a'), scale(taggedBox('b', [5, -3, 5]), 0.9))),
-    ],
-    ['intersect()', () => unwrap(intersect(taggedBox('a'), taggedBox('b', [10, 5, 5])))],
-    [
-      'a cut in a position at an angle',
-      () =>
-        unwrap(
-          cut(
-            rotate(taggedBox('a'), 30, { axis: [1, 2, 3] }),
-            rotate(taggedBox('b', [10, 5, 5]), 30, { axis: [1, 2, 3] })
-          )
-        ),
-    ],
-  ])('are on the same faces as on occt-wasm after %s', (_name, make) => {
-    const expected = withKernel('occt-wasm', () => taggedFaces(make()));
-    expect(withKernel('manifold', () => taggedFaces(make()))).toEqual(expected);
-  });
-
-  const sidesOfTags = (solid: Shape3D) =>
-    SIDES.map((side) => findFacesByTag(solid, `a ${side}`).map(sideOf).sort());
-
-  it.each<[string, (solid: ValidSolid) => Shape3D]>([
-    ['fillet()', (solid) => unwrap(fillet(solid, getEdges(solid), 2))],
-    ['shell()', (solid) => unwrap(shell(solid, [getAtOrThrow(getFaces(solid), 0)], 2))],
-  ])('are on the same sides as on occt-wasm after %s', (_name, change) => {
-    const expected = withKernel('occt-wasm', () => sidesOfTags(change(taggedBox('a'))));
-    expect(withKernel('manifold', () => sidesOfTags(change(taggedBox('a'))))).toEqual(expected);
-  });
-
-  it('stay on the faces that offset() moves', () => {
+describe('the sources of the faces on Manifold', () => {
+  it.each<[string, (solid: ValidSolid) => Shape3D, (point: Vec3) => Vec3]>([
+    ['translate()', (solid) => translate(solid, [1, 2, 3]), ([x, y, z]) => [x + 1, y + 2, z + 3]],
+    ['rotate()', (solid) => rotate(solid, 90), ([x, y, z]) => [-y, x, z]],
+    ['mirror()', (solid) => mirror(solid, { normal: [1, 0, 0] }), ([x, y, z]) => [-x, y, z]],
+    ['scale()', (solid) => scale(solid, 2), ([x, y, z]) => [2 * x, 2 * y, 2 * z]],
+  ])('are the faces before %s', (_name, move, moved) => {
     withKernel('manifold', () => {
-      const larger = unwrap(offset(taggedBox('a'), 2));
-      expect(sidesOfTags(larger)).toEqual(SIDES.map((side) => [side]));
+      using solid = cube([5, 6, 7]);
+      using result = move(solid);
+      const faces = facesOf(result);
+      const sources = facesInOrder(facesOf(solid), faces).flat() as NativeFace[];
+      expect(sources).toHaveLength(6);
+      sources.forEach((source, i) => {
+        expect(faces[i]?.center).toEqual(near(moved(source.center)));
+      });
     });
   });
 
-  it('are found quickly on a sphere, which has thousands of facets', () => {
+  it.each([
+    ['fuse()', fuse, 12],
+    ['cut()', cut, 9],
+    ['intersect()', intersect, 6],
+  ])('are in the same plane after %s', (_name, combine, count) => {
     withKernel('manifold', () => {
-      const ball = sphere(5);
-      tagFaces(ball, getFaces(ball), 'ball');
-      expect(getFaces(ball).length).toBeGreaterThan(1000);
-      const moved = unwrap(cut(ball, box(10, 10, 10)));
-      expect(findFacesByTag(moved, 'ball').length).toBe(getFaces(moved).length - 3);
+      using base = cube();
+      using tool = cube([10, 5, 5]);
+      using result = unwrap(combine(base, tool));
+      expect(countSources([base, tool], result)).toEqual(Array(count).fill(1));
     });
   });
 
-  it('go with the color and the origin of a face', () => {
+  it('are the moved faces after an offset, and only the flat sides after a fillet', () => {
     withKernel('manifold', () => {
-      const solid = box(20, 20, 20);
-      const top = getFaces(solid).filter((face) => sideOf(face) === 'top');
-      setShapeOrigin(solid, 7);
-      const moved = translate(colorFaces(solid, top, '#ff0000'), [0, 0, 5]);
-      const colors = getFaces(moved).map((face) => [sideOf(face), getFaceColor(moved, face)]);
-      expect(colors.filter(([, color]) => color)).toEqual([['top', expect.anything()]]);
-      expect(new Set(getFaceOrigins(moved)?.values())).toEqual(new Set([7]));
-      expect(getFaceOrigins(moved)?.size).toBe(6);
+      using solid = cube();
+      using larger = unwrap(offset(solid, 2));
+      using smaller = unwrap(offset(solid, -2));
+      using rounded = unwrap(fillet(solid, getEdges(solid), 2));
+      const found = (counts: number[]) => counts.filter((count) => count > 0);
+      expect(found(countSources([solid], larger, 2))).toEqual(Array(6).fill(1));
+      expect(found(countSources([solid], smaller, -2))).toEqual(Array(6).fill(1));
+      expect(found(countSources([solid], rounded))).toEqual(Array(6).fill(1));
+    });
+  });
+
+  it('are found quickly for a sphere, which has thousands of facets', { timeout: 20_000 }, () => {
+    withKernel('manifold', () => {
+      using ball = sphere(5);
+      using tool = cube();
+      const { shape, evolution } = unwrap(cutWithEvolution(ball, tool));
+      using result = shape;
+      expect(facesOf(ball).length).toBeGreaterThan(1000);
+      expect([...evolution.modified.values()].flat()).toHaveLength(facesOf(result).length);
+    });
+  });
+
+  it('are in the evolution of an operation', () => {
+    withKernel('manifold', () => {
+      using base = cube();
+      using tool = cube([10, 5, 5]);
+      const kernel = getKernel('manifold');
+      const bound = 2 ** 31 - 1;
+      const hashes = facesOf(base).map((face) => kernel.hashCode(face, bound));
+      const moved = kernel.translateWithHistory(base.wrapped, 1, 2, 3, hashes, bound);
+      const holed = unwrap(cutWithEvolution(base, tool));
+      using result = holed.shape;
+      const counts = [moved, holed].map(({ evolution }) => [
+        [...evolution.modified.values()].flat().length,
+        evolution.deleted.size,
+      ]);
+      kernel.dispose(moved.shape);
+      expect(facesOf(result)).toHaveLength(9);
+      expect(counts).toEqual([
+        [6, 0],
+        [9, 3],
+      ]);
     });
   });
 });

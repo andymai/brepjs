@@ -10,8 +10,8 @@
  * Composed by spreading per-domain factory objects (`make*Ops(bk)`) into the
  * class instance via `Object.assign`, mirroring the {@link DefaultAdapter}
  * shape. Declaration merging tells TypeScript about the runtime-attached
- * methods; a compile-time guard at the bottom of this file asserts the
- * assembled instance satisfies the full `KernelAdapter`.
+ * methods, and the typed object in the constructor makes the compiler name a
+ * method that no factory has.
  *
  * ## Lifecycle
  *
@@ -146,34 +146,25 @@ export class BrepkitAdapter {
     // `oc` is the escape hatch — expose the raw kernel for advanced usage
     this.oc = brepkitKernel;
     const bk = this.bk;
-    Object.assign(
-      this,
-      makeBooleanOps(bk),
-      makeConstructionOps(bk),
-      makeSweepOps(bk),
-      makeModifierOps(bk),
-      makeTransformOps(bk),
-      makeMeshOps(bk),
-      makeIoOps(bk),
-      makeMeasureOps(bk),
-      makeTopologyOps(bk),
-      makeGeometryOps(bk),
-      makeRepairOps(bk),
-      makeEvolutionOps(bk),
-      makeSketchOps(bk),
-      makeKernel2dOps(bk),
-      makeCoreOps(bk)
-    );
+    // The type makes the compiler name each method that no factory has. The class cannot do that,
+    // because its interface already declares all of them.
+    const methods: Omit<BrepkitAdapter, 'oc' | 'kernelId' | 'capabilities'> = {
+      ...makeBooleanOps(bk),
+      ...makeConstructionOps(bk),
+      ...makeSweepOps(bk),
+      ...makeModifierOps(bk),
+      ...makeTransformOps(bk),
+      ...makeMeshOps(bk),
+      ...makeIoOps(bk),
+      ...makeMeasureOps(bk),
+      ...makeTopologyOps(bk),
+      ...makeGeometryOps(bk),
+      ...makeRepairOps(bk),
+      ...makeEvolutionOps(bk),
+      ...makeSketchOps(bk),
+      ...makeKernel2dOps(bk),
+      ...makeCoreOps(bk),
+    };
+    Object.assign(this, methods);
   }
 }
-
-// --- Compile-time guard --------------------------------------------------
-// If any method is missing across every factory, `new BrepkitAdapter(...)`
-// won't satisfy `KernelAdapter` and TS errors here with a precise list of
-// missing properties. (No runtime cost — strictly compile-time.)
-type _AssertSatisfiesKernelAdapter = (
-  ...args: ConstructorParameters<typeof BrepkitAdapter>
-) => KernelAdapter & ConstraintSketchCapability & BrepkitExtensions;
-const _check: _AssertSatisfiesKernelAdapter = (k) => new BrepkitAdapter(k);
-// eslint-disable-next-line @typescript-eslint/no-meaningless-void-operator -- keeps the compile-time guard live under noUnusedLocals
-void _check;

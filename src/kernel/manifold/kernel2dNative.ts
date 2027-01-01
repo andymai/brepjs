@@ -224,10 +224,12 @@ function intersectNative(
         // Two curves can cross just outside the parts whose chords cross.
         [near, rangeOfPart(a, 0, 1), rangeOfPart(b, 0, 1)],
       ];
-      const crossing = tries
-        .map(([start, onA, onB]) => crossingFrom(start, [a, onA], [b, onB]))
-        .find(({ gap }) => gap <= Math.max(tol, 1e-7));
-      if (!crossing) continue;
+      const isFar = ({ gap }: { gap: number }) => gap > Math.max(tol, 1e-7);
+      let crossing = { p: near, ta: 0, gap: Infinity };
+      for (const [start, onA, onB] of tries) {
+        if (isFar(crossing)) crossing = crossingFrom(start, [a, onA], [b, onB]);
+      }
+      if (isFar(crossing)) continue;
       const { p, ta } = crossing;
       if (points.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) <= Math.max(tol, 1e-9))) continue;
       points.push(p);
@@ -271,10 +273,11 @@ function crossingFrom(
     if (Math.abs(across) <= 1e-12 * Math.hypot(...da) * Math.hypot(...db)) break;
     ta = clamp(rangeA, ta + cross2(between, db) / across);
     tb = clamp(rangeB, tb + cross2(between, da) / across);
-    const from = pa;
+    const [fromA, fromB] = [pa, pb];
     pa = nativeAt(a, ta);
     pb = nativeAt(b, tb);
-    if (Math.hypot(...sub2(pa, from)) < 1e-14) break;
+    // One curve can stop at an end of its range while the other one still moves.
+    if (Math.hypot(...sub2(pa, fromA), ...sub2(pb, fromB)) < 1e-14) break;
   }
   return {
     p: [(pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2],

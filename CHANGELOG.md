@@ -1,5 +1,19 @@
 # Changelog
 
+## [20.34.24](https://github.com/andymai/brepjs/compare/brepjs-v20.34.23...brepjs-v20.34.24) (2027-01-01)
+
+
+### Bug Fixes
+
+* **manifold:** turn the solid of revolve() onto the given axis and keep its holes ([#3152](https://github.com/andymai/brepjs/issues/3152)) ([0c9d11d](https://github.com/andymai/brepjs/commit/0c9d11dc72af7b7d4781da1d2e2f6f2502047667))
+
+## [20.34.23](https://github.com/andymai/brepjs/compare/brepjs-v20.34.22...brepjs-v20.34.23) (2027-01-01)
+
+
+### Bug Fixes
+
+* **topology:** keep the tags and the colors of the faces after offset() ([#3153](https://github.com/andymai/brepjs/issues/3153)) ([22c3234](https://github.com/andymai/brepjs/commit/22c3234ac1566669330dcf9db4ce39b0008800a4))
+
 ## [20.34.22](https://github.com/andymai/brepjs/compare/brepjs-v20.34.21...brepjs-v20.34.22) (2027-01-01)
 
 

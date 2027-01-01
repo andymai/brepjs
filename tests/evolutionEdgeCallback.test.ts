@@ -26,7 +26,7 @@ describe('per-edge callback of the evolution operations', () => {
     using block = box(10, 10, 10);
     const [selected, other] = getEdges(block) as [Edge, Edge];
     const kernel = getKernel();
-    // Manifold gives the hash 0 to each edge.
+    // Two different edges can have the same hash.
     vi.spyOn(kernel, 'hashCode').mockImplementation((shape) =>
       shape === selected.wrapped ? 1 : 2
     );

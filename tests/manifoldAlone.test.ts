@@ -95,11 +95,9 @@ it.each(ROUNDINGS)(
 it.each(ROUNDINGS)('%s takes an edge only when it is on the solid', (_name, fn) => {
   using cube = brepjs.box(20, 20, 20);
   using other = brepjs.box(5, 5, 5, { at: [50, 50, 50] });
-  const strangers = [
-    brepjs.line([0, 0, 0], [4, 0, 0]),
-    brepjs.line([50, 50, 50], [54, 50, 50]),
-    ...brepjs.getEdges(other),
-  ];
+  using near = brepjs.line([0, 0, 0], [4, 0, 0]);
+  using far = brepjs.line([50, 50, 50], [54, 50, 50]);
+  const strangers = [near, far, ...brepjs.getEdges(other)];
   const error = { code: 'UNSUPPORTED_CAPABILITY' };
   for (const edge of strangers) expect(fn(cube, [edge])).toMatchObject({ ok: false, error });
   using copy = unwrap(brepjs.clone(cube));
@@ -115,8 +113,11 @@ it('the shell of the kernel takes a face only when it is on the solid', () => {
   for (const face of brepjs.getFaces(other)) {
     expect(() => shell(face)).toThrow(/selects no part/);
   }
-  for (const face of brepjs.getFaces(cube))
-    expect(getKernel().volume(shell(face))).toBeLessThan(8000);
+  for (const face of brepjs.getFaces(cube)) {
+    const open = shell(face);
+    expect(getKernel().volume(open)).toBeLessThan(8000);
+    getKernel().dispose(open);
+  }
 });
 
 it('takes the radius of a batch fillet from the edge of the solid', () => {
