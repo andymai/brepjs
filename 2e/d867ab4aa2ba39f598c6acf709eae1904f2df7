@@ -1,0 +1,21 @@
+src/kernel/manifold/evolutionOps.ts
+  s_dd1a7a8eded205::t_a8e635522c0a36 89-94
+tests/manifoldFaceHistory.test.ts
+  s_dd1a7a8eded205::t_7c671e372f23e1 118,121,125,128
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2ed867ab4aa2ba39f598c6acf709eae1904f2df7",
+  "prompts": {},
+  "sessions": {
+    "s_dd1a7a8eded205": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9ce5c5c1-f4b9-4914-b06c-125ebb43235e",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
