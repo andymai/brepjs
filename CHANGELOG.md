@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.34.28](https://github.com/andymai/brepjs/compare/brepjs-v20.34.27...brepjs-v20.34.28) (2027-01-01)
+
+
+### Bug Fixes
+
+* **manifold:** report which face of a result came from which face ([#3164](https://github.com/andymai/brepjs/issues/3164)) ([3dfc8a0](https://github.com/andymai/brepjs/commit/3dfc8a0705520f569a835692e6892de7a9259844))
+
 ## [20.34.27](https://github.com/andymai/brepjs/compare/brepjs-v20.34.26...brepjs-v20.34.27) (2027-01-01)
 
 
