@@ -143,8 +143,8 @@ function sampleBezier(points: Pts): Pts {
   return out;
 }
 
-/** Newell's method: area-weighted normal of a (possibly non-convex) planar ring. */
-function ringNormal(ring: Pts): Vec3 {
+/** Newell's method: area-weighted normal of a (possibly non-convex) planar ring, with twice its area. */
+function areaNormal(ring: Pts): Vec3 {
   let nx = 0;
   let ny = 0;
   let nz = 0;
@@ -155,7 +155,16 @@ function ringNormal(ring: Pts): Vec3 {
     ny += (a[2] - b[2]) * (a[0] + b[0]);
     nz += (a[0] - b[0]) * (a[1] + b[1]);
   }
-  const n: Vec3 = [nx, ny, nz];
+  return [nx, ny, nz];
+}
+
+/** The areas of loops in opposite directions can cancel. Then the first loop gives the normal. */
+function ringNormal(ring: Pts): Vec3 {
+  const start = at3(ring, 0);
+  const firstLoop = ring.slice(0, ring.findIndex((p, i) => i > 0 && coincident(p, start)) + 1);
+  const first = areaNormal(firstLoop);
+  const all = areaNormal(ring);
+  const n = length3(all) > 1e-9 * length3(first) ? all : first;
   return length3(n) < 1e-12 ? [0, 0, 1] : normalize3(n);
 }
 
@@ -230,6 +239,17 @@ export interface WireParams {
 
 function splitAtGaps(path: Pts, gaps: number[] = []): Pts[] {
   return [0, ...gaps].map((start, i) => path.slice(start, gaps[i]));
+}
+
+/**
+ * The ring of a wire as one outline. The outline goes from loop to loop, and then back the same way,
+ * so the lines between the loops enclose no area.
+ */
+function outlineRing({ ring = [], gaps = [], endsMeet }: WireParams): Pts {
+  const starts = gaps.slice(0, -1).map((gap) => at3(ring, gap));
+  // The last loop is then not closed in the ring, because it ends at the first point.
+  if (endsMeet && starts.length > 0) starts.push(at3(ring, 0));
+  return [...ring, ...starts.reverse()];
 }
 
 /** Chain edge polylines head-to-tail in the given order (flipping as needed). */
@@ -465,7 +485,7 @@ export function makeProfileBuilders(module: ManifoldModule): ProfileBuilders {
     const params: WireParams = { ring, closed, ...(gaps.length > 0 && { gaps, endsMeet }) };
     // Record the projected 2D outline + frame on the wire too, so loft/sweep
     // (which read profileCrossSection from a wire, not a face) work directly.
-    const frame = ring.length >= 3 ? frameFromRing(ring) : undefined;
+    const frame = ring.length >= 3 ? frameFromRing(outlineRing(params)) : undefined;
     return wrap(
       PLACEHOLDER,
       makeNode('profileWire', { ...params, ...frame }, inputNodes(items))
@@ -486,7 +506,7 @@ export function makeProfileBuilders(module: ManifoldModule): ProfileBuilders {
    */
   function makeFace(wire: KernelShape): KernelShape {
     const ms = asManifoldShape(wire);
-    let ring = (ms?.node as { params?: { ring?: Pts } } | undefined)?.params?.ring ?? [];
+    let ring = outlineRing((ms?.node as { params?: WireParams } | undefined)?.params ?? {});
     if (ring.length < 3) {
       // OCCT wire from the 2D-delegated blueprint path → discretize its edges.
       const occt = resolveOcct();
@@ -521,7 +541,7 @@ export function makeProfileBuilders(module: ManifoldModule): ProfileBuilders {
       const hms = asManifoldShape(hw);
       let ring: Pts;
       if (hms) {
-        ring = (hms.node as { params?: { ring?: Pts } }).params?.ring ?? [];
+        ring = outlineRing((hms.node as { params?: WireParams }).params ?? {});
       } else {
         const occt = resolveOcct();
         ring = occt ? discretizeOcctWire(occt, hw) : [];
