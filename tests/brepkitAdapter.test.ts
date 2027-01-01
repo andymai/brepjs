@@ -810,17 +810,17 @@ describe('BrepkitAdapter', () => {
       ]);
     });
 
-    it('iterShapes solid→solid keeps the handle of a solid in one piece', () => {
+    it('iterShapes solid→solid gives a new handle with the id of a solid in one piece', () => {
       const mock = Object.assign(createMockBrepKernel(), {
         getSolidPieces: vi.fn((_solid: number) => new Uint32Array([42])),
       });
       const adapter = new BrepkitAdapter(mock);
       const hollow = adapter.makeBox(1, 1, 1);
 
-      const solids = adapter.iterShapes(hollow, 'solid');
+      const solids = adapter.iterShapes(hollow, 'solid') as BrepkitHandle[];
 
-      expect(solids).toHaveLength(1);
-      expect(solids[0]).toBe(hollow);
+      expect(solids.map((s) => s.id)).toEqual([(hollow as BrepkitHandle).id]);
+      expect(solids[0]).not.toBe(hollow);
     });
 
     it('iterShapes compound→solid splits each child solid into its pieces', () => {
@@ -843,10 +843,9 @@ describe('BrepkitAdapter', () => {
       const adapter = new BrepkitAdapter(mock);
       const box = adapter.makeBox(1, 1, 1);
 
-      const solids = adapter.iterShapes(box, 'solid');
+      const solids = adapter.iterShapes(box, 'solid') as BrepkitHandle[];
 
-      expect(solids).toHaveLength(1);
-      expect(solids[0]).toBe(box);
+      expect(solids.map((s) => s.id)).toEqual([(box as BrepkitHandle).id]);
     });
   });
 

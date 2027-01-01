@@ -272,6 +272,10 @@ function iterOwned<T extends AnyShape<Dimension>>(
 ): Generator<T> {
   const kernel = getKernel();
   const items = kernel.iterShapes(shape.wrapped, type).reverse();
+  // Manifold lists the input itself when it has this type, and the caller frees each item.
+  items.forEach((item, i) => {
+    if (item === shape.wrapped) items[i] = kernel.copyShape(item);
+  });
   const rest = {
     delete: () => {
       for (const item of items.splice(0)) kernel.dispose(item);

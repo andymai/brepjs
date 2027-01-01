@@ -6,7 +6,10 @@ import {
   drawCircle,
   FaceSketcher,
   faceGeomType,
+  getBounds,
   getFaces,
+  iterSolids,
+  measureArea,
   outerWire,
   removeHolesFromFace,
   Sketcher,
@@ -26,6 +29,16 @@ const roundSide = (): Face => {
   return side;
 };
 const holedFace = () => (drawCircle(5).cut(drawCircle(2)).sketchOnPlane() as CompoundSketch).face();
+
+it('a solid from iterSolids() is not the input, so the caller can free it', () => {
+  using solid = box(20, 20, 20);
+  const [face] = getFaces(solid);
+  if (!face) throw new Error('expected a face');
+  const area = measureArea(face);
+  for (const item of iterSolids(solid)) item[Symbol.dispose]();
+  expect(getBounds(solid).xMax).toBeCloseTo(20, 5);
+  expect(measureArea(face)).toEqual(area);
+});
 
 // On opencascade.js, the shape of a branded handle is not the object that the kernel returned.
 describe.skipIf(currentKernel !== 'occt')('the objects that opencascade.js returns', () => {
