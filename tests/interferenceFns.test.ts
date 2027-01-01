@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll } from 'vitest';
-import { initKernel } from './setup.js';
+import { initKernel, currentKernel } from './setup.js';
 import { shouldSkipSuite } from './helpers/kernelDivergences.js';
 import {
   checkInterference,
@@ -15,6 +15,9 @@ import {
   createSolid,
 } from '@/index.js';
 import type { Shape3D } from '@/index.js';
+
+// Manifold measures the distance between the two bounding boxes.
+const itExact = it.skipIf(currentKernel === 'manifold');
 
 describe.skipIf(shouldSkipSuite('interferenceFns'))('OCCT-specific: interferenceFns', () => {
   beforeAll(async () => {
@@ -59,7 +62,7 @@ describe.skipIf(shouldSkipSuite('interferenceFns'))('OCCT-specific: interference
       expect(result.pointOnShape2[0]).toBeCloseTo(20, 3);
     });
 
-    it.each([
+    itExact.each([
       [11.00771, 10],
       [11.00771, 92.145],
       [12, 10],
@@ -80,7 +83,7 @@ describe.skipIf(shouldSkipSuite('interferenceFns'))('OCCT-specific: interference
       expect(z2).toBeCloseTo(z1, 5);
     });
 
-    it('returns one common point of two solids that overlap', () => {
+    itExact('returns one common point of two solids that overlap', () => {
       using block = box(10, 10, 10);
       using ball = sphere(2, { at: [5, 5, 5] });
       const result = unwrap(checkInterference(block, ball));
