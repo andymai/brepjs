@@ -12,7 +12,7 @@ import { type Result, ok, err } from '@/core/result.js';
 import { validationError, kernelError, BrepErrorCode } from '@/core/errors.js';
 import { getKernel } from '@/kernel/index.js';
 
-/** The tolerance of the kernel. Points that are nearer to each other are the same point. */
+/** The tolerance of OCCT. Points that are nearer to each other are the same point. */
 const SAME_POINT = 1e-7;
 
 /**
@@ -20,7 +20,7 @@ const SAME_POINT = 1e-7;
  *
  * Returns the tightest convex solid enclosing all given points.
  * At least 4 non-coplanar points are required to form a solid.
- * Points that are nearer to each other than 1e-7 are one point, but not on brepkit.
+ * On the OCCT kernels, points that are nearer to each other than 1e-7 are one point.
  *
  * @param points - Array of 3D coordinates.
  * @returns `Result<Solid>` — the convex hull solid, or an error.
