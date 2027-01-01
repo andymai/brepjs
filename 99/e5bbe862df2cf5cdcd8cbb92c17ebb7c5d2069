@@ -1,0 +1,47 @@
+src/kernel/occtWasm/flatFaceMesh.ts
+  s_dd1a7a8eded205::t_62653d761a93da 15,75,106,120-121,124,128-129,133
+  s_dd1a7a8eded205::t_192619e80fcd46 28-37
+  s_dd1a7a8eded205::t_42f215e710b125 68-74,80-82,116,119
+  s_dd1a7a8eded205::t_30d52024677ef8 122-123,125-127
+  s_dd1a7a8eded205::t_fba49550d60bfb 2,5-6,94-100,104-105,107,112-113,139-160,175,177,181-187
+tests/flatFaceMesh.test.ts
+  s_dd1a7a8eded205::t_0c823ddf258c7a 8,12,32,37,74-106
+  s_dd1a7a8eded205::t_30d52024677ef8 376-382,390
+  s_dd1a7a8eded205::t_0c153e77e95222 238-243,247,249-253,347-375,383-389
+  s_dd1a7a8eded205::t_e0afc98267f52c 244-246,248
+  s_dd1a7a8eded205::t_7898d97c230bd3 107,391
+src/kernel/README.md
+  s_dd1a7a8eded205::t_7bb06af0890815 61-62
+  s_cafa1b29eba7d6::t_c53f0216d93c2d 47-60,63-71
+src/kernel/occtWasm/triangulateFlat.ts
+  s_dd1a7a8eded205::t_42f215e710b125 126-127,140,160,194-195,205,229
+  s_dd1a7a8eded205::t_47397de1969df5 214,217-221,223-225
+  s_dd1a7a8eded205::t_8ce131d82c9977 177-178
+  s_dd1a7a8eded205::t_fba49550d60bfb 129,151-158,167-176,179-189,192,196-202,208-211,213,215-216,222,226-228,230
+  s_dd1a7a8eded205::t_62653d761a93da 12-14,159,193
+  s_dd1a7a8eded205::t_30d52024677ef8 190-191,203-204,206-207,212
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "99e5bbe862df2cf5cdcd8cbb92c17ebb7c5d2069",
+  "prompts": {},
+  "sessions": {
+    "s_cafa1b29eba7d6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a32ef1b1-d640-4058-a083-975798c4f72a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    },
+    "s_dd1a7a8eded205": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9ce5c5c1-f4b9-4914-b06c-125ebb43235e",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
