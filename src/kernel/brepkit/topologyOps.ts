@@ -30,17 +30,17 @@ import { wasmIndex } from '@/utils/vec3.js';
 /**
  * One solid per separate piece of material in a solid: a boolean can leave
  * several pieces in one kernel solid, all in one shell. A solid in one piece
- * keeps its own handle, since the kernel answers a solid whose cavity shares
+ * keeps its own id, since the kernel answers a solid whose cavity shares
  * its shell with a rebuilt one.
  */
 function solidPieces(bk: BrepkitKernel, solid: KernelShape): KernelShape[] {
-  if (typeof bk.getSolidPieces !== 'function') return [solid];
   const id = unwrap(solid, 'solid');
+  if (typeof bk.getSolidPieces !== 'function') return [solidHandle(id)];
   const pieces = cachedSolidPieces(bk, id, () => {
     const found = toArray(bk.getSolidPieces(id));
     return found.length > 1 ? found : [id];
   });
-  return pieces.length > 1 ? pieces.map(solidHandle) : [solid];
+  return pieces.map(solidHandle);
 }
 
 function iterCompound(bk: BrepkitKernel, h: number, type: ShapeType): KernelShape[] {

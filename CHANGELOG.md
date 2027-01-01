@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.34.20](https://github.com/andymai/brepjs/compare/brepjs-v20.34.19...brepjs-v20.34.20) (2027-01-01)
+
+
+### Bug Fixes
+
+* **topology:** free the shapes that some functions kept in the kernel ([#3146](https://github.com/andymai/brepjs/issues/3146)) ([a0bae88](https://github.com/andymai/brepjs/commit/a0bae8889df56790e73d32a1ad48fc9c74420f24))
+
 ## [20.34.19](https://github.com/andymai/brepjs/compare/brepjs-v20.34.18...brepjs-v20.34.19) (2027-01-01)
 
 
