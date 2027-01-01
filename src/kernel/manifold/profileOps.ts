@@ -59,7 +59,7 @@ function segmentCountOf(module: ManifoldModule): SegmentCount {
 
 const ZERO3: Vec3 = [0, 0, 0];
 const EPS_JOIN = 1e-6;
-/** `close()` adds no line for a gap of 1e-6 on each axis, so a closed outline can have such a gap. */
+/** Points at most 1e-6 apart on each axis are the same point, so a closed outline can have a gap. */
 const MAX_CLOSED_GAP = 2e-6;
 /** The other kernels take a corner 1e-6 out of the plane of a wire, and refuse one at 1e-5. */
 const MAX_PLANE_DISTANCE = 2e-6;

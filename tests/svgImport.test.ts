@@ -151,6 +151,26 @@ describe('importSVGPathD', () => {
       expect(shoelaceArea(sampled(d))).toBeCloseTo(expected, 0);
     });
 
+    it.each([
+      ['M5 5a5 5 0 0110 0a5 5 0 01-10 0z', 'M 5 5 a 5 5 0 0 1 10 0 a 5 5 0 0 1 -10 0 z'],
+      ['M0 0a5 5 0 1010 0z', 'M 0 0 a 5 5 0 1 0 10 0 z'],
+      ['M0 0A5 5 0 01.5.5L0 4z', 'M 0 0 A 5 5 0 0 1 0.5 0.5 L 0 4 z'],
+      ['M0 0a2 2 0 012 2 2 2 0 01-2 2z', 'M 0 0 a 2 2 0 0 1 2 2 a 2 2 0 0 1 -2 2 z'],
+      ['M0 0a5 5 0 01.0-2z', 'M 0 0 a 5 5 0 0 1 0 -2 z'],
+      ['M0 0a5 5 0 01.0 2z', 'M 0 0 a 5 5 0 0 1 0 2 z'],
+      ['M0,0a5,5,0,1.0,1.0,8,0z', 'M 0 0 a 5 5 0 1 1 8 0 z'],
+    ])('%s is the same path as with separators', (compact, separated) => {
+      const points = sampled(compact);
+      const expected = sampled(separated);
+      expect(points).toHaveLength(expected.length);
+      const distances = points.map(([x, y], i) => {
+        const [ex, ey] = expected[i] ?? [NaN, NaN];
+        return Math.hypot(x - ex, y - ey);
+      });
+      expect(Math.max(...distances)).toBeCloseTo(0, 6);
+      expect(shoelaceArea(sampled(compact))).toBeGreaterThan(0.01);
+    });
+
     it('a sweep=1 half circle from (0,0) to (20,0) passes through (10,-10)', () => {
       // The import flips Y, so SVG (10,-10) is (10,10) in the blueprint.
       const points = sampled('M 0 0 A 10 10 0 0 1 20 0');

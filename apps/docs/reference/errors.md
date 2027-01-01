@@ -131,7 +131,7 @@ A `chamfer` callback returned `{ distance, angle, face }` with a face the edge d
 
 `wireLoop` assembled a wire whose start and end points don't coincide, or a face got an open outline. A sketch that ends with `done()` stays open, so `face()`, `extrude()`, `revolve()` and `loftWith()` give this error for it. `sweepSketch()` accepts an open sketch as the path. These calls also accept an open sketch: `revolve()` when both ends lie on the axis, `extrude()` with a twist or a taper, and `loftWith()` when it makes a shell.
 
-**Fix**: Close the loop: add the missing edge, check the endpoints match, or end the sketch with `close()`. `close()` adds no line for a gap of 1e-6 or less, so end the last curve exactly at the start point.
+**Fix**: Close the loop: add the missing edge, check the endpoints match, or end the sketch with `close()`. For a gap of 1e-6 or less, `close()` adds no line, but moves the end of the last curve to the start point.
 
 ### `POLYGON_MIN_POINTS`
 
@@ -352,6 +352,23 @@ An element declares an `archetype` or `semantics` that no projection branch hand
 A fill-role element whose archetype is neither `door` nor `window` was placed in `voids`, or an opening was synthesized under a host whose archetype is not `wall` (for example a slab). Wall openings are the mapped case. A `PROXY` occurrence keeps the cut of a fill that has no archetype and no semantics. A Door, a Window or another declared element in its `voids` reports `FAMILIES_UNSUPPORTED_FILL`.
 
 **Fix**: Declare `archetype: 'door'` or `'window'` on the filler and `archetype: 'wall'` on the host; use plain voids for anonymous cuts elsewhere.
+
+### `FAMILIES_INVALID_IDENTITY` / `FAMILIES_CONFLICTING_TYPE`
+
+`familiesToBim` rejected malformed identity attributes (`appearance`, `definition`, `definitionKey`, `tag`, `description`, `objectType`, `classification`) on a resolved element, or a `definition.key` that disagreed with `definitionKey` or with `OccurrenceIntent` type declarations.
+
+**Fix**: Pass normalized 0–1 RGB values for `appearance`, non-empty trimmed strings for metadata and keys, and matching keys/definitions when combining `definition`, `definitionKey`, and `OccurrenceIntent`.
+
+### `FAMILIES_UNSUPPORTED_SPATIAL_IDENTITY` / `FAMILIES_UNSUPPORTED_METADATA` / `FAMILIES_UNSUPPORTED_TYPE_DEFINITION` / `FAMILIES_UNSUPPORTED_APPEARANCE`
+
+An element carried identity props that its projected IFC target cannot represent:
+
+- `FAMILIES_UNSUPPORTED_SPATIAL_IDENTITY`: a spatial container (`storey`, civil spatial node) or unrouted geometry helper (including an anonymous fill in a `PROXY`'s `voids`) carried type, appearance, tag, objectType, or unsupported description props. An unrouted helper also rejects a classification.
+- `FAMILIES_UNSUPPORTED_METADATA`: a `SPACE` element carried a `tag` (`IfcSpace` has no `Tag` attribute).
+- `FAMILIES_UNSUPPORTED_TYPE_DEFINITION`: a category that does not support shared BIM type definitions (such as `EARTHWORKS_FILL`) declared `definition` or `definitionKey`.
+- `FAMILIES_UNSUPPORTED_APPEARANCE`: a bodyless `ELEMENT_ASSEMBLY` declared `appearance`.
+
+**Fix**: Move unsupported props onto geometry-bearing product occurrences (for example, style assembly children instead of the `ELEMENT_ASSEMBLY` parent, and omit `tag` on `SPACE` elements).
 
 ### `DUPLICATE_STABLE_KEY`
 

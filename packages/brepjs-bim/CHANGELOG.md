@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.35.0](https://github.com/andymai/brepjs/compare/brepjs-bim-v0.34.2...brepjs-bim-v0.35.0) (2026-12-31)
+
+
+### ⚠ BREAKING CHANGES
+
+* **families,bim:** `tag`, `description`, `objectType`, `appearance`, `definition` and `definitionKey` are reserved props of each family. A family that uses one of these names for a different value throws, and a text `tag` goes to the IFC Tag. A JSX `name` overrides `OccurrenceIntent.metadata.name`. Each wrapper above the mapped family gives its `name`, `psets`, `material` and `classification` to the element. familiesToBim rejects a `classification` that is not `{ system, code }` or that is on a grouping family with no IFC object.
+
+### Features
+
+* **families,bim:** add declarative type identity, occurrence metadata, and appearance ([#2851](https://github.com/andymai/brepjs/issues/2851)) ([b855ee8](https://github.com/andymai/brepjs/commit/b855ee895275c945209bb8f6c2bf36adc0616bb5)), refs [#2850](https://github.com/andymai/brepjs/issues/2850)
+
 ## [0.34.2](https://github.com/andymai/brepjs/compare/brepjs-bim-v0.34.1...brepjs-bim-v0.34.2) (2026-12-31)
 
 

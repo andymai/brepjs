@@ -1165,7 +1165,11 @@ function makeNativeKernel2DOps(
       }
       return out;
     },
-    getCurve2dBezierPoles: (c) => occtOr('getCurve2dBezierPoles').getCurve2dBezierPoles(toOcct(c)),
+    getCurve2dBezierPoles: (h) => {
+      const c = isNative(h) ? asC(h) : null;
+      if (c?.k === 'bezier') return c.pts.map(([x, y]) => [x, y]);
+      return occtOr('getCurve2dBezierPoles').getCurve2dBezierPoles(toOcct(h));
+    },
     getCurve2dBezierDegree: (c) =>
       occtOr('getCurve2dBezierDegree').getCurve2dBezierDegree(toOcct(c)),
     getCurve2dBSplineData: (c) => occtOr('getCurve2dBSplineData').getCurve2dBSplineData(toOcct(c)),
