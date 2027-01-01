@@ -1,0 +1,21 @@
+src/kernel/manifold/README.md
+  s_dd1a7a8eded205::t_06f185f7d2181f 22-26
+src/topology/api.ts
+  s_dd1a7a8eded205::t_27bc1c98fbec82 594-599
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0e5d8b9b0c28929f06e1728f82de9ec9cdf62c14",
+  "prompts": {},
+  "sessions": {
+    "s_dd1a7a8eded205": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9ce5c5c1-f4b9-4914-b06c-125ebb43235e",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
