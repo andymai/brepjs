@@ -1,8 +1,9 @@
 /**
- * Triangles for flat faces that BRepMesh gives none.
+ * Triangles for flat faces that BRepMesh gives none, or not all.
  *
  * BRepMesh leaves out a valid flat face when its outline has edges below the 2D tolerance of the
- * mesher (about 1e-5), and reports no error.
+ * mesher (about 1e-5). Where a face is so narrow that the straight pieces of its two sides cross, it
+ * leaves out the triangles at that place. It reports no error.
  *
  * @module
  */
@@ -11,7 +12,7 @@ import type { KernelMeshResult, MeshOptions } from '@/kernel/types.js';
 import { vec3At, wasmIndex, type Vec3 } from '@/utils/vec3.js';
 import { reading, take, withSubShapes } from './helpers.js';
 import type { OcctKernelWasm, OcctWasmModule } from './occtWasmTypes.js';
-import { triangulateFlat } from './triangulateFlat.js';
+import { completeFlat, triangulateFlat, type FlatTriangles } from './triangulateFlat.js';
 
 const HASH_MAX = 2147483647;
 
@@ -24,17 +25,16 @@ function pathOf(k: OcctKernelWasm, Module: OcctWasmModule, edge: number, toleran
     const to = vertices.find((v) => k.shapeOrientation(v) === 'reversed') ?? any;
     if (from === undefined || to === undefined) return null;
     const [x = 0, y = 0, z = 0] = take(k.vertexPosition(from));
-    const points: Vec3[] = [[x, y, z]];
-    if (k.curveType(edge) !== 'line') {
-      const heap = reading(k.wireframe(edge, tolerance, 1), (line) => {
-        const at = line.getPointsPtr() >> 2;
-        return Module.HEAPF32.slice(at, at + line.pointCount);
-      });
-      const inner: Vec3[] = [];
-      for (let i = 3; i + 3 < heap.length; i += 3)
-        inner.push([heap[i] ?? 0, heap[i + 1] ?? 0, heap[i + 2] ?? 0]);
-      points.push(...(k.shapeOrientation(edge) === 'reversed' ? inner.reverse() : inner));
-    }
+    // The points of the mesh. A short straight edge can have one in its middle too.
+    const heap = reading(k.wireframe(edge, tolerance, 1), (line) => {
+      const at = line.getPointsPtr() >> 2;
+      return Module.HEAPF32.slice(at, at + line.pointCount);
+    });
+    const inner: Vec3[] = [];
+    for (let i = 3; i + 3 < heap.length; i += 3)
+      inner.push([heap[i] ?? 0, heap[i + 1] ?? 0, heap[i + 2] ?? 0]);
+    if (k.shapeOrientation(edge) === 'reversed') inner.reverse();
+    const points: Vec3[] = [[x, y, z], ...inner];
     return { from: k.hashCode(from, HASH_MAX), to: k.hashCode(to, HASH_MAX), points };
   });
 }
@@ -65,14 +65,21 @@ function outlinesOf(k: OcctKernelWasm, Module: OcctWasmModule, face: number, tol
   return outlines;
 }
 
-type Triangles = Pick<KernelMeshResult, 'vertices' | 'triangles'>;
+/** The lengths of the sides of an outline. */
+const lengthsOf = (outline: Vec3[]) =>
+  outline.map((p, i) => {
+    const q = outline[(i + 1) % outline.length] ?? p;
+    return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+  });
+
+type Triangles = { vertices: Float32Array; triangles: ArrayLike<number> };
 
 /** The area of the triangles from `start` to `end`, up to the first sum above `enough`. */
 function areaOf(
   { vertices, triangles }: Triangles,
-  start: number,
-  end: number,
-  enough: number
+  start = 0,
+  end = triangles.length,
+  enough = Infinity
 ): number {
   let area = 0;
   for (let i = start; i < end && area <= enough; i += 3) {
@@ -84,34 +91,73 @@ function areaOf(
   return area;
 }
 
+/** The points of the triangles of a face, three for each. */
+function trianglePoints({ vertices, triangles, faceGroups }: KernelMeshResult, face: number) {
+  const group = faceGroups.find(({ faceHash }) => faceHash === face);
+  const { start = 0, count = 0 } = group ?? {};
+  return Array.from(triangles.subarray(start, start + count), (i): Vec3 => vec3At(vertices, i * 3));
+}
+
 /** Below this area, compare the triangles of a face with the area that the kernel gives. */
 const SMALL_AREA = 1e-6;
 
-/** The points and triangles of a flat face, or null if the triangles do not have its area. */
+/**
+ * The points and triangles of a flat face, or null if the triangles do not have its area. `own` has
+ * the points of the triangles that the kernel made, three for each. They stay if they fit.
+ */
 function meshFlatFace(
   k: OcctKernelWasm,
   Module: OcctWasmModule,
   face: number,
-  { tolerance, includeUVs }: MeshOptions
+  { tolerance, includeUVs }: MeshOptions,
+  own: Vec3[]
 ) {
   const outlines = outlinesOf(k, Module, face, tolerance);
-  const flat = outlines && triangulateFlat(outlines);
-  if (!flat) return null;
+  if (!outlines) return null;
   const points = outlines.flat();
   const vertices = Float32Array.from(points.flat());
-  const triangles = Uint32Array.from(flat.triangles);
-  const enough = k.getSurfaceArea(face) / 2;
-  if (areaOf({ vertices, triangles }, 0, triangles.length, enough) <= enough) return null;
+  // Each piece of an outline can be as far from its curve as the tolerance.
+  const most = outlines.flatMap(lengthsOf).reduce((sum, side) => sum + side, 0) * tolerance;
+  const area = k.getSurfaceArea(face);
+  const fitting = (flat: FlatTriangles | null, limit = most) =>
+    flat && Math.abs(areaOf({ vertices, triangles: flat.triangles }) - area) <= limit ? flat : null;
+  const flat =
+    (own.length
+      ? fitting(completeFlat(outlines, own))
+      : fitting(triangulateFlat(outlines), Math.max(most, area / 2))) ??
+    fitting(completeFlat(outlines, []));
+  if (!flat) return null;
   return {
     faceHash: k.hashCode(face, HASH_MAX),
     vertices,
-    triangles,
+    triangles: Uint32Array.from(flat.triangles),
     normals: points.flatMap(() => flat.normal),
     uvs: includeUVs ? points.flatMap(([x, y, z]) => take(k.uvFromPoint(face, x, y, z))) : [],
   };
 }
 
-/** The mesh, with triangles for each flat face that has none, or only some without an area. */
+/**
+ * The faces with a point that no triangle uses. The points of a face follow each other, in the order
+ * of the groups, so a point between two groups can be from either of them.
+ */
+function facesWithUnusedPoints({ vertices, triangles, faceGroups }: KernelMeshResult) {
+  const isUsed = new Uint8Array(vertices.length / 3);
+  for (const i of triangles) isUsed[i] = 1;
+  const faces = new Set<number | undefined>();
+  if (!isUsed.includes(0)) return faces;
+  let next = 0;
+  let before: number | undefined;
+  for (const { faceHash, start, count } of faceGroups) {
+    const from = next;
+    for (let i = start; i < start + count; i++) next = Math.max(next, wasmIndex(triangles, i) + 1);
+    if (isUsed[from] === 0) faces.add(before);
+    if (isUsed.subarray(from, next).includes(0)) faces.add(faceHash);
+    before = faceHash;
+  }
+  return isUsed[next] === 0 ? faces.add(before) : faces;
+}
+
+/** The mesh, with triangles for each flat face that has none, or not all of them. */
 export function addMissingFlatFaces(
   k: OcctKernelWasm,
   Module: OcctWasmModule,
@@ -126,15 +172,19 @@ export function addMissingFlatFaces(
     ])
   );
   const isSmall = [...areas.values()].some((area) => area <= SMALL_AREA);
+  const incomplete = facesWithUnusedPoints(mesh);
   // A face that the shape contains two times has two groups, and the kernel counts it one time.
-  if (!isSmall && k.subShapeCount(shape, 'face') <= areas.size) return mesh;
+  if (!isSmall && !incomplete.size && k.subShapeCount(shape, 'face') <= areas.size) return mesh;
 
   const added = withSubShapes(k, shape, 'face', (faces) =>
     faces.flatMap((face) => {
-      const area = areas.get(k.hashCode(face, HASH_MAX)) ?? 0;
-      if (area > SMALL_AREA || k.surfaceType(face) !== 'plane') return [];
-      if (area > k.getSurfaceArea(face) / 2) return [];
-      return meshFlatFace(k, Module, face, options) ?? [];
+      const faceHash = k.hashCode(face, HASH_MAX);
+      const area = areas.get(faceHash) ?? 0;
+      const isIncomplete = area > SMALL_AREA && incomplete.has(faceHash);
+      if ((area > SMALL_AREA && !isIncomplete) || k.surfaceType(face) !== 'plane') return [];
+      if (!isIncomplete && area > k.getSurfaceArea(face) / 2) return [];
+      const own = isIncomplete ? trianglePoints(mesh, faceHash) : [];
+      return meshFlatFace(k, Module, face, options, own) ?? [];
     })
   );
   return added.length ? withFaces(mesh, added, options) : mesh;

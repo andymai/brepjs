@@ -5,9 +5,11 @@ import {
   addHoles,
   compound,
   draw,
+  drawRoundedRectangle,
   exportSTL,
   flipFaceOrientation,
   fromBREP,
+  fuse,
   getFaces,
   getHashCode,
   getKernel,
@@ -27,11 +29,12 @@ import {
   type Face,
   type ShapeMesh,
   type Sketch,
+  type ValidSolid,
 } from '@/index.js';
 import { addMissingFlatFaces } from '@/kernel/occtWasm/flatFaceMesh.js';
 import { unwrap as unwrapId } from '@/kernel/occtWasm/helpers.js';
 import type { OcctKernelWasm, OcctWasmModule } from '@/kernel/occtWasm/occtWasmTypes.js';
-import { triangulateFlat } from '@/kernel/occtWasm/triangulateFlat.js';
+import { completeFlat, triangulateFlat } from '@/kernel/occtWasm/triangulateFlat.js';
 import type { MeshOptions } from '@/kernel/types.js';
 import type { Vec3 } from '@/utils/vec3.js';
 
@@ -66,6 +69,40 @@ function areaOf({ vertices, triangles }: Pick<ShapeMesh, 'vertices' | 'triangles
     if (a && b && c) area += vecLength(vecCross(vecSub(b, a), vecSub(c, a))) / 2;
   }
   return area;
+}
+
+/** The edges of the triangles without a triangle on their other side. */
+function openEdgesOf({ vertices, triangles }: Pick<ShapeMesh, 'vertices' | 'triangles'>): string[] {
+  const open = new Set<string>();
+  for (let i = 0; i < triangles.length; i += 3) {
+    const [a, b, c] = [0, 1, 2].map((j) => String(corner(vertices, triangles[i + j] ?? NaN)));
+    for (const [from, to] of [
+      [a, b],
+      [b, c],
+      [c, a],
+    ]) {
+      if (!open.delete(`${to} ${from}`)) open.add(`${from} ${to}`);
+    }
+  }
+  return [...open];
+}
+
+/**
+ * A loft that gets wider with its height, and a straight rim on it. The rim starts below the top of
+ * the loft, so it is a little wider, and its bottom is a narrow flat face with two almost equal arcs.
+ */
+function loftWithRim(side: number, height: number, drop: number, sections: number) {
+  const inset = (z: number) => side * (1 - Math.sqrt(1 - (1 - z / height) ** 2));
+  const section = (z: number, x: number) =>
+    drawRoundedRectangle(41.5 + side - x, 41.5, 3.75)
+      .translate((x - side) / 2, 0)
+      .sketchOnPlane('XY', z) as Sketch;
+  const levels = Array.from({ length: sections + 1 }, (_, i) => (height * i) / sections);
+  const [first, ...rest] = levels.map((z) => section(z, inset(z)));
+  if (!first) throw new Error('expected a section');
+  using loft = first.loftWith(rest, { ruled: true });
+  using rim = section(height - drop, 0).extrude(drop + 2);
+  return unwrap(fuse(loft as ValidSolid, rim as ValidSolid));
 }
 
 /** A roof on a star. The rounded corners give its tip some edges of about 1e-6. */
@@ -198,6 +235,22 @@ describe.skipIf(currentKernel !== 'occt-wasm')(
       expect(meshOfFlatFaces(ball).faceGroups).toHaveLength(0);
     });
 
+    it.each([
+      ['a part of the triangles', 5, 30, 1.5, 7],
+      ['no triangles', 10, 35, 0.94, 14],
+    ])('is closed when the kernel gives %s of a narrow face', (_, side, height, drop, sections) => {
+      using solid = loftWithRim(side, height, drop, sections);
+      const exact = unwrap(measureVolume(solid));
+      for (const options of [
+        { tolerance: 0.01, angularTolerance: 0.3 },
+        { tolerance: 0.1, angularTolerance: 0.5 },
+      ]) {
+        const result = mesh(solid, { ...options, cache: false });
+        expect(openEdgesOf(result)).toEqual([]);
+        expect(volumeOf(result) / exact).toBeCloseTo(1, 3);
+      }
+    });
+
     it('is in the STL file', () => {
       using solid = starRoof(18, 25, 0.8, 0.2);
       const options = { tolerance: 0.05, angularTolerance: 0.5 };
@@ -289,6 +342,51 @@ describe('triangulateFlat', () => {
     const result = triangulateFlat([outline]);
     expect(flatArea([outline], result?.triangles ?? [])).toBeCloseTo(55, 9);
     expect(new Set(result?.triangles).size).toBe(5);
+  });
+
+  it('completes a narrow area whose two sides cross', () => {
+    // The point at 3.3 of the lower side is above the upper side.
+    const below = [0, 1.1, 2.2, 3.3, 4.4, 5].map((x): Vec3 => [x, x === 3.3 ? 0.012 : 0, 0]);
+    const above = [5, 4, 3, 2, 1, 0].map((x): Vec3 => [x, 0.01, 0]);
+    const outline = [...below, ...above];
+    expect(triangulateFlat([outline])).toBeNull();
+    const own = [0, 1, 11, 1, 10, 11].map((i) => outline[i] ?? outline[0]) as Vec3[];
+    for (const kept of [own, []]) {
+      const triangles = completeFlat([outline], kept)?.triangles ?? [];
+      expect(triangles.slice(0, kept.length)).toEqual(kept.map((p) => outline.indexOf(p)));
+      expect(triangles).toHaveLength((outline.length - 2) * 3);
+      const vertices = Float32Array.from(outline.flat());
+      // Only the edges of the outline have no triangle on their other side.
+      const open = openEdgesOf({ vertices, triangles: Uint32Array.from(triangles) });
+      expect(open).toHaveLength(outline.length);
+      expect(areaOf({ vertices, triangles: Uint32Array.from(triangles) })).toBeLessThan(0.06);
+    }
+  });
+
+  it('completes an area of 0', () => {
+    const line: Vec3[] = [
+      [0, 0, 0],
+      [0.1, 0, 0],
+      [0.4, 0, 0],
+      [0.2, 0, 0],
+    ];
+    expect(completeFlat([line], [])?.triangles).toHaveLength(6);
+  });
+
+  it('gives null when the part without triangles goes around a hole', () => {
+    const outlines = [square(0, 0, 10), square(4, 4, 1).reverse()];
+    expect(completeFlat(outlines, [])).toBeNull();
+    const below = [0, 1, 3].map((i) => outlines[0]?.[i] ?? [NaN, NaN, NaN]);
+    expect(completeFlat(outlines, below as Vec3[])).toBeNull();
+  });
+
+  it('gives null when a triangle has a point that is not on an outline', () => {
+    const inside: Vec3[] = [
+      [0, 0, 0],
+      [1, 0, 0],
+      [0.5, 0.5, 0],
+    ];
+    expect(completeFlat([square(0, 0, 1)], inside)).toBeNull();
   });
 
   it('gives null for outlines without one outer outline', () => {
