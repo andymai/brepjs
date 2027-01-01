@@ -6,11 +6,12 @@
  * A profile face has no B-rep surface, so a normal query that replays the face
  * onto OCCT costs one replay for each extrusion on the preview kernel.
  */
-import { describe, it, beforeAll, expect, vi } from 'vitest';
+import { describe, it, afterEach, beforeAll, beforeEach, expect, vi } from 'vitest';
 import { initKernel, initOCCT } from './setup.js';
 import { getKernel } from '@/kernel/index.js';
 import type { KernelShape } from '@/kernel/types.js';
 import { DisposalScope } from '@/core/disposal.js';
+import { isUnsupportedKernelOperationError } from '@/kernel/unsupported.js';
 import { getAtOrThrow } from '@/utils/arrayAccess.js';
 import {
   withKernel,
@@ -22,14 +23,19 @@ import {
   isPlanarWire,
   isValid,
   line,
+  loft,
   polygon,
   translate,
   measureVolume,
+  revolve,
+  sweep,
   unwrap,
+  unwrapErr,
   isErr,
   isOk,
   Sketch,
   wire,
+  type Result,
 } from '@/index.js';
 import { Drawing } from '@/sketching/drawing.js';
 
@@ -583,3 +589,84 @@ it('classifies construction profiles, a solid and its native subshapes', () => {
     }
   });
 });
+
+describe('an open profile on Manifold', () => {
+  let scope: DisposalScope;
+  beforeEach(() => {
+    scope = new DisposalScope();
+  });
+  afterEach(() => {
+    scope[Symbol.dispose]();
+  });
+  const own = <T extends Disposable>(result: Result<T>) => scope.track(unwrap(result));
+  const edges = (z: number, points: [number, number][]) =>
+    points.slice(1).map((to, i) => scope.track(line([...getAtOrThrow(points, i), z], [...to, z])));
+  const at = (z: number, ...points: [number, number][]) => own(wire(edges(z, points)));
+  const open = (z = 0) => at(z, [0, 0], [4, 0], [4, 2]);
+  const closed = (z = 0) => at(z, [0, 0], [4, 0], [4, 2], [0, 0]);
+  const path = () => own(wire([scope.track(line([0, 0, 0], [0, 0, 30]))]));
+  const about = { axis: [0, 1, 0], at: [-2, 0, 0] } as const;
+
+  it('gives an error for a sweep, a loft and a revolve', () => {
+    if (!haveManifold) return;
+    withKernel('manifold', () => {
+      expect(unwrapErr(sweep(open(), path())).code).toBe('UNSUPPORTED_CAPABILITY');
+      expect(unwrapErr(loft([open(), open(5)])).code).toBe('UNSUPPORTED_CAPABILITY');
+      expect(isErr(revolve(open(), about))).toBe(true);
+    });
+  });
+
+  it('revolves an open half section with its ends on the axis', () => {
+    if (!haveManifold) return;
+    withKernel('manifold', () => {
+      const half = at(0, [0, 0], [4, 0], [4, 6], [0, 6]);
+      const drum = own(revolve(half, { axis: [0, 1, 0] }));
+      expect(unwrap(measureVolume(drum)) / (96 * Math.PI)).toBeCloseTo(1, 2);
+      expect(isErr(revolve(half, { axis: [0, 1, 0], at: [0.001, 0, 0] }))).toBe(true);
+    });
+  });
+
+  it('gives an error when an end at a gap is not on the axis', () => {
+    if (!haveManifold) return;
+    withKernel('manifold', () => {
+      const around = { axis: [0, 1, 0] } as const;
+      const low = edges(0, [
+        [0, 0],
+        [4, 0],
+        [4, 2],
+      ]);
+      const high = edges(0, [
+        [4, 4],
+        [4, 6],
+        [0, 6],
+      ]);
+      expect(isErr(revolve(own(wire([...low, ...high])), around))).toBe(true);
+    });
+  });
+
+  it('gives the same solids for a closed profile as before', () => {
+    if (!haveManifold) return;
+    withKernel('manifold', () => {
+      const volumeOf = (shape: Parameters<typeof measureVolume>[0]) => unwrap(measureVolume(shape));
+      expect(volumeOf(own(sweep(closed(), path())))).toBeCloseTo(120, 3);
+      expect(volumeOf(own(loft([closed(), closed(5)])))).toBeCloseTo(20, 3);
+      expect(volumeOf(own(revolve(closed(), about)))).toBeCloseTo((2 * Math.PI * 56) / 3, 1);
+    });
+  });
+
+  it('marks a missing operation as not supported', () => {
+    if (!haveManifold) return;
+    const call = () => getKernel('manifold').makeRectangle(1, 1);
+    expect(call).toThrow('manifold: makeRectangle is not implemented');
+    expect(isUnsupportedKernelOperationError(captured(call))).toBe(true);
+  });
+});
+
+function captured(call: () => unknown): unknown {
+  try {
+    call();
+  } catch (error) {
+    return error;
+  }
+  return undefined;
+}

@@ -196,7 +196,7 @@ describe('loft', () => {
     expect(isShape3D(unwrap(result))).toBe(true);
   });
 
-  // Manifold has only solids, so it makes one from open wires too.
+  // Manifold has only solids, so it gives an error for open wires.
   describe.skipIf(currentKernel === 'manifold')('with open wires', () => {
     const openWire = (z: number, width = 4): Wire => {
       using front = line([0, 0, z], [width, 0, z]);

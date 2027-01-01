@@ -154,6 +154,16 @@ export function profileCrossSection(profile: unknown): CrossSection {
   return crossSectionFromMesh(shape);
 }
 
+/** The ends of a profile that is an open wire: two, and two more for each gap in it. */
+export function openEnds(profile: unknown): readonly Vec3[] {
+  const params = readNodeParams(asShape(profile));
+  const ring = params?.['ring'] as Vec3[] | undefined;
+  if (params?.['closed'] !== false || !ring) return [];
+  const gaps = (params['gaps'] as number[] | undefined) ?? [];
+  const ends = [0, ring.length - 1, ...gaps.flatMap((start) => [start - 1, start])];
+  return ends.flatMap((i) => ring.slice(i, i + 1));
+}
+
 /** Project a profile's mesh onto the XY plane to recover a coarse outline. */
 function crossSectionFromMesh(shape: ManifoldShape): CrossSection {
   const solid = unwrap(shape) as
