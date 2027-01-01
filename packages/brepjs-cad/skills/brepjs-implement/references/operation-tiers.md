@@ -20,8 +20,10 @@ often (degenerate profiles, self-intersection). Lean on the report and take smal
 
 ## The fragile exception
 
-**`chamfer`** fails far more often than `fillet` — `CHAMFER_FAILED` is common even with a correct
-edge list (small/adjacent faces, edges meeting other features). Prefer `fillet`, model the bevel
+On `occt-wasm`, **`chamfer`** fails more often than `fillet` (842 against 545 of the same 3,600 cases).
+`CHAMFER_FAILED` is common even with a correct edge list: edges that meet other features, small or
+adjacent faces, and sizes of 0.5 or more (620 of 1,800 cases failed, against 222 of 1,800 for smaller
+sizes). `chamfer` almost never works where `fillet` fails. Prefer `fillet`, model the bevel
 additively (a `cut` with an angled tool), or drop it. Re-running the same chamfer rarely helps.
 
 ## Assemblies (furniture, kits, many parts)
