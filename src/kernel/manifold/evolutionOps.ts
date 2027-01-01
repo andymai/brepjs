@@ -1,27 +1,19 @@
 /**
  * History-tracking operation variants for the manifold adapter.
  *
- * Each `*WithHistory` op runs its plain counterpart on Manifold and wraps the
- * result in an {@link OperationResult}. Manifold tracks provenance only at the
- * coarse mesh-run / originalID level, not per B-rep face, so a faithful
- * hash-to-hash {@link ShapeEvolution} cannot be reconstructed here. We therefore
- * return an empty-but-valid evolution (no generated/modified/deleted entries);
- * exact face-history queries are answered by the OCCT kernel via op-graph replay
- * at a higher layer.
+ * Each `*WithHistory` op runs its plain counterpart on Manifold, and `faceHistory.ts` finds the
+ * faces of the result that come from a face of an input. Without input hashes, nobody needs the
+ * history, and the evolution is empty.
  * @module
  */
 
 import type { KernelEvolutionOps } from '@/kernel/interfaces/evolutionOps.js';
-import type {
-  BooleanDiagnostics,
-  DiagnosticOperationResult,
-  KernelShape,
-  OperationResult,
-  ShapeEvolution,
-} from '@/kernel/types.js';
+import type { BooleanDiagnostics, DiagnosticOperationResult, KernelShape } from '@/kernel/types.js';
 import type { ManifoldModule } from './helpers.js';
 import { makeBooleanOps } from './booleanOps.js';
-import { makeModifierOps } from './modifierOps.js';
+import { type FaceSources, facesInOrder, facesInPlane } from './faceHistory.js';
+import { faceShift, makeModifierOps } from './modifierOps.js';
+import { makeTopologyOps } from './topologyOps.js';
 import { makeTransformOps } from './transformOps.js';
 
 const NO_DIAGNOSTICS: BooleanDiagnostics = {
@@ -30,52 +22,83 @@ const NO_DIAGNOSTICS: BooleanDiagnostics = {
   messages: [],
 };
 
-function emptyEvolution(): ShapeEvolution {
-  return {
-    modified: new Map<number, readonly number[]>(),
-    generated: new Map<number, readonly number[]>(),
-    deleted: new Set<number>(),
-  };
-}
-
-function result(shape: KernelShape): OperationResult {
-  return { shape, evolution: emptyEvolution() };
-}
-
-function diagnostic(shape: KernelShape): DiagnosticOperationResult {
-  return { shape, evolution: emptyEvolution(), diagnostics: NO_DIAGNOSTICS };
-}
-
+// brepjs-patterns-disable: max-function-lines
 export function makeEvolutionOps(module: ManifoldModule): KernelEvolutionOps {
   const transform = makeTransformOps(module);
   const boolean = makeBooleanOps(module);
   const modifier = makeModifierOps(module);
+  const topology = makeTopologyOps(module);
+
+  const tracked =
+    (sourcesOf: FaceSources) =>
+    (
+      inputs: readonly KernelShape[],
+      hashes: readonly number[],
+      bound: number,
+      shape: KernelShape
+    ): DiagnosticOperationResult => {
+      const modified = new Map<number, number[]>();
+      const deleted = new Set(hashes);
+      const evolution = { modified, generated: new Map<number, number[]>(), deleted };
+      if (hashes.length === 0) return { shape, evolution, diagnostics: NO_DIAGNOSTICS };
+      const facesOf = (owner: KernelShape) => topology.iterShapes(owner, 'face');
+      const faces = facesOf(shape);
+      sourcesOf(inputs.flatMap(facesOf), faces).forEach((sources, i) => {
+        for (const source of sources) {
+          const hash = topology.hashCode(source, bound);
+          deleted.delete(hash);
+          const results = modified.get(hash) ?? [];
+          results.push(topology.hashCode(faces[i], bound));
+          modified.set(hash, results);
+        }
+      });
+      return { shape, evolution, diagnostics: NO_DIAGNOSTICS };
+    };
+  const moved = tracked(facesInOrder);
+  const partOf = tracked(facesInPlane());
+  const shifted = (distance: number) =>
+    tracked((inputs, faces) => facesInPlane(faceShift(module, distance))(inputs, faces));
 
   return {
-    translateWithHistory: (shape, x, y, z) => result(transform.translate(shape, x, y, z)),
-    rotateWithHistory: (shape, angle, _hashes, _bound, axis, center) =>
-      result(transform.rotate(shape, angle, axis, center)),
-    mirrorWithHistory: (shape, origin, normal) => result(transform.mirror(shape, origin, normal)),
-    scaleWithHistory: (shape, center, factor) => result(transform.scale(shape, center, factor)),
-    generalTransformWithHistory: (shape, linear, translation, isOrthogonal) =>
-      result(transform.generalTransform(shape, linear, translation, isOrthogonal)),
-    fuseWithHistory: (shape, tool, _hashes, _bound, options) =>
-      diagnostic(boolean.fuse(shape, tool, options)),
-    cutWithHistory: (shape, tool, _hashes, _bound, options) =>
-      diagnostic(boolean.cut(shape, tool, options)),
-    intersectWithHistory: (shape, tool, _hashes, _bound, options) =>
-      diagnostic(boolean.intersect(shape, tool, options)),
-    filletWithHistory: (shape, edges, radius) => result(modifier.fillet(shape, edges, radius)),
-    chamferWithHistory: (shape, edges, distance) =>
-      result(modifier.chamfer(shape, edges, distance)),
-    shellWithHistory: (shape, faces, thickness, _hashes, _bound, tolerance) =>
-      result(modifier.shell(shape, faces, thickness, tolerance)),
-    thickenWithHistory: (shape, thickness) => result(modifier.thicken(shape, thickness)),
-    offsetWithHistory: (shape, distance, _hashes, _bound, tolerance) =>
-      result(modifier.offset(shape, distance, tolerance)),
-    draftWithHistory: (shape, faces, pullDirection, neutralPlane, angleDeg) =>
-      result(modifier.draft(shape, faces, pullDirection, neutralPlane, angleDeg)),
-    applyComposedTransformWithHistory: (shape, transformHandle) =>
-      result(transform.transform(shape, transformHandle)),
+    translateWithHistory: (shape, x, y, z, hashes, bound) =>
+      moved([shape], hashes, bound, transform.translate(shape, x, y, z)),
+    rotateWithHistory: (shape, angle, hashes, bound, axis, center) =>
+      moved([shape], hashes, bound, transform.rotate(shape, angle, axis, center)),
+    mirrorWithHistory: (shape, origin, normal, hashes, bound) =>
+      moved([shape], hashes, bound, transform.mirror(shape, origin, normal)),
+    scaleWithHistory: (shape, center, factor, hashes, bound) =>
+      moved([shape], hashes, bound, transform.scale(shape, center, factor)),
+    generalTransformWithHistory: (shape, linear, translation, isOrthogonal, hashes, bound) =>
+      moved(
+        [shape],
+        hashes,
+        bound,
+        transform.generalTransform(shape, linear, translation, isOrthogonal)
+      ),
+    fuseWithHistory: (shape, tool, hashes, bound, options) =>
+      partOf([shape, tool], hashes, bound, boolean.fuse(shape, tool, options)),
+    cutWithHistory: (shape, tool, hashes, bound, options) =>
+      partOf([shape, tool], hashes, bound, boolean.cut(shape, tool, options)),
+    intersectWithHistory: (shape, tool, hashes, bound, options) =>
+      partOf([shape, tool], hashes, bound, boolean.intersect(shape, tool, options)),
+    filletWithHistory: (shape, edges, radius, hashes, bound) =>
+      partOf([shape], hashes, bound, modifier.fillet(shape, edges, radius)),
+    chamferWithHistory: (shape, edges, distance, hashes, bound) =>
+      partOf([shape], hashes, bound, modifier.chamfer(shape, edges, distance)),
+    shellWithHistory: (shape, faces, thickness, hashes, bound, tolerance) =>
+      partOf([shape], hashes, bound, modifier.shell(shape, faces, thickness, tolerance)),
+    thickenWithHistory: (shape, thickness, hashes, bound) =>
+      shifted(Math.abs(thickness))([shape], hashes, bound, modifier.thicken(shape, thickness)),
+    offsetWithHistory: (shape, distance, hashes, bound, tolerance) =>
+      shifted(distance)([shape], hashes, bound, modifier.offset(shape, distance, tolerance)),
+    draftWithHistory: (shape, faces, pullDirection, neutralPlane, angleDeg, hashes, bound) =>
+      partOf(
+        [shape],
+        hashes,
+        bound,
+        modifier.draft(shape, faces, pullDirection, neutralPlane, angleDeg)
+      ),
+    applyComposedTransformWithHistory: (shape, transformHandle, hashes, bound) =>
+      moved([shape], hashes, bound, transform.transform(shape, transformHandle)),
   };
 }

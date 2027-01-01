@@ -40,7 +40,7 @@ import {
 import { withMetadata } from './booleanFns.js';
 import { validateNotNull } from './validateNotNull.js';
 import { getEdges, isSameShape } from './shapeFns.js';
-import { getFaces, subShapeHashes } from './topologyQueryFns.js';
+import { getFaces } from './topologyQueryFns.js';
 import {
   allInputFaceHashes,
   collectInputFaceHashes,
@@ -713,6 +713,13 @@ function movedAsModified({ modified, generated, deleted }: ShapeEvolution): Shap
   };
 }
 
+/** The wall check needs each face, but it reads only a native history. Metadata needs the others. */
+function thickInputHashes(shape: ValidSolid): number[] {
+  return getKernelCapabilities().nativeHistory === true
+    ? allInputFaceHashes([shape])
+    : collectInputFaceHashes([shape]);
+}
+
 function acceptThickResult(
   input: ValidSolid,
   cast: AnyShape,
@@ -800,7 +807,7 @@ export function shell(
       shape.wrapped,
       faces.map((f) => f.wrapped),
       thickness,
-      subShapeHashes(shape, 'face'),
+      thickInputHashes(shape),
       HASH_CODE_MAX,
       tolerance
     );
@@ -847,7 +854,7 @@ export function offset(shape: ValidSolid, distance: number, tolerance = 1e-6): R
     const { shape: resultShape, evolution } = getKernel().offsetWithHistory(
       shape.wrapped,
       distance,
-      subShapeHashes(shape, 'face'),
+      thickInputHashes(shape),
       HASH_CODE_MAX,
       tolerance
     );
