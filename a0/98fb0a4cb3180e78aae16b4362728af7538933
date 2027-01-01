@@ -1,0 +1,33 @@
+src/kernel/brepkit/topologyOps.ts
+  s_e2d1b5476780dc::t_ac1eca1719e3db 33,38,43
+src/topology/topologyQueryFns.ts
+  s_dd1a7a8eded205::t_9cfaa3cf90c127 275-278
+tests/brepkitAdapter.test.ts
+  s_dd1a7a8eded205::t_9f5982c9dc1609 813,820,822-823,846,848
+tests/kernelHandles.test.ts
+  s_dd1a7a8eded205::t_ebcf3731cfdb5d 9,11-12,33-42
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a098fb0a4cb3180e78aae16b4362728af7538933",
+  "prompts": {},
+  "sessions": {
+    "s_dd1a7a8eded205": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9ce5c5c1-f4b9-4914-b06c-125ebb43235e",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    },
+    "s_e2d1b5476780dc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "960db016-b181-48ed-a53c-a1ac23486b19",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
