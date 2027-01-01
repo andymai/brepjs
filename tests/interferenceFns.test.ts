@@ -5,6 +5,7 @@ import {
   checkInterference,
   checkAllInterferences,
   box,
+  cylinder,
   sphere,
   translate,
   unwrap,
@@ -56,6 +57,37 @@ describe.skipIf(shouldSkipSuite('interferenceFns'))('OCCT-specific: interference
       // Closest point on b1 should be near x=10, on b2 near x=20
       expect(result.pointOnShape1[0]).toBeCloseTo(10, 3);
       expect(result.pointOnShape2[0]).toBeCloseTo(20, 3);
+    });
+
+    it.each([
+      [11.00771, 10],
+      [11.00771, 92.145],
+      [12, 10],
+      [30, 10],
+    ])('returns the closest points of two cylinders, %f apart at %f degrees', (reach, degrees) => {
+      const angle = (degrees * Math.PI) / 180;
+      const [x, y] = [Math.cos(angle), Math.sin(angle)];
+      using first = cylinder(5, 10);
+      using second = cylinder(6, 10, { at: [reach * x, reach * y, 0] });
+
+      const result = unwrap(checkInterference(first, second));
+      const [[x1, y1, z1], [x2, y2, z2]] = [result.pointOnShape1, result.pointOnShape2];
+      expect(result.minDistance).toBeCloseTo(reach - 11, 5);
+      expect(x1).toBeCloseTo(5 * x, 5);
+      expect(y1).toBeCloseTo(5 * y, 5);
+      expect(x2).toBeCloseTo((reach - 6) * x, 5);
+      expect(y2).toBeCloseTo((reach - 6) * y, 5);
+      expect(z2).toBeCloseTo(z1, 5);
+    });
+
+    it('returns one common point of two solids that overlap', () => {
+      using block = box(10, 10, 10);
+      using ball = sphere(2, { at: [5, 5, 5] });
+      const result = unwrap(checkInterference(block, ball));
+      expect(result.minDistance).toBeCloseTo(0, 5);
+      result.pointOnShape1.forEach((x, i) => {
+        expect(result.pointOnShape2[i]).toBeCloseTo(x, 5);
+      });
     });
 
     it('works with spheres', () => {
