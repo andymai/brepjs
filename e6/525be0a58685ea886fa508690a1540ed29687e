@@ -1,0 +1,21 @@
+tests/helpers/kernelDivergences.ts
+  s_dd1a7a8eded205::t_92262e7463a789 284-288
+tests/metadataPropagation.test.ts
+  s_dd1a7a8eded205::t_8014d690f3dcbd 24,31,204-205,217-220,227
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e6525be0a58685ea886fa508690a1540ed29687e",
+  "prompts": {},
+  "sessions": {
+    "s_dd1a7a8eded205": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9ce5c5c1-f4b9-4914-b06c-125ebb43235e",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
