@@ -280,7 +280,7 @@ export interface EllipseOptions {
 /**
  * Create an elliptical edge.
  *
- * @returns An error if `minorRadius` exceeds `majorRadius`.
+ * @returns An error if `minorRadius` exceeds `majorRadius`, or if `xDir` is parallel to `axis`.
  */
 export function ellipse(
   majorRadius: number,
@@ -342,6 +342,7 @@ export interface EllipseArcOptions {
  *
  * @param startAngle - Start angle in degrees.
  * @param endAngle   - End angle in degrees.
+ * @returns An error if `minorRadius` exceeds `majorRadius`, or if `xDir` is parallel to `axis`.
  */
 export function ellipseArc(
   majorRadius: number,
