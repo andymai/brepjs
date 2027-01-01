@@ -81,7 +81,7 @@ function checkedLoft(
   label = 'Loft'
 ): Result<Shape3D> {
   const result = castResultShape(shape);
-  const openWire = isSolid(result) ? openWireError(wires) : undefined;
+  const openWire = isSolid(result) ? openWireError(wires, 'loft') : undefined;
   if (isShape3D(result) && !openWire) return ok(result);
   disposeResultShape(result);
   return err(openWire ?? typeCastError(code, `${label} did not produce a 3D shape`));
@@ -150,7 +150,7 @@ export function loft(
         )
       );
     }
-    const openWire = returnShell ? undefined : openWireError(wires);
+    const openWire = returnShell ? undefined : openWireError(wires, 'loft');
     return err(
       openWire ??
         kernelError(
@@ -298,8 +298,7 @@ export function loftAll(entries: readonly LoftAllEntry[]): Result<Shape3D[]> {
     isComplete = true;
     return ok(results);
   } catch (e) {
-    const openWire = openWireError(entries.flatMap((entry) => entry.wires));
-    return err(openWire ?? kernelError('LOFT_ALL_FAILED', 'Batch loft operation failed', e));
+    return err(kernelError('LOFT_ALL_FAILED', 'Batch loft operation failed', e));
   } finally {
     if (!isComplete) results.forEach(disposeResultShape);
     for (const v of verticesToDelete) kernel.dispose(v);

@@ -208,7 +208,9 @@ describe('loft', () => {
     ])('gives an error for %s', (_name, config) => {
       using bottom = openWire(0);
       using top = openWire(5);
-      expect(unwrapErr(loft([bottom, top], config)).code).toBe('WIRE_NOT_CLOSED');
+      const error = unwrapErr(loft([bottom, top], config));
+      expect(error.code).toBe('WIRE_NOT_CLOSED');
+      expect(error.message).toBe('Cannot loft an open wire');
     });
 
     refuses('gives an error when only one of the wires is open', () => {
@@ -239,6 +241,20 @@ describe('loft', () => {
         using top = openWire(5);
         const result = loftAll([{ wires: [closedBottom, closedTop] }, { wires: [bottom, top] }]);
         expect(unwrapErr(result).code).toBe('WIRE_NOT_CLOSED');
+      }
+    );
+
+    it.runIf(currentKernel === 'occt-wasm')(
+      'does not name an open wire when a different entry of loftAll() fails',
+      () => {
+        using square = sketchRectangle(4, 2).wire;
+        using bottom = openWire(0);
+        using top = openWire(5);
+        const result = loftAll([
+          { wires: [square], endPoint: [0, 1, 0] },
+          { wires: [bottom, top] },
+        ]);
+        expect(unwrapErr(result).code).toBe('LOFT_ALL_FAILED');
       }
     );
   });
