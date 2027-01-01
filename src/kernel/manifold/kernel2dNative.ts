@@ -216,7 +216,7 @@ function intersectNative(
       const rangeA = rangeOfPart(a, i, pa.length - 1);
       const rangeB = rangeOfPart(b, j, pb.length - 1);
       const near: Vec2 = [closestParamOn(a, ...hit), closestParamOn(b, ...hit)];
-      const tries: CrossingTry[] = [
+      const tries: [Vec2, Range, Range][] = [
         [near, rangeA, rangeB],
         // Near a tangency, the steps can stop at an end of a range.
         [[rangeA[0], rangeB[0]], rangeA, rangeB],
@@ -224,8 +224,12 @@ function intersectNative(
         // Two curves can cross just outside the parts whose chords cross.
         [near, rangeOfPart(a, 0, 1), rangeOfPart(b, 0, 1)],
       ];
-      const crossing = firstCrossing(a, b, tries, Math.max(tol, 1e-7));
-      if (!crossing) continue;
+      const isFar = ({ gap }: { gap: number }) => gap > Math.max(tol, 1e-7);
+      let crossing = { p: near, ta: 0, gap: Infinity };
+      for (const [start, onA, onB] of tries) {
+        if (isFar(crossing)) crossing = crossingFrom(start, [a, onA], [b, onB]);
+      }
+      if (isFar(crossing)) continue;
       const { p, ta } = crossing;
       if (points.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) <= Math.max(tol, 1e-9))) continue;
       points.push(p);
@@ -237,20 +241,6 @@ function intersectNative(
 }
 
 type Range = readonly [from: number, to: number];
-type CrossingTry = readonly [start: Vec2, onA: Range, onB: Range];
-
-function firstCrossing(
-  a: NativeCurve,
-  b: NativeCurve,
-  tries: readonly CrossingTry[],
-  largestGap: number
-): ReturnType<typeof crossingFrom> | undefined {
-  for (const [start, onA, onB] of tries) {
-    const crossing = crossingFrom(start, [a, onA], [b, onB]);
-    if (crossing.gap <= largestGap) return crossing;
-  }
-  return undefined;
-}
 
 /** The parameters of one of the equal parts that `sample` makes. */
 function rangeOfPart(c: NativeCurve, index: number, parts: number): Range {
