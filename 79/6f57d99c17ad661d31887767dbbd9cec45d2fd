@@ -1,0 +1,21 @@
+src/kernel/manifold/profileOps.ts
+  s_dd1a7a8eded205::t_9b7ef23114c1ef 235-243,477,498,533
+tests/manifoldProfileFace.test.ts
+  s_dd1a7a8eded205::t_4cad84205003eb 18,22,594-638
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "796f57d99c17ad661d31887767dbbd9cec45d2fd",
+  "prompts": {},
+  "sessions": {
+    "s_dd1a7a8eded205": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9ce5c5c1-f4b9-4914-b06c-125ebb43235e",
+        "model": "unknown"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
