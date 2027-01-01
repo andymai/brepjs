@@ -65,10 +65,10 @@ function makeCircleArcEdge3d(
   return edge;
 }
 
-/** Interpolate a 3D BSpline through the given points and return an edge. */
-function makeBSplineEdge3d(
+/** An edge on the 3D BSpline with the knots and the degree of `curve`, and with the given poles. */
+export function makeBSplineEdge3d(
   oc: KernelInstance,
-  curve: g2d.BSpline2d,
+  curve: Pick<g2d.BSpline2d, 'knots' | 'multiplicities' | 'degree' | 'isPeriodic'>,
   poles: [number, number, number][]
 ): KernelShape {
   const { knots, multiplicities, degree, isPeriodic } = curve;

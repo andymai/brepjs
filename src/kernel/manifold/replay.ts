@@ -321,11 +321,8 @@ const HANDLERS: Readonly<Record<string, ReplayHandler>> = {
     // lower-precision version of the right one.
     if (pts.length > 2) {
       // Keep a closed profile's repeated final point and do NOT ask for a
-      // periodic curve. `periodic` is honoured by occt-wasm but silently
-      // dropped by the opencascade adapter, which builds an open B-spline —
-      // and resolveOcct() prefers 'occt', so relying on the flag would leave
-      // the seam open on the adapter this actually runs against. Interpolating
-      // back through the start point closes the curve geometrically on both.
+      // periodic curve: that refuses a repeated point. Interpolating back
+      // through the start point closes the curve.
       const through = pts.map((q): [number, number, number] => [q[0], q[1], q[2]]);
       return t.interpolatePoints(through);
     }

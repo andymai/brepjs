@@ -82,8 +82,6 @@ describe('manifold profile transforms', () => {
     const circle = k.makeCircleEdge([0, 0, 0], [0, 0, 1], RADIUS);
     const sheared = k.generalTransformNonOrthogonal(circle, [2, 0, 0, 0, 1, 0, 0, 0, 1], [0, 0, 0]);
     // Replay must interpolate through every sample and return to the start.
-    // Requesting a periodic curve is not enough: the opencascade adapter drops
-    // that option and yields an open spline, leaving the seam apart.
     const [t0, t1] = k.curveParameters(sheared);
     const start = k.curvePointAtParam(sheared, t0);
     const end = k.curvePointAtParam(sheared, t1);
