@@ -187,10 +187,42 @@ export function addMissingFlatFaces(
       return meshFlatFace(k, Module, face, options, own) ?? [];
     })
   );
-  return added.length ? withFaces(mesh, added, options) : mesh;
+  return added.length ? withFaces(mesh, copiesOf(k, shape, mesh, added), options) : mesh;
 }
 
 type AddedFace = NonNullable<ReturnType<typeof meshFlatFace>>;
+
+/** Each face as often as the shape contains it. A face between two solids is turned in one of them. */
+function copiesOf(
+  k: OcctKernelWasm,
+  shape: number,
+  { faceGroups }: KernelMeshResult,
+  added: AddedFace[]
+): AddedFace[] {
+  const sides = withSubShapes(k, shape, 'shell', (shells) =>
+    shells.flatMap((shell) =>
+      withSubShapes(k, shell, 'face', (faces) =>
+        faces.map((face) => ({
+          faceHash: k.hashCode(face, HASH_MAX),
+          side: k.shapeOrientation(face),
+        }))
+      )
+    )
+  );
+  return added.flatMap((face) => {
+    const isSame = (other: { faceHash: number }) => other.faceHash === face.faceHash;
+    const own = sides.filter(isSame);
+    const turned = {
+      ...face,
+      triangles: face.triangles.slice().reverse(),
+      normals: face.normals.map((n) => -n),
+    };
+    const length = Math.max(1, own.length, faceGroups.filter(isSame).length);
+    return Array.from({ length }, (_, i) =>
+      (own[i] ?? own[0])?.side === own[0]?.side ? face : turned
+    );
+  });
+}
 
 /** The mesh with these faces. They replace the triangles that the mesh has for them. */
 function withFaces(
@@ -207,10 +239,8 @@ function withFaces(
     }));
   let first = mesh.vertices.length / 3;
   for (const { faceHash, vertices, triangles } of added) {
-    const part = { faceHash, triangles: triangles.map((i) => i + first) };
-    // A face that the shape contains two times has two groups.
-    const groups = mesh.faceGroups.filter((group) => group.faceHash === faceHash);
-    parts.push(part, ...groups.slice(1).map(() => part));
+    const offset = first;
+    parts.push({ faceHash, triangles: triangles.map((i) => i + offset) });
     first += vertices.length / 3;
   }
   let start = 0;

@@ -3,7 +3,9 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { currentKernel, initKernel } from './setup.js';
 import {
   addHoles,
+  box,
   compound,
+  cut,
   draw,
   drawRoundedRectangle,
   exportSTL,
@@ -259,6 +261,17 @@ describe.skipIf(currentKernel !== 'occt-wasm')(
       expect(two.faceGroups).toHaveLength(2 * one.faceGroups.length);
       expect(two.triangles).toHaveLength(2 * one.triangles.length);
       expect(volumeOf(two) / volumeOf(one)).toBeCloseTo(2, 6);
+    });
+
+    it('has the other direction in a second solid that shares the face', () => {
+      using part = loftWithRim(5, 30, 1.5, 7);
+      using block = box(60, 60, 50, { at: [0, 0, 15], centered: true });
+      using around = unwrap(cut(block, part));
+      using pair = compound([part, around]);
+      const options = { tolerance: 0.01, angularTolerance: 0.3, cache: false };
+      const result = mesh(pair, options);
+      expect(openEdgesOf(result)).toEqual([]);
+      expect(volumeOf(result)).toBeCloseTo(60 * 60 * 50, 1);
     });
 
     it('is in the STL file', () => {
