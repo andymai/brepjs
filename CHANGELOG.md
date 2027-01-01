@@ -1,5 +1,19 @@
 # Changelog
 
+## [20.34.17](https://github.com/andymai/brepjs/compare/brepjs-v20.34.16...brepjs-v20.34.17) (2027-01-01)
+
+
+### Bug Fixes
+
+* **measurement:** return the exact closest points of two shapes on occt-wasm ([#3136](https://github.com/andymai/brepjs/issues/3136)) ([ff8efdf](https://github.com/andymai/brepjs/commit/ff8efdf64dca822d64efe869be78cd5831896435))
+
+## [20.34.16](https://github.com/andymai/brepjs/compare/brepjs-v20.34.15...brepjs-v20.34.16) (2027-01-01)
+
+
+### Performance Improvements
+
+* **build:** leave coverage comments and double helpers out of the bundle ([#3135](https://github.com/andymai/brepjs/issues/3135)) ([c1fac03](https://github.com/andymai/brepjs/commit/c1fac039b09961f7df5433ce5fc3520d52b2f762))
+
 ## [20.34.15](https://github.com/andymai/brepjs/compare/brepjs-v20.34.14...brepjs-v20.34.15) (2027-01-01)
 
 
