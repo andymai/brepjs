@@ -232,6 +232,15 @@ function splitAtGaps(path: Pts, gaps: number[] = []): Pts[] {
   return [0, ...gaps].map((start, i) => path.slice(start, gaps[i]));
 }
 
+/**
+ * The ring of a wire as one outline. The outline goes from loop to loop, and then back the same way,
+ * so the lines between the loops enclose no area.
+ */
+function outlineRing({ ring = [], gaps = [] }: WireParams): Pts {
+  const starts = gaps.slice(0, -1).map((gap) => at3(ring, gap));
+  return [...ring, ...starts.reverse()];
+}
+
 /** Chain edge polylines head-to-tail in the given order (flipping as needed). */
 function chainInOrder([first = [], ...rest]: Pts[]): Chain {
   const path = [...first];
@@ -465,7 +474,7 @@ export function makeProfileBuilders(module: ManifoldModule): ProfileBuilders {
     const params: WireParams = { ring, closed, ...(gaps.length > 0 && { gaps, endsMeet }) };
     // Record the projected 2D outline + frame on the wire too, so loft/sweep
     // (which read profileCrossSection from a wire, not a face) work directly.
-    const frame = ring.length >= 3 ? frameFromRing(ring) : undefined;
+    const frame = ring.length >= 3 ? frameFromRing(outlineRing(params)) : undefined;
     return wrap(
       PLACEHOLDER,
       makeNode('profileWire', { ...params, ...frame }, inputNodes(items))
@@ -486,7 +495,7 @@ export function makeProfileBuilders(module: ManifoldModule): ProfileBuilders {
    */
   function makeFace(wire: KernelShape): KernelShape {
     const ms = asManifoldShape(wire);
-    let ring = (ms?.node as { params?: { ring?: Pts } } | undefined)?.params?.ring ?? [];
+    let ring = outlineRing((ms?.node as { params?: WireParams } | undefined)?.params ?? {});
     if (ring.length < 3) {
       // OCCT wire from the 2D-delegated blueprint path → discretize its edges.
       const occt = resolveOcct();
@@ -521,7 +530,7 @@ export function makeProfileBuilders(module: ManifoldModule): ProfileBuilders {
       const hms = asManifoldShape(hw);
       let ring: Pts;
       if (hms) {
-        ring = (hms.node as { params?: { ring?: Pts } }).params?.ring ?? [];
+        ring = outlineRing((hms.node as { params?: WireParams }).params ?? {});
       } else {
         const occt = resolveOcct();
         ring = occt ? discretizeOcctWire(occt, hw) : [];
