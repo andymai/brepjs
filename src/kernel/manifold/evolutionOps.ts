@@ -12,7 +12,7 @@ import type { BooleanDiagnostics, DiagnosticOperationResult, KernelShape } from 
 import type { ManifoldModule } from './helpers.js';
 import { makeBooleanOps } from './booleanOps.js';
 import { type FaceSources, facesInOrder, facesInPlane } from './faceHistory.js';
-import { makeModifierOps } from './modifierOps.js';
+import { faceShift, makeModifierOps } from './modifierOps.js';
 import { makeTopologyOps } from './topologyOps.js';
 import { makeTransformOps } from './transformOps.js';
 
@@ -86,14 +86,14 @@ export function makeEvolutionOps(module: ManifoldModule): KernelEvolutionOps {
     shellWithHistory: (shape, faces, thickness, hashes, bound, tolerance) =>
       partOf([shape], hashes, bound, modifier.shell(shape, faces, thickness, tolerance)),
     thickenWithHistory: (shape, thickness, hashes, bound) =>
-      tracked(facesInPlane(Math.abs(thickness)))(
+      tracked(facesInPlane(faceShift(module, Math.abs(thickness))))(
         [shape],
         hashes,
         bound,
         modifier.thicken(shape, thickness)
       ),
     offsetWithHistory: (shape, distance, hashes, bound, tolerance) =>
-      tracked(facesInPlane(distance))(
+      tracked(facesInPlane(faceShift(module, distance)))(
         [shape],
         hashes,
         bound,

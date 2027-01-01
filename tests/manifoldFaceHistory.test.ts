@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   box,
   cut,
@@ -41,7 +41,7 @@ const distance = ({ center }: NativeFace, [x, y, z]: Vec3) =>
 /** Make sure that each source is in the plane of its result face, and give the number of sources. */
 function countSources(inputs: Shape3D[], result: Shape3D, moved = 0): number[] {
   const faces = facesOf(result);
-  return facesInPlane(moved)(inputs.flatMap(facesOf), faces).map((sources, i) => {
+  return facesInPlane(() => moved)(inputs.flatMap(facesOf), faces).map((sources, i) => {
     const face = faces[i] as NativeFace;
     for (const source of sources as NativeFace[]) {
       expect(Math.abs(distance({ ...face, center: source.normal }, face.normal))).toBeCloseTo(1, 3);
@@ -107,6 +107,17 @@ describe('the sources of the faces on Manifold', () => {
     });
   });
 
+  it('are not searched for an offset of a solid without metadata', () => {
+    withKernel('manifold', () => {
+      const search = vi.spyOn(getKernel('manifold'), 'offsetWithHistory');
+      using solid = cube();
+      using larger = unwrap(offset(solid, 2));
+      expect(facesOf(larger).length).toBeGreaterThan(6);
+      expect(search.mock.calls.map((call) => call[2])).toEqual([[]]);
+      search.mockRestore();
+    });
+  });
+
   it('are in the evolution of an operation', () => {
     withKernel('manifold', () => {
       using base = cube();
@@ -115,20 +126,21 @@ describe('the sources of the faces on Manifold', () => {
       const bound = 2 ** 31 - 1;
       const hashes = facesOf(base).map((face) => kernel.hashCode(face, bound));
       const moved = kernel.translateWithHistory(base.wrapped, 1, 2, 3, hashes, bound);
-      const thick = kernel.thickenWithHistory(base.wrapped, 2, hashes, bound);
+      using turned = rotate(base, 30, { axis: [1, 2, 3] });
+      const grown = [
+        kernel.thickenWithHistory(turned.wrapped, 2, hashes, bound),
+        kernel.offsetWithHistory(turned.wrapped, 2, hashes, bound),
+        kernel.offsetWithHistory(turned.wrapped, -2, hashes, bound),
+      ];
       const holed = unwrap(cutWithEvolution(base, tool));
       using result = holed.shape;
-      const counts = [moved, thick, holed].map(({ evolution }) => [
+      const counts = [moved, ...grown, holed].map(({ evolution }) => [
         [...evolution.modified.values()].flat().length,
         evolution.deleted.size,
       ]);
-      for (const { shape } of [moved, thick]) kernel.dispose(shape);
+      for (const { shape } of [moved, ...grown]) kernel.dispose(shape);
       expect(facesOf(result)).toHaveLength(9);
-      expect(counts).toEqual([
-        [6, 0],
-        [6, 0],
-        [9, 0],
-      ]);
+      expect(counts).toEqual([...Array(4).fill([6, 0]), [9, 0]]);
     });
   });
 });

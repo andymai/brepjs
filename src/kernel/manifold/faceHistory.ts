@@ -16,18 +16,17 @@ export const facesInOrder: FaceSources = (inputs, results) =>
   results.map((_, i) => (inputs.length === results.length ? inputs.slice(i, i + 1) : []));
 
 /**
- * Each face of the result is a part of the face that it came from. `offset` is how far the operation
- * moved the faces along their normals.
+ * Each face of the result is a part of the face that it came from. `shift` is how far the operation
+ * moved a face along its normal.
  */
 export const facesInPlane =
-  (offset = 0): FaceSources =>
+  (shift: (normal: Vec3) => number = () => 0): FaceSources =>
   (inputs, results) => {
     const nearNormal = groupByNormal(inputs.filter(isNativeFace));
     return results.map((face) => {
       if (!isNativeFace(face)) return [];
       const { normal, originId } = face;
-      const [x, y, z] = middleOfLargestTriangle(face);
-      const point: Vec3 = [x - offset * normal[0], y - offset * normal[1], z - offset * normal[2]];
+      const point = sub(middleOfLargestTriangle(face), scaleVec(normal, shift(normal)));
       const found = nearNormal(normal).filter((source) => holds(source, normal, point));
       const fromSameSolid = found.filter((source) => source.originId === originId);
       return fromSameSolid.length > 0 ? fromSameSolid : found;

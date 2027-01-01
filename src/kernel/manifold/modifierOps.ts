@@ -80,6 +80,26 @@ function roundingBall(module: ManifoldModule, radius: number): ManifoldSolid | u
   return Manifold.sphere(radius, ROUNDING_BALL_SEGMENTS);
 }
 
+/**
+ * How far an offset by `distance` moves a face along its normal. The ball has facets, so a face
+ * that is not parallel to one of its corners moves a little less than `distance`.
+ */
+export function faceShift(module: ManifoldModule, distance: number): (normal: Vec3) => number {
+  const ball = distance === 0 ? undefined : roundingBall(module, Math.abs(distance));
+  if (ball === undefined) return () => 0;
+  const corners = withTemporaries((keep) => cornersOf(keep(ball)));
+  return ([x, y, z]) =>
+    Math.sign(distance) * Math.max(...corners.map((c) => c[0] * x + c[1] * y + c[2] * z));
+}
+
+function cornersOf(solid: ManifoldSolid): Vec3[] {
+  const { vertProperties, numProp, numVert } = solid.getMesh();
+  return Array.from({ length: numVert }, (_, i) => {
+    const [x = 0, y = 0, z = 0] = vertProperties.subarray(i * numProp, i * numProp + 3);
+    return [x, y, z];
+  });
+}
+
 type FilletRadius = number | [number, number] | ((edge: KernelShape) => number | [number, number]);
 
 type Vec3 = readonly [number, number, number];
