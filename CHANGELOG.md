@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.34.19](https://github.com/andymai/brepjs/compare/brepjs-v20.34.18...brepjs-v20.34.19) (2027-01-01)
+
+
+### Bug Fixes
+
+* **operations:** give a shell for a loft of open wires ([#3141](https://github.com/andymai/brepjs/issues/3141)) ([7905121](https://github.com/andymai/brepjs/commit/79051210c84d28c4dd5a19ba43a1ba7bfeb1bfc8))
+
 ## [20.34.18](https://github.com/andymai/brepjs/compare/brepjs-v20.34.17...brepjs-v20.34.18) (2027-01-01)
 
 
