@@ -1,5 +1,19 @@
 # Changelog
 
+## [20.34.16](https://github.com/andymai/brepjs/compare/brepjs-v20.34.15...brepjs-v20.34.16) (2027-01-01)
+
+
+### Performance Improvements
+
+* **build:** leave coverage comments and double helpers out of the bundle ([#3135](https://github.com/andymai/brepjs/issues/3135)) ([c1fac03](https://github.com/andymai/brepjs/commit/c1fac039b09961f7df5433ce5fc3520d52b2f762))
+
+## [20.34.15](https://github.com/andymai/brepjs/compare/brepjs-v20.34.14...brepjs-v20.34.15) (2027-01-01)
+
+
+### Bug Fixes
+
+* **kernel:** start an arc and an ellipse at the X axis on brepkit and Manifold ([#3132](https://github.com/andymai/brepjs/issues/3132)) ([dd93f26](https://github.com/andymai/brepjs/commit/dd93f26f778fce2430a774c3f17642d9c53300b8))
+
 ## [20.34.14](https://github.com/andymai/brepjs/compare/brepjs-v20.34.13...brepjs-v20.34.14) (2027-01-01)
 
 

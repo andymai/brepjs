@@ -38,6 +38,7 @@ import {
   BrepErrorCode,
 } from '@/core/errors.js';
 import { withMetadata } from './booleanFns.js';
+import { validateNotNull } from './validateNotNull.js';
 import { getEdges, isSameShape } from './shapeFns.js';
 import { getFaces, subShapeHashes } from './topologyQueryFns.js';
 import {
@@ -59,20 +60,6 @@ import type { Plane, PlaneInput } from '@/core/planeTypes.js';
 import { resolvePlane } from '@/core/planeOps.js';
 import type { DraftAngle, FaceDistance, MoveFacesOptions } from './apiTypes.js';
 import type { KernelShape, ShapeEvolution } from '@/kernel/types.js';
-
-// ---------------------------------------------------------------------------
-// Pre-validation
-// ---------------------------------------------------------------------------
-
-function validateNotNull(
-  shape: { wrapped: { IsNull(): boolean } },
-  label: string
-): Result<undefined> {
-  if (getKernel().isNull(shape.wrapped)) {
-    return err(validationError(BrepErrorCode.NULL_SHAPE_INPUT, `${label} is a null shape`));
-  }
-  return ok(undefined);
-}
 
 type ValuePair = readonly [number, number];
 
