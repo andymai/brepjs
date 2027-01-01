@@ -3,6 +3,7 @@
  */
 
 import { getKernel } from '@/kernel/index.js';
+import type { KernelShape } from '@/kernel/types.js';
 import type { Vec3 } from '@/core/types.js';
 import { type Result, ok, err } from '@/core/result.js';
 import { validationError, kernelError } from '@/core/errors.js';
@@ -27,7 +28,7 @@ export function makeCircle(
  * Create an elliptical edge with the given radii.
  *
  * @param xDir - Optional direction for the major axis.
- * @returns An error if `minorRadius` exceeds `majorRadius`.
+ * @returns An error if `minorRadius` exceeds `majorRadius`, or if `xDir` is parallel to `normal`.
  */
 export function makeEllipse(
   majorRadius: number,
@@ -36,21 +37,13 @@ export function makeEllipse(
   normal: Vec3 = [0, 0, 1],
   xDir?: Vec3
 ): Result<Edge> {
-  if (minorRadius > majorRadius) {
-    return err(
-      validationError('ELLIPSE_RADII', 'The minor radius must be smaller than the major one')
-    );
-  }
-
-  return ok(
-    createEdge(
-      getKernel().makeEllipseEdge(
-        [...center],
-        [...normal],
-        majorRadius,
-        minorRadius,
-        xDir ? [...xDir] : undefined
-      )
+  return ellipseEdge(majorRadius, minorRadius, () =>
+    getKernel().makeEllipseEdge(
+      [...center],
+      [...normal],
+      majorRadius,
+      minorRadius,
+      xDir ? [...xDir] : undefined
     )
   );
 }
@@ -93,7 +86,7 @@ export function makeThreePointArc(v1: Vec3, v2: Vec3, v3: Vec3): Edge {
  * @param startAngle - Start angle in radians.
  * @param endAngle - End angle in radians.
  * @param xDir - Optional direction for the major axis.
- * @returns An error if `minorRadius` exceeds `majorRadius`.
+ * @returns An error if `minorRadius` exceeds `majorRadius`, or if `xDir` is parallel to `normal`.
  */
 export function makeEllipseArc(
   majorRadius: number,
@@ -104,25 +97,34 @@ export function makeEllipseArc(
   normal: Vec3 = [0, 0, 1],
   xDir?: Vec3
 ): Result<Edge> {
+  return ellipseEdge(majorRadius, minorRadius, () =>
+    getKernel().makeEllipseArc(
+      [...center],
+      [...normal],
+      majorRadius,
+      minorRadius,
+      startAngle,
+      endAngle,
+      xDir ? [...xDir] : undefined
+    )
+  );
+}
+
+function ellipseEdge(
+  majorRadius: number,
+  minorRadius: number,
+  build: () => KernelShape
+): Result<Edge> {
   if (minorRadius > majorRadius) {
     return err(
       validationError('ELLIPSE_RADII', 'The minor radius must be smaller than the major one')
     );
   }
-
-  return ok(
-    createEdge(
-      getKernel().makeEllipseArc(
-        [...center],
-        [...normal],
-        majorRadius,
-        minorRadius,
-        startAngle,
-        endAngle,
-        xDir ? [...xDir] : undefined
-      )
-    )
-  );
+  try {
+    return ok(createEdge(build()));
+  } catch (e) {
+    return err(kernelError('ELLIPSE_FAILED', 'The kernel cannot build the ellipse', e));
+  }
 }
 
 /** Configuration for {@link makeBSplineApproximation}. */
