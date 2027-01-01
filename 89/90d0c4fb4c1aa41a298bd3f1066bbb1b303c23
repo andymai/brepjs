@@ -1,0 +1,35 @@
+src/kernel/manifold/evolutionOps.ts
+  s_dd1a7a8eded205::t_4c82f24a6a8182 15,89,96
+src/kernel/manifold/faceHistory.ts
+  s_dd1a7a8eded205::t_562d689933cbfc 19-20,23,29
+src/kernel/manifold/modifierOps.ts
+  s_dd1a7a8eded205::t_803f9dacb6752e 83-102
+src/topology/modifierFns.ts
+  s_dd1a7a8eded205::t_4e6ac643fd792c 43,716-722,810,857
+tests/manifoldFaceHistory.test.ts
+  s_cafa1b29eba7d6::t_5cf5d78fddd62a 2,44,110-120,129-134,137,141,143
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8990d0c4fb4c1aa41a298bd3f1066bbb1b303c23",
+  "prompts": {},
+  "sessions": {
+    "s_cafa1b29eba7d6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a32ef1b1-d640-4058-a083-975798c4f72a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    },
+    "s_dd1a7a8eded205": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9ce5c5c1-f4b9-4914-b06c-125ebb43235e",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
