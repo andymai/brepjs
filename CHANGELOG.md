@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.34.22](https://github.com/andymai/brepjs/compare/brepjs-v20.34.21...brepjs-v20.34.22) (2027-01-01)
+
+
+### Bug Fixes
+
+* **brepkit:** give a planar face its own range, and an edge its direction in the wire ([#3147](https://github.com/andymai/brepjs/issues/3147)) ([21f63a0](https://github.com/andymai/brepjs/commit/21f63a0a2ef82f5fe90007e25dea195ea91b6992))
+
 ## [20.34.21](https://github.com/andymai/brepjs/compare/brepjs-v20.34.20...brepjs-v20.34.21) (2027-01-01)
 
 
