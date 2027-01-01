@@ -56,6 +56,8 @@ export function makeEvolutionOps(module: ManifoldModule): KernelEvolutionOps {
     };
   const moved = tracked(facesInOrder);
   const partOf = tracked(facesInPlane());
+  const shifted = (distance: number) =>
+    tracked((inputs, faces) => facesInPlane(faceShift(module, distance))(inputs, faces));
 
   return {
     translateWithHistory: (shape, x, y, z, hashes, bound) =>
@@ -86,19 +88,9 @@ export function makeEvolutionOps(module: ManifoldModule): KernelEvolutionOps {
     shellWithHistory: (shape, faces, thickness, hashes, bound, tolerance) =>
       partOf([shape], hashes, bound, modifier.shell(shape, faces, thickness, tolerance)),
     thickenWithHistory: (shape, thickness, hashes, bound) =>
-      tracked(facesInPlane(faceShift(module, Math.abs(thickness))))(
-        [shape],
-        hashes,
-        bound,
-        modifier.thicken(shape, thickness)
-      ),
+      shifted(Math.abs(thickness))([shape], hashes, bound, modifier.thicken(shape, thickness)),
     offsetWithHistory: (shape, distance, hashes, bound, tolerance) =>
-      tracked(facesInPlane(faceShift(module, distance)))(
-        [shape],
-        hashes,
-        bound,
-        modifier.offset(shape, distance, tolerance)
-      ),
+      shifted(distance)([shape], hashes, bound, modifier.offset(shape, distance, tolerance)),
     draftWithHistory: (shape, faces, pullDirection, neutralPlane, angleDeg, hashes, bound) =>
       partOf(
         [shape],
