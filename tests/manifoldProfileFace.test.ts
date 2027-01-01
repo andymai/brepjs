@@ -6,7 +6,7 @@
  * A profile face has no B-rep surface, so a normal query that replays the face
  * onto OCCT costs one replay for each extrusion on the preview kernel.
  */
-import { describe, it, beforeAll, expect, vi } from 'vitest';
+import { describe, it, afterEach, beforeAll, beforeEach, expect, vi } from 'vitest';
 import { initKernel, initOCCT } from './setup.js';
 import { getKernel } from '@/kernel/index.js';
 import type { KernelShape } from '@/kernel/types.js';
@@ -37,6 +37,7 @@ import {
   isOk,
   Sketch,
   wire,
+  type Result,
 } from '@/index.js';
 import { Drawing } from '@/sketching/drawing.js';
 
@@ -594,11 +595,13 @@ it('classifies construction profiles, a solid and its native subshapes', () => {
 describe('a wire with three or more loops on Manifold', () => {
   const L_SHAPE = 'M2 2H6V6H2Z M12 2H16V6H12Z M2 12H6V16H2Z';
   const volumeOf = (shape: Parameters<typeof measureVolume>[0]) => unwrap(measureVolume(shape));
-  const loops = () => {
+  const loops = (scope: DisposalScope) => {
     const corners = (x: number, y: number) => on([x, y], [x + 4, y], [x + 4, y + 4], [x, y + 4]);
     const squares = [corners(2, 2), corners(12, 2), corners(2, 12)];
-    const edges = squares.flatMap((square) => square.map((_, side) => edgeOf(square, side)));
-    const profile = unwrap(wire(edges));
+    const edges = squares.flatMap((square) =>
+      square.map((_, side) => scope.track(edgeOf(square, side)))
+    );
+    const profile = scope.track(unwrap(wire(edges)));
     if (!isClosedWire(profile) || !isPlanarWire(profile)) throw new Error('expected an outline');
     return profile;
   };
@@ -624,24 +627,36 @@ describe('a wire with three or more loops on Manifold', () => {
   it('extrudes and revolves the face of a wire, and cuts the loops as holes', () => {
     if (!haveManifold) return;
     withKernel('manifold', () => {
-      using profile = loops();
-      using part = unwrap(extrude(unwrap(face(profile)), 1));
+      using scope = new DisposalScope();
+      const profile = loops(scope);
+      using flat = unwrap(face(profile));
+      using part = unwrap(extrude(flat, 1));
       expect(volumeOf(part)).toBeCloseTo(48, 3);
       using turned = unwrap(revolve(profile, { axis: [0, 1, 0] }));
       expect(volumeOf(turned) / (704 * Math.PI)).toBeCloseTo(1, 2);
-      const plate = unwrap(polygon(on([0, 0], [20, 0], [20, 20], [0, 20])));
-      using holed = unwrap(extrude(addHoles(plate, [profile]), 1));
+      using plate = unwrap(polygon(on([0, 0], [20, 0], [20, 20], [0, 20])));
+      using withHoles = addHoles(plate, [profile]);
+      using holed = unwrap(extrude(withHoles, 1));
       expect(volumeOf(holed)).toBeCloseTo(352, 3);
     });
   });
 });
 
 describe('an open profile on Manifold', () => {
-  const at = (z: number, ...points: [number, number][]) =>
-    unwrap(wire(points.slice(1).map((to, i) => line([...getAtOrThrow(points, i), z], [...to, z]))));
+  let scope: DisposalScope;
+  beforeEach(() => {
+    scope = new DisposalScope();
+  });
+  afterEach(() => {
+    scope[Symbol.dispose]();
+  });
+  const own = <T extends Disposable>(result: Result<T>) => scope.track(unwrap(result));
+  const edges = (z: number, points: [number, number][]) =>
+    points.slice(1).map((to, i) => scope.track(line([...getAtOrThrow(points, i), z], [...to, z])));
+  const at = (z: number, ...points: [number, number][]) => own(wire(edges(z, points)));
   const open = (z = 0) => at(z, [0, 0], [4, 0], [4, 2]);
   const closed = (z = 0) => at(z, [0, 0], [4, 0], [4, 2], [0, 0]);
-  const path = () => unwrap(wire([line([0, 0, 0], [0, 0, 30])]));
+  const path = () => own(wire([scope.track(line([0, 0, 0], [0, 0, 30]))]));
   const about = { axis: [0, 1, 0], at: [-2, 0, 0] } as const;
 
   it('gives an error for a sweep, a loft and a revolve', () => {
@@ -657,9 +672,27 @@ describe('an open profile on Manifold', () => {
     if (!haveManifold) return;
     withKernel('manifold', () => {
       const half = at(0, [0, 0], [4, 0], [4, 6], [0, 6]);
-      const drum = unwrap(revolve(half, { axis: [0, 1, 0] }));
+      const drum = own(revolve(half, { axis: [0, 1, 0] }));
       expect(unwrap(measureVolume(drum)) / (96 * Math.PI)).toBeCloseTo(1, 2);
       expect(isErr(revolve(half, { axis: [0, 1, 0], at: [0.001, 0, 0] }))).toBe(true);
+    });
+  });
+
+  it('gives an error when an end at a gap is not on the axis', () => {
+    if (!haveManifold) return;
+    withKernel('manifold', () => {
+      const around = { axis: [0, 1, 0] } as const;
+      const low = edges(0, [
+        [0, 0],
+        [4, 0],
+        [4, 2],
+      ]);
+      const high = edges(0, [
+        [4, 4],
+        [4, 6],
+        [0, 6],
+      ]);
+      expect(isErr(revolve(own(wire([...low, ...high])), around))).toBe(true);
     });
   });
 
@@ -667,9 +700,9 @@ describe('an open profile on Manifold', () => {
     if (!haveManifold) return;
     withKernel('manifold', () => {
       const volumeOf = (shape: Parameters<typeof measureVolume>[0]) => unwrap(measureVolume(shape));
-      expect(volumeOf(unwrap(sweep(closed(), path())))).toBeCloseTo(120, 3);
-      expect(volumeOf(unwrap(loft([closed(), closed(5)])))).toBeCloseTo(20, 3);
-      expect(volumeOf(unwrap(revolve(closed(), about)))).toBeCloseTo((2 * Math.PI * 56) / 3, 1);
+      expect(volumeOf(own(sweep(closed(), path())))).toBeCloseTo(120, 3);
+      expect(volumeOf(own(loft([closed(), closed(5)])))).toBeCloseTo(20, 3);
+      expect(volumeOf(own(revolve(closed(), about)))).toBeCloseTo((2 * Math.PI * 56) / 3, 1);
     });
   });
 

@@ -1,5 +1,5 @@
 import { shell as shellFn } from '@/topology/modifierFns.js';
-import { resolveRefIn } from '@/topology/shapeRef/refResolveFns.js';
+import { disposeResolution, resolveRefIn } from '@/topology/shapeRef/refResolveFns.js';
 import { err, type Result } from '@/core/result.js';
 import { validationError } from '@/core/errors.js';
 import { isFace, isSolid, type AnyShape, type Dimension, type Face } from '@/core/shapeTypes.js';
@@ -32,20 +32,13 @@ export function evalShell(node: ShellNode, ctx: EvalContext): Result<AnyShape<Di
   const faces: Face[] = [];
   for (const ref of node.refs) {
     const resolved = resolveRefIn(ref, t.value);
-    if (!resolved.ok) {
-      return err(
-        validationError(
-          'CSG_SHELL_REF',
-          `Shell ref '${ref.role}' did not resolve: ${resolved.reason}`
-        )
-      );
+    if (resolved.ok && isFace(resolved.entity)) {
+      faces.push(resolved.entity);
+      continue;
     }
-    if (!isFace(resolved.entity)) {
-      return err(
-        validationError('CSG_SHELL_REF', `Shell ref '${ref.role}' resolved to a non-face`)
-      );
-    }
-    faces.push(resolved.entity);
+    disposeResolution(resolved);
+    const problem = resolved.ok ? 'resolved to a non-face' : `did not resolve: ${resolved.reason}`;
+    return err(validationError('CSG_SHELL_REF', `Shell ref '${ref.role}' ${problem}`));
   }
   return shellFn(solid.value, faces, thickness.value);
 }

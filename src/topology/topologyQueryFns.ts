@@ -20,6 +20,7 @@ import type {
 } from '@/core/shapeTypes.js';
 import { castResultShapeWithKnownType } from '@/core/shapeTypes.js';
 import { getOrQueryType } from '@/core/shapeTypeCache.js';
+import { registerForCleanup, unregisterFromCleanup } from '@/core/disposal.js';
 import { HASH_CODE_MAX } from '@/core/constants.js';
 import type { Vec3 } from '@/core/types.js';
 
@@ -32,14 +33,21 @@ import type { Vec3 } from '@/core/types.js';
  * redundant downcast calls. Uses iterShapes (C++ bulk extraction) directly
  * and passes the known type to castShape to skip the shapeType() WASM call.
  */
-function castSubShapes<T>(parentShape: KernelShape, type: ShapeType): T[] {
+function castSubShapes<T extends AnyShape<Dimension>>(
+  parentShape: KernelShape,
+  type: ShapeType
+): T[] {
   const kernel = getKernel();
   const rawShapes = kernel.iterShapes(parentShape, type);
-  const result: T[] = new Array(rawShapes.length);
-  for (let i = 0; i < rawShapes.length; i++) {
-    result[i] = castResultShapeWithKnownType(rawShapes[i], type) as T;
+  const result: T[] = [];
+  try {
+    for (const raw of rawShapes) result.push(castResultShapeWithKnownType(raw, type) as T);
+    return result;
+  } catch (e) {
+    for (const raw of rawShapes.slice(result.length + 1)) kernel.dispose(raw);
+    for (const handle of result) handle[Symbol.dispose]();
+    throw e;
   }
-  return result;
 }
 
 /**
@@ -254,22 +262,36 @@ export function getCompSolids(shape: AnyShape<Dimension>): CompSolid[] {
 // Lazy topology iterators (generators)
 // ---------------------------------------------------------------------------
 
-/** Yield each sub-shape as a branded handle, and free the ones an early exit does not reach. */
-function* iterOwned<T extends AnyShape<Dimension>>(
+/**
+ * Yield each sub-shape as a branded handle. The end of the loop frees the ones that it did not reach,
+ * and so does the garbage collector when the caller drops the iterator.
+ */
+function iterOwned<T extends AnyShape<Dimension>>(
   shape: AnyShape<Dimension>,
   type: ShapeType
 ): Generator<T> {
   const kernel = getKernel();
-  const items = kernel.iterShapes(shape.wrapped, type);
-  let taken = 0;
-  try {
-    for (const item of items) {
-      taken++;
-      yield castResultShapeWithKnownType(item, type) as T;
+  const items = kernel.iterShapes(shape.wrapped, type).reverse();
+  // Manifold lists the input itself when it has this type, and the caller frees each item.
+  items.forEach((item, i) => {
+    if (item === shape.wrapped) items[i] = kernel.copyShape(item);
+  });
+  const rest = {
+    delete: () => {
+      for (const item of items.splice(0)) kernel.dispose(item);
+    },
+  };
+  function* takeEach(): Generator<T> {
+    try {
+      while (items.length > 0) yield castResultShapeWithKnownType(items.pop(), type) as T;
+    } finally {
+      unregisterFromCleanup(rest);
+      rest.delete();
     }
-  } finally {
-    for (const item of items.slice(taken)) kernel.dispose(item);
   }
+  const iterator = takeEach();
+  registerForCleanup(iterator, rest);
+  return iterator;
 }
 
 /** Lazily iterate edges of a shape, yielding branded Edge handles one at a time. */
