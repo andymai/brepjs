@@ -2057,10 +2057,10 @@ export class OcctWasmAdapter implements KernelAdapter {
   approximateCurve2dAsBSpline(
     curve: Curve2dHandle,
     tolerance: number,
-    _continuity: 'C0' | 'C1' | 'C2' | 'C3',
+    continuity: 'C0' | 'C1' | 'C2' | 'C3',
     maxSegments: number
   ): Curve2dHandle {
-    return kernel2dOps.approximateCurve2dAsBSpline(curve, tolerance, maxSegments);
+    return kernel2dOps.approximateCurve2dAsBSpline(curve, tolerance, continuity, maxSegments);
   }
   decomposeBSpline2dToBeziers(curve: Curve2dHandle): Curve2dHandle[] {
     return kernel2dOps.decomposeBSpline2dToBeziers(curve);
