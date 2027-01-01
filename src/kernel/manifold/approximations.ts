@@ -88,15 +88,21 @@ export function frameForNormal(normal: Vec3): { xAxis: Vec3; yAxis: Vec3 } {
   return { xAxis, yAxis };
 }
 
-/** Signed area of a 2D loop (CCW positive). */
+/**
+ * Signed area of a 2D loop (CCW positive). The areas of two parts can cancel. Then the result is 0,
+ * and not what the rounding leaves.
+ */
 export function signedArea(outline: readonly Vec2[]): number {
   let area = 0;
+  let total = 0;
   for (let i = 0; i < outline.length; i++) {
     const a = outline[i] ?? [0, 0];
     const b = outline[(i + 1) % outline.length] ?? [0, 0];
-    area += a[0] * b[1] - b[0] * a[1];
+    const part = a[0] * b[1] - b[0] * a[1];
+    area += part;
+    total += Math.abs(part);
   }
-  return area / 2;
+  return Math.abs(area) <= 1e-12 * total ? 0 : area / 2;
 }
 
 /** Force CCW winding so generated triangles face outward consistently. */
