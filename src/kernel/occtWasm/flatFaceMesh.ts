@@ -207,8 +207,10 @@ function withFaces(
     }));
   let first = mesh.vertices.length / 3;
   for (const { faceHash, vertices, triangles } of added) {
-    const offset = first;
-    parts.push({ faceHash, triangles: triangles.map((i) => i + offset) });
+    const part = { faceHash, triangles: triangles.map((i) => i + first) };
+    // A face that the shape contains two times has two groups.
+    const groups = mesh.faceGroups.filter((group) => group.faceHash === faceHash);
+    parts.push(part, ...groups.slice(1).map(() => part));
     first += vertices.length / 3;
   }
   let start = 0;

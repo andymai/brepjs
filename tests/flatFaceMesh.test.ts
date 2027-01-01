@@ -251,6 +251,16 @@ describe.skipIf(currentKernel !== 'occt-wasm')(
       }
     });
 
+    it('is in the mesh two times when a compound has the solid two times', () => {
+      using solid = loftWithRim(5, 30, 1.5, 7);
+      using pair = compound([solid, solid]);
+      const options = { tolerance: 0.01, angularTolerance: 0.3, cache: false };
+      const [one, two] = [mesh(solid, options), mesh(pair, options)];
+      expect(two.faceGroups).toHaveLength(2 * one.faceGroups.length);
+      expect(two.triangles).toHaveLength(2 * one.triangles.length);
+      expect(volumeOf(two) / volumeOf(one)).toBeCloseTo(2, 6);
+    });
+
     it('is in the STL file', () => {
       using solid = starRoof(18, 25, 0.8, 0.2);
       const options = { tolerance: 0.05, angularTolerance: 0.5 };
@@ -355,11 +365,15 @@ describe('triangulateFlat', () => {
       const triangles = completeFlat([outline], kept)?.triangles ?? [];
       expect(triangles.slice(0, kept.length)).toEqual(kept.map((p) => outline.indexOf(p)));
       expect(triangles).toHaveLength((outline.length - 2) * 3);
-      const vertices = Float32Array.from(outline.flat());
+      const result = {
+        vertices: Float32Array.from(outline.flat()),
+        triangles: Uint32Array.from(triangles),
+      };
       // Only the edges of the outline have no triangle on their other side.
-      const open = openEdgesOf({ vertices, triangles: Uint32Array.from(triangles) });
-      expect(open).toHaveLength(outline.length);
-      expect(areaOf({ vertices, triangles: Uint32Array.from(triangles) })).toBeLessThan(0.06);
+      const at = (i: number) => String(corner(result.vertices, i % outline.length));
+      const sides = outline.map((_, i) => `${at(i)} ${at(i + 1)}`);
+      expect(openEdgesOf(result).sort()).toEqual(sides.sort());
+      expect(areaOf(result)).toBeLessThan(0.06);
     }
   });
 
