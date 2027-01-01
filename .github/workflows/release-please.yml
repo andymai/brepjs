@@ -31,6 +31,7 @@ jobs:
     outputs:
       releases_created: ${{ steps.release.outputs.releases_created }}
       brepjs_release_created: ${{ steps.release.outputs.release_created }}
+      brepjs_tag_name: ${{ steps.release.outputs.tag_name }}
       brepjs_opencascade_release_created: ${{ steps.release.outputs['packages/brepjs-opencascade--release_created'] }}
       brepjs_cad_release_created: ${{ steps.release.outputs['packages/brepjs-cad--release_created'] }}
       brepjs_cad_tag_name: ${{ steps.release.outputs['packages/brepjs-cad--tag_name'] }}
@@ -191,6 +192,11 @@ jobs:
       id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # release-please also finds a release PR that merged after the commit
+          # that started this run, so that commit can have the old version. A
+          # republish has no tag here, and an empty ref checks out its own ref.
+          ref: ${{ needs.release-please.outputs.brepjs_tag_name }}
       - name: Require main or the release tag
         uses: ./.github/actions/require-release-ref
         with:

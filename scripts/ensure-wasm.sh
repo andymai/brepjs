@@ -4,7 +4,8 @@
 #
 # These files are not tracked in git (gitignored) and are distributed via npm only.
 # This script downloads them from the published npm package if they are missing
-# or outdated (version mismatch from a release bump).
+# or outdated (version mismatch from a release bump). When npm does not have the
+# version yet, it takes the latest one.
 
 set -e
 
@@ -12,28 +13,46 @@ WASM_DIR="packages/brepjs-opencascade/src"
 MARKER="$WASM_DIR/brepjs_single.js"
 VERSION_FILE="$WASM_DIR/.wasm-version"
 
-# Read expected version from package.json (empty string on failure forces re-download)
+# Empty when package.json is not readable
 EXPECTED_VERSION=$(node -p "require('./packages/brepjs-opencascade/package.json').version" 2>/dev/null || echo "")
 
-# Check if files exist AND version matches (skip if version unreadable)
-if [ -n "$EXPECTED_VERSION" ] && [ -f "$MARKER" ] && [ -f "$VERSION_FILE" ]; then
+CURRENT_VERSION=""
+if [ -f "$MARKER" ] && [ -f "$VERSION_FILE" ]; then
   CURRENT_VERSION=$(cat "$VERSION_FILE")
-  if [ "$CURRENT_VERSION" = "$EXPECTED_VERSION" ]; then
+fi
+if [ -n "$CURRENT_VERSION" ] && [ "$CURRENT_VERSION" = "$EXPECTED_VERSION" ]; then
+  exit 0
+fi
+
+published() { npm view "brepjs-opencascade@$1" "$2" 2>/dev/null || true; }
+
+VERSION=""
+[ -z "$EXPECTED_VERSION" ] || VERSION=$(published "$EXPECTED_VERSION" version)
+[ -n "$VERSION" ] || VERSION=$(published latest version)
+if [ -z "$VERSION" ]; then
+  if [ -n "$CURRENT_VERSION" ]; then
+    echo "⚠ npm gives no version of brepjs-opencascade, so the WASM files stay at v$CURRENT_VERSION"
     exit 0
   fi
-  echo "⬇ WASM version mismatch: have $CURRENT_VERSION, need $EXPECTED_VERSION"
+  echo "❌ Failed to find brepjs-opencascade@${EXPECTED_VERSION:-latest} on npm"
+  exit 1
+fi
+if [ "$VERSION" != "$EXPECTED_VERSION" ]; then
+  echo "⚠ npm does not have brepjs-opencascade@${EXPECTED_VERSION:-(unknown)}, so the WASM files are v$VERSION"
+fi
+if [ "$VERSION" = "$CURRENT_VERSION" ]; then
+  exit 0
 fi
 
 # Use a unique temp directory to avoid race conditions on shared runners
 WORK_DIR=$(mktemp -d)
 trap 'rm -rf "$WORK_DIR"' EXIT
 
-echo "⬇ Downloading WASM runtime files v${EXPECTED_VERSION:-latest} (not tracked in git)..."
+echo "⬇ Downloading WASM runtime files v$VERSION (not tracked in git)..."
 # Download directly from npm registry via curl (avoids monorepo workspace resolution issues with npm pack)
-TARBALL_URL=$(npm view "brepjs-opencascade@${EXPECTED_VERSION:-latest}" dist.tarball 2>/dev/null) || \
-  TARBALL_URL=$(npm view brepjs-opencascade dist.tarball 2>/dev/null)
+TARBALL_URL=$(published "$VERSION" dist.tarball)
 if [ -z "$TARBALL_URL" ]; then
-  echo "❌ Failed to resolve tarball URL for brepjs-opencascade@${EXPECTED_VERSION:-latest}"
+  echo "❌ Failed to resolve tarball URL for brepjs-opencascade@$VERSION"
   exit 1
 fi
 for attempt in 1 2 3; do
@@ -44,5 +63,5 @@ done
 tar -xzf "$WORK_DIR/package.tgz" -C "$WORK_DIR"
 cp "$WORK_DIR"/package/src/*.js "$WORK_DIR"/package/src/*.wasm "$WASM_DIR/"
 cp "$WORK_DIR"/package/src/*.d.ts "$WASM_DIR/" 2>/dev/null || true
-[ -n "$EXPECTED_VERSION" ] && echo "$EXPECTED_VERSION" > "$VERSION_FILE"
-echo "✅ WASM runtime files restored to $WASM_DIR (v${EXPECTED_VERSION:-latest})"
+echo "$VERSION" > "$VERSION_FILE"
+echo "✅ WASM runtime files restored to $WASM_DIR (v$VERSION)"
