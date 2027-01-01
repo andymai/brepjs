@@ -81,7 +81,7 @@ const volume = unwrap(measureVolume(shape));
 
 A few subtleties worth flagging:
 
-- **`using ev = new csg.Evaluator()`**: `Evaluator` is a `Disposable`. The `using` keyword (TypeScript 5.2+) ensures the evaluator's cached shapes are released when the block exits. If you're targeting an older runtime, call `ev[Symbol.dispose]()` manually in a `finally`.
+- **`using ev = new csg.Evaluator()`**: `Evaluator` is a `Disposable`. The `using` keyword (TypeScript 5.2+) ensures the evaluator's cached shapes are released when the block exits. It works in each environment that brepjs supports: for an older target, TypeScript compiles it to code that needs only `Symbol.dispose`, and brepjs adds that symbol if necessary.
 - **`ev.evaluate(tree, env)` returns `Result<AnyShape>`**: `unwrap` throws on error. `measureVolume()` takes a `Shape3D`, so `isShape3D()` narrows the type first. In production code, prefer `isOk(r)` and explicit handling. See [Result\<T,E\> and Errors](/concepts/result).
 - **The returned shape is borrowed.** It lives until the evaluator is disposed. Do NOT call `[Symbol.dispose]()` on it directly; that would corrupt the cache for the next call returning the same handle.
 

@@ -146,7 +146,7 @@ function createMockBrepKernel() {
     makeVertex: vi.fn((_x: number, _y: number, _z: number) => allocId()),
     makeLineEdge: vi.fn(() => allocId()),
     makeNurbsEdge: vi.fn<BrepkitKernel['makeNurbsEdge']>(() => allocId()),
-    makeCircleEdge: vi.fn(() => allocId()),
+    makeCircleEdgeWithRef: vi.fn(() => allocId()),
     makeCircleArc3d: vi.fn(() => allocId()),
     makeWire: vi.fn((_edges: number[], _closed: boolean) => allocId()),
     makeFaceFromWire: vi.fn((_wire: number) => allocId()),
@@ -810,17 +810,17 @@ describe('BrepkitAdapter', () => {
       ]);
     });
 
-    it('iterShapes solid→solid keeps the handle of a solid in one piece', () => {
+    it('iterShapes solid→solid gives a new handle with the id of a solid in one piece', () => {
       const mock = Object.assign(createMockBrepKernel(), {
         getSolidPieces: vi.fn((_solid: number) => new Uint32Array([42])),
       });
       const adapter = new BrepkitAdapter(mock);
       const hollow = adapter.makeBox(1, 1, 1);
 
-      const solids = adapter.iterShapes(hollow, 'solid');
+      const solids = adapter.iterShapes(hollow, 'solid') as BrepkitHandle[];
 
-      expect(solids).toHaveLength(1);
-      expect(solids[0]).toBe(hollow);
+      expect(solids.map((s) => s.id)).toEqual([(hollow as BrepkitHandle).id]);
+      expect(solids[0]).not.toBe(hollow);
     });
 
     it('iterShapes compound→solid splits each child solid into its pieces', () => {
@@ -843,10 +843,10 @@ describe('BrepkitAdapter', () => {
       const adapter = new BrepkitAdapter(mock);
       const box = adapter.makeBox(1, 1, 1);
 
-      const solids = adapter.iterShapes(box, 'solid');
+      const solids = adapter.iterShapes(box, 'solid') as BrepkitHandle[];
 
-      expect(solids).toHaveLength(1);
-      expect(solids[0]).toBe(box);
+      expect(solids.map((s) => s.id)).toEqual([(box as BrepkitHandle).id]);
+      expect(solids[0]).not.toBe(box);
     });
   });
 
@@ -1658,15 +1658,25 @@ describe('BrepkitAdapter', () => {
       expect(result.tangent).toEqual([1, 0, 0]);
     });
 
-    it('iterShapes face→edge returns edges', () => {
+    it('iterShapes face→edge returns edges with their direction in the wire', () => {
       const mock = createMockBrepKernel();
-      const adapter = new BrepkitAdapter(mock);
+      const wires: Record<number, number[]> = { 400: [200, 201, 200], 401: [202, 203] };
+      const adapter = new BrepkitAdapter({
+        ...mock,
+        getFaceWires: () => Object.keys(wires).map(Number),
+        getWireEdges: (wire: number) => wires[wire],
+        isEdgeForwardInWire: (edge: number, wire: number) => edge !== 203 || wire !== 401,
+      });
       const box = adapter.makeBox(1, 1, 1);
       const face = adapter.iterShapes(box, 'face')[0];
       const edges = adapter.iterShapes(face, 'edge');
 
-      expect(edges.length).toBe(4);
-      expect((edges[0] as BrepkitHandle).type).toBe('edge');
+      expect(edges.map((edge) => (edge as BrepkitHandle).type)).toEqual(Array(4).fill('edge'));
+      expect(edges.map((edge) => (edge as BrepkitHandle).id)).toEqual([200, 201, 202, 203]);
+      const copies = edges.map((edge) => adapter.copyShape(edge));
+      expect([...edges, ...copies].map((edge) => adapter.shapeOrientation(edge))).toEqual(
+        Array(2).fill(['forward', 'forward', 'forward', 'reversed']).flat()
+      );
     });
 
     it('iterShapes face→vertex returns vertices', () => {
@@ -1697,7 +1707,7 @@ describe('BrepkitAdapter', () => {
       const edge = adapter.makeCircleEdge([0, 0, 0], [0, 0, 1], 5);
 
       expect((edge as BrepkitHandle).type).toBe('edge');
-      expect(mock.makeCircleEdge).toHaveBeenCalled();
+      expect(mock.makeCircleEdgeWithRef).toHaveBeenCalled();
     });
 
     it('makeCircleArc creates partial arc', () => {

@@ -80,7 +80,8 @@ export function revolve(
 // ---------------------------------------------------------------------------
 
 /**
- * Loft through a set of wire profiles to create a 3D shape.
+ * Loft through a set of wire profiles to create a 3D shape: a solid from closed wires, or a shell
+ * from open wires.
  */
 export function loft(
   wires: Shapeable<Wire<Dimension>>[],

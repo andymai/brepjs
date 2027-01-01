@@ -597,6 +597,8 @@ export interface OcctKernelWasm {
   getSubShapes(id: number, shapeType: string): EmVectorUint32;
   downcast(id: number, targetType: string): number;
   distanceBetween(a: number, b: number): number;
+  /** The distance, then a point on `a` and a point on `b` that are this far apart. occt-wasm >= 5.32. */
+  closestPoints?(a: number, b: number): EmVectorDouble;
   isSame(a: number, b: number): boolean;
   isEqual(a: number, b: number): boolean;
   isNull(id: number): boolean;

@@ -21,26 +21,26 @@ import {
   toArray,
   syntheticCompounds,
   nextSyntheticId,
-  handle,
   compoundHandle,
   cachedSolidPieces,
+  wireEdgeHandles,
 } from './helpers.js';
 import { wasmIndex } from '@/utils/vec3.js';
 
 /**
  * One solid per separate piece of material in a solid: a boolean can leave
  * several pieces in one kernel solid, all in one shell. A solid in one piece
- * keeps its own handle, since the kernel answers a solid whose cavity shares
+ * keeps its own id, since the kernel answers a solid whose cavity shares
  * its shell with a rebuilt one.
  */
 function solidPieces(bk: BrepkitKernel, solid: KernelShape): KernelShape[] {
-  if (typeof bk.getSolidPieces !== 'function') return [solid];
   const id = unwrap(solid, 'solid');
+  if (typeof bk.getSolidPieces !== 'function') return [solidHandle(id)];
   const pieces = cachedSolidPieces(bk, id, () => {
     const found = toArray(bk.getSolidPieces(id));
     return found.length > 1 ? found : [id];
   });
-  return pieces.length > 1 ? pieces.map(solidHandle) : [solid];
+  return pieces.map(solidHandle);
 }
 
 function iterCompound(bk: BrepkitKernel, h: number, type: ShapeType): KernelShape[] {
@@ -129,7 +129,10 @@ function iterFace(
   type: ShapeType
 ): KernelShape[] {
   if (type === 'face') return [shape];
-  if (type === 'edge') return toArray(bk.getFaceEdges(h)).map(edgeHandle);
+  if (type === 'edge') {
+    const edges = toArray(bk.getFaceWires(h)).flatMap((wire) => wireEdgeHandles(bk, wire));
+    return [...new Map(edges.map((edge) => [edge.id, edge])).values()];
+  }
   if (type === 'vertex') return toArray(bk.getFaceVertices(h)).map(vertexHandle);
   if (type === 'wire') return toArray(bk.getFaceWires(h)).map(wireHandle);
   return [];
@@ -162,7 +165,7 @@ function iterWire(
   type: ShapeType
 ): KernelShape[] {
   if (type === 'wire') return [shape];
-  if (type === 'edge') return toArray(bk.getWireEdges(h)).map(edgeHandle);
+  if (type === 'edge') return wireEdgeHandles(bk, h);
   if (type === 'vertex') return uniqueWireVertices(bk, h);
   return [];
 }
@@ -242,7 +245,7 @@ export function downcast(_bk: BrepkitKernel, shape: KernelShape, _type?: ShapeTy
 export function copyShape(bk: BrepkitKernel, shape: KernelShape): KernelShape {
   if (!isBrepkitHandle(shape)) return shape;
   if (shape.type === 'solid') return solidHandle(bk.copySolid(shape.id));
-  if (shape.type !== 'compound') return handle(shape.type, shape.id);
+  if (shape.type !== 'compound') return { ...shape };
   const children = syntheticCompounds.get(shape.id);
   if (children) {
     const id = nextSyntheticId();
@@ -267,8 +270,9 @@ export function isNull(_bk: BrepkitKernel, shape: KernelShape): boolean {
 
 export function shapeOrientation(bk: BrepkitKernel, shape: KernelShape): ShapeOrientation {
   const h = unwrap(shape);
-  const orient = bk.getShapeOrientation(h);
-  return orient as ShapeOrientation;
+  const { wire } = shape as BrepkitHandle;
+  if (wire !== undefined) return bk.isEdgeForwardInWire(h, wire) ? 'forward' : 'reversed';
+  return bk.getShapeOrientation(h) as ShapeOrientation;
 }
 
 export function edgeToFaceMap(bk: BrepkitKernel, shape: KernelShape): string {

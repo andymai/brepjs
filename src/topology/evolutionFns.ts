@@ -14,6 +14,7 @@ import { castResultShape, disposeResultShape, isShape3D } from '@/core/shapeType
 import { HASH_CODE_MAX } from '@/core/constants.js';
 import { type Result, ok, err, isErr, tryCatch } from '@/core/result.js';
 import { validationError, kernelError, BrepErrorCode } from '@/core/errors.js';
+import { validateNotNull } from './validateNotNull.js';
 import type { BooleanOptions, KernelShape, ShapeEvolution } from '@/kernel/types.js';
 import { castToShape3D, catchKernelFailure, withMetadata } from './booleanFns.js';
 import { getEdges } from './shapeFns.js';
@@ -44,27 +45,6 @@ export interface EvolutionResult<T> {
 }
 
 type EvolvedShape = Result<EvolutionResult<Shape3D>>;
-
-// ---------------------------------------------------------------------------
-// Pre-validation (inlined from booleanFns.ts to keep change self-contained)
-// ---------------------------------------------------------------------------
-
-function validateShape3D(shape: Shape3D, label: string): Result<undefined> {
-  if (getKernel().isNull(shape.wrapped)) {
-    return err(validationError(BrepErrorCode.NULL_SHAPE_INPUT, `${label} is a null shape`));
-  }
-  return ok(undefined);
-}
-
-function validateNotNull(
-  shape: { wrapped: { IsNull(): boolean } },
-  label: string
-): Result<undefined> {
-  if (getKernel().isNull(shape.wrapped)) {
-    return err(validationError(BrepErrorCode.NULL_SHAPE_INPUT, `${label} is a null shape`));
-  }
-  return ok(undefined);
-}
 
 /** Copy the metadata of the inputs onto a result, and pair it with its evolution. */
 function withEvolution<T extends Shape3D>(
@@ -158,9 +138,9 @@ export function fuseWithEvolution(
   { optimisation = 'none', simplify = false, signal, fuzzyValue }: BooleanOptions = {}
 ): Result<EvolutionResult<Shape3D>> {
   if (signal?.aborted) throw signal.reason;
-  const checkA = validateShape3D(a, 'fuseWithEvolution: first operand');
+  const checkA = validateNotNull(a, 'fuseWithEvolution: first operand');
   if (isErr(checkA)) return checkA;
-  const checkB = validateShape3D(b, 'fuseWithEvolution: second operand');
+  const checkB = validateNotNull(b, 'fuseWithEvolution: second operand');
   if (isErr(checkB)) return checkB;
   const options = { optimisation, simplify, fuzzyValue };
   return catchKernelFailure('fuse', signal, () => fuseOnKernel(a, b, options));
@@ -211,9 +191,9 @@ export function cutWithEvolution(
   { optimisation = 'none', simplify = false, signal, fuzzyValue }: BooleanOptions = {}
 ): Result<EvolutionResult<Shape3D>> {
   if (signal?.aborted) throw signal.reason;
-  const checkBase = validateShape3D(base, 'cutWithEvolution: base');
+  const checkBase = validateNotNull(base, 'cutWithEvolution: base');
   if (isErr(checkBase)) return checkBase;
-  const checkTool = validateShape3D(tool, 'cutWithEvolution: tool');
+  const checkTool = validateNotNull(tool, 'cutWithEvolution: tool');
   if (isErr(checkTool)) return checkTool;
   const options = { optimisation, simplify, fuzzyValue };
   return catchKernelFailure('cut', signal, () => cutOnKernel(base, tool, options));
@@ -264,9 +244,9 @@ export function intersectWithEvolution(
   { simplify = false, signal, fuzzyValue }: BooleanOptions = {}
 ): Result<EvolutionResult<Shape3D>> {
   if (signal?.aborted) throw signal.reason;
-  const checkA = validateShape3D(a, 'intersectWithEvolution: first operand');
+  const checkA = validateNotNull(a, 'intersectWithEvolution: first operand');
   if (isErr(checkA)) return checkA;
-  const checkB = validateShape3D(b, 'intersectWithEvolution: second operand');
+  const checkB = validateNotNull(b, 'intersectWithEvolution: second operand');
   if (isErr(checkB)) return checkB;
   const options = { simplify, fuzzyValue };
   return catchKernelFailure('intersect', signal, () => intersectOnKernel(a, b, options));

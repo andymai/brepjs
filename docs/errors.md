@@ -63,6 +63,7 @@ Errors from kernel geometry operations.
 | Code                      | Description                        | Recovery                                                                                                                                             |
 | ------------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `BSPLINE_FAILED`          | B-spline curve construction failed | Check control points are valid                                                                                                                       |
+| `ELLIPSE_FAILED`          | Ellipse construction failed        | Use an axis that is not 0, and an `xDir` that is not parallel to it                                                                                  |
 | `FACE_BUILD_FAILED`       | Face construction from wire failed | Ensure wire is closed and planar                                                                                                                     |
 | `SWEEP_FAILED`            | Sweep operation failed             | See `error.suggestion`; simplify profile or path                                                                                                     |
 | `LOFT_FAILED`             | Loft operation failed              | See `error.suggestion`; ensure compatible profiles                                                                                                   |
