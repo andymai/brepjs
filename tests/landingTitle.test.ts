@@ -8,8 +8,6 @@ const LANDING = resolve(
 );
 
 // The style sheet hides the line break of the title on small screens.
-it('keeps a space in the title of the landing page without its line break', () => {
-  const [, title = ''] = /<h1>(.*?)<\/h1>/s.exec(readFileSync(LANDING, 'utf8')) ?? [];
-  const text = title.replace(/<[^>]*>/g, '').trim();
-  expect(text).toBe('Exact CAD geometry, written in TypeScript.');
+it('keeps a space in the title of the landing page before its line break', () => {
+  expect(readFileSync(LANDING, 'utf8')).toMatch(/<h1>\s*Exact CAD geometry, <br[^>]*>/);
 });
