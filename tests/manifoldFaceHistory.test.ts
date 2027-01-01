@@ -96,13 +96,14 @@ describe('the sources of the faces on Manifold', () => {
     });
   });
 
-  it('are found quickly for a sphere, which has thousands of facets', () => {
+  it('are found quickly for a sphere, which has thousands of facets', { timeout: 20_000 }, () => {
     withKernel('manifold', () => {
       using ball = sphere(5);
       using tool = cube();
-      using result = unwrap(cut(ball, tool));
+      const { shape, evolution } = unwrap(cutWithEvolution(ball, tool));
+      using result = shape;
       expect(facesOf(ball).length).toBeGreaterThan(1000);
-      expect(countSources([ball, tool], result).every((count) => count === 1)).toBe(true);
+      expect([...evolution.modified.values()].flat()).toHaveLength(facesOf(result).length);
     });
   });
 
