@@ -15,9 +15,12 @@ import { isUnsupportedKernelOperationError } from '@/kernel/unsupported.js';
 import { getAtOrThrow } from '@/utils/arrayAccess.js';
 import {
   withKernel,
+  addHoles,
   circle,
   exportSTEP,
   extrude,
+  face,
+  getBounds,
   importSVGPathD,
   isClosedWire,
   isPlanarWire,
@@ -587,6 +590,70 @@ it('classifies construction profiles, a solid and its native subshapes', () => {
     } finally {
       k.dispose(edge);
     }
+  });
+});
+
+describe('a wire with three or more loops on Manifold', () => {
+  const L_SHAPE = 'M2 2H6V6H2Z M12 2H16V6H12Z M2 12H6V16H2Z';
+  const volumeOf = (shape: Parameters<typeof measureVolume>[0]) => unwrap(measureVolume(shape));
+  const loops = (scope: DisposalScope) => {
+    const corners = (x: number, y: number) => on([x, y], [x + 4, y], [x + 4, y + 4], [x, y + 4]);
+    const squares = [corners(2, 2), corners(12, 2), corners(2, 12)];
+    const edges = squares.flatMap((square) =>
+      square.map((_, side) => scope.track(edgeOf(square, side)))
+    );
+    const profile = scope.track(unwrap(wire(edges)));
+    if (!isClosedWire(profile) || !isPlanarWire(profile)) throw new Error('expected an outline');
+    return profile;
+  };
+  const edgeOf = (corners: Pt[], side: number) =>
+    line(getAtOrThrow(corners, side), getAtOrThrow(corners, (side + 1) % corners.length));
+
+  it.each([
+    ['three squares in an L', L_SHAPE, 96],
+    ['four squares around a square', 'M0 0H4V4H0Z M4 4H8V8H4Z M4 8V12H0V8Z M0 8H-4V4H0Z', 128],
+    ['four squares', 'M0 0H4V4H0Z M10 0H14V4H10Z M0 10H4V14H0Z M10 10H14V14H10Z', 128],
+    ['a plate with two holes', 'M0 0H20V10H0Z M2 2V8H8V2Z M12 2V8H18V2Z', 256],
+    ['three squares in a row', 'M0 0H4V4H0Z M10 0H14V4H10Z M20 0H24V4H20Z', 96],
+    ['a last square at the first corner', 'M0 0H4V4H0Z M20 0H24V4H20Z M0 0H-4V-4H0Z', 96],
+  ])('extrudes %s', (_name, path, volume) => {
+    if (!haveManifold) return;
+    withKernel('manifold', () => {
+      using drawing = new Drawing(unwrap(importSVGPathD(path)));
+      using solid = (drawing.sketchOnPlane('XY') as Sketch).extrude(2);
+      expect(isValid(solid)).toBe(true);
+      expect(volumeOf(solid)).toBeCloseTo(volume, 3);
+    });
+  });
+
+  it.each(['XY', 'XZ', 'YZ'] as const)('takes the first loop as outline in %s', (plane) => {
+    if (!haveManifold) return;
+    withKernel('manifold', () => {
+      // The areas cancel. A loop in the opposite direction is a hole, also next to the others.
+      const path = 'M0 0H4V4H0Z M10 0V4H14V0Z M0 10H4V14H0Z M10 10V14H14V10Z';
+      using drawing = new Drawing(unwrap(importSVGPathD(path)));
+      using solid = (drawing.sketchOnPlane(plane) as Sketch).extrude(2);
+      expect(volumeOf(solid)).toBeCloseTo(64, 3);
+      const { xMax, yMax } = getBounds(solid);
+      expect(plane === 'YZ' ? yMax : xMax).toBeCloseTo(4, 3);
+    });
+  });
+
+  it('extrudes and revolves the face of a wire, and cuts the loops as holes', () => {
+    if (!haveManifold) return;
+    withKernel('manifold', () => {
+      using scope = new DisposalScope();
+      const profile = loops(scope);
+      using flat = unwrap(face(profile));
+      using part = unwrap(extrude(flat, 1));
+      expect(volumeOf(part)).toBeCloseTo(48, 3);
+      using turned = unwrap(revolve(profile, { axis: [0, 1, 0] }));
+      expect(volumeOf(turned) / (704 * Math.PI)).toBeCloseTo(1, 2);
+      using plate = unwrap(polygon(on([0, 0], [20, 0], [20, 20], [0, 20])));
+      using withHoles = addHoles(plate, [profile]);
+      using holed = unwrap(extrude(withHoles, 1));
+      expect(volumeOf(holed)).toBeCloseTo(352, 3);
+    });
   });
 });
 
