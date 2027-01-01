@@ -1,0 +1,23 @@
+src/operations/loftFns.ts
+  s_dd1a7a8eded205::t_26a1bdc3dd53fc 84,153,301
+src/topology/surfaceBuilders.ts
+  s_dd1a7a8eded205::t_bc85b48b17673d 61-62,67
+tests/loftFns.test.ts
+  s_dd1a7a8eded205::t_e078a90473af62 211-213,246-259
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "187bbcf869a9f9e8459ed46407a828b0b635fc38",
+  "prompts": {},
+  "sessions": {
+    "s_dd1a7a8eded205": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9ce5c5c1-f4b9-4914-b06c-125ebb43235e",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
