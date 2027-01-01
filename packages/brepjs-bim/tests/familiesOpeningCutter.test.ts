@@ -681,7 +681,7 @@ describe('wall opening cutter alignment (#2845)', () => {
     }> = [
       {
         label: 'Cylinder cutter',
-        message: 'require a Box or an Extrude of a rectangle',
+        message: 'require a Box or a csg.extrude of a rectangle',
         opening: () =>
           el('Cylinder', {
             radius: 500,
@@ -691,7 +691,7 @@ describe('wall opening cutter alignment (#2845)', () => {
       },
       {
         label: 'boolean Cut cutter',
-        message: 'require a Box or an Extrude of a rectangle',
+        message: 'require a Box or a csg.extrude of a rectangle',
         opening: () =>
           el('Geometry', {
             node: csg.cut(csg.box(1200, 300, 1200), csg.box(200, 300, 200)),

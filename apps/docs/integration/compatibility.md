@@ -50,6 +50,8 @@ WASM performance on mobile is slower than desktop; CAD-quality rendering at 60 f
 | 5.0, 5.1 | No `using`. Use `withScope()`, and set `skipLibCheck: true`.                                |
 | < 5.0    | ✗ Does not work. The brepjs types use a `const` type parameter, which TypeScript 5.0 added. |
 
+The types of brepjs use `Blob`. Put `DOM` into `lib` to get this type. For a program without `DOM`, install `@types/node` or set `skipLibCheck: true`.
+
 With 5.0 and 5.1, also remove `ESNext.Disposable` from `lib`, because these versions do not know it. From 5.0 to 5.2, the value of a `choice` parameter in `defineParams` has the type `string`. To get the literal types, add `as const` to the argument.
 
 Strict mode (`"strict": true` in `tsconfig.json`) is required. Specifically:

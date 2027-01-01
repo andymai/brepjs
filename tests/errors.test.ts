@@ -111,12 +111,12 @@ describe('Error constructors', () => {
 });
 
 describe('BrepErrorCode', () => {
-  it('has each code in the list of llms-full.txt', () => {
+  it('has the same codes as the list of llms-full.txt', () => {
     const text = readFileSync('llms-full.txt', 'utf8');
     const start = text.indexOf('const BrepErrorCode = {');
-    const list = text.slice(start, text.indexOf('} as const;', start));
-    const listed = new Set(list.match(/[A-Z][A-Z0-9_]+/g));
-    expect(Object.values(BrepErrorCode).filter((code) => !listed.has(code))).toEqual([]);
+    const list = text.slice(start, text.indexOf('} as const;', start)).replace(/\/\/.*/g, '');
+    const listed = new Set(list.match(/\b[A-Z][A-Z0-9_]+\b/g));
+    expect([...listed].sort()).toEqual(Object.values(BrepErrorCode).sort());
   });
 
   it('contains all known error codes', () => {

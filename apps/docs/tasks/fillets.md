@@ -183,19 +183,22 @@ For different radii, two passes are unavoidable; just re-find edges after each.
 
 `chamfer` is not a fallback for `fillet`, because it fails more often. We measured 3,600 cases with the same shapes, edges and sizes on `occt-wasm`. `chamfer` failed in 842 cases and `fillet` in 545. In only 1 of these 545 cases, `chamfer` worked.
 
-A small size fails less often. For a size from 0.1 to 0.5, `fillet` failed in 65 of 1,800 cases. For a size from 0.5 to 4, it failed in 480 of 1,800.
+A small size fails less often. For sizes of 0.1 and more, but less than 0.5, `fillet` failed in 65 of 1,800 cases. For sizes of 0.5 and more, but less than 4, it failed in 480 of 1,800.
 
 ```typescript
-import { box, edgeFinder, fillet, isOk } from 'brepjs/quick';
+import { box, edgeFinder, fillet, isOk, unwrap } from 'brepjs/quick';
 
 const part = box(20, 20, 20);
 const edges = edgeFinder().inDirection('Z').findAll(part);
 
-const refined = [3, 1.5, 0.5].map((radius) => fillet(part, edges, radius)).find(isOk);
-if (!refined) throw new Error('No radius works for these edges');
+let refined = fillet(part, edges, 3);
+for (const radius of [1.5, 0.5]) {
+  if (isOk(refined)) break;
+  refined = fillet(part, edges, radius);
+}
 console.log('Refined edges with the largest radius that works');
 
-export default refined.value;
+export default unwrap(refined);
 ```
 
 ## Common recipes

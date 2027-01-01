@@ -4,8 +4,9 @@
  * Manifold is a triangle-mesh kernel: it exposes exact `volume()` and
  * `surfaceArea()`. A distance is the distance between the two bounding boxes.
  * The length comes from a mesh edge or from a profile edge. A curvature has no
- * form in a mesh, so the OCCT kernel answers it after an op-graph replay. All
- * measurements are read-only and record no op-nodes.
+ * form in a mesh, so the OCCT kernel answers it after an op-graph replay, and it
+ * throws for a shape without a replay. All measurements are read-only and record
+ * no op-nodes.
  * @module
  */
 
