@@ -1,0 +1,21 @@
+src/kernel/occt/curveOps.ts
+  s_dd1a7a8eded205::t_96fdbee411f7f3 30,39-41
+tests/bsplineFns.test.ts
+  s_dd1a7a8eded205::t_7804c72c868c0a 10-11,128-129
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9d3d2fb0a823c0875e3b22e920b3debdf4bb3f7b",
+  "prompts": {},
+  "sessions": {
+    "s_dd1a7a8eded205": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9ce5c5c1-f4b9-4914-b06c-125ebb43235e",
+        "model": "unknown"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
