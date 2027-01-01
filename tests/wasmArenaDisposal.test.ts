@@ -165,6 +165,7 @@ import {
   sewShells,
 } from '@/index.js';
 import * as csg from '@/csg/index.js';
+import type { KernelShape } from '@/kernel/types.js';
 import { fillet as filletFn } from '@/topology/modifierFns.js';
 import {
   cutAllBisectWith,
@@ -1095,6 +1096,36 @@ describe.skipIf(!isOcctWasm)('occt-wasm arena disposal', () => {
         spy.mockRestore();
       }
     });
+  });
+
+  it.each<[string, 'buildEdgeOnSurface' | 'liftCurve2dToPlane', (side: Face) => unknown]>([
+    [
+      'a round face',
+      'buildEdgeOnSurface',
+      (side) => drawRectangle(1, 1).sketchOnFace(side, 'original'),
+    ],
+    ['a plane', 'liftCurve2dToPlane', () => drawRectangle(1, 1).sketchOnPlane()],
+  ])('a sketch on %s frees its edges when %s() stops at the third one', (_name, method, sketch) => {
+    const kernel = getKernel();
+    const makeEdge = kernel[method].bind(kernel) as (...args: unknown[]) => KernelShape;
+    using tube = cylinder(5, 20);
+    const side = getFaces(tube).find((f) => faceGeomType(f) === 'CYLINDRE');
+    if (!side) throw new Error('expected a round face');
+    const spy = vi.spyOn(kernel, method);
+    try {
+      expect(
+        perIterationLeak(() => {
+          let edges = 0;
+          spy.mockImplementation((...args: unknown[]) => {
+            if (++edges === 3) throw new Error('kernel stopped');
+            return makeEdge(...args);
+          });
+          expect(() => sketch(side)).toThrow('kernel stopped');
+        })
+      ).toBe(0);
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   describe('disposing a parent releases its cached topology', () => {

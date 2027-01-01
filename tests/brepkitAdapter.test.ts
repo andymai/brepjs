@@ -846,6 +846,7 @@ describe('BrepkitAdapter', () => {
       const solids = adapter.iterShapes(box, 'solid') as BrepkitHandle[];
 
       expect(solids.map((s) => s.id)).toEqual([(box as BrepkitHandle).id]);
+      expect(solids[0]).not.toBe(box);
     });
   });
 

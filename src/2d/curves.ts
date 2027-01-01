@@ -34,22 +34,30 @@ export const curvesBoundingBox = (curves: Curve2D[]): BoundingBox2d => {
   return new BoundingBox2d(boundBox);
 };
 
+/** One edge for each curve. When the kernel fails for one of them, the edges before it are freed. */
+function edgesFromCurves(curves: Curve2D[], makeEdge: (curve: KernelType) => KernelType): Edge[] {
+  const edges: Edge[] = [];
+  try {
+    for (const curve of curves) edges.push(createEdge(makeEdge(curve.wrapped)));
+    return edges;
+  } catch (e) {
+    for (const edge of edges) edge[Symbol.dispose]();
+    throw e;
+  }
+}
+
 /** Convert 2D curves to 3D edges by projecting them onto a plane. */
 export function curvesAsEdgesOnPlane(curves: Curve2D[], plane: Plane): Edge[] {
   const kernel = getKernel();
-  return curves.map((curve: Curve2D) =>
-    createEdge(
-      kernel.liftCurve2dToPlane(curve.wrapped, [...plane.origin], [...plane.zDir], [...plane.xDir])
-    )
+  return edgesFromCurves(curves, (curve) =>
+    kernel.liftCurve2dToPlane(curve, [...plane.origin], [...plane.zDir], [...plane.xDir])
   );
 }
 
 /** Convert 2D curves to 3D edges by mapping them onto a parametric surface. */
 export const curvesAsEdgesOnSurface = (curves: Curve2D[], geomSurf: KernelType): Edge[] => {
   const kernel = getKernel();
-  return curves.map((curve: Curve2D) =>
-    createEdge(kernel.buildEdgeOnSurface(curve.wrapped, geomSurf))
-  );
+  return edgesFromCurves(curves, (curve) => kernel.buildEdgeOnSurface(curve, geomSurf));
 };
 
 /** Apply an opaque gp_GTrsf2d transformation to an array of 2D curves. */
