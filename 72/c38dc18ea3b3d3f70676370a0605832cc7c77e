@@ -1,0 +1,183 @@
+.release-please-manifest.json
+  s_dd1a7a8eded205::t_5a125780e0e93b 2
+.size-limit.json
+  s_dd1a7a8eded205::t_da275734a51d9f 2
+CHANGELOG.md
+  s_dd1a7a8eded205::t_53942baada853c 3-72
+apps/docs/.vitepress/theme/components/Landing.vue
+  s_dd1a7a8eded205::t_0657eb968ac8fe 218
+apps/docs/agent/cli.md
+  s_dd1a7a8eded205::t_fc91d23a9ec5fe 173,179
+apps/docs/families/openings.md
+  s_dd1a7a8eded205::t_d63d8126009b2b 126
+apps/docs/integration/compatibility.md
+  s_dd1a7a8eded205::t_91827251e48a3f 53-54,82-88
+apps/docs/integration/frameworks.md
+  s_dd1a7a8eded205::t_b7b423c8deef5e 227
+apps/docs/reference/errors.md
+  s_dd1a7a8eded205::t_dcf254e01eef81 132,258
+apps/docs/tasks/fillets.md
+  s_dd1a7a8eded205::t_d4806003bc3189 144,182,184-186,189,194-199,201
+apps/docs/tasks/parametric-csg.md
+  s_dd1a7a8eded205::t_af4e53c5d69dd3 84
+docs/compatibility.md
+  s_dd1a7a8eded205::t_b4ea689a81b802 43,49-50
+docs/errors.md
+  s_dd1a7a8eded205::t_1139f5634cb4cd 66
+llms-full.txt
+  s_dd1a7a8eded205::t_a3e19663692f7e 50,1952-1959,1962-1977,1980-1989,1993,1995,1997,2000,2003,2006,2009,2013-2016,2018-2019,2021-2022,2024-2025,2027-2028,2030-2051
+llms.txt
+  s_dd1a7a8eded205::t_b3bab6ff27f7d9 50
+package-lock.json
+  s_dd1a7a8eded205::t_bae26e985bd6cc 3,9,54,11260-11262
+package.json
+  s_dd1a7a8eded205::t_cea1b4e9b8b1f2 3,287
+packages/brepjs-bim/src/familiesOpeningCutter.ts
+  s_dd1a7a8eded205::t_86404c551001c1 111
+packages/brepjs-bim/tests/familiesOpeningCutter.test.ts
+  s_dd1a7a8eded205::t_96a80967f83000 677-681,684,694,703,712,732
+packages/brepjs-cad/skills/brepjs-implement/references/operation-tiers.md
+  s_dd1a7a8eded205::t_793abfe43eb901 23-26
+src/2d/curves.ts
+  s_dd1a7a8eded205::t_26b33160db2619 37-48,52-53,60,157-158,162-187,190-192,202
+src/core/disposal.ts
+  s_dd1a7a8eded205::t_e417bb3b0135a7 489
+src/core/errors.ts
+  s_dd1a7a8eded205::t_aa5f64bd5a3dfd 38
+src/core/kernelCall.ts
+  s_dd1a7a8eded205::t_3978d7661062e1 121
+src/core/planeOps.ts
+  s_dd1a7a8eded205::t_a554761f8d0669 30,47
+src/core/result.ts
+  s_dd1a7a8eded205::t_ce12e4853198d1 3
+src/core/validityTypes.ts
+  s_dd1a7a8eded205::t_66cf25d26f01ff 181
+src/core/vecOps.ts
+  s_dd1a7a8eded205::t_47426451b78baf 3
+src/csg/evaluate.ts
+  s_dd1a7a8eded205::t_b6dd5396364624 19,661-665
+src/csg/evaluators/shell.ts
+  s_dd1a7a8eded205::t_9f5d04a8f51cde 2,35-37,39-41
+src/implicit/sdfFns.ts
+  s_dd1a7a8eded205::t_29f301f1d25377 2,4
+src/kernel/brepkit/constructionOps.ts
+  s_dd1a7a8eded205::t_2a44ba21dfb9bb 10,185-189,196-200,220,225-227,230,334-338,413,870,934
+src/kernel/brepkit/geometryOps.ts
+  s_dd1a7a8eded205::t_4b50941963254e 28,58,60-63
+src/kernel/brepkit/helpers.ts
+  s_dd1a7a8eded205::t_475cb29817be52 12,29-30,72-74,258-265,268,271-275,286-287,301-322
+src/kernel/brepkit/topologyOps.ts
+  s_dd1a7a8eded205::t_45323b189983f2 26,33,38,43,132-135,168,248,273-275
+src/kernel/conicAxes.ts
+  s_dd1a7a8eded205::t_2320a0ab831e39 1-43
+src/kernel/manifold/README.md
+  s_dd1a7a8eded205::t_933f03f1c6d41e 6-11,13-17,24-49,60-63
+src/kernel/manifold/builderOps.ts
+  s_dd1a7a8eded205::t_b6c984a58a2376 92-93
+src/kernel/manifold/ioOps.ts
+  s_dd1a7a8eded205::t_1b2cefb5c3cfeb 8-11
+src/kernel/manifold/measureOps.ts
+  s_dd1a7a8eded205::t_0ada11a4b68158 5-9
+src/kernel/manifold/profileOps.ts
+  s_dd1a7a8eded205::t_eff9d25d1362db 20,81,85-86,88,91-92,94-95,119,314,316,370-378,404-413,542-545,548-551,566
+src/kernel/occt/kernel2dOps.ts
+  s_dd1a7a8eded205::t_e3a3813a07810a 16,106,144,153
+src/kernel/occtWasm/measureOps.ts
+  s_dd1a7a8eded205::t_a9e6f494ca6492 16,217-222,224-225
+src/kernel/occtWasm/occtWasmTypes.ts
+  s_dd1a7a8eded205::t_d9e80a665e0096 600-601
+src/kernel/solverAdapter.ts
+  s_dd1a7a8eded205::t_edba130fe78ea7 5-13
+src/operations/api.ts
+  s_dd1a7a8eded205::t_c21885f838dbe8 83-84
+src/operations/convexHullFns.ts
+  s_dd1a7a8eded205::t_fe68176dfeda9d 15-17,23,51
+src/operations/jointFns.ts
+  s_dd1a7a8eded205::t_7e1cd1a27f9d8c 20-27,156,172,238,253,257
+src/operations/loftFns.ts
+  s_dd1a7a8eded205::t_96bb70a4a92909 11,77-78,81,104-105,116,147,184,200,243,267
+src/sketching/faceSketcher.ts
+  s_dd1a7a8eded205::t_a3461d83830956 7,11,67,69,71-73
+src/sketching/sketcher.ts
+  s_dd1a7a8eded205::t_7f8c810dc2879b 12,116-118
+src/topology/booleanFns.ts
+  s_dd1a7a8eded205::t_78c8443b667efa 36,230,232,331,333,426,428,633,743,746
+src/topology/curveBuilders.ts
+  s_dd1a7a8eded205::t_7c64cfad6eae7b 6,31,40-46,89,99-116,123-127
+src/topology/evolutionFns.ts
+  s_dd1a7a8eded205::t_7e2526d2ca2c29 17,141,143,194,196,247,249
+src/topology/faceFns.ts
+  s_dd1a7a8eded205::t_436e43c98254c0 11,77,227,235
+src/topology/hullFns.ts
+  s_dd1a7a8eded205::t_6d19510b40e309 12
+src/topology/modifierFns.ts
+  s_dd1a7a8eded205::t_fe72d75a4bbde3 41,705-715,742-745,944
+src/topology/primitiveFns.ts
+  s_dd1a7a8eded205::t_c929729fc27b42 283,345
+src/topology/shapeRef/refResolveFns.ts
+  s_dd1a7a8eded205::t_fe55587ac9608e 103-108,114
+src/topology/shapeUtils.ts
+  s_dd1a7a8eded205::t_87f963c94ea814 32-33,35
+src/topology/topologyQueryFns.ts
+  s_dd1a7a8eded205::t_521b4a142f1c6a 23,36-39,42-49,265-269,274-289,292-294
+src/topology/validateNotNull.ts
+  s_dd1a7a8eded205::t_2064ca5c502dbb 1-11
+src/utils/quaternion.ts
+  s_dd1a7a8eded205::t_5529c611f3afed 12,16,20,26
+src/voxel/fieldFns.ts
+  s_dd1a7a8eded205::t_c0c8f3fc53ad6e 10
+src/voxel/gridParams.ts
+  s_dd1a7a8eded205::t_68e3aa2233ca6d 1-28
+src/voxel/meshOpsFns.ts
+  s_dd1a7a8eded205::t_372eb94d2a2461 7
+src/voxel/repairFns.ts
+  s_dd1a7a8eded205::t_ad3102472d5732 5,37-39
+tests/brepkitAdapter.test.ts
+  s_dd1a7a8eded205::t_df6a7cb9fcfb89 149,813,820,822-823,846,848-849,1661,1663-1669,1674-1679,1710
+tests/conicAxes.test.ts
+  s_dd1a7a8eded205::t_4701656e8b8f32 1-163
+tests/convexHullFns.test.ts
+  s_dd1a7a8eded205::t_47dcf58211c238 2-12,58-100
+tests/drawFaceOutline.test.ts
+  s_dd1a7a8eded205::t_2cd42aae7b5141 6-8,15,17,19,45-68
+tests/errors.test.ts
+  s_dd1a7a8eded205::t_b1f96e9d8c7020 1,114-121
+tests/faceFns.test.ts
+  s_dd1a7a8eded205::t_76338750a8f02c 12-15,90-122
+tests/helpers/kernelDivergences.ts
+  s_dd1a7a8eded205::t_d761d37163d4cb 284-288
+tests/interferenceFns.test.ts
+  s_dd1a7a8eded205::t_906c978df83ce7 2,8,19-21,65-95
+tests/kernelHandles.test.ts
+  s_dd1a7a8eded205::t_59d5e744a8a14e 1-95
+tests/landingTitle.test.ts
+  s_dd1a7a8eded205::t_2ccaf9f6e8b08d 1-13
+tests/loftFns.test.ts
+  s_dd1a7a8eded205::t_d5e69aa8eedf53 2,9,12-14,26,199-247
+tests/metadataPropagation.test.ts
+  s_dd1a7a8eded205::t_1ad6cc74c97700 24-26,31,203-232
+tests/openWireSheets.test.ts
+  s_dd1a7a8eded205::t_bd693245f4cd56 57
+tests/sketcher2d.test.ts
+  s_dd1a7a8eded205::t_be1fb88126b6aa 43,608-621,700-717
+tests/wasmArenaDisposal.test.ts
+  s_dd1a7a8eded205::t_bd894d98ba2759 165,168,302-303,312-315,1019-1045,1066-1130
+vite.config.ts
+  s_dd1a7a8eded205::t_ed2bbdaa581af3 1,5-33,43-49,53-54
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "72c38dc18ea3b3d3f70676370a0605832cc7c77e",
+  "prompts": {},
+  "sessions": {
+    "s_dd1a7a8eded205": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9ce5c5c1-f4b9-4914-b06c-125ebb43235e",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
