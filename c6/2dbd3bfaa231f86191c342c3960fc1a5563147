@@ -1,0 +1,19 @@
+src/kernel/manifold/kernel2dNative.ts
+  s_cafa1b29eba7d6::t_b0e4b49e5b326e 219,227-232
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c62dbd3bfaa231f86191c342c3960fc1a5563147",
+  "prompts": {},
+  "sessions": {
+    "s_cafa1b29eba7d6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a32ef1b1-d640-4058-a083-975798c4f72a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
