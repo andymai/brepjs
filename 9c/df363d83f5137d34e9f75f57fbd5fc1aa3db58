@@ -1,0 +1,47 @@
+src/implicit/sdfFns.ts
+  s_dd1a7a8eded205::t_0ff8ebce172983 2,4
+src/kernel/occt/kernel2dOps.ts
+  s_dd1a7a8eded205::t_7049f27292a537 16,106,144,153
+src/kernel/solverAdapter.ts
+  s_dd1a7a8eded205::t_d98ad77ea232f1 5-13
+src/operations/jointFns.ts
+  s_dd1a7a8eded205::t_84467a3a4d0848 20-27,156,172,238,253,257
+src/topology/booleanFns.ts
+  s_dd1a7a8eded205::t_66210b193dbbf9 36,230,232,331,333,426,428,633,743,746
+src/topology/evolutionFns.ts
+  s_dd1a7a8eded205::t_a978bc2cec5b17 17,141,143,194,196,247,249
+src/topology/hullFns.ts
+  s_dd1a7a8eded205::t_515251df8d9e5b 12
+src/topology/modifierFns.ts
+  s_dd1a7a8eded205::t_0f66cebdea0a3d 41
+src/topology/validateNotNull.ts
+  s_dd1a7a8eded205::t_9ce7304d96aff4 1-11
+src/utils/quaternion.ts
+  s_dd1a7a8eded205::t_ad31ecf728a1ae 12,16,20,26
+src/voxel/fieldFns.ts
+  s_dd1a7a8eded205::t_7a8675be40df2f 10
+src/voxel/gridParams.ts
+  s_dd1a7a8eded205::t_284a5a12597d22 1-28
+src/voxel/meshOpsFns.ts
+  s_dd1a7a8eded205::t_3807d6b743a41f 7
+src/voxel/repairFns.ts
+  s_dd1a7a8eded205::t_7249dc0f977311 5,37-39
+vite.config.ts
+  s_dd1a7a8eded205::t_bb14616a4eb462 1,5-10,20-25
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9cdf363d83f5137d34e9f75f57fbd5fc1aa3db58",
+  "prompts": {},
+  "sessions": {
+    "s_dd1a7a8eded205": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9ce5c5c1-f4b9-4914-b06c-125ebb43235e",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
