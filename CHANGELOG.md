@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.34.21](https://github.com/andymai/brepjs/compare/brepjs-v20.34.20...brepjs-v20.34.21) (2027-01-01)
+
+
+### Performance Improvements
+
+* **build:** leave the indentation out of the published files ([#3149](https://github.com/andymai/brepjs/issues/3149)) ([f36ed49](https://github.com/andymai/brepjs/commit/f36ed492d383c3e00667e74441826796f14c50c5))
+
 ## [20.34.20](https://github.com/andymai/brepjs/compare/brepjs-v20.34.19...brepjs-v20.34.20) (2027-01-01)
 
 
