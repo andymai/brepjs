@@ -1,0 +1,35 @@
+src/kernel/brepkit/constructionOps.ts
+  s_dd1a7a8eded205::t_827bbff1b6a99d 9,829-835
+src/kernel/closedSpline.ts
+  s_dd1a7a8eded205::t_61dbb2ed035e19 1-130
+src/kernel/manifold/replay.ts
+  s_dd1a7a8eded205::t_41286b18d5b48d 324-325
+src/kernel/occt/curveOps.ts
+  s_adf26d76818900::t_22d4e587b42ab1 9-10,29-30,38-41
+src/kernel/occt/kernel2dOps.ts
+  s_adf26d76818900::t_4b3995900b0df9 68-69,71
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2f4d1fb4a39c199ec4600acd74d2892a9d804274",
+  "prompts": {},
+  "sessions": {
+    "s_adf26d76818900": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7d38602d-371e-4271-b799-a709c12e376d",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    },
+    "s_dd1a7a8eded205": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9ce5c5c1-f4b9-4914-b06c-125ebb43235e",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
