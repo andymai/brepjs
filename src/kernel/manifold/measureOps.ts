@@ -24,7 +24,7 @@ import {
   unwrap,
 } from './meshHandle.js';
 import { replay } from './replay.js';
-import { placeRing, profileCrossSection, type Vec2 } from './approximations.js';
+import { cross, length3, placeRing, profileCrossSection, type Vec2 } from './approximations.js';
 import { isNativeFace } from './nativeFaces.js';
 import { descLength, descOf } from './curveDesc.js';
 
@@ -172,6 +172,7 @@ function replayedPart(shape: KernelShape): KernelShape | undefined {
 function polygonProps(profile: KernelShape): { area: number; center: Vec3 } {
   const section = profileCrossSection(profile);
   let twiceArea = 0;
+  let size = 0;
   let u = 0;
   let v = 0;
   // A hole turns the other way, so its area is negative.
@@ -180,13 +181,19 @@ function polygonProps(profile: KernelShape): { area: number; center: Vec3 } {
       const [x1, y1] = ring[(i + 1) % ring.length] ?? [x0, y0];
       const turn = x0 * y1 - x1 * y0;
       twiceArea += turn;
+      size += Math.abs(turn);
       u += (x0 + x1) * turn;
       v += (y0 + y1) * turn;
     });
   }
-  const outline: Vec2[] = [[u / (3 * twiceArea), v / (3 * twiceArea)]];
-  const [center = section.origin] = placeRing({ ...section, outline }, section);
-  return { area: twiceArea / 2, center: [...center] };
+  // Holes can take away the full face. Then a corner is the center.
+  const [corner = [0, 0]] = section.outline;
+  const center2d: Vec2 =
+    Math.abs(twiceArea) > 1e-12 * size ? [u / (3 * twiceArea), v / (3 * twiceArea)] : corner;
+  const [center = section.origin] = placeRing({ ...section, outline: [center2d] }, section);
+  // A scaled profile keeps its outline, and its axes are not unit vectors.
+  const frameScale = length3(cross(section.xAxis, section.yAxis));
+  return { area: (twiceArea / 2) * frameScale, center: [...center] };
 }
 
 /** Area-weighted average of triangle centroids — the true surface center of mass. */
