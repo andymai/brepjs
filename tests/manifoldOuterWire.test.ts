@@ -19,6 +19,7 @@ import {
   scale,
   translate,
   unwrap,
+  wire,
   wireLoop,
   withKernel,
   type Face,
@@ -97,26 +98,29 @@ it.each<[string, () => Shape3D | Face]>([
 ])('gives the outer wire and the holes of each face of %s as on occt-wasm', (_, make) => {
   const read = () => {
     using shape = make();
-    return getFaces(shape)
-      .map((one) => [outerWire(one), ...innerWires(one)])
-      .map((wires) => {
-        const rows = wires.map((w) => `${getEdges(w).length} x ${curveLength(w).toFixed(4)}`);
+    const rows = getFaces(shape)
+      .map((one) => ({ count: getWires(one).length, wires: [outerWire(one), ...innerWires(one)] }))
+      .map(({ count, wires }) => {
+        expect(count).toBe(wires.length);
+        const sizes = wires.map((w) => `${getEdges(w).length} x ${curveLength(w).toFixed(4)}`);
         for (const wire of wires) wire.delete();
-        return `${rows[0]} | ${rows.slice(1).sort().join(', ')}`;
+        return `${sizes[0]} | ${sizes.slice(1).sort().join(', ')}`;
       })
       .sort();
+    return [getWires(shape).length, ...rows];
   };
   const expected = withKernel('occt-wasm', read);
-  expect(expected.length).toBeGreaterThan(0);
+  expect(expected.length).toBeGreaterThan(1);
   expect(withKernel('manifold', read)).toEqual(expected);
 });
 
-it('gives each wire of a box', () => {
-  const count = () => {
-    using block = box(2, 3, 4);
-    return getWires(block).length;
+it('measures a wire with a gap without the gap', () => {
+  const read = () => {
+    using scope = new DisposalScope();
+    const sides = [0, 5].map((x) => scope.register(line([x, 0, 0], [x + 1, 0, 0])));
+    return curveLength(scope.register(unwrap(wire(sides))));
   };
-  expect(withKernel('manifold', count)).toBe(withKernel('occt-wasm', count));
+  expect(withKernel('manifold', read)).toBeCloseTo(2, 10);
 });
 
 it('gives the rim of a cylinder as the polygon that Manifold makes of it', () => {

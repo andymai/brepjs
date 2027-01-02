@@ -241,6 +241,11 @@ function splitAtGaps(path: Pts, gaps: number[] = []): Pts[] {
   return [0, ...gaps].map((start, i) => path.slice(start, gaps[i]));
 }
 
+/** The points of each piece between two gaps of a wire. */
+export function wirePolylines({ ring = [], closed, gaps, endsMeet = closed }: WireParams): Pts[] {
+  return splitAtGaps(endsMeet ? [...ring, ...ring.slice(0, 1)] : ring, gaps);
+}
+
 /**
  * The ring of a wire as one outline. The outline goes from loop to loop, and then back the same way,
  * so the lines between the loops enclose no area.
@@ -468,10 +473,7 @@ export function makeProfileBuilders(module: ManifoldModule): ProfileBuilders {
     const ms = asManifoldShape(shape);
     if (ms) {
       const params = (ms.node as { params?: WireParams & { pts?: Pts } }).params;
-      const ring = params?.ring;
-      if (!ring) return [params?.pts ?? []];
-      const { closed, gaps, endsMeet = closed } = params;
-      return splitAtGaps(endsMeet ? [...ring, ...ring.slice(0, 1)] : ring, gaps);
+      return params?.ring ? wirePolylines(params) : [params?.pts ?? []];
     }
     const occt = resolveOcct();
     return occt ? [sampleOcctEdge(occt, shape)] : [];

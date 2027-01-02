@@ -32,9 +32,9 @@ import {
   sub,
   type Vec2,
 } from './approximations.js';
-import type { WireParams } from './profileOps.js';
+import { wirePolylines, type WireParams } from './profileOps.js';
 import { isNativeFace } from './nativeFaces.js';
-import { descLength, descOf, wireSides } from './curveDesc.js';
+import { descLength, descOf } from './curveDesc.js';
 
 type Vec3 = [number, number, number];
 
@@ -345,24 +345,13 @@ export function makeMeasureOps(_module: ManifoldModule): KernelMeasureOps {
       // dropped it) — measure the sampled polyline, which is the geometry that
       // actually travelled with the shape.
       const node = asManifoldShape(shape)?.node as
-        | { op?: string; params: WireParams & { pts?: ReadonlyArray<readonly number[]> } }
-        | undefined;
-      const pts = node?.op === 'profileEdge' ? node.params.pts : undefined;
-      if (pts && pts.length > 1) {
-        let total = 0;
-        for (let i = 1; i < pts.length; i++) {
-          const a = pts[i - 1] ?? [];
-          const b = pts[i] ?? [];
-          total += Math.hypot(
-            (b[0] ?? 0) - (a[0] ?? 0),
-            (b[1] ?? 0) - (a[1] ?? 0),
-            (b[2] ?? 0) - (a[2] ?? 0)
-          );
-        }
-        return total;
-      }
-      if (node?.op === 'profileWire') {
-        return wireSides(node.params).reduce((sum, [a, b]) => sum + length3(sub(b, a)), 0);
+        { op?: string; params: WireParams & { pts?: Vec3[] } } | undefined;
+      const { op, params } = node ?? {};
+      if (params && (op === 'profileEdge' || op === 'profileWire')) {
+        const lines = op === 'profileWire' ? wirePolylines(params) : [params.pts ?? []];
+        return lines
+          .flatMap((pts) => pts.slice(1).map((p, k) => length3(sub(p, pts[k] ?? p))))
+          .reduce((sum, side) => sum + side, 0);
       }
       return notImplemented('length');
     },

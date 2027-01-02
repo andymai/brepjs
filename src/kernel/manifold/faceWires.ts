@@ -63,7 +63,7 @@ function readWires(face: KernelShape): KernelShape[] {
 export function wiresOfFace(face: KernelShape): KernelShape[] {
   const node = asManifoldShape(face)?.node;
   const outline = node?.op === 'profileFace' ? (node.params['outline'] as unknown[]) : [];
-  if (!isNativeFace(face) && !outline.length) return [];
+  if (!isNativeFace(face) && outline.length < 3) return [];
   const owner: object = node ?? face;
   const wires = wireCache.get(owner) ?? readWires(face);
   wireCache.set(owner, wires);
