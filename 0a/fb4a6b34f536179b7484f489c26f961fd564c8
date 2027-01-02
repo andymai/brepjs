@@ -1,0 +1,27 @@
+src/kernel/manifold/measureOps.ts
+  s_73e8663a51c07e::t_0d1e6a6a0343a9 21,27-28,166-191,194,196-201,228-232
+src/kernel/manifold/topologyOps.ts
+  s_73e8663a51c07e::t_ed4c7f2c192c93 121
+tests/knownFailures/manifold.json
+  s_73e8663a51c07e::t_84a8bc6ccf70c9 141,242,429,741
+tests/manifoldFaceArea.test.ts
+  s_73e8663a51c07e::t_1a30116067b8cf 1-66
+tests/manifoldWithoutOcct.test.ts
+  s_73e8663a51c07e::t_d59ee8bbcd22f8 9,20-23
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0afb4a6b34f536179b7484f489c26f961fd564c8",
+  "prompts": {},
+  "sessions": {
+    "s_73e8663a51c07e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "67310d90-d3e4-44fa-b484-a02c614e7cba",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
