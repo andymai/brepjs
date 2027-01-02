@@ -1,0 +1,41 @@
+docs/errors.md
+  s_f09af1145b2deb::t_650a71d73ed3b2 148-149
+src/kernel/manifold/geometryOps.ts
+  s_007a61916c3d42::t_177223cabd3377 24-30,173-176
+src/kernel/manifold/nativeEdges.ts
+  s_007a61916c3d42::t_21251908466aae 236-242
+src/topology/apiTypes.ts
+  s_f09af1145b2deb::t_eb560818c86189 46-49
+src/topology/evolutionFns.ts
+  s_f09af1145b2deb::t_a23ed9cee3af61 26,369-371
+src/topology/modifierFns.ts
+  s_f09af1145b2deb::t_0cec31d2d34c1e 292-314,466-468,473-474,492-493,1395-1396,1438-1443
+tests/filletClosedEdge.test.ts
+  s_f09af1145b2deb::t_a8439534dcabe8 1-59
+tests/manifoldVariableFillet.test.ts
+  s_f09af1145b2deb::t_92e90eb99d4c06 4-14,59-77
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "31d7aa49b882aa9e796c36f64228e631774ffedd",
+  "prompts": {},
+  "sessions": {
+    "s_007a61916c3d42": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2c03057d-2940-40b7-93d3-a4e258345a39",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    },
+    "s_f09af1145b2deb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c1375484-d592-4d3d-bac8-a0a90764d0a9",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
