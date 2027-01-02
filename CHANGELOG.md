@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.34.34](https://github.com/andymai/brepjs/compare/brepjs-v20.34.33...brepjs-v20.34.34) (2027-01-02)
+
+
+### Bug Fixes
+
+* **manifold:** give the outer wire and the holes of a flat face ([#3185](https://github.com/andymai/brepjs/issues/3185)) ([4f2df07](https://github.com/andymai/brepjs/commit/4f2df07e697e4c2aa452384a59db70d5ffbef97b))
+
 ## [20.34.33](https://github.com/andymai/brepjs/compare/brepjs-v20.34.32...brepjs-v20.34.33) (2027-01-02)
 
 
