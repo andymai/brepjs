@@ -471,7 +471,7 @@ function filletWithCorners(
  * @param radius - Constant radius, variable radius `[r1, r2]`, or per-edge callback.
  * @param options - Evolution tracking, and how chosen corners are closed.
  * @returns Err `INVALID_FILLET_RADIUS` when a number or a pair is not positive and finite, or when a
- *   closed edge has a pair of two different radii. A pair
+ *   closed edge has a pair of two different radii. On another edge, a pair
  *   with one 0 passes this check, but occt-wasm and some brepkit-wasm versions before 4.12.8 cannot
  *   build it. A callback that returns 0 or less leaves that edge out (`FILLET_NO_EDGES` if no edge is
  *   left). One that returns another value that is not finite gives `INVALID_FILLET_RADIUS`. Different

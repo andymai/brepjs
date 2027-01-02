@@ -11,7 +11,8 @@ import {
   isSameShape,
   variableFillet,
 } from '@/index.js';
-import { edgeIsClosed, extractEdges } from '@/kernel/manifold/nativeEdges.js';
+import { getKernel } from '@/kernel/index.js';
+import { extractEdges } from '@/kernel/manifold/nativeEdges.js';
 
 let haveManifold = false;
 beforeAll(async () => {
@@ -64,7 +65,8 @@ describe('manifold variableFillet', () => {
     });
   });
 
-  it('says that the loop between two faces is closed', () => {
+  it('says that the loop between two faces is closed', ({ skip }) => {
+    if (!haveManifold) skip();
     const [loop, ...others] = extractEdges({
       numProp: 3,
       vertProperties: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 0.3, 0.3, 2]),
@@ -72,7 +74,7 @@ describe('manifold variableFillet', () => {
       faceID: new Uint32Array([0, 1, 1, 1]),
     });
     expect(others).toEqual([]);
-    expect(loop && edgeIsClosed(loop)).toBe(true);
+    expect(getKernel('manifold').curveIsClosed(loop)).toBe(true);
   });
 
   it('finds an edge of the solid again, and no other edge', ({ skip }) => {
