@@ -26,6 +26,7 @@ import {
   type NativeEdge,
   type NativeVertex,
 } from './nativeEdges.js';
+import { wiresOfFace } from './faceWires.js';
 import { translate } from './transformOps.js';
 
 const SAME_POINT = 2e-6; // The largest gap between the two ends of a closed profile.
@@ -248,13 +249,19 @@ function verticesOfProfile(shape: ManifoldShape): KernelShape[] {
 }
 
 function iterShapes(shape: KernelShape, type: ShapeType): KernelShape[] {
+  const ownType = asManifoldShape(shape) && shapeType(shape);
+  if (type === 'wire' && ownType !== 'wire') {
+    return ownType === 'solid'
+      ? iterShapes(shape, 'face').flatMap(wiresOfFace)
+      : wiresOfFace(shape);
+  }
   if (isSubShape(shape) && 'siblings' in shape) return partsOfPart(shape, shape as MeshPart, type);
   if (type === 'vertex' && isSubShape(shape) && 'occt' in shape) {
     return replayedVertices(shape.occt, shape.parent, occtOrThrow('iterShapes'));
   }
   const s = asManifoldShape(shape);
   if (!s) return [];
-  if (type === 'solid') return [shape];
+  if (type === ownType) return [shape];
   if (type !== 'edge' && type !== 'face' && type !== 'vertex') return [];
   // The mesh gives the faces, edges and corners of a solid without an OCCT replay of the op-graph.
   const solid = unwrap(s);

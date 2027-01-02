@@ -144,7 +144,7 @@ function sampleBezier(points: Pts): Pts {
 }
 
 /** Newell's method: area-weighted normal of a (possibly non-convex) planar ring, with twice its area. */
-function areaNormal(ring: Pts): Vec3 {
+export function areaNormal(ring: Pts): Vec3 {
   let nx = 0;
   let ny = 0;
   let nz = 0;
@@ -342,6 +342,12 @@ function frameFromRing(ring: Pts): { outline: Vec2[]; origin: Vec3; xAxis: Vec3;
     })
   );
   return { outline, origin, xAxis, yAxis };
+}
+
+/** The closed wire through the points of a flat ring. */
+export function wireFromRing(ring: Pts): KernelShape {
+  const params = { ring, closed: true, ...frameFromRing(ring) };
+  return wrap(PLACEHOLDER, makeNode('profileWire', params, [])) as KernelShape;
 }
 
 const OCCT_CURVE_SEGMENTS = 12;
