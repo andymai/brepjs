@@ -21,6 +21,7 @@ beforeAll(async () => {
 }, 60_000);
 
 const expectNear = (actual: readonly number[], expected: readonly number[]) => {
+  expect(actual).toHaveLength(expected.length);
   actual.forEach((value, i) => {
     expect(value).toBeCloseTo(expected[i] ?? NaN, 4);
   });
@@ -32,7 +33,8 @@ describe.each<[string, number]>([
 ])('the UV coordinates of a flat face on Manifold, %s', (_name, angle) => {
   const eachFace = (check: (face: Face, center: Vec3) => void) => () => {
     withKernel('manifold', () => {
-      const solid = rotate(box(20, 30, 40, { at: [7, 8, 9] }), angle, { axis: [1, 2, 3] });
+      using block = box(20, 30, 40, { at: [7, 8, 9] });
+      using solid = rotate(block, angle, { axis: [1, 2, 3] });
       const faces = getFaces(solid);
       expect(faces).toHaveLength(6);
       for (const face of faces) check(face, faceCenter(face));
