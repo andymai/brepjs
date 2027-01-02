@@ -18,7 +18,7 @@ npx vitest run --project mykernel    # your custom adapter
 
 Each kernel is a Vitest project defined in `tests/helpers/kernelRegistry.ts`. The project sets the `TEST_KERNEL` environment variable, and `initKernel()` (`tests/helpers/kernelInit.ts`) reads it and invokes the right `init` path. A custom kernel needs an entry in both files.
 
-brepjs's CI gate runs the suite against the default kernel (occt-wasm), sharded four ways, and against brepkit. The brepkit job compares its failures with `tests/knownFailures/brepkit.json`, and a failure that is not on that list fails the job. The other kernels run on demand with the commands above. `npm run conformance:generate` turns the registry's capability flags and recorded divergences into the matrix at `docs/kernel-conformance.md`.
+brepjs's CI gate runs the suite against the default kernel (occt-wasm), sharded four ways, and against brepkit and Manifold. Each of these two jobs compares its failures with a list, such as `tests/knownFailures/brepkit.json`, and a failure that is not on the list fails the job. The Manifold job does not run the files in `tests/helpers/manifoldExcludedFiles.ts`. The other kernels run on demand with the commands above. `npm run conformance:generate` turns the registry's capability flags and recorded divergences into the matrix at `docs/kernel-conformance.md`.
 
 ## What the suite tests
 
@@ -125,7 +125,7 @@ The override is honest: the test still runs on both kernels and records the dive
 
 ## Performance: don't run conformance on every commit
 
-The full conformance suite takes minutes. brepjs's CI runs it (against occt-wasm and brepkit) on `main` and on PRs that touch `src/`, `tests/`, `packages/`, `scripts/`, or build config. The pre-commit hook runs only the changed-file tests; the pre-push hook runs only `knip`.
+The full conformance suite takes minutes. brepjs's CI runs it (against occt-wasm, brepkit and most of it against Manifold) on `main` and on PRs that touch `src/`, `tests/`, `packages/`, `scripts/`, or build config. The pre-commit hook runs only the changed-file tests; the pre-push hook runs only `knip`.
 
 For a custom kernel, the trade-off depends on your workflow. The author of `MyGeomAdapter` running the suite locally on every kernel change is the typical baseline.
 

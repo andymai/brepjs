@@ -1,0 +1,209 @@
+{
+  "kernel": "manifold",
+  "files": {
+    "packages/brepjs-bim/tests/cutOpeningNativeOwnership.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": ["releases every split child when later child wrapping fails"]
+    },
+    "packages/brepjs-bim/tests/familiesBodyPlacement.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "retained Families Body placement and openings > preserves railing item order, parent placement, authored pivot order and intrinsic Datum",
+        "retained Families Body placement and openings > preserves wall item order, parent placement, authored pivot order and intrinsic Datum"
+      ]
+    },
+    "packages/brepjs-bim/tests/familiesSampleBuilding.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "families sample building (Phase 6 gate) > matches the committed fixture (regenerate via the example script on change)"
+      ]
+    },
+    "packages/brepjs-bim/tests/irDrift.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "IR drift gate: profile+extrude vs *ToSolid > column (RECTANGLE_HOLLOW): holes coincide with the extended spec path"
+      ]
+    },
+    "packages/brepjs-bim/tests/modelOpeningOwnership.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "rejects an opening that would split a singleton Wall Body without partial adoption"
+      ]
+    },
+    "packages/brepjs-bim/tests/typedCivilExactBody.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "authoritative exact Bodies on typed civil Products > a disconnected two-rail Body remains an IfcRailing"
+      ]
+    },
+    "packages/brepjs-families/tests/families.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": ["intrinsic vocabulary > Cylinder resolves and materializes with exact volume"]
+    },
+    "packages/brepjs-sheetmetal/tests/author.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "authorPart — L-bracket (base + one 90° flange) > builds a valid solid with plausible volume"
+      ]
+    },
+    "tests/2d.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": ["Blueprints.sketchOnFace > sketches blueprints on a box face"]
+    },
+    "tests/batchOps.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": ["measureBulk > includes linear length when requested"]
+    },
+    "tests/blueprintFns.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "blueprint sketching + stretch > sketchOnFace2D maps the blueprint onto a face surface"
+      ]
+    },
+    "tests/booleanPipeline.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "booleanPipeline > runs the steps one by one on an OCCT build without the pipeline class"
+      ]
+    },
+    "tests/cannedSketches.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": ["Canned sketches > sketchFaceOffset shrinks a face inward"]
+    },
+    "tests/chamferAngle.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": ["chamferDistAngleShape > uses different angles"]
+    },
+    "tests/csg/csgCoverage.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": ["primitives — evaluator coverage > evaluates Polygon (triangle)"]
+    },
+    "tests/csg/csgLoft.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": ["Loft node > rejects a non-face section at evaluation with a Result error"]
+    },
+    "tests/csg/csgMesh.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "Evaluator.evaluateMesh > keys the mesh by mesh params: a finer tolerance is a distinct, denser mesh"
+      ]
+    },
+    "tests/curve2dFns.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "kernel 2D primitives > createDirection2d returns a unit-length direction",
+        "kernel 2D primitives > createDirection2d throws on zero-length vector"
+      ]
+    },
+    "tests/curve2dGeometry.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": ["2D-3D bridge > extracts a 2D curve from a 3D edge on a face"]
+    },
+    "tests/curveFns.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "curveLength > returns correct length for a wire",
+        "offsetWire2D > offsets a planar wire"
+      ]
+    },
+    "tests/docs-examples.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": ["cheat-sheet.md examples > 2D to 3D workflow"]
+    },
+    "tests/fill.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "fill > removes holes from a face",
+        "fill > returns unchanged face when no holes exist"
+      ]
+    },
+    "tests/functionalApi.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": ["sliceShape > slices a box with multiple XY planes at different Z heights"]
+    },
+    "tests/historyFns.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "serializeHistory / deserializeHistory > round-trips a 3-step history and replay produces identical geometry",
+        "serializeHistory / deserializeHistory > round-trips a single-step history preserving geometry"
+      ]
+    },
+    "tests/import-export.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": ["Shape serialization > serializes and deserializes a shape"]
+    },
+    "tests/interferenceFns.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "OCCT-specific: interferenceFns > null-shape pre-validation > checkInterference returns err for null first shape",
+        "OCCT-specific: interferenceFns > null-shape pre-validation > checkInterference returns err for null second shape"
+      ]
+    },
+    "tests/kernelCall.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": ["pipeline > accepts a Result as input"]
+    },
+    "tests/meshMultiLOD.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": ["meshMultiLOD > sphere fine mesh has significantly more triangles"]
+    },
+    "tests/minkowskiFns.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "OCCT-specific: minkowskiFns > minkowski > error handling > returns error for null shape input",
+        "OCCT-specific: minkowskiFns > minkowski > error handling > returns error for null tool input"
+      ]
+    },
+    "tests/multiGuidedSweepNative.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "multiSectionSweep (public-API fixtures) > honours explicit, strictly-increasing section locations",
+        "multiSectionSweep (public-API fixtures) > lofts two sections along a spine into a 3D shape"
+      ]
+    },
+    "tests/multiSweepFns.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "OCCT-specific: multiSweepFns > multiSectionSweep > returns error for fewer than 2 sections"
+      ]
+    },
+    "tests/operations.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "Shape.mesh() > produces mesh with expected structure",
+        "Shape.meshEdges() > produces edge lines for a box"
+      ]
+    },
+    "tests/origins.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "mesh origin output > includes correct origins for fused shapes",
+        "mesh origin output > includes origin in faceGroups for tagged shapes"
+      ]
+    },
+    "tests/stepConfigFns.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "exportSTEPConfigured > length units > converts several shapes into one file",
+        "exportSTEPConfigured > writes named parts that share geometry as separate parts"
+      ]
+    },
+    "tests/sweepFns.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": ["sweepFns > kernel.helicalSweep > produces a solid on kernels that support it"]
+    },
+    "tests/textBlueprints.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "sketchText > moves the text by +startX and +startY",
+        "sketchText > offsets a Plane object along its normal"
+      ]
+    },
+    "tests/uvMesh.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "meshShape with UV coordinates > still returns vertices, normals, and triangles alongside uvs"
+      ]
+    }
+  }
+}

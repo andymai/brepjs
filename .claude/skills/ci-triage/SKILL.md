@@ -31,6 +31,7 @@ The `changes` job path-filters into the outputs `code`, `site`, `voxel`, `mesh2s
 | `mesh2solid-engine-rust`                   | `cargo test` + `cargo clippy -D warnings`                                                                    | PR+push, `mesh2solid` only         |
 | `test`                                     | `docs:extract-tests`, then `test:ci --shard=N/4`, matrix `[1,2,3,4]`                                         | PR+push, `code`                    |
 | `test-brepkit`                             | `vitest run --project brepkit`, then `scripts/checkKernelBaseline.ts` against the known-failure list         | PR+push, `code`                    |
+| `test-manifold`                            | `vitest run --project manifold`, then `scripts/checkKernelBaseline.ts` against the known-failure list        | PR+push, `code`                    |
 | `docs-tests`                               | `docs:extract-tests`, then `vitest run tests/docs` + `check:doc-types`                                       | PR+push, `docs` without `code`     |
 | `release-install-check`                    | `npm ci --ignore-scripts`                                                                                    | release PRs only                   |
 | `coverage`                                 | `test:full` (maxWorkers=2, timeout 180s)                                                                     | **push-only**, `continue-on-error` |
@@ -74,7 +75,7 @@ An unbaselined pattern violation reached main and now fails the `quality` job on
 
 OCCT WASM linear memory grows monotonically across tests; a long run over-commits the 16 GB runner into swap and a fork stalls past the 90s per-test timeout (`#1102`, rationale in the comments of the `test` job). The 4-way shard exists precisely so each fork exits before accumulation hits that threshold. **Do not "fix" by widening the timeout.** Check whether one shard is genuinely slower (real leak / new heavy test) or just an infra blip — re-run the single shard. Coverage can't shard (vitest `--merge-reports` can't recombine v8 coverage here), which is why the `coverage` job runs single-runner with a raised timeout. Test-authoring details in the `writing-tests` skill.
 
-### `test-brepkit` fails against the known-failure list
+### `test-brepkit` or `test-manifold` fails against the known-failure list
 
 The job ignores vitest's exit code and compares the failures with `tests/knownFailures/brepkit.json`, where each file names its kernel issue. Each `::error::` line names the cause:
 
@@ -83,6 +84,8 @@ The job ignores vitest's exit code and compares the failures with `tests/knownFa
 - **listed file did not run** or **no tracking issue**: a renamed test file, or a new file on the list with `TODO` tracking.
 
 Regenerate from a full run: `npx vitest run --project brepkit --reporter=json --outputFile=brepkit-report.json`, then `npx tsx scripts/checkKernelBaseline.ts brepkit --update brepkit-report.json`. The update keeps each file's `tracking`. A hang (one example, `bench-vise`, never returns on brepkit) cannot be stopped by a test timeout, because the kernel call is synchronous. Skip it through the registry before it starts.
+
+`test-manifold` works the same way, with the project `manifold` and the list `tests/knownFailures/manifold.json`. The adapter is in this repo (`src/kernel/manifold/`), so first repair a fault there. Track a fault that stays on the list in an issue of andymai/brepjs.
 
 ### `packages-verify` fails on `smoke` or `smoke:standalone`
 
@@ -137,7 +140,8 @@ Expected during a release train: while the **root** brepjs release PR (branch `r
 
 - **No CI job runs these `alwaysExclude` files** (`vitest.config.ts`): `tests/brepkit-adapter.test.ts`, `tests/brepkit-validation.test.ts`, `tests/kernel-agreement.test.ts`, `tests/io-stress.test.ts`, and each `*.bench.test.ts` file in `benchmarks/` except `regression.bench.test.ts`. They rot silently, so run them locally when you touch that code. For the four test files, see "Excluded suites" in `writing-tests/references/multi-kernel.md`.
 - **The other `alwaysExclude` entries are not blind spots**: `packages-verify`, `packages-viewer` and `packages-mesh2solid` run the tests of `brepjs-cad`, `brepjs-viewer` and `brepjs-mesh2solid`. `packages-verify` also runs the test of the `create-brepjs` template. `apps/` has no test files. The worktree and `node_modules` dirs are not repo code.
-- **The `occt` and `manifold` projects never run in CI**: the gates are occt-wasm (`test`) and brepkit (`test-brepkit`). Run `npm run test:occt` or `npx vitest run --project manifold` locally when touching those adapters.
+- **The `occt` project never runs in CI**: the gates are occt-wasm (`test`), brepkit (`test-brepkit`) and Manifold (`test-manifold`). Run `npm run test:occt` locally when touching that adapter.
+- **`test-manifold` does not run every file**: `excludeTests` of `manifold` in `tests/helpers/kernelRegistry.ts` has the files that it leaves out. A change to the adapter can break a test there, and CI stays green.
 - **`test-brepkit` skips the docs snippets**: it does not run `docs:extract-tests`, so `tests/docs/extracted.test.ts` runs on occt-wasm only.
 - **No job runs ESLint on apps/playground**: `site-build` gates its types, its examples' types and its bundle, and `tests/playground*.test.ts` run in the `test` job. See `playground-examples`.
 

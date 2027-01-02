@@ -75,7 +75,7 @@ Runner facts (`vitest.config.ts`): `pool: 'forks'` with `--max-old-space-size=61
 
 ## Multi-kernel testing
 
-Four vitest projects are generated from `tests/helpers/kernelRegistry.ts`: `occt`, `brepkit` (a merge gate, against `tests/knownFailures/brepkit.json`), `occt-wasm` (**the default and a merge gate**), and `manifold`. Each project sets `TEST_KERNEL=<id>`; `initKernel()` and `currentKernel` (from `./setup.js`) read it.
+Four vitest projects are generated from `tests/helpers/kernelRegistry.ts`: `occt`, `brepkit` (a merge gate, against `tests/knownFailures/brepkit.json`), `occt-wasm` (**the default and a merge gate**), and `manifold` (a merge gate, against `tests/knownFailures/manifold.json`). Each project sets `TEST_KERNEL=<id>`; `initKernel()` and `currentKernel` (from `./setup.js`) read it.
 
 Decision table for a test that misbehaves on some kernel:
 

@@ -1,9 +1,11 @@
 /**
- * Central kernel registry — pure data, no project imports.
+ * Central kernel registry: pure data. It imports only data files of this folder.
  *
  * Consumed by vitest.config.ts at config-load time (before TS path aliases).
  * Adding a new kernel = adding an entry to `kernelConfigs`.
  */
+
+import { manifoldExcludedFiles } from './manifoldExcludedFiles.js';
 
 export interface CoverageThresholds {
   readonly statements: number;
@@ -101,6 +103,7 @@ export const kernelConfigs: readonly KernelConfig[] = [
     displayName: 'Manifold',
     coverageThresholds: 'informational',
     adapterDir: 'src/kernel/manifold',
+    excludeTests: manifoldExcludedFiles,
     capabilities: {
       projection: false,
       constraintSketch: false,

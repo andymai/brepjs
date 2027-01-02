@@ -214,7 +214,7 @@ registerKernel('test', myKernelAdapter);
 
 ## Multi-Kernel Testing
 
-brepjs tests can run against each adapter (occt-wasm, opencascade.js, brepkit, and Manifold); CI runs the occt-wasm and brepkit projects. The vitest projects come from the kernel list in `tests/helpers/kernelRegistry.ts`:
+brepjs tests can run against each adapter (occt-wasm, opencascade.js, brepkit, and Manifold); CI runs the occt-wasm, brepkit and Manifold projects. The vitest projects come from the kernel list in `tests/helpers/kernelRegistry.ts`:
 
 ```typescript
 // vitest.config.ts (simplified)

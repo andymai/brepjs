@@ -67,7 +67,7 @@ Inside adapters, detect optional native features rather than version-checking:
 ## Multi-kernel testing and conformance
 
 - `tests/helpers/kernelRegistry.ts` is the single source of truth: it drives the four vitest projects (each sets `TEST_KERNEL`), per-kernel coverage excludes (every project excludes the _other_ kernels' `adapterDir`s), per-kernel `excludeTests`, and the conformance doc. **Adding a kernel = a `kernelConfigs` entry plus an init branch in `tests/helpers/kernelInit.ts` `initKernel()`.**
-- CI runs two projects: occt-wasm (`test` job, `test:ci`, sharded 4-way) and brepkit (`test-brepkit` job, gated by `tests/knownFailures/brepkit.json`; locally `npm run test:brepkit`). The others are on-demand: `npm run test:occt`, `npx vitest run --project manifold` (no npm script).
+- CI runs three projects: occt-wasm (`test` job, `test:ci`, sharded 4-way), brepkit (`test-brepkit` job, gated by `tests/knownFailures/brepkit.json`; locally `npm run test:brepkit`) and Manifold (`test-manifold` job, gated by `tests/knownFailures/manifold.json`; locally `npx vitest run --project manifold`). Run the other one on demand: `npm run test:occt`.
 - Per-kernel skips and tolerances live in `tests/helpers/kernelDivergences.ts` (`skipIfDiverges`, `expectKernelsAgree`); test-authoring detail is in the writing-tests skill. Cross-kernel numeric parity: `tests/kernel-agreement.test.ts` (soft-skips when a kernel is unavailable).
 - After changing a divergence or a registry capability flag: `npm run conformance:generate` rewrites `docs/kernel-conformance.md`. Never hand-edit that file.
 
