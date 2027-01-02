@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.34.33](https://github.com/andymai/brepjs/compare/brepjs-v20.34.32...brepjs-v20.34.33) (2027-01-02)
+
+
+### Bug Fixes
+
+* **manifold:** give the area of a flat face ([#3184](https://github.com/andymai/brepjs/issues/3184)) ([8fee775](https://github.com/andymai/brepjs/commit/8fee775421e119cbd267fe0c2166f1142bbaf385))
+
 ## [20.34.32](https://github.com/andymai/brepjs/compare/brepjs-v20.34.31...brepjs-v20.34.32) (2027-01-02)
 
 
