@@ -25,6 +25,7 @@ import {
   type Face,
   type Shape3D,
   type Vec3,
+  type Wire,
 } from '@/index.js';
 import { initKernel } from './setup.js';
 
@@ -39,6 +40,7 @@ const square = (from: number, to: number): Vec3[] => [
   [to, to, 2],
   [from, to, 2],
 ];
+const lengths = (one: Wire) => getEdges(one).map((edge) => curveLength(edge).toFixed(4));
 const withHole = () => {
   using scope = new DisposalScope();
   const ring = square(1, 3);
@@ -102,7 +104,9 @@ it.each<[string, () => Shape3D | Face]>([
       .map((one) => ({ count: getWires(one).length, wires: [outerWire(one), ...innerWires(one)] }))
       .map(({ count, wires }) => {
         expect(count).toBe(wires.length);
-        const sizes = wires.map((w) => `${getEdges(w).length} x ${curveLength(w).toFixed(4)}`);
+        const sizes = wires.map(
+          (w) => `${lengths(w).sort().join(' ')} = ${curveLength(w).toFixed(4)}`
+        );
         for (const wire of wires) wire.delete();
         return `${sizes[0]} | ${sizes.slice(1).sort().join(', ')}`;
       })

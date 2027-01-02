@@ -353,7 +353,8 @@ export function makeMeasureOps(_module: ManifoldModule): KernelMeasureOps {
           .flatMap((pts) => pts.slice(1).map((p, k) => length3(sub(p, pts[k] ?? p))))
           .reduce((sum, side) => sum + side, 0);
       }
-      return notImplemented('length');
+      const part = replayedPart(shape);
+      return part ? occtOrThrow('length').length(part) : notImplemented('length');
     },
     centerOfMass: (shape) => centerOfMass(shape),
     linearCenterOfMass: (shape) => centerOfMass(shape),
