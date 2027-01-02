@@ -75,19 +75,9 @@
     "packages/brepjs-bim/tests/profilesExtended.test.ts": {
       "tracking": "andymai/brepjs#3183",
       "tests": [
-        "extendedProfileToFace > ARBITRARY_CLOSED builds a valid non-empty face",
         "extendedProfileToFace > ARBITRARY_WITH_VOIDS builds a valid non-empty face",
-        "extendedProfileToFace > ASYMMETRIC_I builds a valid non-empty face",
         "extendedProfileToFace > CIRCLE_HOLLOW builds a valid non-empty face",
-        "extendedProfileToFace > C_SHAPE builds a valid non-empty face",
-        "extendedProfileToFace > ELLIPSE builds a valid non-empty face",
-        "extendedProfileToFace > L_SHAPE builds a valid non-empty face",
         "extendedProfileToFace > RECTANGLE_HOLLOW builds a valid non-empty face",
-        "extendedProfileToFace > TRAPEZIUM builds a valid non-empty face",
-        "extendedProfileToFace > T_SHAPE builds a valid non-empty face",
-        "extendedProfileToFace > U_SHAPE builds a valid non-empty face",
-        "extendedProfileToFace > Z_SHAPE builds a valid non-empty face",
-        "extendedProfileToFace > face area approximates the analytical area for a solid shape",
         "extendedProfileToFace > hollow profile face area is less than its solid outer bound",
         "extendedProfileToFace validation > accepts an inner radius larger than the outer radius less the wall"
       ]
@@ -148,9 +138,7 @@
         "mirror() > produces a valid indirect cylinder that keeps a finite radius",
         "thicken() > thickens a face into a solid",
         "toBREP() / fromBREP() > round-trips every solid of a compound",
-        "toBREP() / fromBREP() > round-trips through BREP serialization",
-        "topology constructors > face() creates a planar face from a closed wire",
-        "topology constructors > polygon() creates a polygonal face"
+        "toBREP() / fromBREP() > round-trips through BREP serialization"
       ]
     },
     "tests/autoHeal.test.ts": {
@@ -186,27 +174,14 @@
         "arcs crossing lines and arcs > fuses a circle centered on the outline",
         "arcs that coincide along part of their length > combines a circle with a copy split at different points",
         "arcs that coincide along part of their length > combines a circle with an identical copy",
-        "arcs that coincide along part of their length > cuts a circle that coincides with a rounded end",
         "chained booleans across already-split edges > cuts a circle across a full-width slot",
         "chained booleans across already-split edges > cuts a second half disc from an edge split by the first",
-        "chained booleans across already-split edges > cuts two notches from the same edge",
         "chained booleans across already-split edges > fuses a circle onto an edge split by an earlier notch",
-        "chained booleans across already-split edges > offsets a rectangle inward",
-        "geometric correctness > fuses the full area when two Bezier curves cross near a tangent",
         "issue #712: rotateToStartAtSegment crash > intersects draw()-built profile with rounded rect (shared edge at arc junction)",
         "outlines nested without crossing > cuts an outline that sits inside an existing hole",
-        "outlines nested without crossing > fills a hole with an outline that covers it",
-        "outlines nested without crossing > fuses separate outlines into one that contains them all",
         "outlines sharing an exact edge > cuts a notch that shares part of an edge",
-        "outlines sharing an exact edge > fuses two squares that share a whole edge",
-        "outlines that reach their intersection points in a different order (#2987) > closes a U with a bar that is flush with its sides",
         "outlines that reach their intersection points in a different order (#2987) > combines a U with a slot whose round ends go through its arms",
         "outlines that reach their intersection points in a different order (#2987) > combines two quarter disks that touch from the inside",
-        "outlines that reach their intersection points in a different order (#2987) > cuts and intersects two outlines that cross four times",
-        "outlines that reach their intersection points in a different order (#2987) > does not give an outline that goes back along itself",
-        "outlines that reach their intersection points in a different order (#2987) > does not give one line that goes out and back",
-        "outlines that reach their intersection points in a different order (#2987) > makes a frame from two L shapes",
-        "outlines that reach their intersection points in a different order (#2987) > ownership of the curves > keeps the inputs when the result is deleted",
         "outlines that touch without crossing > combines a square with its inscribed circle",
         "outlines that touch without crossing > keeps outlines that touch at a single point apart"
       ]
@@ -215,9 +190,7 @@
       "tracking": "andymai/brepjs#3183",
       "tests": [
         "compound > builds a compound from shapes",
-        "cutAll > keeps face tags on the copy of the base for empty tools",
         "fuse > simplifies a tracked fuse and keeps both operands face tags",
-        "fuseAll > keeps face tags on the copy of a single shape",
         "section > accepts custom planeSize option",
         "section > returns result for plane not intersecting shape",
         "section > sections a box at mid-height with XY plane",
@@ -266,8 +239,7 @@
       "tracking": "andymai/brepjs#3183",
       "tests": [
         "cast > fromBREP() > does not throw for garbage input",
-        "cast > fromBREP() > round-trips a box through toBREP and fromBREP",
-        "cast > shapeType() > reports the type of a branded shape and of its kernel handle"
+        "cast > fromBREP() > round-trips a box through toBREP and fromBREP"
       ]
     },
     "tests/chamferAngle.test.ts": {
@@ -282,10 +254,6 @@
         "pocket() > keeps the holes of a Drawing profile",
         "pocket() > returns Err with COMPOUND_NO_FACES for shape with no faces"
       ]
-    },
-    "tests/csg/csgCoverage.test.ts": {
-      "tracking": "andymai/brepjs#3183",
-      "tests": ["primitives — evaluator coverage > evaluates Polygon (triangle)"]
     },
     "tests/csg/csgLoft.test.ts": {
       "tracking": "andymai/brepjs#3183",
@@ -436,7 +404,6 @@
     "tests/faceFinder.test.ts": {
       "tracking": "andymai/brepjs#3183",
       "tests": [
-        "FaceFinder extra coverage > ofArea finds faces with specific area",
         "FaceFinder extra coverage > ofSurfaceType CYLINDRE",
         "FaceFinder extra coverage > ofSurfaceType PLANE on cylinder",
         "FaceFinder extra coverage > ofSurfaceType SPHERE",
@@ -459,8 +426,7 @@
         "projectPointOnFace > projects a point onto a spherical face and returns ok",
         "projectPointOnFace > returned PointProjectionResult has all required fields",
         "removeHolesFromFace > is a no-op on a face without holes",
-        "removeHolesFromFace > removes holes from a face with a hole",
-        "uvBounds > gives the size of each face of a box"
+        "removeHolesFromFace > removes holes from a face with a hole"
       ]
     },
     "tests/fill.test.ts": {
@@ -468,14 +434,6 @@
       "tests": [
         "fill > removes holes from a face",
         "fill > returns unchanged face when no holes exist"
-      ]
-    },
-    "tests/finderFns.test.ts": {
-      "tracking": "andymai/brepjs#3183",
-      "tests": [
-        "faceFinder > filters faces by area (10x10 box)",
-        "faceFinder > filters faces by area on non-uniform box",
-        "faceFinder > ofArea with custom tolerance"
       ]
     },
     "tests/functionalApi.test.ts": {
@@ -499,7 +457,6 @@
         "autoHeal > already-valid shapes (short-circuit path) > works for an already-valid wire",
         "autoHeal > non-solid shapes through autoHeal pipeline > autoHeal on a wire returns a shape",
         "heal > dispatches to healWire for wires",
-        "healFace > preserves face area",
         "healWire > heals a valid wire (no-op)",
         "healWire > heals a wire with face context",
         "isValid > returns true for a valid face",
@@ -615,11 +572,8 @@
     "tests/measureFns.test.ts": {
       "tracking": "andymai/brepjs#3183",
       "tests": [
-        "measureFns > measureDistance > measures a vertex against a face, an edge or a solid in either order",
-        "measureFns > measureDistance > measures between faces",
         "measureFns > measureVolumeProps / measureSurfaceProps / measureLinearProps > length of a face counts its seam edge once",
         "measureFns > measureVolumeProps / measureSurfaceProps / measureLinearProps > length of a solid counts each edge once",
-        "measureFns > measureVolumeProps / measureSurfaceProps / measureLinearProps > surface center of mass of a face is the face's centroid",
         "measureFns > measureVolumeProps / measureSurfaceProps / measureLinearProps > surface center of mass of a solid weights its faces by area",
         "measureFns > measureVolumeProps / measureSurfaceProps / measureLinearProps > volume of a compound counts only its solids",
         "measureFns > measureVolumeProps / measureSurfaceProps / measureLinearProps > volume of a compound without solids is zero"
@@ -764,7 +718,6 @@
     "tests/primitiveFns.test.ts": {
       "tracking": "andymai/brepjs#3183",
       "tests": [
-        "addHoles > creates a face with holes that has less area than the original",
         "filledFace > creates a face from a closed wire",
         "sewShells > sews multiple faces into a shell",
         "subFace > creates a face bounded by a wire on an existing face surface"
@@ -785,21 +738,12 @@
       "tests": [
         "assignRoles > names a sphere by its single spherical face",
         "assignRoles > names cone/frustum faces semantically (caps + lateral)",
-        "assignRoles > names cylinder faces semantically (caps + lateral wall)",
-        "captureHint > captures face properties (surfaceType, normal, centroid, area)",
-        "defaultScorer > finds the top of a cube of 100 after its height changes to 120",
-        "defaultScorer > finds the top of a cube of 1000 after its height changes to 1300",
-        "defaultScorer > prefers the nearer of two faces beyond 10 units",
-        "defaultScorer > prefers the nearer of two faces that are both more than 10 units away",
-        "full pipeline > box -> assign roles -> create refs -> fillet with evolution -> update roles -> resolve refs"
+        "assignRoles > names cylinder faces semantically (caps + lateral wall)"
       ]
     },
     "tests/shapeRefIntegration.test.ts": {
       "tracking": "andymai/brepjs#3183",
       "tests": [
-        "multi-step replay > face references survive box → fillet → fuse → cut pipeline via geometric fallback",
-        "multi-step replay > updateRoles propagates hashes through evolution for exact resolution",
-        "split face tracking > face split by overlapping boolean is resolved via geometric fallback",
         "symmetric geometry > cylinder: roles assigned semantically, survive fillet",
         "symmetric geometry > sphere: single face, role survives identity operation"
       ]
@@ -820,8 +764,6 @@
       "tracking": "andymai/brepjs#3183",
       "tests": [
         "CompoundSketch getters > wires returns a compound of all sketch wires",
-        "CompoundSketch instance methods > face() builds a face with the inner wires as holes",
-        "compoundSketchFace > returns a face with holes from a compound sketch",
         "compoundSketchLoft > lofts a frustum with a tapered square hole",
         "compoundSketchLoft > lofts between two compound sketches",
         "sketchExtrude > extrudes a drawing with a hole, as sketchOnPlane returns it",
@@ -865,18 +807,12 @@
     "tests/sketcher3d.test.ts": {
       "tracking": "andymai/brepjs#3183",
       "tests": [
-        "Sketch class > face returns a measurable face",
         "Sketcher 3D > a taper of an open sketch gives a sheet",
         "Sketcher 3D > a twist of an open sketch gives a sheet",
-        "Sketcher 3D > extrude() of a batch with an open sketch consumes no sketch",
-        "Sketcher 3D > faces() of a batch with an open sketch consumes no sketch",
         "Sketcher 3D > loftWith() makes a shell from open sketches",
-        "Sketcher 3D > loftWith() refuses an open sketch and leaves every profile as it was",
-        "Sketcher 3D > revolve() of a batch with an open sketch consumes no sketch",
         "Sketcher 3D > revolve() of an open half section > takes a curve that touches the axis once between its ends",
         "Sketcher 3D > revolve() of an open half section > takes a curve that touches the axis three times between its ends",
         "Sketcher 3D > revolve() of an open half section > takes a curve that touches the axis twice between its ends",
-        "Sketcher 3D > takes a closed outline that touches itself at a corner",
         "Sketcher 3D closeWithMirror > closeWithMirror on XZ plane",
         "Sketcher 3D closeWithMirror > closes a line and arc profile on one side of its chord into its exact outline",
         "Sketches collection > faces returns compound faces",
@@ -957,12 +893,10 @@
         "Wire > offset2D",
         "Wire > props",
         "shapeHelpers > makeBSpline",
-        "shapeHelpers > makeFace",
         "shapeHelpers > makeHelix",
         "shapeHelpers > makeHelix left",
         "shapeHelpers > makeNewFace",
         "shapeHelpers > makeNonPlanarFace",
-        "shapeHelpers > makePolygon",
         "shapeHelpers > makeSolid",
         "shapeHelpers > weldShellsAndFaces"
       ]
@@ -1006,7 +940,6 @@
       "tests": [
         "Wrapped3D booleans > fuseAll() keeps a loose vertex next to the only solid",
         "Wrapped3D queries > wires() returns wire array",
-        "WrappedFace > area() returns face area",
         "WrappedFace > curved faces > extrude() adds no triangulation to the solid",
         "WrappedFace > curved faces > extrude() frees the solid when the volume check fails",
         "WrappedFace > curved faces > extrude() gives the same answer far from the origin",

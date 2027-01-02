@@ -18,11 +18,14 @@ import { notImplemented } from './helpers.js';
 import {
   asManifoldShape,
   brepCache,
+  occtOrThrow,
   resolveOcct,
   type ManifoldShape,
   unwrap,
 } from './meshHandle.js';
 import { replay } from './replay.js';
+import { cross, length3, placeRing, profileCrossSection, type Vec2 } from './approximations.js';
+import { isNativeFace } from './nativeFaces.js';
 import { descLength, descOf } from './curveDesc.js';
 
 type Vec3 = [number, number, number];
@@ -160,10 +163,49 @@ function volumeCentroid(shape: KernelShape): Vec3 {
   return [accum[0] / totalVol, accum[1] / totalVol, accum[2] / totalVol];
 }
 
+/** The OCCT shape of a part that comes from an OCCT replay. */
+function replayedPart(shape: KernelShape): KernelShape | undefined {
+  return (shape as { occt?: KernelShape }).occt;
+}
+
+/** The area and the centroid of a flat profile from its outline and its holes. */
+function polygonProps(profile: KernelShape): { area: number; center: Vec3 } {
+  const section = profileCrossSection(profile);
+  let twiceArea = 0;
+  let size = 0;
+  let u = 0;
+  let v = 0;
+  // A hole turns the other way, so its area is negative.
+  for (const ring of [section.outline, ...(section.holes ?? [])]) {
+    ring.forEach(([x0, y0], i) => {
+      const [x1, y1] = ring[(i + 1) % ring.length] ?? [x0, y0];
+      const turn = x0 * y1 - x1 * y0;
+      twiceArea += turn;
+      size += Math.abs(turn);
+      u += (x0 + x1) * turn;
+      v += (y0 + y1) * turn;
+    });
+  }
+  // Holes can take away the full face. Then a corner is the center.
+  const [corner = [0, 0]] = section.outline;
+  const center2d: Vec2 =
+    Math.abs(twiceArea) > 1e-12 * size ? [u / (3 * twiceArea), v / (3 * twiceArea)] : corner;
+  const [center = section.origin] = placeRing({ ...section, outline: [center2d] }, section);
+  // A scaled profile keeps its outline, and its axes are not unit vectors.
+  const frameScale = length3(cross(section.xAxis, section.yAxis));
+  return { area: (twiceArea / 2) * frameScale, center: [...center] };
+}
+
 /** Area-weighted average of triangle centroids — the true surface center of mass. */
 function surfaceCentroid(shape: KernelShape): Vec3 {
+  if (isNativeFace(shape)) return shape.center;
   const mesh = meshOf(shape);
-  if (!mesh) return aabbCenter(shape);
+  if (!mesh) {
+    const part = replayedPart(shape);
+    return part
+      ? occtOrThrow('surfaceCenterOfMass').surfaceCenterOfMass(part)
+      : polygonProps(shape).center;
+  }
   const triCount = Math.floor(mesh.triVerts.length / 3);
   let totalArea = 0;
   const accum: Vec3 = [0, 0, 0];
@@ -190,10 +232,11 @@ export function volume(shape: KernelShape): number {
 }
 
 export function area(shape: KernelShape): number {
-  // Native face witnesses (iterShapes) carry their own precomputed area.
-  const w = shape as { __nativeFace?: boolean; area?: number } | null;
-  if (w && w.__nativeFace && typeof w.area === 'number') return w.area;
-  return solidOf(shape).surfaceArea() as number;
+  if (isNativeFace(shape)) return shape.area;
+  const solid = solidOf(shape) as { surfaceArea?: () => number } | undefined;
+  if (typeof solid?.surfaceArea === 'function') return solid.surfaceArea();
+  const part = replayedPart(shape);
+  return part ? occtOrThrow('area').area(part) : polygonProps(shape).area;
 }
 
 export function boundingBox(shape: KernelShape): { min: Vec3; max: Vec3 } {

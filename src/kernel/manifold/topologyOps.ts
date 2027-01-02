@@ -118,6 +118,7 @@ function hashCode(shape: KernelShape, upperBound: number): number {
 }
 
 function isNull(shape: KernelShape): boolean {
+  if (isSubShape(shape)) return false;
   const s = asManifoldShape(shape);
   if (!s) return true;
   // Only a genuinely absent solid is "null". An EMPTY-but-present manifold
