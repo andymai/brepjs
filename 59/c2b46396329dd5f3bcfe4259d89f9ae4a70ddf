@@ -1,0 +1,37 @@
+docs/kernel-swap.md
+  s_f09af1145b2deb::t_9b55677a447eb9 217
+.claude/skills/kernel-abstraction/SKILL.md
+  s_f09af1145b2deb::t_9b55677a447eb9 70
+tests/helpers/kernelRegistry.ts
+  s_f09af1145b2deb::t_9b55677a447eb9 2,8-9,106
+tests/knownFailures/manifold.json
+  s_f09af1145b2deb::t_9b55677a447eb9 1-7,17-29,39-50,59-74,95-98,132-147,169-172,183-186,196-209,220-241,281-287,296-299,310-316,326-340,385-408,428-441,504-526,539-541
+  s_f09af1145b2deb::t_6001fc1bb953ec 8-16,30-38,51-58,75-94,99-131,148-168,173-182,187-195,210-219,242-280,288-295,300-309,317-325,341-384,409-427,442-503,527-538
+.claude/skills/writing-tests/SKILL.md
+  s_f09af1145b2deb::t_9b55677a447eb9 78
+.claude/skills/writing-tests/references/multi-kernel.md
+  s_f09af1145b2deb::t_9b55677a447eb9 12,120
+.github/workflows/ci.yml
+  s_f09af1145b2deb::t_9b55677a447eb9 496-499,501-508,510-511,745
+tests/helpers/manifoldExcludedFiles.ts
+  s_f09af1145b2deb::t_9b55677a447eb9 1-12,14,15-16,27,28,29-30,31-32,33-34,35,36,37-38,39-40,41,42,43,44-49,50-51
+  s_f09af1145b2deb::t_9340734092eeae 13,17-26
+.claude/skills/ci-triage/SKILL.md
+  s_f09af1145b2deb::t_9b55677a447eb9 34,143-144
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "59c2b46396329dd5f3bcfe4259d89f9ae4a70ddf",
+  "prompts": {},
+  "sessions": {
+    "s_f09af1145b2deb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c1375484-d592-4d3d-bac8-a0a90764d0a9",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
