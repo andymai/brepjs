@@ -14,7 +14,7 @@ import {
   wrap,
   type ManifoldShape,
 } from './meshHandle.js';
-import { makeNode } from './opGraph.js';
+import { makeNode, type OpNode } from './opGraph.js';
 import { sidesWithoutOcct, wireSides } from './curveDesc.js';
 import type { WireParams } from './profileOps.js';
 import { meshWithFaces } from './coplanarFaces.js';
@@ -80,7 +80,7 @@ function shapeType(shape: KernelShape): ShapeType {
 
 interface SubShape {
   readonly __manifoldSub: true;
-  readonly parent: object;
+  readonly parent: OpNode;
   readonly subType: ShapeType;
   readonly index: number;
 }
@@ -147,7 +147,7 @@ interface MeshPart extends SubShape {
 
 const partCache = new WeakMap<object, Map<MeshPartType, KernelShape[]>>();
 
-function partsOfMesh(mesh: object, parent: object, type: MeshPartType): KernelShape[] {
+function partsOfMesh(mesh: object, parent: OpNode, type: MeshPartType): KernelShape[] {
   const known = partCache.get(mesh) ?? new Map<MeshPartType, KernelShape[]>();
   partCache.set(mesh, known);
   const parts = known.get(type) ?? readParts(mesh, parent, type);
@@ -155,7 +155,7 @@ function partsOfMesh(mesh: object, parent: object, type: MeshPartType): KernelSh
   return parts;
 }
 
-function readParts(mesh: object, parent: object, type: MeshPartType): KernelShape[] {
+function readParts(mesh: object, parent: OpNode, type: MeshPartType): KernelShape[] {
   const siblings: MeshPart['siblings'] = (other) => partsOfMesh(mesh, parent, other);
   const part = (index: number, min: Vec3, max: Vec3) => ({
     __manifoldSub: true as const,
@@ -204,16 +204,8 @@ function cornersOf({ pts, ...wire }: WireParams & { pts?: Vec3[] }): Vec3[] {
   return gap <= SAME_POINT ? points.slice(0, -1) : points;
 }
 
-function readVertices(occt: KernelAdapter, brep: KernelShape): Vec3[] {
-  return occt.iterShapes(brep, 'vertex').map((vertex) => {
-    const position = occt.vertexPosition(vertex);
-    occt.dispose(vertex);
-    return position;
-  });
-}
-
-function vertexParts(points: Vec3[], parent: object): KernelShape[] {
-  return points.map((point, index) => ({
+function vertexPart(point: Vec3, index: number, parent: OpNode): KernelShape {
+  return {
     __nativeVertex: true,
     point,
     __manifoldSub: true,
@@ -221,16 +213,36 @@ function vertexParts(points: Vec3[], parent: object): KernelShape[] {
     box: { min: point, max: point },
     parent,
     subType: 'vertex' as const,
-  }));
+  };
+}
+
+/** The vertices of `part`, with the index that each one has in the whole profile. */
+function replayedVertices(part: KernelShape, profile: OpNode, occt: KernelAdapter): KernelShape[] {
+  const own = occt.iterShapes(part, 'vertex');
+  const all = occt.iterShapes(brepCache.get(profile) ?? part, 'vertex');
+  const vertices = all.flatMap((vertex, index) =>
+    own.some((other) => occt.isSame(other, vertex))
+      ? [vertexPart(occt.vertexPosition(vertex), index, profile)]
+      : []
+  );
+  for (const vertex of [...own, ...all]) occt.dispose(vertex);
+  return vertices;
+}
+
+/** A face without OCCT has the corners of the wires that it comes from. */
+function cornersOfNode({ op, params, inputs }: OpNode): Vec3[] {
+  return op === 'profileFace' ? inputs.flatMap(cornersOfNode) : cornersOf(params);
 }
 
 /** The vertices of an edge, a wire or a face that has no mesh. */
 function verticesOfProfile(shape: ManifoldShape): KernelShape[] {
   const { node } = shape;
-  if (node.op === 'profileEdge' || !resolveOcct()) return vertexParts(cornersOf(node.params), node);
+  if (node.op === 'profileEdge' || !resolveOcct()) {
+    return cornersOfNode(node).map((point, index) => vertexPart(point, index, node));
+  }
   if (!node.replayable) return [];
   const { occt, brep } = brepOf(shape, 'iterShapes');
-  return vertexParts(readVertices(occt, brep), node);
+  return replayedVertices(brep, node, occt);
 }
 
 /** An edge or a face from the OCCT replay of a shape without a mesh. */
@@ -241,7 +253,7 @@ function isReplayedPart(shape: KernelShape): shape is SubShape & { readonly occt
 function iterShapes(shape: KernelShape, type: ShapeType): KernelShape[] {
   if (isMeshPart(shape)) return partsOfPart(shape, shape, type);
   if (type === 'vertex' && isReplayedPart(shape)) {
-    return vertexParts(readVertices(occtOrThrow('iterShapes'), shape.occt), shape);
+    return replayedVertices(shape.occt, shape.parent, occtOrThrow('iterShapes'));
   }
   const s = asManifoldShape(shape);
   if (!s) return [];

@@ -47,39 +47,35 @@ beforeAll(async () => {
   await initKernel('manifold');
 }, 60_000);
 
-const onManifold = (run: () => void) => () => {
-  withKernel('manifold', run);
+const itOnManifold = (name: string, run: () => void) => {
+  it(name, () => {
+    withKernel('manifold', run);
+  });
 };
 const corner = () => unwrap(wire([line([0, 0, 0], [1, 0, 0]), line([1, 0, 0], [1, 1, 0])]));
 
 describe('the identity of a shape on Manifold', () => {
-  it(
-    'is different for two lines, two wires, and a line and a wire',
-    onManifold(() => {
-      const shapes = [line([0, 0, 0], [1, 0, 0]), line([0, 0, 0], [0, 2, 0]), corner(), corner()];
-      shapes.forEach((a, i) => {
-        shapes.forEach((b, j) => {
-          expect(isSameShape(a, b), `${i} and ${j}`).toBe(i === j);
-          expect(isEqualShape(a, b), `${i} and ${j}`).toBe(i === j);
-        });
+  itOnManifold('is different for two lines, two wires, and a line and a wire', () => {
+    const shapes = [line([0, 0, 0], [1, 0, 0]), line([0, 0, 0], [0, 2, 0]), corner(), corner()];
+    shapes.forEach((a, i) => {
+      shapes.forEach((b, j) => {
+        expect(isSameShape(a, b), `${i} and ${j}`).toBe(i === j);
+        expect(isEqualShape(a, b), `${i} and ${j}`).toBe(i === j);
       });
-      expect(new Set(shapes.map(getHashCode)).size).toBe(4);
-    })
-  );
+    });
+    expect(new Set(shapes.map(getHashCode)).size).toBe(4);
+  });
 
-  it(
-    'gives each face, edge and vertex of a box its own hash',
-    onManifold(() => {
-      const solid = box(2, 3, 4);
-      const parts = [solid, ...getFaces(solid), ...getEdges(solid), ...getVertices(solid)];
-      expect(parts).toHaveLength(1 + 6 + 12 + 8);
-      expect(new Set(parts.map(getHashCode)).size).toBe(parts.length);
-    })
-  );
+  itOnManifold('gives each face, edge and vertex of a box its own hash', () => {
+    const solid = box(2, 3, 4);
+    const parts = [solid, ...getFaces(solid), ...getEdges(solid), ...getVertices(solid)];
+    expect(parts).toHaveLength(1 + 6 + 12 + 8);
+    expect(new Set(parts.map(getHashCode)).size).toBe(parts.length);
+  });
 
-  it(
+  itOnManifold(
     'gives a vertex of an edge or a face the identity of the vertex of the solid',
-    onManifold(() => {
+    () => {
       // 0.1 is not exact in 32 bits, and the faces and edges have 32-bit points.
       const solid = box(0.1, 0.7, 1.3);
       const vertices = getVertices(solid);
@@ -99,30 +95,29 @@ describe('the identity of a shape on Manifold', () => {
       for (const edge of getEdges(face)) {
         expect(edges.filter((other) => isSameShape(other, edge))).toHaveLength(1);
       }
-    })
+    }
   );
 
-  it(
-    'gives the vertices of a shape without a mesh',
-    onManifold(() => {
-      const triangle = unwrap(
-        polygon([
-          [0, 0, 0],
-          [3, 0, 0],
-          [3, 4, 0],
-        ])
-      );
-      const positions = getVertices(line([1, 2, 3], [4, 5, 6])).map(vertexPosition);
-      expect(positions).toEqual([
-        [1, 2, 3],
-        [4, 5, 6],
-      ]);
-      expect(getVertices(circle(2))).toHaveLength(1);
-      expect(getVertices(corner())).toHaveLength(3);
-      expect(getVertices(triangle)).toHaveLength(3);
-      for (const edge of getEdges(triangle)) expect(getVertices(edge)).toHaveLength(2);
-    })
-  );
+  itOnManifold('gives the vertices of a shape without a mesh', () => {
+    const triangle = unwrap(
+      polygon([
+        [0, 0, 0],
+        [3, 0, 0],
+        [3, 4, 0],
+      ])
+    );
+    const positions = getVertices(line([1, 2, 3], [4, 5, 6])).map(vertexPosition);
+    expect(positions).toEqual([
+      [1, 2, 3],
+      [4, 5, 6],
+    ]);
+    expect(getVertices(circle(2))).toHaveLength(1);
+    expect(getVertices(corner())).toHaveLength(3);
+    expect(getVertices(triangle)).toHaveLength(3);
+    const ends = getEdges(triangle).flatMap((edge) => getVertices(edge));
+    const uses = getVertices(triangle).map((v) => ends.filter((end) => isSameShape(v, end)).length);
+    expect(uses).toEqual([2, 2, 2]);
+  });
 });
 
 const SIDES = ['left', 'right', 'front', 'back', 'bottom', 'top'] as const;
