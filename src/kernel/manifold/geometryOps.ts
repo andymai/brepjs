@@ -145,10 +145,12 @@ function pointFromPlane({ normal, center }: NativeFace, u: number, v: number): V
 }
 
 function planeBounds(face: NativeFace) {
+  const [uAxis, vAxis] = planeAxes(face.normal);
   const bounds = { uMin: Infinity, uMax: -Infinity, vMin: Infinity, vMax: -Infinity };
   for (let i = 0; i < face.tris.length; i += 3) {
     const [x = 0, y = 0, z = 0] = face.tris.subarray(i, i + 3);
-    const [u, v] = pointInPlane(face, [x, y, z]);
+    const u = dot([x, y, z], uAxis);
+    const v = dot([x, y, z], vAxis);
     bounds.uMin = Math.min(bounds.uMin, u);
     bounds.uMax = Math.max(bounds.uMax, u);
     bounds.vMin = Math.min(bounds.vMin, v);
@@ -244,8 +246,6 @@ export function makeGeometryOps(_module: ManifoldModule): KernelCurveOps & Kerne
       if (ms && (ms.node as { op?: string }).op === 'profileFace') return 'plane';
       return viaOcct(face, (s, occt) => occt.surfaceType(s));
     },
-    // A native planar face has constant normal; uv is irrelevant. Return a unit
-    // square so normalAt()'s midpoint sampling stays well-defined.
     uvBounds: (face) =>
       isNativeFace(face) ? planeBounds(face) : viaOcct(face, (s, occt) => occt.uvBounds(s)),
     outerWire: (face) => viaOcct(face, (s, occt) => occt.outerWire(s)),

@@ -214,18 +214,18 @@ function vertexPart(point: Vec3, index: number, parent: OpNode): KernelShape {
 /** The vertices of `part`, with the index that each one has in the whole profile. */
 function replayedVertices(part: KernelShape, profile: OpNode, occt: KernelAdapter): KernelShape[] {
   const hash = (vertex: KernelShape) => occt.hashCode(vertex, 2 ** 31 - 1);
-  const own = new Map(occt.iterShapes(part, 'vertex').map((vertex) => [hash(vertex), vertex]));
+  const own = occt.iterShapes(part, 'vertex');
+  const ownByHash = new Map<number, KernelShape[]>();
+  for (const v of own) ownByHash.set(hash(v), [v, ...(ownByHash.get(hash(v)) ?? [])]);
   const all = occt.iterShapes(brepCache.get(profile) ?? part, 'vertex');
   const vertices = all.flatMap((vertex, index) => {
-    const same = own.get(hash(vertex));
-    if (!same || !occt.isSame(same, vertex)) return [];
+    if (!ownByHash.get(hash(vertex))?.some((other) => occt.isSame(other, vertex))) return [];
     return [vertexPart(occt.vertexPosition(vertex), index, profile)];
   });
-  for (const vertex of [...own.values(), ...all]) occt.dispose(vertex);
+  for (const vertex of [...own, ...all]) occt.dispose(vertex);
   return vertices;
 }
 
-/** The corners of a face from its outline and its holes. */
 function cornersOfFace(face: ManifoldShape): Vec3[] {
   const section = profileCrossSection(face);
   const outlines = [section.outline, ...(section.holes ?? [])];
