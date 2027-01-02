@@ -1,0 +1,25 @@
+src/kernel/manifold/faceWires.ts
+  s_f09af1145b2deb::t_242231a6dd983d 66
+src/kernel/manifold/measureOps.ts
+  s_f09af1145b2deb::t_1504e1fd92903d 35,37,348-354
+src/kernel/manifold/profileOps.ts
+  s_f09af1145b2deb::t_3d6cf7969b5607 244-248,476
+tests/manifoldOuterWire.test.ts
+  s_f09af1145b2deb::t_e72ffe846a0759 22,101-105,107,110,113,117-121,123
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "98cdcaac147ba6e1e3b40583931df524f7502904",
+  "prompts": {},
+  "sessions": {
+    "s_f09af1145b2deb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c1375484-d592-4d3d-bac8-a0a90764d0a9",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
