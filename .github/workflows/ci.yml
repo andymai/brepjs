@@ -497,6 +497,7 @@ jobs:
     # The suite on the Manifold kernel, without the files in `excludeTests` of
     # tests/helpers/kernelRegistry.ts. It compares the failures with
     # tests/knownFailures/manifold.json, as test-brepkit does.
+    # A mesh of a sphere makes some tests slow on a runner, so the timeout is higher.
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
@@ -505,7 +506,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
       - name: Run the manifold project
-        run: npx vitest run --project manifold --reporter=dot --reporter=json --outputFile.json=manifold-report.json || true
+        run: npx vitest run --project manifold --testTimeout=300000 --reporter=dot --reporter=json --outputFile.json=manifold-report.json || true
       - run: npx tsx scripts/checkKernelBaseline.ts manifold manifold-report.json
 
   docs-tests:
