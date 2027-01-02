@@ -2,6 +2,7 @@ import { UnsupportedKernelOperationError } from '@/kernel/unsupported.js';
 import type { KernelTopologyOps } from '@/kernel/interfaces/topologyOps.js';
 import type { KernelAdapter } from '@/kernel/interfaces/index.js';
 import type { KernelShape, ShapeOrientation, ShapeType } from '@/kernel/types.js';
+import { placeRing, profileCrossSection, type Vec3 } from './approximations.js';
 import type { ManifoldModule } from './helpers.js';
 import {
   asManifoldShape,
@@ -13,13 +14,21 @@ import {
   wrap,
   type ManifoldShape,
 } from './meshHandle.js';
-import { makeNode } from './opGraph.js';
-import { sidesWithoutOcct } from './curveDesc.js';
+import { makeNode, type OpNode } from './opGraph.js';
+import { sidesWithoutOcct, wireSides } from './curveDesc.js';
+import type { WireParams } from './profileOps.js';
 import { meshWithFaces } from './coplanarFaces.js';
 import { replay } from './replay.js';
-import { extractFaces } from './nativeFaces.js';
-import { extractEdges, extractVertices } from './nativeEdges.js';
+import { extractFaces, type NativeFace } from './nativeFaces.js';
+import {
+  extractEdges,
+  extractVertices,
+  type NativeEdge,
+  type NativeVertex,
+} from './nativeEdges.js';
 import { translate } from './transformOps.js';
+
+const SAME_POINT = 2e-6; // The largest gap between the two ends of a closed profile.
 
 // Profiles carry construction data in a mesh handle before extrusion.
 const PROFILE_TYPES: Readonly<Record<string, ShapeType>> = {
@@ -70,7 +79,7 @@ function shapeType(shape: KernelShape): ShapeType {
 
 interface SubShape {
   readonly __manifoldSub: true;
-  readonly parent: object;
+  readonly parent: OpNode;
   readonly subType: ShapeType;
   readonly index: number;
 }
@@ -79,24 +88,33 @@ function isSubShape(shape: unknown): shape is SubShape {
   return typeof shape === 'object' && shape !== null && '__manifoldSub' in shape;
 }
 
-function isSame(a: KernelShape, b: KernelShape): boolean {
-  if (isSubShape(a) && isSubShape(b)) {
-    return a.parent === b.parent && a.subType === b.subType && a.index === b.index;
-  }
-  const sa = asManifoldShape(a);
-  const sb = asManifoldShape(b);
-  if (!sa || !sb) return false;
-  return sa.manifold === sb.manifold;
+/** What two handles of the same shape share. Profiles share one placeholder, so their node counts. */
+function identityOf(shape: KernelShape): object | undefined {
+  if (isSubShape(shape)) return shape.parent;
+  const ms = asManifoldShape(shape);
+  return ms && (isProfileOp(ms.node.op) ? ms.node : ms.manifold);
 }
 
+function isSame(a: KernelShape, b: KernelShape): boolean {
+  const identity = identityOf(a);
+  if (!identity || identity !== identityOf(b)) return false;
+  if (!isSubShape(a) || !isSubShape(b)) return isSubShape(a) === isSubShape(b);
+  return a.subType === b.subType && a.index === b.index;
+}
+
+const SUB_TYPES: readonly ShapeType[] = ['face', 'edge', 'vertex'];
+const identityNumbers = new WeakMap<object, number>();
+let lastIdentityNumber = 0;
+
 function hashCode(shape: KernelShape, upperBound: number): number {
-  const ms = asManifoldShape(shape);
-  if (!ms || isSubShape(shape)) return 0;
-  // No per-node cache: occt.hashCode depends on upperBound (a node-keyed cache
-  // returns a stale out-of-range value when the bound changes). The expensive
-  // replay is already memoized in brepCache via brepOf.
-  const { occt, brep } = brepOf(shape, 'hashCode');
-  return occt.hashCode(brep, upperBound);
+  const identity = identityOf(shape);
+  if (!identity) return 0;
+  const number = identityNumbers.get(identity) ?? ++lastIdentityNumber;
+  identityNumbers.set(identity, number);
+  const part = isSubShape(shape)
+    ? 1 + shape.index * SUB_TYPES.length + SUB_TYPES.indexOf(shape.subType)
+    : 0;
+  return ((number * 1_000_003 + part) % upperBound) + 1;
 }
 
 function isNull(shape: KernelShape): boolean {
@@ -119,58 +137,130 @@ function edgesWithoutOcct(wire: ManifoldShape): KernelShape[] {
   }));
 }
 
+type MeshPartType = 'face' | 'edge' | 'vertex';
+
+interface MeshPart extends SubShape {
+  /** The parts of the same solid. */
+  readonly siblings: (type: MeshPartType) => KernelShape[];
+}
+
+const partCache = new WeakMap<object, Map<MeshPartType, KernelShape[]>>();
+
+function partsOfMesh(mesh: object, parent: OpNode, type: MeshPartType): KernelShape[] {
+  const known = partCache.get(mesh) ?? new Map<MeshPartType, KernelShape[]>();
+  partCache.set(mesh, known);
+  const parts = known.get(type) ?? readParts(mesh, parent, type);
+  known.set(type, parts);
+  return parts;
+}
+
+function readParts(mesh: object, parent: OpNode, type: MeshPartType): KernelShape[] {
+  const siblings: MeshPart['siblings'] = (other) => partsOfMesh(mesh, parent, other);
+  const part = (index: number, min: Vec3, max: Vec3) => ({
+    __manifoldSub: true as const,
+    index,
+    box: { min, max },
+    parent,
+    subType: type,
+    siblings,
+  });
+  if (type === 'face')
+    return extractFaces(mesh).map((f, i) => ({ ...f, ...part(i, f.min, f.max) }));
+  if (type === 'edge')
+    return extractEdges(mesh).map((e, i) => ({ ...e, ...part(i, e.min, e.max) }));
+  return extractVertices(mesh).map((v, i) => ({ ...v, ...part(i, v.point, v.point) }));
+}
+
+/** The edges and vertices of one part of a solid. They are the same shapes as those of the solid. */
+function partsOfPart(part: KernelShape, { subType, siblings }: MeshPart, type: ShapeType) {
+  if (type === subType) return [part];
+  const { faceId } = part as NativeFace;
+  if (type === 'edge' && subType === 'face') {
+    return siblings('edge').filter((edge: NativeEdge) => edge.faces.includes(faceId));
+  }
+  if (type !== 'vertex') return [];
+  const { ends } = part as NativeEdge;
+  return siblings('vertex').filter((vertex: NativeVertex) =>
+    subType === 'face' ? vertex.faces.has(faceId) : ends.includes(vertex.meshVertex)
+  );
+}
+
+/** The ends of an edge from its points, or the corners of a wire from its sides. */
+function cornersOf({ pts, ...wire }: WireParams & { pts?: Vec3[] }): Vec3[] {
+  const points = pts
+    ? [...pts.slice(0, 1), ...pts.slice(-1)]
+    : wireSides(wire).flatMap(([from, to], i) => (i === 0 ? [from, to] : [to]));
+  const [first] = points;
+  const last = points.at(-1);
+  if (!first || !last || points.length < 2) return points;
+  const gap = Math.hypot(last[0] - first[0], last[1] - first[1], last[2] - first[2]);
+  return gap <= SAME_POINT ? points.slice(0, -1) : points;
+}
+
+function vertexPart(point: Vec3, index: number, parent: OpNode): KernelShape {
+  return {
+    __nativeVertex: true,
+    point,
+    __manifoldSub: true,
+    index,
+    box: { min: point, max: point },
+    parent,
+    subType: 'vertex' as const,
+  };
+}
+
+/** The vertices of `part`, with the index that each one has in the whole profile. */
+function replayedVertices(part: KernelShape, profile: OpNode, occt: KernelAdapter): KernelShape[] {
+  const hash = (vertex: KernelShape) => occt.hashCode(vertex, 2 ** 31 - 1);
+  const own = occt.iterShapes(part, 'vertex');
+  const all = occt.iterShapes(brepCache.get(profile) ?? part, 'vertex');
+  try {
+    const ownByHash = new Map<number, KernelShape[]>();
+    for (const v of own) ownByHash.set(hash(v), [v, ...(ownByHash.get(hash(v)) ?? [])]);
+    return all.flatMap((vertex, index) => {
+      if (!ownByHash.get(hash(vertex))?.some((other) => occt.isSame(other, vertex))) return [];
+      return [vertexPart(occt.vertexPosition(vertex), index, profile)];
+    });
+  } finally {
+    for (const vertex of [...own, ...all]) occt.dispose(vertex);
+  }
+}
+
+function cornersOfFace(face: ManifoldShape): Vec3[] {
+  const { outline: known } = face.node.params as { outline?: unknown[] };
+  if (!known?.length) return []; // A face of a solid, with new holes, does not know its outline.
+  const section = profileCrossSection(face);
+  const outlines = [section.outline, ...(section.holes ?? [])];
+  return outlines.flatMap((outline) => placeRing({ ...section, outline }, section));
+}
+
+/** The vertices of an edge, a wire or a face that has no mesh. */
+function verticesOfProfile(shape: ManifoldShape): KernelShape[] {
+  const { node } = shape;
+  if (node.op === 'profileEdge' || !resolveOcct()) {
+    const corners = node.op === 'profileFace' ? cornersOfFace(shape) : cornersOf(node.params);
+    return corners.map((point, index) => vertexPart(point, index, node));
+  }
+  if (!node.replayable) return [];
+  const { occt, brep } = brepOf(shape, 'iterShapes');
+  return replayedVertices(brep, node, occt);
+}
+
 function iterShapes(shape: KernelShape, type: ShapeType): KernelShape[] {
+  if (isSubShape(shape) && 'siblings' in shape) return partsOfPart(shape, shape as MeshPart, type);
+  if (type === 'vertex' && isSubShape(shape) && 'occt' in shape) {
+    return replayedVertices(shape.occt, shape.parent, occtOrThrow('iterShapes'));
+  }
   const s = asManifoldShape(shape);
   if (!s) return [];
   if (type === 'solid') return [shape];
-  // Native B-rep vertices: mesh corners where ≥3 faces meet, no OCCT replay.
-  if (type === 'vertex') {
-    const solid = unwrap(s);
-    if (solid && typeof solid.getMesh === 'function') {
-      return extractVertices(meshWithFaces(solid)).map((v, index) => ({
-        ...v,
-        __manifoldSub: true,
-        index,
-        box: { min: v.point, max: v.point },
-        parent: s.node,
-        subType: 'vertex' as const,
-      }));
-    }
-    return [];
+  if (type !== 'edge' && type !== 'face' && type !== 'vertex') return [];
+  // The mesh gives the faces, edges and corners of a solid without an OCCT replay of the op-graph.
+  const solid = unwrap(s);
+  if (solid && typeof solid.getMesh === 'function') {
+    return partsOfMesh(meshWithFaces(solid), s.node, type);
   }
-  if (type !== 'edge' && type !== 'face') return [];
-  // Native fast path for faces: group the manifold mesh by faceID — real planar
-  // faces with normal/center/area/provenance, NO OCCT replay. This is the
-  // faceFinder unlock (shell/scoops) that previously forced a full op-graph
-  // rebuild onto OCCT per query.
-  if (type === 'face') {
-    const solid = unwrap(s);
-    if (solid && typeof solid.getMesh === 'function') {
-      return extractFaces(meshWithFaces(solid)).map((f, index) => ({
-        ...f,
-        __manifoldSub: true,
-        index,
-        box: { min: f.min, max: f.max },
-        parent: s.node,
-        subType: 'face' as const,
-      }));
-    }
-  }
-  // Native fast path for edges: face-pair boundaries from the mesh — real edges
-  // with tangent/length/provenance, NO OCCT replay (edgeFinder for lip fillets).
-  if (type === 'edge') {
-    const solid = unwrap(s);
-    if (solid && typeof solid.getMesh === 'function') {
-      return extractEdges(meshWithFaces(solid)).map((e, index) => ({
-        ...e,
-        __manifoldSub: true,
-        index,
-        box: { min: e.min, max: e.max },
-        parent: s.node,
-        subType: 'edge' as const,
-      }));
-    }
-  }
+  if (type === 'vertex') return isProfileOp(s.node.op) ? verticesOfProfile(s) : [];
   // Faces/edges without a mesh fall back to the OCCT replay: expose each
   // sub-shape as a witness carrying its OCCT shape + bounding box.
   if (!s.node.replayable) return [];
