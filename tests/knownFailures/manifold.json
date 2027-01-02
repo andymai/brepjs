@@ -48,12 +48,48 @@
         "rejects an opening that would split a singleton Wall Body without partial adoption"
       ]
     },
+    "packages/brepjs-bim/tests/modelTemporaryCleanup.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "Beam preserves a nested profile cleanup report and releases a successful retry",
+        "Column preserves a nested profile cleanup report and releases a successful retry",
+        "Pile preserves a nested profile cleanup report and releases a successful retry",
+        "preserves a nested construction error while attempting every remaining temporary release",
+        "returns a usable face with both voids after releasing every profile temporary",
+        "temporary cleanup throws after native release > nested profile retains its output through holeWire 0 cleanup",
+        "temporary cleanup throws after native release > nested profile retains its output through profile 0 cleanup",
+        "temporary cleanup throws after native release > nested profile retains its output through profile 1 cleanup",
+        "temporary cleanup throws before native release > nested profile retains its output through holeWire 0 cleanup",
+        "temporary cleanup throws before native release > nested profile retains its output through profile 0 cleanup",
+        "temporary cleanup throws before native release > nested profile retains its output through profile 1 cleanup"
+      ]
+    },
     "packages/brepjs-bim/tests/profileExchange.test.ts": {
       "tracking": "andymai/brepjs#2963",
       "tests": [
         "IFC sweep and void reconstruction > keeps a circular inner curve as a through-hole",
         "fillets and material quantities > gives a rounded hollow rectangle the same material in the solid, the quantities, and the reimport",
         "fillets and material quantities > rounds the corners of a hollow rectangle at the tangent points"
+      ]
+    },
+    "packages/brepjs-bim/tests/profilesExtended.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "extendedProfileToFace > ARBITRARY_CLOSED builds a valid non-empty face",
+        "extendedProfileToFace > ARBITRARY_WITH_VOIDS builds a valid non-empty face",
+        "extendedProfileToFace > ASYMMETRIC_I builds a valid non-empty face",
+        "extendedProfileToFace > CIRCLE_HOLLOW builds a valid non-empty face",
+        "extendedProfileToFace > C_SHAPE builds a valid non-empty face",
+        "extendedProfileToFace > ELLIPSE builds a valid non-empty face",
+        "extendedProfileToFace > L_SHAPE builds a valid non-empty face",
+        "extendedProfileToFace > RECTANGLE_HOLLOW builds a valid non-empty face",
+        "extendedProfileToFace > TRAPEZIUM builds a valid non-empty face",
+        "extendedProfileToFace > T_SHAPE builds a valid non-empty face",
+        "extendedProfileToFace > U_SHAPE builds a valid non-empty face",
+        "extendedProfileToFace > Z_SHAPE builds a valid non-empty face",
+        "extendedProfileToFace > face area approximates the analytical area for a solid shape",
+        "extendedProfileToFace > hollow profile face area is less than its solid outer bound",
+        "extendedProfileToFace validation > accepts an inner radius larger than the outer radius less the wall"
       ]
     },
     "packages/brepjs-bim/tests/typedCivilExactBody.test.ts": {
@@ -235,6 +271,44 @@
         "offsetWire2D > offsets a planar wire"
       ]
     },
+    "tests/curves.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "curvesAsEdgesOnFace > bounds scale mode covers the whole face > keeps the proportions of the sketch on a cylinder",
+        "curvesAsEdgesOnFace > bounds scale mode covers the whole face > on a cylinder",
+        "curvesAsEdgesOnFace > bounds scale mode covers the whole face > on a cylinder whose axial range does not start at zero",
+        "curvesAsEdgesOnFace > bounds scale mode covers the whole face > on a half cylinder whose angular range does not start at zero",
+        "curvesAsEdgesOnFace > bounds scale mode covers the whole face > on a planar face whose UV range does not start at zero",
+        "curvesAsEdgesOnFace > bounds scale mode covers the whole face > wraps a circle as an ellipse of half the turn and half the height",
+        "curvesAsEdgesOnFace > projects curves onto a planar face with bounds scale mode",
+        "curvesAsEdgesOnFace > projects curves onto a planar face with default (original) scale",
+        "curvesAsEdgesOnFace > projects curves onto a planar face with native scale mode",
+        "curvesAsEdgesOnFace > returns error for unsupported face type with original scale",
+        "curvesAsEdgesOnPlane > keeps a spline on the points that it was made for",
+        "transformCurves > puts a full circle turned by 0.5 on a plane",
+        "transformCurves > puts a full circle turned by 1e-7 on a plane",
+        "transformCurves > puts a full circle turned by 3.141592653589793 on a plane",
+        "transformCurves > puts a full circle turned by 5 on a plane"
+      ]
+    },
+    "tests/disposal.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "OCCT-specific: disposal > createHandle > allows access to wrapped shape",
+        "OCCT-specific: disposal > createHandle > creates a handle wrapping an kernel shape",
+        "OCCT-specific: disposal > createHandle > disposes via Symbol.dispose",
+        "OCCT-specific: disposal > createHandle > double dispose is safe",
+        "OCCT-specific: disposal > createHandle > throws on access after dispose",
+        "OCCT-specific: disposal > createKernelHandle > disposes via Symbol.dispose",
+        "OCCT-specific: disposal > createKernelHandle > double dispose is safe",
+        "OCCT-specific: disposal > createKernelHandle > throws on access after dispose",
+        "OCCT-specific: disposal > createKernelHandle > wraps any kernel object",
+        "OCCT-specific: disposal > isLive > returns false for a disposed KernelHandle",
+        "OCCT-specific: disposal > isLive > returns true for a live KernelHandle",
+        "OCCT-specific: disposal > isLive > returns true for a live ShapeHandle, false after dispose",
+        "OCCT-specific: disposal > withScope > works with kernel objects"
+      ]
+    },
     "tests/docs-examples.test.ts": {
       "tracking": "andymai/brepjs#2963",
       "tests": ["cheat-sheet.md examples > 2D to 3D workflow"]
@@ -246,6 +320,43 @@
         "draft > brepkit operations > applies uniform-angle callback draft",
         "draft > brepkit operations > leaves a face as it is when the callback returns 0 or null for it",
         "draft > brepkit operations > rejects multi-angle callback draft"
+      ]
+    },
+    "tests/drawingCorners.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "a corner next to a short piece of a straight side > changes only the corners of the filter",
+        "a corner next to a short piece of a straight side > fillet() rounds the four corners with a closing line of 0.0000011",
+        "a corner next to a short piece of a straight side > fillet() rounds the four corners with a closing line of 0.001",
+        "a corner next to a short piece of a straight side > fillet() rounds the four corners with a closing line of 0.5",
+        "a corner next to a short piece of a straight side > fillet() rounds the four corners with a closing line of 0.9",
+        "a corner next to a short piece of a straight side > fillet() rounds the four corners with a closing line of 1",
+        "a corner next to a short piece of a straight side > fillet() rounds the four corners with a closing line of 1.1",
+        "a corner next to a short piece of a straight side > fillet() rounds the four corners with a closing line of 4",
+        "a corner next to a short piece of a straight side > rounds a corner when the outline starts in the side next to it",
+        "a corner that uses a whole side > fillet() makes a circle from a square",
+        "a corner that uses a whole side > fillet() makes a half circle on a side of 0.30000000000000004",
+        "a corner that uses a whole side > fillet() makes a half circle on a side of 12.7",
+        "a corner that uses a whole side > fillet() makes a half circle on a side of 5",
+        "a corner that uses a whole side > fillet() makes a half circle on a side of 7.3",
+        "a corner that uses a whole side > fillet() of one corner makes a quarter of a circle from a square",
+        "a corner that uses a whole side > the pen makes the same half circle"
+      ]
+    },
+    "tests/dxfImport.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "importDXF > imports a rectangle from DXF",
+        "importDXF entity types > imports a CIRCLE entity",
+        "importDXF entity types > imports an ARC entity",
+        "importDXF entity types > imports multiple entity types in one file",
+        "importDXF entity types > joins endpoints that differ by float noise and skips zero-length lines",
+        "importDXF entity types > keeps a circle far smaller than the joining tolerance",
+        "importDXF entity types > keeps a shallow arc exact and an edge just over the kernel tolerance",
+        "importDXF entity types > lifts a 2D POLYLINE to its header's elevation and skips mesh forms",
+        "importDXF entity types > reads an LWPOLYLINE, a bulge as an arc on the side its sign gives",
+        "importDXF entity types > reads back the POLYLINE entities exportDXF writes",
+        "importDXF entity types > returns each disconnected outline as its own wire"
       ]
     },
     "tests/exporterFns.test.ts": {
@@ -278,6 +389,26 @@
         "FaceFinder extra coverage > ofSurfaceType no match"
       ]
     },
+    "tests/faceFns.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "faceOrientation / flipFaceOrientation > flips orientation",
+        "getSurfaceType / faceGeomType > returns CYLINDRE for cylinder face",
+        "getSurfaceType — surface type map coverage > getSurfaceType returns ok for a known surface type",
+        "getSurfaceType — surface type map coverage > returns CONE for a cone lateral face",
+        "getSurfaceType — surface type map coverage > returns SPHERE for a sphere face",
+        "getSurfaceType — surface type map coverage > returns TORUS for a torus face",
+        "outerWire / innerWires > returns empty inner wires for simple face",
+        "outerWire / innerWires > returns outer wire of a face",
+        "projectPointOnFace > isErr returned for a projection that fails (invalid/degenerate face)",
+        "projectPointOnFace > projects a point onto a cylindrical face and returns ok",
+        "projectPointOnFace > projects a point onto a spherical face and returns ok",
+        "projectPointOnFace > returned PointProjectionResult has all required fields",
+        "removeHolesFromFace > is a no-op on a face without holes",
+        "removeHolesFromFace > removes holes from a face with a hole",
+        "uvBounds > gives the size of each face of a box"
+      ]
+    },
     "tests/fill.test.ts": {
       "tracking": "andymai/brepjs#2963",
       "tests": [
@@ -307,6 +438,20 @@
         "findCurveType (OCCT-specific) > finds LINE"
       ]
     },
+    "tests/healingFns.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "autoHeal > already-valid shapes (short-circuit path) > works for an already-valid face",
+        "autoHeal > already-valid shapes (short-circuit path) > works for an already-valid wire",
+        "autoHeal > non-solid shapes through autoHeal pipeline > autoHeal on a wire returns a shape",
+        "heal > dispatches to healWire for wires",
+        "healFace > preserves face area",
+        "healWire > heals a valid wire (no-op)",
+        "healWire > heals a wire with face context",
+        "isValid > returns true for a valid face",
+        "type-guard error branches > healFace returns NOT_A_FACE when given a wire"
+      ]
+    },
     "tests/historyFns.test.ts": {
       "tracking": "andymai/brepjs#2963",
       "tests": [
@@ -327,11 +472,55 @@
       "tracking": "andymai/brepjs#2963",
       "tests": ["Shape serialization > serializes and deserializes a shape"]
     },
+    "tests/importFns.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "importSTEP > imports a STEP file exported from a box",
+        "importSTEP > imports a one-solid file as that solid",
+        "importSTEP > imports every part of an assembly at its placement",
+        "importSTEP > preserves shape type after STEP round-trip",
+        "importSTL > closes a body that sits beside a loose triangle",
+        "importSTL > imports ASCII STL format (closed tetrahedron)",
+        "importSTL > imports a closed mesh as a solid that booleans measure correctly",
+        "importSTL > imports a loose triangle as a face that moves, alone and beside a closed body",
+        "importSTL > imports an STL file exported from a box",
+        "importSTL > imports an open mesh as a sewn shell",
+        "importSTL > imports disjoint closed bodies as a compound of solids",
+        "importSTL > keeps a sealed cavity hollow",
+        "importSTL > keeps an island inside a cavity as a body of its own",
+        "importSTL > keeps an open body as a shell beside the closed ones",
+        "importSTL > keeps an outward-facing part inside another as its own body",
+        "importSTL > moves an imported open mesh, alone and beside a closed body"
+      ]
+    },
     "tests/interferenceFns.test.ts": {
       "tracking": "andymai/brepjs#2963",
       "tests": [
         "OCCT-specific: interferenceFns > null-shape pre-validation > checkInterference returns err for null first shape",
         "OCCT-specific: interferenceFns > null-shape pre-validation > checkInterference returns err for null second shape"
+      ]
+    },
+    "tests/kernel-ops.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "booleanOps > section",
+        "booleanOps > split (may not be available in WASM)",
+        "constructorOps > makeVertex",
+        "curveOps > approximatePoints",
+        "curveOps > approximatePoints with options",
+        "curveOps > interpolatePoints",
+        "healingOps > healWire",
+        "healingOps > healWire with face context",
+        "healingOps > sew",
+        "ioOps > STEP export and import round-trip",
+        "modifierOps > thicken",
+        "sweepOps > extrude",
+        "sweepOps > revolve",
+        "sweepOps > sweep with spine wire",
+        "sweepOps > sweep without transitionMode",
+        "topologyOps > iterShapes returns wires",
+        "topologyOps > shapeType",
+        "topologyOps JS fallback > JS fallback handles wires"
       ]
     },
     "tests/kernelCall.test.ts": {
@@ -382,6 +571,22 @@
         "measureFns > measureVolumeProps / measureSurfaceProps / measureLinearProps > volume of a compound without solids is zero"
       ]
     },
+    "tests/meshFns.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "meshFns > exportSTEP > localizes the offending sub-solid index in the UNSERIALIZABLE message for a compound",
+        "meshFns > exportSTEP > returns STEP_FILE_READ_ERROR when FS.readFile throws after successful write (FS path only)",
+        "meshFns > exportSTEP > writes a compound as one STEP document holding every solid",
+        "meshFns > exportSTL > returns STL_FILE_READ_ERROR when FS.readFile throws after successful write",
+        "meshFns > mesh > labels a bare face's triangles with the face's hash code",
+        "meshFns > mesh > meshes a box into triangles",
+        "meshFns > mesh > meshes a compound of loose faces and a sewn shell",
+        "meshFns > meshEdges > labels each edge polyline with its edge's hash code",
+        "meshFns > meshEdges > meshes edge curves of a box",
+        "meshFns > meshEdges > meshes the edges of a loose face and of a compound of faces",
+        "meshFns > meshEdges > samples the circular edge of a loose disc onto the circle"
+      ]
+    },
     "tests/meshMultiLOD.test.ts": {
       "tracking": "andymai/brepjs#2963",
       "tests": ["meshMultiLOD > sphere fine mesh has significantly more triangles"]
@@ -417,6 +622,24 @@
         "sharedEdges retires each result once after cast 2 fails (cleanup failure: none)"
       ]
     },
+    "tests/objImport.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "importOBJ > handles negative (relative) face indices",
+        "importOBJ > handles triangulated faces",
+        "importOBJ > imports a cube from OBJ",
+        "importOBJ > imports disjoint closed bodies as a compound of solids",
+        "importOBJ > imports the mesh of a ball, which has triangles without area",
+        "importOBJ > imports the mesh of a cone with a tip, which has triangles without area",
+        "importOBJ > keeps a triangle that closes a split edge",
+        "importOBJ > leaves out a triangle with two corners 0 apart",
+        "importOBJ > leaves out a triangle with two corners 1e-9 apart",
+        "importOBJ > leaves out a triangle with two corners 5e-8 apart",
+        "importOBJ > reads tab-separated vertex and face lines",
+        "importOBJ > resolves relative face indices against the vertices defined so far",
+        "importOBJ > splits bodies when the kernel returns the sewn compound instead of throwing"
+      ]
+    },
     "tests/operations-extrude.test.ts": {
       "tracking": "andymai/brepjs#2963",
       "tests": [
@@ -447,6 +670,24 @@
         "polyhedron > supports quad faces via fan triangulation"
       ]
     },
+    "tests/positionFns.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "positionOnCurve > agrees with curvePointAt at fraction 0 of a circle",
+        "positionOnCurve > agrees with curvePointAt at fraction 0.25 of a circle",
+        "positionOnCurve > agrees with curvePointAt at fraction 0.5 of a circle",
+        "positionOnCurve > agrees with curvePointAt at fraction 0.8 of a circle",
+        "positionOnCurve > keeps the volume of the shape",
+        "positionOnCurve > places the shape at fraction 0 of a 10 mm line",
+        "positionOnCurve > places the shape at fraction 0 of a wire with one edge",
+        "positionOnCurve > places the shape at fraction 0.5 of a 10 mm line",
+        "positionOnCurve > places the shape at fraction 0.5 of a wire with one edge",
+        "positionOnCurve > places the shape at fraction 1 of a 10 mm line",
+        "positionOnCurve > places the shape at fraction 1 of a wire with one edge",
+        "positionOnCurve > places the shape at the end of a wire with two edges",
+        "positionOnCurve > turns the Z axis of the shape to the tangent at the fraction"
+      ]
+    },
     "tests/primitiveFns.test.ts": {
       "tracking": "andymai/brepjs#2963",
       "tests": [
@@ -464,6 +705,20 @@
         "getSolids / getShells / getCompSolids > gets a shell from a box",
         "getSolids / getShells / getCompSolids > unwraps both solids from a compound of two disjoint boxes",
         "vertexPosition > returns Vec3 tuple for vertex"
+      ]
+    },
+    "tests/shapeRef.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "assignRoles > names a sphere by its single spherical face",
+        "assignRoles > names cone/frustum faces semantically (caps + lateral)",
+        "assignRoles > names cylinder faces semantically (caps + lateral wall)",
+        "captureHint > captures face properties (surfaceType, normal, centroid, area)",
+        "defaultScorer > finds the top of a cube of 100 after its height changes to 120",
+        "defaultScorer > finds the top of a cube of 1000 after its height changes to 1300",
+        "defaultScorer > prefers the nearer of two faces beyond 10 units",
+        "defaultScorer > prefers the nearer of two faces that are both more than 10 units away",
+        "full pipeline > box -> assign roles -> create refs -> fillet with evolution -> update roles -> resolve refs"
       ]
     },
     "tests/shapeRefIntegration.test.ts": {
@@ -486,6 +741,28 @@
         "type guards > isShape1D > returns false for vertex",
         "type guards > isSolid > returns false for compound",
         "type guards > isVertex > returns true for vertex"
+      ]
+    },
+    "tests/sketcher3d.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "Sketch class > face returns a measurable face",
+        "Sketcher 3D > a taper of an open sketch gives a sheet",
+        "Sketcher 3D > a twist of an open sketch gives a sheet",
+        "Sketcher 3D > extrude() of a batch with an open sketch consumes no sketch",
+        "Sketcher 3D > faces() of a batch with an open sketch consumes no sketch",
+        "Sketcher 3D > loftWith() makes a shell from open sketches",
+        "Sketcher 3D > loftWith() refuses an open sketch and leaves every profile as it was",
+        "Sketcher 3D > revolve() of a batch with an open sketch consumes no sketch",
+        "Sketcher 3D > revolve() of an open half section > takes a curve that touches the axis once between its ends",
+        "Sketcher 3D > revolve() of an open half section > takes a curve that touches the axis three times between its ends",
+        "Sketcher 3D > revolve() of an open half section > takes a curve that touches the axis twice between its ends",
+        "Sketcher 3D > takes a closed outline that touches itself at a corner",
+        "Sketcher 3D closeWithMirror > closeWithMirror on XZ plane",
+        "Sketcher 3D closeWithMirror > closes a line and arc profile on one side of its chord into its exact outline",
+        "Sketches collection > faces returns compound faces",
+        "Sketches collection > revolve revolves all sketches",
+        "Sketches collection > wires returns compound wires"
       ]
     },
     "tests/sketchFns.test.ts": {
@@ -519,10 +796,67 @@
         "sketchText > offsets a Plane object along its normal"
       ]
     },
+    "tests/threemfImport.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "exportThreeMF with colors > imports a file with a color that is not valid, without that color",
+        "exportThreeMF with colors > round-trips named materials through 3MF export/import",
+        "exportThreeMF with colors > round-trips per-face colors through 3MF export/import",
+        "importThreeMF > applies the build item transform",
+        "importThreeMF > imports an object holding several closed bodies as a solid per body",
+        "importThreeMF > imports each object of a multi-object model as its own solid",
+        "importThreeMF > imports the mesh of a ball, which has triangles without area",
+        "importThreeMF > instantiates component objects with their transforms",
+        "importThreeMF > keeps a sealed cavity inside an object hollow",
+        "importThreeMF > keeps an open body beside a closed one in the same object as a shell",
+        "importThreeMF > places a cube through a component chain within the depth limit",
+        "importThreeMF > repairs the winding of bodies that share an object",
+        "importThreeMF > round-trips a box through 3MF export/import",
+        "importThreeMF > scales model units to millimeters",
+        "importThreeMF > skips a component that refers back to its own object"
+      ]
+    },
+    "tests/topology.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "Face > CYLINDRE",
+        "Face > innerWires",
+        "Face > outerWire",
+        "Face > wires",
+        "Vertex > asTuple",
+        "Wire > offset2D",
+        "Wire > props",
+        "shapeHelpers > makeBSpline",
+        "shapeHelpers > makeFace",
+        "shapeHelpers > makeHelix",
+        "shapeHelpers > makeHelix left",
+        "shapeHelpers > makeNewFace",
+        "shapeHelpers > makeNonPlanarFace",
+        "shapeHelpers > makePolygon",
+        "shapeHelpers > makeSolid",
+        "shapeHelpers > weldShellsAndFaces"
+      ]
+    },
     "tests/uvMesh.test.ts": {
       "tracking": "andymai/brepjs#2963",
       "tests": [
         "meshShape with UV coordinates > still returns vertices, normals, and triangles alongside uvs"
+      ]
+    },
+    "tests/validityTypes.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "isManifoldShell > narrows Shell to ManifoldShell in type system",
+        "isManifoldShell > returns false for a single-face open shell",
+        "isManifoldShell > returns true for a watertight shell from box faces",
+        "isPlanarFace > returns false for a non-planar face",
+        "isPlanarWire > returns false for a cylinder lateral wire (OCCT)",
+        "manifoldShell > returns Err for an open shell",
+        "manifoldShell > returns Ok for a watertight shell",
+        "planarFace > returns Err for a non-planar face",
+        "solid() returns ValidSolid > welding box faces produces ValidSolid",
+        "subtype relationships > ManifoldShell is assignable to Shell",
+        "wireLoop > shares the closing vertex, so the extruded prism has 8 vertices and fillets"
       ]
     },
     "tests/wireFinder.test.ts": {
