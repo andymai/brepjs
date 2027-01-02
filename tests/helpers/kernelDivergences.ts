@@ -205,6 +205,26 @@ export const divergences: DivergenceMap = {
       reason:
         'Tests construct null shapes via raw OCCT API (oc.TopoDS_Solid/oc.TopoDS_Face), unavailable in the manifold kernel.',
     },
+    'booleanFns.nullShapeValidation': {
+      kind: 'not-implemented',
+      reason:
+        'Tests construct null shapes via raw OCCT API (oc.TopoDS_Solid/oc.TopoDS_Face), unavailable in the manifold kernel.',
+    },
+    'modifierFns.nullShapeValidation': {
+      kind: 'not-implemented',
+      reason:
+        'Tests construct null shapes via raw OCCT API (oc.TopoDS_Solid/oc.TopoDS_Face), unavailable in the manifold kernel.',
+    },
+    'cast.nullShape': {
+      kind: 'not-implemented',
+      reason:
+        'Tests construct null shapes via raw OCCT API (oc.TopoDS_Solid/oc.TopoDS_Face), unavailable in the manifold kernel.',
+    },
+    'cast.downcastNull': {
+      kind: 'not-implemented',
+      reason:
+        'Tests construct null shapes via raw OCCT API (oc.TopoDS_Solid/oc.TopoDS_Face), unavailable in the manifold kernel.',
+    },
     'measureFns.analyticFaceMeasurement': {
       kind: 'not-implemented',
       reason:
