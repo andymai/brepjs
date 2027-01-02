@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.34.30](https://github.com/andymai/brepjs/compare/brepjs-v20.34.29...brepjs-v20.34.30) (2027-01-02)
+
+
+### Bug Fixes
+
+* **manifold:** give each line, wire, edge and face its own identity ([#3168](https://github.com/andymai/brepjs/issues/3168)) ([1919d43](https://github.com/andymai/brepjs/commit/1919d43366fdb45b3a835c8c1488908e7178b868))
+
 ## [20.34.29](https://github.com/andymai/brepjs/compare/brepjs-v20.34.28...brepjs-v20.34.29) (2027-01-02)
 
 
