@@ -1,0 +1,31 @@
+.release-please-manifest.json
+  s_f09af1145b2deb::t_b7596cc8fa13dd 2
+CHANGELOG.md
+  s_f09af1145b2deb::t_efff86dfbe9cae 3-9
+package-lock.json
+  s_f09af1145b2deb::t_f86ca4edb6254d 3,9
+package.json
+  s_f09af1145b2deb::t_8b8aa0de1664a8 3
+src/kernel/manifold/geometryOps.ts
+  s_f09af1145b2deb::t_413fe6c0c8f1b9 21,24,132-167,259,265-272
+src/kernel/manifold/nativeFaces.ts
+  s_f09af1145b2deb::t_4c6a48a2a1f092 41,108
+tests/manifoldFlatFaceUv.test.ts
+  s_f09af1145b2deb::t_0b8c2d766bd07d 1-63
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "493d162ababb9c76225d8421f699db361d68e40f",
+  "prompts": {},
+  "sessions": {
+    "s_f09af1145b2deb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c1375484-d592-4d3d-bac8-a0a90764d0a9",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
