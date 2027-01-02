@@ -1,0 +1,23 @@
+src/kernel/manifold/geometryOps.ts
+  s_abe24e0cd2b5f1::t_a9016fd726e2b1 148,152-153
+src/kernel/manifold/nativeFaces.ts
+  s_abe24e0cd2b5f1::t_4e5b31513a6979 41,108
+tests/manifoldFlatFaceUv.test.ts
+  s_abe24e0cd2b5f1::t_61dd40e8fb106f 24,36-37
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d8f3d40804b4f99f92d475a7cf6375c555d42d59",
+  "prompts": {},
+  "sessions": {
+    "s_abe24e0cd2b5f1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0fde48e8-30aa-4576-aaa2-04768ec81072",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
