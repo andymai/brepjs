@@ -124,13 +124,14 @@ describe('the sources of the faces on Manifold', () => {
       using tool = cube([10, 5, 5]);
       const kernel = getKernel('manifold');
       const bound = 2 ** 31 - 1;
-      const hashes = facesOf(base).map((face) => kernel.hashCode(face, bound));
-      const moved = kernel.translateWithHistory(base.wrapped, 1, 2, 3, hashes, bound);
+      const hashesOf = (solid: Shape3D) =>
+        facesOf(solid).map((face) => kernel.hashCode(face, bound));
+      const moved = kernel.translateWithHistory(base.wrapped, 1, 2, 3, hashesOf(base), bound);
       using turned = rotate(base, 30, { axis: [1, 2, 3] });
       const grown = [
-        kernel.thickenWithHistory(turned.wrapped, 2, hashes, bound),
-        kernel.offsetWithHistory(turned.wrapped, 2, hashes, bound),
-        kernel.offsetWithHistory(turned.wrapped, -2, hashes, bound),
+        kernel.thickenWithHistory(turned.wrapped, 2, hashesOf(turned), bound),
+        kernel.offsetWithHistory(turned.wrapped, 2, hashesOf(turned), bound),
+        kernel.offsetWithHistory(turned.wrapped, -2, hashesOf(turned), bound),
       ];
       const holed = unwrap(cutWithEvolution(base, tool));
       using result = holed.shape;
@@ -140,7 +141,7 @@ describe('the sources of the faces on Manifold', () => {
       ]);
       for (const { shape } of [moved, ...grown]) kernel.dispose(shape);
       expect(facesOf(result)).toHaveLength(9);
-      expect(counts).toEqual([...Array(4).fill([6, 0]), [9, 0]]);
+      expect(counts).toEqual([...Array(4).fill([6, 0]), [9, 3]]);
     });
   });
 });

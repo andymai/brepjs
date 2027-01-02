@@ -281,11 +281,6 @@ export const divergences: DivergenceMap = {
       reason:
         'manifold reports no face history for a distance-angle chamfer (no chamferDistAnglesWithHistory), so only face origins carry over, matched by hash and geometry; face tags and colors are lost.',
     },
-    'offset.faceHistory': {
-      kind: 'not-implemented',
-      reason:
-        'manifold reports no face history for an offset, and each face has the hash 0, so the sides of a solid cannot have their own tags (issue 3035).',
-    },
     'draftFns.neutralPlane': {
       kind: 'not-implemented',
       reason: 'manifold leaves a drafted box at its full 1000 mm3.',

@@ -62,6 +62,7 @@ export type KernelAdapter = KernelCore &
 Suppose you have a geometry library `mygeom` with its own `Shape` type:
 
 <!-- @no-test -->
+<!-- @fragment -->
 
 ```typescript
 import { type KernelAdapter, type ShapeType, registerKernel } from 'brepjs';
@@ -168,6 +169,7 @@ The brepkit adapter shows the typical structure:
 Once `registerKernel('mygeom', adapter)` has run, your kernel is available. The first kernel registered becomes the default; to run code against yours explicitly:
 
 <!-- @no-test -->
+<!-- @fragment -->
 
 ```typescript
 import { withKernel, registerKernel } from 'brepjs';

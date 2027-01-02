@@ -21,84 +21,13 @@
  *
  * Run via `npm run test:docs` (which calls this first, then vitest).
  */
-import { readdirSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { writeFileSync, mkdirSync } from 'node:fs';
+import { relative } from 'node:path';
 import { transform } from 'sucrase';
+import { DOCS_DIR, extractSnippets, walkDocs, type Snippet } from './lib/docSnippets.js';
 
-const DOCS_DIR = 'apps/docs';
 const OUT_DIR = 'tests/docs';
 const OUT_FILE = `${OUT_DIR}/extracted.test.ts`;
-
-interface Snippet {
-  file: string;
-  blockIndex: number;
-  startLine: number;
-  setup: string;
-  code: string;
-  run: boolean;
-  volume: string | undefined;
-}
-
-function* walk(dir: string): Generator<string> {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name.startsWith('.')) continue;
-    if (entry.name === 'node_modules' || entry.name === 'public') continue;
-    const path = join(dir, entry.name);
-    if (entry.isDirectory()) yield* walk(path);
-    else if (entry.name.endsWith('.md')) yield path;
-  }
-}
-
-function lookbackDirective(
-  lines: string[],
-  openIndex: number
-): { run: boolean; setup: boolean; volume?: string | undefined } {
-  let i = openIndex - 1;
-  while (i >= 0 && lines[i]?.trim() === '') i--;
-  if (i < 0) return { run: false, setup: false };
-  const prev = lines[i] ?? '';
-  const runTest = /<!-- @run-test(?: volume=([\d.]+))? -->/.exec(prev);
-  return {
-    run: runTest !== null,
-    volume: runTest?.[1],
-    setup: prev.includes('<!-- @setup -->'),
-  };
-}
-
-function extractSnippets(file: string): Snippet[] {
-  const lines = readFileSync(file, 'utf8').split('\n');
-  const snippets: Snippet[] = [];
-  let cumulativeSetup = '';
-  let blockIndex = 0;
-  let i = 0;
-  while (i < lines.length) {
-    const line = lines[i] ?? '';
-    if (/^```(typescript|ts)\b/.test(line.trim())) {
-      const codeStart = i + 1;
-      let j = codeStart;
-      while (j < lines.length && !(lines[j] ?? '').trim().startsWith('```')) j++;
-      const code = lines.slice(codeStart, j).join('\n');
-      const { run, setup, volume } = lookbackDirective(lines, i);
-      if (setup) {
-        cumulativeSetup += (cumulativeSetup ? '\n' : '') + code;
-      } else {
-        snippets.push({
-          file,
-          blockIndex: blockIndex++,
-          startLine: codeStart + 1,
-          setup: cumulativeSetup,
-          code,
-          run,
-          volume,
-        });
-      }
-      i = j + 1;
-    } else {
-      i++;
-    }
-  }
-  return snippets;
-}
 
 function generateTestFile(snippets: Snippet[]): string {
   const byFile = new Map<string, Snippet[]>();
@@ -253,7 +182,7 @@ ${blocks || '// no snippets extracted'}
 
 function main(): void {
   const all: Snippet[] = [];
-  for (const file of walk(DOCS_DIR)) {
+  for (const file of walkDocs()) {
     all.push(...extractSnippets(file));
   }
   mkdirSync(OUT_DIR, { recursive: true });

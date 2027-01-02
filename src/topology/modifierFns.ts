@@ -716,7 +716,7 @@ export function refuseForeignFaces(
   operation: string
 ): Err<BrepError> | undefined {
   const kernel = getKernel();
-  // Not the hash: on Manifold each face has the hash 0.
+  // Not the hash: two different faces can have the same hash.
   const own = getFaces(shape);
   const faceIndex = faces.findIndex((f) => !own.some((o) => kernel.isSame(o.wrapped, f.wrapped)));
   if (faceIndex === -1) return undefined;

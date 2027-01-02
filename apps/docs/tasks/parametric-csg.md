@@ -64,6 +64,8 @@ graph TD
 
 Create the parametric tree once, then evaluate it with an env binding:
 
+<!-- @fragment -->
+
 ```typescript
 import { csg, isShape3D, measureVolume, unwrap } from 'brepjs/quick';
 

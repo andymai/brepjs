@@ -158,6 +158,7 @@ When a value does not fit, or a build fails, the last good part stays on screen 
 `defineParams` and `resolveParams` are part of the `brepjs` library, with no dependency on the CLI. An app can read `params.defs` to draw its own controls, and call `resolveParams` to validate input before it builds:
 
 <!-- @no-test -->
+<!-- @fragment -->
 
 ```ts
 import { resolveParams } from 'brepjs';

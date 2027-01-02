@@ -87,6 +87,7 @@ The dynamic import means the brepjs bundle ships only to the client; SSR sees `l
 ### Pages router with `dynamic`
 
 <!-- @no-test -->
+<!-- @fragment -->
 
 ```typescript
 // pages/cad.tsx

@@ -295,7 +295,11 @@ export function resampleClosed(outline: readonly Vec2[], n: number): Vec2[] {
   return out;
 }
 
-export function placeRing(section: CrossSection, frame: SweepFrame, scale = 1): Vec3[] {
+export function placeRing(
+  section: CrossSection,
+  frame: Omit<SweepFrame, 'tangent'>,
+  scale = 1
+): Vec3[] {
   return section.outline.map((p) => {
     const lx = p[0] * scale;
     const ly = p[1] * scale;
