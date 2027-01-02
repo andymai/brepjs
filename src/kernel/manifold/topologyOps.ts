@@ -21,7 +21,6 @@ import { meshWithFaces } from './coplanarFaces.js';
 import { replay } from './replay.js';
 import { extractFaces, type NativeFace } from './nativeFaces.js';
 import {
-  edgePointAt,
   extractEdges,
   extractVertices,
   type NativeEdge,
@@ -180,26 +179,17 @@ function isMeshPart(shape: KernelShape): shape is MeshPart {
 /** The edges and vertices of one part of a solid. They are the same shapes as those of the solid. */
 function partsOfPart(part: KernelShape, { subType, siblings }: MeshPart, type: ShapeType) {
   if (type === subType) return [part];
-  if (type === 'edge' && subType === 'face') {
+  if (subType === 'face') {
     const { faceId } = part as NativeFace;
-    return siblings('edge').filter((edge: NativeEdge) => edge.faces.includes(faceId));
+    if (type === 'edge') {
+      return siblings('edge').filter((edge: NativeEdge) => edge.faces.includes(faceId));
+    }
+    if (type !== 'vertex') return [];
+    return siblings('vertex').filter((vertex: NativeVertex) => vertex.faces.has(faceId));
   }
   if (type !== 'vertex') return [];
-  const points = subType === 'face' ? cornersOfTriangles(part) : endsOf(part);
-  return siblings('vertex').filter(({ point }: NativeVertex) =>
-    points.some((p) => p.every((value, axis) => value === point[axis]))
-  );
-}
-
-function endsOf(edge: NativeEdge): Vec3[] {
-  return [edgePointAt(edge, 0), edgePointAt(edge, edge.length)];
-}
-
-function cornersOfTriangles({ tris }: NativeFace): Vec3[] {
-  return Array.from({ length: tris.length / 3 }, (_, i): Vec3 => {
-    const [x = 0, y = 0, z = 0] = tris.subarray(3 * i, 3 * i + 3);
-    return [x, y, z];
-  });
+  const { ends } = part as NativeEdge;
+  return siblings('vertex').filter((vertex: NativeVertex) => ends.includes(vertex.meshVertex));
 }
 
 /** The ends of an edge from its points, or the corners of a wire from its sides. */

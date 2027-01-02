@@ -80,7 +80,8 @@ describe('the identity of a shape on Manifold', () => {
   it(
     'gives a vertex of an edge or a face the identity of the vertex of the solid',
     onManifold(() => {
-      const solid = box(2, 3, 4);
+      // 0.1 is not exact in 32 bits, and the faces and edges have 32-bit points.
+      const solid = box(0.1, 0.7, 1.3);
       const vertices = getVertices(solid);
       const face = getAtOrThrow(getFaces(solid), 0);
       const edges = getEdges(solid);

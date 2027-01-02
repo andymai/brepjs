@@ -24,6 +24,8 @@ export interface NativeEdge {
   readonly __nativeEdge: true;
   /** Sorted faceID pair the edge bounds (provenance / identity). */
   readonly faces: readonly [number, number];
+  /** Mesh vertex of each end. */
+  readonly ends: readonly [number, number];
   /** Ordered polyline points (flat triples). */
   readonly pts: Float32Array;
   /** Cumulative arc length at each point (length === arc[arc.length-1]). */
@@ -224,6 +226,7 @@ function buildEdge(
   return {
     __nativeEdge: true,
     faces,
+    ends: [chain[0] ?? 0, chain[n - 1] ?? 0],
     pts,
     arc,
     length: len,
@@ -266,6 +269,9 @@ function isStraight(pts: Float32Array): boolean {
 export interface NativeVertex {
   readonly __nativeVertex: true;
   readonly point: Vec3;
+  /** The vertex in the mesh, and the faceIDs that meet there. */
+  readonly meshVertex: number;
+  readonly faces: ReadonlySet<number>;
 }
 
 /**
@@ -300,7 +306,8 @@ export function extractVertices(meshUnknown: unknown): NativeVertex[] {
   for (const [v, faces] of facesAtVert) {
     if (faces.size < 3) continue;
     const o = v * stride;
-    verts.push({ __nativeVertex: true, point: [vp[o] ?? 0, vp[o + 1] ?? 0, vp[o + 2] ?? 0] });
+    const point: Vec3 = [vp[o] ?? 0, vp[o + 1] ?? 0, vp[o + 2] ?? 0];
+    verts.push({ __nativeVertex: true, point, meshVertex: v, faces });
   }
   return verts;
 }
