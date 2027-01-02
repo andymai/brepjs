@@ -205,6 +205,26 @@ export const divergences: DivergenceMap = {
       reason:
         'Tests construct null shapes via raw OCCT API (oc.TopoDS_Solid/oc.TopoDS_Face), unavailable in the manifold kernel.',
     },
+    'booleanFns.nullShapeValidation': {
+      kind: 'not-implemented',
+      reason:
+        'Tests construct null shapes via raw OCCT API (oc.TopoDS_Solid/oc.TopoDS_Face), unavailable in the manifold kernel.',
+    },
+    'modifierFns.nullShapeValidation': {
+      kind: 'not-implemented',
+      reason:
+        'Tests construct null shapes via raw OCCT API (oc.TopoDS_Solid/oc.TopoDS_Face), unavailable in the manifold kernel.',
+    },
+    'cast.nullShape': {
+      kind: 'not-implemented',
+      reason:
+        'Tests construct null shapes via raw OCCT API (oc.TopoDS_Solid/oc.TopoDS_Face), unavailable in the manifold kernel.',
+    },
+    'cast.downcastNull': {
+      kind: 'not-implemented',
+      reason:
+        'Tests construct null shapes via raw OCCT API (oc.TopoDS_Solid/oc.TopoDS_Face), unavailable in the manifold kernel.',
+    },
     'measureFns.analyticFaceMeasurement': {
       kind: 'not-implemented',
       reason:
@@ -250,6 +270,11 @@ export const divergences: DivergenceMap = {
       kind: 'skip',
       reason:
         'The rim of a cylinder is many short straight edges on manifold, and not one closed edge. A fillet of each of them takes minutes.',
+    },
+    'modifierFns.offsetSphereInward': {
+      kind: 'skip',
+      reason:
+        'An inward offset of a sphere takes 7 minutes on manifold, and a test timeout cannot stop it.',
     },
     'modifierFns.filletRadiusToZero': {
       kind: 'not-implemented',
