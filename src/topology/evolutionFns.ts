@@ -23,6 +23,7 @@ import {
   chamferUnsupportedError,
   filletUnsupportedError,
   isFilletRadiusPair,
+  refusePairOnClosedEdge,
   FILLET_PAIR_HINT,
   FILLET_PAIR_MESSAGE,
   refuseForeignFaces,
@@ -364,6 +365,9 @@ export function filletWithEvolution(
       filteredEdges = [...selectedEdges];
       kernelRadius = radius;
     }
+
+    const pairErr = refusePairOnClosedEdge(filteredEdges, kernelRadius);
+    if (pairErr) return pairErr;
 
     const inputFaceHashes = allInputFaceHashes([shape]);
     const { shape: resultShape, evolution } = getKernel().filletWithHistory(

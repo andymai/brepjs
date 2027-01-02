@@ -21,7 +21,13 @@ import type { ManifoldModule } from './helpers.js';
 import { asManifoldShape, brepCache, occtOrThrow, resolveOcct, unwrap } from './meshHandle.js';
 import { replay } from './replay.js';
 import { isNativeFace } from './nativeFaces.js';
-import { isNativeEdge, isNativeVertex, edgePointAt, edgeTangentAt } from './nativeEdges.js';
+import {
+  isNativeEdge,
+  isNativeVertex,
+  edgeIsClosed,
+  edgePointAt,
+  edgeTangentAt,
+} from './nativeEdges.js';
 import {
   type CurveDesc,
   descOf,
@@ -164,7 +170,10 @@ export function makeGeometryOps(_module: ManifoldModule): KernelCurveOps & Kerne
       const closed = profileWireIsClosed(shape);
       if (closed !== undefined) return closed;
       const d = descOf(shape);
-      return d ? descIsClosed(d) : viaOcct(shape, (s, occt) => occt.curveIsClosed(s));
+      if (d) return descIsClosed(d);
+      return isNativeEdge(shape)
+        ? edgeIsClosed(shape)
+        : viaOcct(shape, (s, occt) => occt.curveIsClosed(s));
     },
     curveIsPeriodic: (shape) => {
       const d = descOf(shape);

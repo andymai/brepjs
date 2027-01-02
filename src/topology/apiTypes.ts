@@ -43,8 +43,10 @@ export type FinderFn<T extends AnyShape<Dimension>> = (finder: FinderFor<T>) => 
  * - `number` — constant radius on all selected edges
  * - `[number, number]` — variable radius (start, end); one end may be 0, so the
  *   fillet runs out there (occt-wasm builds that only through `variableFillet`, and
- *   some brepkit-wasm versions before 4.12.8 cannot build it)
- * - callback — per-edge radius; return `null` to skip an edge
+ *   some brepkit-wasm versions before 4.12.8 cannot build it). A closed edge takes
+ *   only two equal radii, because its start and its end are one point.
+ * - callback — per-edge radius; return `null` to skip an edge. The kernel still
+ *   rounds a skipped edge that is tangent to an edge with a radius.
  */
 export type FilletRadius =
   number | [number, number] | ((edge: Edge) => number | [number, number] | null);

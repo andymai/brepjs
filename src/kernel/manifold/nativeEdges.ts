@@ -233,6 +233,13 @@ function buildEdge(
   };
 }
 
+/** A closed chain repeats its first mesh vertex at the end. */
+export function edgeIsClosed(edge: NativeEdge): boolean {
+  const { pts } = edge;
+  const last = pts.length - 3;
+  return last > 0 && [0, 1, 2].every((k) => pts[k] === pts[last + k]);
+}
+
 /** Straight if every interior point lies on the chord within a small tolerance. */
 function isStraight(pts: Float32Array): boolean {
   const n = pts.length / 3;
