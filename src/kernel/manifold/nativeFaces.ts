@@ -38,7 +38,7 @@ export interface NativeFace {
   readonly min: Vec3;
   readonly max: Vec3;
   /** Triangle vertex positions (flat triples) for exact point-distance queries. */
-  readonly tris: Float32Array;
+  readonly tris: Float64Array;
 }
 
 export interface ManifoldMesh {
@@ -105,7 +105,7 @@ export function extractFaces(meshUnknown: unknown): NativeFace[] {
     let maxX = -Infinity;
     let maxY = -Infinity;
     let maxZ = -Infinity;
-    const triData = new Float32Array(tris.length * 9);
+    const triData = new Float64Array(tris.length * 9);
     let w = 0;
 
     for (const t of tris) {

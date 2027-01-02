@@ -18,9 +18,10 @@ import type { KernelAdapter } from '@/kernel/interfaces/index.js';
 import { UnsupportedKernelOperationError } from '@/kernel/unsupported.js';
 import type { KernelShape } from '@/kernel/types.js';
 import type { ManifoldModule } from './helpers.js';
+import { cross, dot, normalize3 } from './approximations.js';
 import { asManifoldShape, brepCache, occtOrThrow, resolveOcct, unwrap } from './meshHandle.js';
 import { replay } from './replay.js';
-import { isNativeFace } from './nativeFaces.js';
+import { isNativeFace, type NativeFace } from './nativeFaces.js';
 import { isNativeEdge, isNativeVertex, edgePointAt, edgeTangentAt } from './nativeEdges.js';
 import {
   type CurveDesc,
@@ -122,6 +123,42 @@ function pointOnSides(sides: CurveDesc[], param: number): Vec3 | undefined {
   return side && descPointAt(side, (param - i) * descBounds(side).last);
 }
 
+type AxisVec = ReturnType<typeof cross>;
+
+/** The U and V axes of a plane: X and Y when it is parallel to XY. Its origin is the one nearest to 0. */
+function planeAxes(normal: Vec3): [AxisVec, AxisVec] {
+  const [x, y, z] = normal;
+  const uAxis = normalize3(Math.abs(y) > 0.9 ? [y, -x, 0] : [z, 0, -x]);
+  return [uAxis, cross(normal, uAxis)];
+}
+
+function pointInPlane({ normal }: NativeFace, point: Vec3): [number, number] {
+  const [uAxis, vAxis] = planeAxes(normal);
+  return [dot(point, uAxis), dot(point, vAxis)];
+}
+
+function pointFromPlane({ normal, center }: NativeFace, u: number, v: number): Vec3 {
+  const [uAxis, vAxis] = planeAxes(normal);
+  const at = dot(center, normal);
+  const along = (axis: 0 | 1 | 2) => at * normal[axis] + u * uAxis[axis] + v * vAxis[axis];
+  return [along(0), along(1), along(2)];
+}
+
+function planeBounds(face: NativeFace) {
+  const [uAxis, vAxis] = planeAxes(face.normal);
+  const bounds = { uMin: Infinity, uMax: -Infinity, vMin: Infinity, vMax: -Infinity };
+  for (let i = 0; i < face.tris.length; i += 3) {
+    const [x = 0, y = 0, z = 0] = face.tris.subarray(i, i + 3);
+    const u = dot([x, y, z], uAxis);
+    const v = dot([x, y, z], vAxis);
+    bounds.uMin = Math.min(bounds.uMin, u);
+    bounds.uMax = Math.max(bounds.uMax, u);
+    bounds.vMin = Math.min(bounds.vMin, v);
+    bounds.vMax = Math.max(bounds.vMax, v);
+  }
+  return bounds;
+}
+
 // brepjs-patterns-disable: max-function-lines
 export function makeGeometryOps(_module: ManifoldModule): KernelCurveOps & KernelSurfaceOps {
   return {
@@ -209,19 +246,21 @@ export function makeGeometryOps(_module: ManifoldModule): KernelCurveOps & Kerne
       if (ms && (ms.node as { op?: string }).op === 'profileFace') return 'plane';
       return viaOcct(face, (s, occt) => occt.surfaceType(s));
     },
-    // A native planar face has constant normal; uv is irrelevant. Return a unit
-    // square so normalAt()'s midpoint sampling stays well-defined.
     uvBounds: (face) =>
-      isNativeFace(face)
-        ? { uMin: 0, uMax: 1, vMin: 0, vMax: 1 }
-        : viaOcct(face, (s, occt) => occt.uvBounds(s)),
+      isNativeFace(face) ? planeBounds(face) : viaOcct(face, (s, occt) => occt.uvBounds(s)),
     outerWire: (face) => viaOcct(face, (s, occt) => occt.outerWire(s)),
     surfaceNormal: (face, u, v) =>
       isNativeFace(face)
         ? face.normal
         : (profileFaceNormal(face) ?? viaOcct(face, (s, occt) => occt.surfaceNormal(s, u, v))),
-    pointOnSurface: (face, u, v) => viaOcct(face, (s, occt) => occt.pointOnSurface(s, u, v)),
-    uvFromPoint: (face, point) => viaOcct(face, (s, occt) => occt.uvFromPoint(s, point)),
+    pointOnSurface: (face, u, v) =>
+      isNativeFace(face)
+        ? pointFromPlane(face, u, v)
+        : viaOcct(face, (s, occt) => occt.pointOnSurface(s, u, v)),
+    uvFromPoint: (face, point) =>
+      isNativeFace(face)
+        ? pointInPlane(face, point)
+        : viaOcct(face, (s, occt) => occt.uvFromPoint(s, point)),
     projectPointOnFace: (face, point) =>
       viaOcct(face, (s, occt) => occt.projectPointOnFace(s, point)),
     classifyPointOnFace: (face, u, v, tolerance) =>
