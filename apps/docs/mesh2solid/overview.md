@@ -96,6 +96,8 @@ The program recognizes extruded slabs with holes, revolved parts, spheres, tori,
 
 STL, OBJ and PLY files do not record their units. `meshToSolid` reads the unit of a 3MF file and assumes millimeters for the other formats. `inspectMesh` reads only the format, the triangle count and the size, so you can show them to a person before the conversion.
 
+<!-- @fragment -->
+
 ```typescript
 import { inspectMesh, meshToSolid } from 'brepjs-mesh2solid';
 

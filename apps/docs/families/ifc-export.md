@@ -7,6 +7,8 @@ description: 'Project a families element tree onto an IFC4 model with brepjs-bim
 
 Everything before this page kept identity abstract: key paths, `keyed` flags, relationships. IFC is where it cashes out. `familiesToBim` (from [brepjs-bim](https://www.npmjs.com/package/brepjs-bim)) projects a resolved element tree onto an IFC4 model in which every element's **GlobalId derives from its key path**, so the same wall keeps the same GlobalId across rebuilds, reorders, and re-exports. For anyone consuming the file downstream (clash detection, facility management, a model server tracking deltas), that stability is the difference between "the wall moved" and "a wall was deleted and another appeared".
 
+<!-- @fragment -->
+
 ```typescript
 import { resolve } from 'brepjs-families';
 import { familiesToBim } from 'brepjs-bim/families';

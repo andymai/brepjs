@@ -52,6 +52,7 @@ The `kernel-*` family contains tests for things like "OpenCascade returns enum o
 A typical conformance test looks like:
 
 <!-- @no-test -->
+<!-- @fragment -->
 
 ```typescript
 import { describe, it, expect, beforeAll } from 'vitest';
@@ -102,6 +103,7 @@ A kernel that produces a slightly different volume (1000.0001 vs 1000.0000) and 
 If your kernel deliberately diverges from the OCCT reference (e.g. rejects an operation OpenCascade allows, returns a different validity classification), record it in the divergence registry (`tests/helpers/kernelDivergences.ts`) and call `skipIfDiverges(ctx, key)` from the test, or branch on the kernel inside the test:
 
 <!-- @no-test -->
+<!-- @fragment -->
 
 ```typescript
 import { describe, it, expect } from 'vitest';

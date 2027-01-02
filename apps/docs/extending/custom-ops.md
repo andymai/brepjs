@@ -119,6 +119,7 @@ This makes `octahedron` available at both `brepjs/topology` and the main `brepjs
 `tests/octahedronFns.test.ts`:
 
 <!-- @no-test -->
+<!-- @fragment -->
 
 ```typescript
 import { describe, it, expect, beforeAll } from 'vitest';

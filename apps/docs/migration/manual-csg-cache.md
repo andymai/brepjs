@@ -17,6 +17,8 @@ A live-preview UI lets the user tweak the radius of a hole drilled through a fix
 
 ## Version A: eager, no cache
 
+<!-- @fragment -->
+
 ```typescript
 import { box, sphere, cut, unwrap, measureVolume } from 'brepjs/quick';
 
@@ -36,6 +38,8 @@ Every slider event allocates one new cube, one new sphere, one new cut: three li
 ## Version B: manual `Map` cache
 
 Most projects converge on this pattern once Version A's allocation rate shows up in the profiler. Keys are stringified parameters, values are materialized solids, and you carry an explicit dispose path because the cache owns the handles.
+
+<!-- @fragment -->
 
 ```typescript
 import { box, sphere, cut, unwrap, measureVolume } from 'brepjs/quick';
@@ -96,6 +100,8 @@ This works, but look at what it costs:
 Each one is solvable individually, but each one is also a place where the next engineer to touch the file makes a subtle mistake. The CSG IR makes the whole class go away.
 
 ## Version C: CSG IR
+
+<!-- @fragment -->
 
 ```typescript
 import { csg, isShape3D, unwrap, measureVolume } from 'brepjs/quick';

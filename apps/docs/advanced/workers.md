@@ -95,7 +95,7 @@ self.onmessage = (e: MessageEvent) => {
         normal: geo.normal,
         index: geo.index,
       },
-      [geo.position.buffer, geo.normal.buffer, geo.index.buffer]
+      { transfer: [geo.position.buffer, geo.normal.buffer, geo.index.buffer] }
     ); // transferables
   }
 };
@@ -252,7 +252,9 @@ self.onmessage = (e) => {
       const m = shape(fused).mesh({ tolerance: 0.1 }); // plain typed arrays, no disposal
       return toBufferGeometryData(m); // primitives, safe to return
     });
-    self.postMessage(result, [result.position.buffer, result.normal.buffer, result.index.buffer]);
+    self.postMessage(result, {
+      transfer: [result.position.buffer, result.normal.buffer, result.index.buffer],
+    });
   }
 };
 ```

@@ -74,6 +74,7 @@ The active kernel reverts when `fn` returns. Outside `withKernel`, the default k
 `withKernel` is **synchronous**. An async callback runs against the requested kernel only until its first `await`; `withKernel` then throws because the callback returned a Promise, and the rest of the callback runs against the default kernel:
 
 <!-- @no-test -->
+<!-- @fragment -->
 
 ```typescript
 // WRONG: second await runs against whichever kernel is "current",

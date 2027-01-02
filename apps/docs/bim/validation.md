@@ -19,6 +19,8 @@ Five composable checks, each returning a severity-tagged report:
 
 `toIfcValidated(model, meta)` runs export plus the suite in one call:
 
+<!-- @fragment -->
+
 ```typescript
 import { toIfcValidated } from 'brepjs-bim/ifc';
 

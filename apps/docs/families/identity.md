@@ -89,6 +89,8 @@ Two fields deserve emphasis:
 
 A tool that points from an element back to its source can ask for that to be recorded. Turn capture on before the model's elements are created, and `sourceOf()` names the file and line of the family call, `el()` call or JSX tag that made each one:
 
+<!-- @fragment -->
+
 ```ts
 import { captureSourceLocations, resolve, sourceOf } from 'brepjs-families';
 
