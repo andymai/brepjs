@@ -289,6 +289,29 @@ type FilletRadiusArg =
 
 type FilletKernelRadius = number | [number, number] | KernelHashCallback<number | [number, number]>;
 
+/** Err with `code` when a closed edge has two different radii: its start and its end are one point. */
+export function refusePairOnClosedEdge(
+  edges: ReadonlyArray<Edge>,
+  radius: FilletKernelRadius,
+  code: string = BrepErrorCode.INVALID_FILLET_RADIUS
+): Err<BrepError> | undefined {
+  for (const { wrapped } of edges) {
+    const value = typeof radius === 'function' ? radius(wrapped) : radius;
+    if (typeof value === 'number' || value[0] === value[1]) continue;
+    if (!getKernel().curveIsClosed(wrapped)) continue;
+    return err(
+      validationError(
+        code,
+        'A closed edge cannot have two different fillet radii, because its start and its end are one point',
+        undefined,
+        undefined,
+        'Give one radius for each closed edge'
+      )
+    );
+  }
+  return undefined;
+}
+
 /**
  * Validate fillet inputs and resolve the user-supplied radius into a
  * kernel-ready value paired with the filtered edge list.
@@ -440,11 +463,15 @@ function filletWithCorners(
 /**
  * Apply a fillet (rounded edge) to selected edges of a 3D shape.
  *
+ * The kernel continues a fillet along the edges that are tangent to a selected edge. So it also
+ * rounds such an edge when it is not in the list, or when the callback returns `null` for it.
+ *
  * @param shape - The shape to modify.
  * @param edges - Edges to fillet. Pass `undefined` to fillet all edges.
  * @param radius - Constant radius, variable radius `[r1, r2]`, or per-edge callback.
  * @param options - Evolution tracking, and how chosen corners are closed.
- * @returns Err `INVALID_FILLET_RADIUS` when a number or a pair is not positive and finite. A pair
+ * @returns Err `INVALID_FILLET_RADIUS` when a number or a pair is not positive and finite, or when a
+ *   closed edge has a pair of two different radii. On another edge, a pair
  *   with one 0 passes this check, but occt-wasm and some brepkit-wasm versions before 4.12.8 cannot
  *   build it. A callback that returns 0 or less leaves that edge out (`FILLET_NO_EDGES` if no edge is
  *   left). One that returns another value that is not finite gives `INVALID_FILLET_RADIUS`. Different
@@ -462,6 +489,8 @@ export function fillet(
   const { filteredEdges, kernelRadius, selectedCount } = normalized.value;
 
   try {
+    const pairErr = refusePairOnClosedEdge(filteredEdges, kernelRadius);
+    if (pairErr) return pairErr;
     if (corners && corners.length > 0) {
       return filletWithCorners(shape, filteredEdges, kernelRadius, corners);
     }
@@ -1363,7 +1392,8 @@ function buildVariableFillet(
  * The radius varies along the edge according to the provided spec points, in
  * any order. Each point specifies a normalized parameter (0 = start, 1 = end)
  * and radius. A radius may be 0, so the fillet runs out to nothing there, as
- * long as one is positive.
+ * long as one is positive. A closed edge, such as the rim of a cylinder, takes only
+ * one radius: its start and its end are one point.
  *
  * Face tags, colors, and origins carry over as in {@link fillet}. On occt-wasm,
  * a radius that runs to 0 keeps the tags and colors only of the faces that the
@@ -1405,6 +1435,12 @@ export function variableFillet(
         )
       );
     }
+    const ends: [number, number] = [
+      safeIndex(points, 0).radius,
+      safeIndex(points, points.length - 1).radius,
+    ];
+    const pairErr = refusePairOnClosedEdge([edge], ends, BrepErrorCode.VARIABLE_FILLET_FAILED);
+    if (pairErr) return pairErr;
     const { shape: result, evolution } = buildVariableFillet(shape, edge, points);
     const wrapped = soleSolid(castResultShape(result));
     if (!wrapped) {

@@ -246,6 +246,11 @@ export const divergences: DivergenceMap = {
       reason:
         'manifold rejects a per-edge radius callback ("fillet (per-edge radius callback) is not implemented") and treats an [r1, r2] pair as r1.',
     },
+    filletClosedEdge: {
+      kind: 'skip',
+      reason:
+        'The rim of a cylinder is many short straight edges on manifold, and not one closed edge. A fillet of each of them takes minutes.',
+    },
     'modifierFns.filletRadiusToZero': {
       kind: 'not-implemented',
       reason:

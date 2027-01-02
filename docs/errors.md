@@ -145,7 +145,9 @@ Input validation errors.
 | `CAMERA_ZERO_DIRECTION`       | Camera direction is zero-length        | Provide non-zero direction vector       |
 | `WIRE_NOT_CLOSED`             | Wire does not form a closed loop       | Ensure start and end points coincide    |
 
-A fillet pair with one 0 passes the check for `INVALID_FILLET_RADIUS`, but not every kernel can build it. On occt-wasm, use `variableFillet()`. On brepkit, use brepkit-wasm 4.12.8 or later.
+A closed edge, such as the rim of a cylinder, takes one fillet radius. A pair of two different radii gives `INVALID_FILLET_RADIUS`, or `VARIABLE_FILLET_FAILED` from `variableFillet()`, because the start and the end of the edge are one point.
+
+On an open edge, a fillet pair with one 0 passes the check for `INVALID_FILLET_RADIUS`, but not every kernel can build it. On occt-wasm, use `variableFillet()`. On brepkit, use brepkit-wasm 4.12.8 or later.
 
 The limit for `THREAD_TOO_MANY_SECTIONS` depends on the kernel. With a sharp crest, it is 19,000 sections on occt-wasm, 19,500 on occt, 400,000 on manifold and 500,000 on other kernels. With a flat crest, it is 14,500 on occt-wasm and occt, 325,000 on manifold and 400,000 on other kernels. Just below a limit, a thread can still run out of memory: the limits are measured in steps, and other shapes use the same memory.
 
