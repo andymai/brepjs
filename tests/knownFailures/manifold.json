@@ -5,6 +5,15 @@
       "tracking": "andymai/brepjs#2963",
       "tests": ["releases every split child when later child wrapping fails"]
     },
+    "packages/brepjs-bim/tests/familiesBody.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "Families civil Product Body authority > B11 preserves both overlapping items despite the old equal scalar values",
+        "Families civil Product Body authority > fails closed with FAMILIES_PRODUCT_BODY_EMPTY",
+        "Families civil Product Body authority > keeps 2 retained items live after the evaluator and topology cache close",
+        "Families civil Product Body authority > retains disconnected railing"
+      ]
+    },
     "packages/brepjs-bim/tests/familiesBodyPlacement.test.ts": {
       "tracking": "andymai/brepjs#2963",
       "tests": [
@@ -18,6 +27,15 @@
         "families sample building (Phase 6 gate) > matches the committed fixture (regenerate via the example script on change)"
       ]
     },
+    "packages/brepjs-bim/tests/familiesUncachedBody.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "cancels authored handoff when extracted-child cleanup fails after release",
+        "cancels authored handoff when extracted-child cleanup fails before release",
+        "releases copied children when a later authored item copy cast fails",
+        "releases wrapped and unwrapped children when later authored item wrapping fails"
+      ]
+    },
     "packages/brepjs-bim/tests/irDrift.test.ts": {
       "tracking": "andymai/brepjs#2963",
       "tests": [
@@ -28,6 +46,14 @@
       "tracking": "andymai/brepjs#2963",
       "tests": [
         "rejects an opening that would split a singleton Wall Body without partial adoption"
+      ]
+    },
+    "packages/brepjs-bim/tests/profileExchange.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "IFC sweep and void reconstruction > keeps a circular inner curve as a through-hole",
+        "fillets and material quantities > gives a rounded hollow rectangle the same material in the solid, the quantities, and the reimport",
+        "fillets and material quantities > rounds the corners of a hollow rectangle at the tangent points"
       ]
     },
     "packages/brepjs-bim/tests/typedCivilExactBody.test.ts": {
@@ -46,9 +72,62 @@
         "authorPart — L-bracket (base + one 90° flange) > builds a valid solid with plausible volume"
       ]
     },
+    "packages/brepjs-sheetmetal/tests/cutout.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "addCutouts — many cutouts in one cut > guards against a batch that severs the part",
+        "cutout validation > guards against a slot that severs the part into multiple bodies",
+        "round cutouts keep true curves in the solid > a hole adds one cylindrical face and removes π·r²·thickness",
+        "round cutouts keep true curves in the solid > an obround slot adds two cylindrical faces and two planar faces",
+        "round cutouts keep true curves in the solid > an obround slot as wide as it is long is a circle"
+      ]
+    },
+    "packages/brepjs-sheetmetal/tests/nfpNest.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "nest — true-shape (nfp) > INTERLOCKING WIN: nfp utilization strictly beats bbox on L-shaped parts",
+        "nest — true-shape (nfp) > NO OVERLAP at the polygon level over all placed pairs, within usable bounds",
+        "nest — true-shape (nfp) > oversized part -> unplaced + warning, no infinite loop",
+        "nest — true-shape (nfp) > rotations: a part that only interlocks rotated is still placed",
+        "nestToDXF — true-shape sheet > places each part at its (x, y, rotation); a second part is shifted"
+      ]
+    },
     "tests/2d.test.ts": {
       "tracking": "andymai/brepjs#2963",
       "tests": ["Blueprints.sketchOnFace > sketches blueprints on a box face"]
+    },
+    "tests/adjacencyFns.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "adjacentFaceHashes > returns the hashes of the adjacent faces (agrees with adjacentFaces)",
+        "edgesOfFace > returns edges for a sphere face",
+        "sharedEdges > returns 0 shared edges between opposite box faces",
+        "sharedEdges > returns 1 shared edge between two adjacent box faces",
+        "wiresOfFace > returns exactly 1 wire for a simple box face"
+      ]
+    },
+    "tests/api.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "mirror() > produces a valid indirect cylinder that keeps a finite radius",
+        "thicken() > thickens a face into a solid",
+        "toBREP() / fromBREP() > round-trips every solid of a compound",
+        "toBREP() / fromBREP() > round-trips through BREP serialization",
+        "topology constructors > face() creates a planar face from a closed wire",
+        "topology constructors > polygon() creates a polygonal face"
+      ]
+    },
+    "tests/autoHeal.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "autoHeal — healing pipeline (invalid shape paths) > applies sewing step when sewTolerance is provided",
+        "autoHeal — healing pipeline (invalid shape paths) > exercises wire healing pipeline",
+        "autoHeal — healing pipeline (invalid shape paths) > fixes a wire that sewing turns into a compound",
+        "autoHeal — healing pipeline (invalid shape paths) > reports final validation as invalid when healed shape still fails",
+        "heal (polymorphic) > dispatches to healWire for wires",
+        "healWire > heals a wire from a box",
+        "healWire > heals a wire with face context"
+      ]
     },
     "tests/batchOps.test.ts": {
       "tracking": "andymai/brepjs#2963",
@@ -66,13 +145,53 @@
         "booleanPipeline > runs the steps one by one on an OCCT build without the pipeline class"
       ]
     },
+    "tests/bsplineFns.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "approximateCurve > accepts custom options",
+        "approximateCurve > accepts smoothing weights",
+        "approximateCurve > creates an edge from points",
+        "approximateCurve > start and end match first/last points (approximately)",
+        "interpolateCurve > closes a periodic curve back on its first point, smoothly",
+        "interpolateCurve > creates a curve with periodic option",
+        "interpolateCurve > creates an edge from points",
+        "interpolateCurve > passes through the given points exactly"
+      ]
+    },
+    "tests/cameraFns.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "projectEdges > projects a box",
+        "projectEdges > projects with hidden lines",
+        "projectEdges > projects without hidden lines"
+      ]
+    },
     "tests/cannedSketches.test.ts": {
       "tracking": "andymai/brepjs#2963",
       "tests": ["Canned sketches > sketchFaceOffset shrinks a face inward"]
     },
+    "tests/cast.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "cast > cast() > returns Err with NULL_SHAPE for a null KernelShape",
+        "cast > downcast() > returns Err for a null KernelShape",
+        "cast > fromBREP() > does not throw for garbage input",
+        "cast > fromBREP() > round-trips a box through toBREP and fromBREP",
+        "cast > shapeType() > reports the type of a branded shape and of its kernel handle"
+      ]
+    },
     "tests/chamferAngle.test.ts": {
       "tracking": "andymai/brepjs#2963",
       "tests": ["chamferDistAngleShape > uses different angles"]
+    },
+    "tests/compoundOpsFns.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "boss() > extrudes outward from a side face",
+        "pocket() > cuts a wire profile into the -Y face",
+        "pocket() > keeps the holes of a Drawing profile",
+        "pocket() > returns Err with COMPOUND_NO_FACES for shape with no faces"
+      ]
     },
     "tests/csg/csgCoverage.test.ts": {
       "tracking": "andymai/brepjs#2963",
@@ -86,6 +205,16 @@
       "tracking": "andymai/brepjs#2963",
       "tests": [
         "Evaluator.evaluateMesh > keys the mesh by mesh params: a finer tolerance is a distinct, denser mesh"
+      ]
+    },
+    "tests/csg/csgTranslationMesh.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "CSG placement-stripped mesh reuse (translation + rotation) > falls back to re-mesh when an inner mesh outlives its shape (cache churn)",
+        "CSG placement-stripped mesh reuse (translation + rotation) > re-keys face groups onto the placed rotated shape",
+        "CSG placement-stripped mesh reuse (translation + rotation) > re-keys face groups onto the placed shape (picking/metadata stay valid)",
+        "CSG placement-stripped mesh reuse (translation + rotation) > reuses one inner mesh across distinct placements (no re-tessellation)",
+        "CSG placement-stripped mesh reuse (translation + rotation) > survives a tiny bounded shape cache (no use-after-dispose)"
       ]
     },
     "tests/curve2dFns.test.ts": {
@@ -110,6 +239,45 @@
       "tracking": "andymai/brepjs#2963",
       "tests": ["cheat-sheet.md examples > 2D to 3D workflow"]
     },
+    "tests/draftFns.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "draft > OCCT operations > applies uniform draft to side faces of a box",
+        "draft > brepkit operations > applies uniform-angle callback draft",
+        "draft > brepkit operations > leaves a face as it is when the callback returns 0 or null for it",
+        "draft > brepkit operations > rejects multi-angle callback draft"
+      ]
+    },
+    "tests/exporterFns.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "exportAssemblySTEP > exportAssemblySTEP > parts that share geometry > writes a part listed after several placed copies of it",
+        "exportAssemblySTEP > exportAssemblySTEP > parts that share geometry > writes each as its own part, at its placement",
+        "exportAssemblySTEP > exportAssemblySTEP > parts that share geometry > writes each when scaling from another model unit",
+        "exportAssemblySTEP > exportAssemblySTEP > parts that share geometry > writes the same shape listed twice as two parts",
+        "exportAssemblySTEP > exportAssemblySTEP > writes 200 separate parts as 200 solids",
+        "exportAssemblySTEP > exportAssemblySTEP > writes every part into one file that imports back at its placement"
+      ]
+    },
+    "tests/extrudeFns.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "extrudeFns > extrude error paths > returns error for null face",
+        "extrudeFns > revolve error paths > returns error for null face",
+        "extrudeFns > sweep simple mode > caps a closed profile into a solid",
+        "extrudeFns > twistExtrude > twists the other way for a negative angle"
+      ]
+    },
+    "tests/faceFinder.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "FaceFinder extra coverage > ofArea finds faces with specific area",
+        "FaceFinder extra coverage > ofSurfaceType CYLINDRE",
+        "FaceFinder extra coverage > ofSurfaceType PLANE on cylinder",
+        "FaceFinder extra coverage > ofSurfaceType SPHERE",
+        "FaceFinder extra coverage > ofSurfaceType no match"
+      ]
+    },
     "tests/fill.test.ts": {
       "tracking": "andymai/brepjs#2963",
       "tests": [
@@ -117,15 +285,42 @@
         "fill > returns unchanged face when no holes exist"
       ]
     },
+    "tests/finderFns.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "faceFinder > filters faces by area (10x10 box)",
+        "faceFinder > filters faces by area on non-uniform box",
+        "faceFinder > ofArea with custom tolerance"
+      ]
+    },
     "tests/functionalApi.test.ts": {
       "tracking": "andymai/brepjs#2963",
       "tests": ["sliceShape > slices a box with multiple XY planes at different Z heights"]
+    },
+    "tests/geometry.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "findCurveType (OCCT-specific) > finds BEZIER_CURVE",
+        "findCurveType (OCCT-specific) > finds BSPLINE_CURVE",
+        "findCurveType (OCCT-specific) > finds CIRCLE",
+        "findCurveType (OCCT-specific) > finds ELLIPSE",
+        "findCurveType (OCCT-specific) > finds LINE"
+      ]
     },
     "tests/historyFns.test.ts": {
       "tracking": "andymai/brepjs#2963",
       "tests": [
         "serializeHistory / deserializeHistory > round-trips a 3-step history and replay produces identical geometry",
         "serializeHistory / deserializeHistory > round-trips a single-step history preserving geometry"
+      ]
+    },
+    "tests/hullFns.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "OCCT-specific: hullFns > hull > comes nearer to a curved solid when the tolerance is smaller",
+        "OCCT-specific: hullFns > hull > follows each wave of a spline",
+        "OCCT-specific: hullFns > hull > returns error when array contains a null shape",
+        "OCCT-specific: hullFns > hull > takes edges and vertices"
       ]
     },
     "tests/import-export.test.ts": {
@@ -142,6 +337,50 @@
     "tests/kernelCall.test.ts": {
       "tracking": "andymai/brepjs#2963",
       "tests": ["pipeline > accepts a Result as input"]
+    },
+    "tests/loftFns.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "loft > lofts one profile to a endPoint",
+        "loft > lofts one profile to a startPoint",
+        "loft > refuses for an edge of 0.001 a point in line with it at 5",
+        "loft > refuses for an edge of 10 a point in line with it at 500000"
+      ]
+    },
+    "tests/make2dOffset.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "make2dOffset > gives an exact outline for the solid of a loop and of a flat ellipse",
+        "make2dOffset > offsets an outline with a Bezier curve and the control point (-1.9999941, 1.99999823)",
+        "make2dOffset > offsets an outline with a Bezier curve and the control point (-1.9999998, 1.99999994)",
+        "make2dOffset > offsets an outline with a Bezier curve and the control point (-2, 2)"
+      ]
+    },
+    "tests/mateFns.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "assembly mates > coincident mate aligns two box faces",
+        "assembly mates > distance mate separates two parts",
+        "assembly mates > plane-point coincident mate drops a part point onto a reference face",
+        "solveAssembly — angle mate > angle mate constrains relative orientation to the requested angle",
+        "solveAssembly — combined mates > composes a chain regardless of mate declaration order",
+        "solveAssembly — combined mates > fixed + coincident + distance chain all process in order",
+        "solveAssembly — concentric mate > concentric mate aligns two circular edges (bore rim pin-in-hole)",
+        "solveAssembly — concentric mate > concentric mate aligns two cylinder axes (pin-in-hole)"
+      ]
+    },
+    "tests/measureFns.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "measureFns > measureDistance > measures a vertex against a face, an edge or a solid in either order",
+        "measureFns > measureDistance > measures between faces",
+        "measureFns > measureVolumeProps / measureSurfaceProps / measureLinearProps > length of a face counts its seam edge once",
+        "measureFns > measureVolumeProps / measureSurfaceProps / measureLinearProps > length of a solid counts each edge once",
+        "measureFns > measureVolumeProps / measureSurfaceProps / measureLinearProps > surface center of mass of a face is the face's centroid",
+        "measureFns > measureVolumeProps / measureSurfaceProps / measureLinearProps > surface center of mass of a solid weights its faces by area",
+        "measureFns > measureVolumeProps / measureSurfaceProps / measureLinearProps > volume of a compound counts only its solids",
+        "measureFns > measureVolumeProps / measureSurfaceProps / measureLinearProps > volume of a compound without solids is zero"
+      ]
     },
     "tests/meshMultiLOD.test.ts": {
       "tracking": "andymai/brepjs#2963",
@@ -167,6 +406,25 @@
         "OCCT-specific: multiSweepFns > multiSectionSweep > returns error for fewer than 2 sections"
       ]
     },
+    "tests/nativeResultCasting.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "sharedEdges retires each result once after cast 0 fails (cleanup failure: after)",
+        "sharedEdges retires each result once after cast 0 fails (cleanup failure: before)",
+        "sharedEdges retires each result once after cast 0 fails (cleanup failure: none)",
+        "sharedEdges retires each result once after cast 2 fails (cleanup failure: after)",
+        "sharedEdges retires each result once after cast 2 fails (cleanup failure: before)",
+        "sharedEdges retires each result once after cast 2 fails (cleanup failure: none)"
+      ]
+    },
+    "tests/operations-extrude.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "twistExtrude > returns UNSUPPORTED_CAPABILITY rather than an unscaled prism",
+        "twistExtrude > turns the section by the twist angle",
+        "twistExtrude > twists about an axis other than z"
+      ]
+    },
     "tests/operations.test.ts": {
       "tracking": "andymai/brepjs#2963",
       "tests": [
@@ -179,6 +437,68 @@
       "tests": [
         "mesh origin output > includes correct origins for fused shapes",
         "mesh origin output > includes origin in faceGroups for tagged shapes"
+      ]
+    },
+    "tests/polyhedronFns.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "polyhedron > creates a cube with volume 1000",
+        "polyhedron > creates a tetrahedron with positive volume",
+        "polyhedron > supports quad faces via fan triangulation"
+      ]
+    },
+    "tests/primitiveFns.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "addHoles > creates a face with holes that has less area than the original",
+        "filledFace > creates a face from a closed wire",
+        "sewShells > sews multiple faces into a shell",
+        "subFace > creates a face bounded by a wire on an existing face surface"
+      ]
+    },
+    "tests/shapeFns.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "getBounds > bounds a curved face by its surface, not only its edges",
+        "getEdges / getFaces / getWires > gets wires from a box",
+        "getSolids / getShells / getCompSolids > gets a shell from a box",
+        "getSolids / getShells / getCompSolids > unwraps both solids from a compound of two disjoint boxes",
+        "vertexPosition > returns Vec3 tuple for vertex"
+      ]
+    },
+    "tests/shapeRefIntegration.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "multi-step replay > face references survive box → fillet → fuse → cut pipeline via geometric fallback",
+        "multi-step replay > updateRoles propagates hashes through evolution for exact resolution",
+        "split face tracking > face split by overlapping boolean is resolved via geometric fallback",
+        "symmetric geometry > cylinder: roles assigned semantically, survive fillet",
+        "symmetric geometry > sphere: single face, role survives identity operation"
+      ]
+    },
+    "tests/shapeTypes.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "getShapeKind > returns compound for multiple shapes",
+        "getShapeKind > returns vertex for a point",
+        "type guards > isCompound > returns true for compound",
+        "type guards > isEdge > returns false for vertex",
+        "type guards > isShape1D > returns false for vertex",
+        "type guards > isSolid > returns false for compound",
+        "type guards > isVertex > returns true for vertex"
+      ]
+    },
+    "tests/sketchFns.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "CompoundSketch getters > wires returns a compound of all sketch wires",
+        "CompoundSketch instance methods > face() builds a face with the inner wires as holes",
+        "compoundSketchFace > returns a face with holes from a compound sketch",
+        "compoundSketchLoft > lofts a frustum with a tapered square hole",
+        "compoundSketchLoft > lofts between two compound sketches",
+        "sketchExtrude > extrudes a drawing with a hole, as sketchOnPlane returns it",
+        "sketchExtrude > extrudes several separate profiles into one compound",
+        "sketchRevolve > revolves a drawing with a hole, as sketchOnPlane returns it"
       ]
     },
     "tests/stepConfigFns.test.ts": {
@@ -203,6 +523,18 @@
       "tracking": "andymai/brepjs#2963",
       "tests": [
         "meshShape with UV coordinates > still returns vertices, normals, and triangles alongside uvs"
+      ]
+    },
+    "tests/wireFinder.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "wireFinder > filters by edge count (box wires have 4 edges each)",
+        "wireFinder > filters closed wires",
+        "wireFinder > find with unique returns Ok when exactly one match",
+        "wireFinder > finds all wires of a box",
+        "wireFinder > finds wires on a cylinder",
+        "wireFinder > supports chaining multiple filters",
+        "wireFinder > supports when() custom predicate"
       ]
     }
   }
