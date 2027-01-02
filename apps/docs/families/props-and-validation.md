@@ -58,6 +58,8 @@ This matters most at the [IFC boundary](/families/ifc-export): the spec path rea
 
 Defaults create a type asymmetry: callers may omit `materialName`, but render always receives it. `family` models this with two type parameters, `family<P, I>`, where `P` is the render (output) type and `I` the invocation (input) type. With a schema, both are inferred from it:
 
+<!-- @fragment -->
+
 ```typescript
 const Slab = family(
   'Slab',

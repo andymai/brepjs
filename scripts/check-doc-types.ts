@@ -1,8 +1,8 @@
 /**
  * Compiles the ```ts examples of apps/docs in strict mode against the types of this repo.
  *
- * An example that imports something is a complete program, so the check compiles it. An example
- * without an import is a fragment, and the check skips it.
+ * An example that imports something, itself or in the setup of its page, is a complete program, so
+ * the check compiles it. An example without an import is a fragment, and the check skips it.
  *
  * Markers (in an HTML comment directly above a fenced block):
  *   <!-- @setup -->    : put this block before each later example of the page
@@ -45,7 +45,7 @@ const fileOf = ({ file, startLine }: Snippet) => `${resolve(file)}.${startLine}.
 
 const snippets = [...walkDocs()]
   .flatMap(extractSnippets)
-  .filter(({ code, fragment }) => !fragment && /^\s*import\b/m.test(code));
+  .filter(({ setup, code, fragment }) => !fragment && /^\s*import\b/m.test(`${setup}\n${code}`));
 const sources = new Map(
   snippets.map((s) => [fileOf(s), { snippet: s, text: `${s.setup}\n${s.code}\nexport {};\n` }])
 );
