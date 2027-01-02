@@ -1,0 +1,23 @@
+src/kernel/manifold/topologyOps.ts
+  s_f09af1145b2deb::t_f1c7ab557a3743 177-179,183-185,217-226,230-231
+tests/manifoldShapeIdentity.test.ts
+  s_f09af1145b2deb::t_770ec59bd9b948 76-90,93-96,185-187,190-198
+tests/manifoldWithoutOcct.test.ts
+  s_f09af1145b2deb::t_0c25331bc66f34 4,9,11-14,16-19
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f24afb0ca789b0c45d12a732b49ccb0741329f80",
+  "prompts": {},
+  "sessions": {
+    "s_f09af1145b2deb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c1375484-d592-4d3d-bac8-a0a90764d0a9",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
