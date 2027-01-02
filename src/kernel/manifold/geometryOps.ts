@@ -244,8 +244,6 @@ export function makeGeometryOps(_module: ManifoldModule): KernelCurveOps & Kerne
       if (ms && (ms.node as { op?: string }).op === 'profileFace') return 'plane';
       return viaOcct(face, (s, occt) => occt.surfaceType(s));
     },
-    // A native planar face has constant normal; uv is irrelevant. Return a unit
-    // square so normalAt()'s midpoint sampling stays well-defined.
     uvBounds: (face) =>
       isNativeFace(face) ? planeBounds(face) : viaOcct(face, (s, occt) => occt.uvBounds(s)),
     outerWire: (face) => viaOcct(face, (s, occt) => occt.outerWire(s)),
