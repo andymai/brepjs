@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.34.31](https://github.com/andymai/brepjs/compare/brepjs-v20.34.30...brepjs-v20.34.31) (2027-01-02)
+
+
+### Bug Fixes
+
+* **topology:** refuse two different fillet radii on a closed edge ([#3173](https://github.com/andymai/brepjs/issues/3173)) ([2be0909](https://github.com/andymai/brepjs/commit/2be0909b91230a3483a3b4523edcee9f4ce23a93))
+
 ## [20.34.30](https://github.com/andymai/brepjs/compare/brepjs-v20.34.29...brepjs-v20.34.30) (2027-01-02)
 
 
