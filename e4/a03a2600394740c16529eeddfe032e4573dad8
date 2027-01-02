@@ -1,0 +1,30 @@
+tests/helpers/kernelDivergences.ts
+  s_f09af1145b2deb::t_eafca45093d1ca 780-784
+docs/kernel-conformance.md
+  s_f09af1145b2deb::t_eafca45093d1ca 3,65
+tests/cutTouchingPockets.test.ts
+  s_f09af1145b2deb::t_eafca45093d1ca 3,53-63,65-71
+  s_f09af1145b2deb::t_2fdd1fa10825e0 1-2,4-8,10-30,32-49,51-52
+  s_f09af1145b2deb::t_106f2225ae5a05 9,31,50
+  s_f09af1145b2deb::t_9afb26172b0952 64
+package.json
+  s_f09af1145b2deb::t_d59aea84545357 288
+package-lock.json
+  s_f09af1145b2deb::t_b679a0e03f9ba1 54,11260-11262
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e4a03a2600394740c16529eeddfe032e4573dad8",
+  "prompts": {},
+  "sessions": {
+    "s_f09af1145b2deb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c1375484-d592-4d3d-bac8-a0a90764d0a9",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
