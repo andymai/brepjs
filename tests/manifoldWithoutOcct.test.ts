@@ -6,7 +6,7 @@ import { initFromManifold } from '@/kernel/index.js';
 import { withVersion3Functions } from '@/kernel/manifold/moduleCompat.js';
 
 it('gives the corners of a flat face when only Manifold is registered', async () => {
-  expect.assertions(2 + 6);
+  expect.assertions(2 + 6 + 3);
   initFromManifold(withVersion3Functions(await initManifold()));
   const points = [0, 1, 2].map((i): brepjs.Vec3 => [3 * Math.sign(i), 4 * Math.floor(i / 2), 0]);
   const face = brepjs.unwrap(brepjs.polygon(points));
@@ -17,4 +17,8 @@ it('gives the corners of a flat face when only Manifold is registered', async ()
   const hole = brepjs.unwrap(brepjs.wireLoop(edges));
   for (const side of brepjs.getFaces(brepjs.box(9, 9, 9)))
     expect(brepjs.getVertices(brepjs.addHoles(side, [hole]))).toEqual([]);
+  const { area, centerOfMass } = brepjs.unwrap(brepjs.measureSurfaceProps(face));
+  expect(area).toBeCloseTo(6, 10);
+  expect(centerOfMass.map((value) => Number(value.toFixed(10)))).toEqual([2, 1.3333333333, 0]);
+  expect(brepjs.unwrap(brepjs.measureArea(brepjs.addHoles(face, [hole])))).toBeCloseTo(0, 10);
 });
