@@ -73,30 +73,27 @@ describe('the identity of a shape on Manifold', () => {
     expect(new Set(parts.map(getHashCode)).size).toBe(parts.length);
   });
 
-  itOnManifold(
-    'gives a vertex of an edge or a face the identity of the vertex of the solid',
-    () => {
-      // 0.1 is not exact in 32 bits, and the faces and edges have 32-bit points.
-      const solid = box(0.1, 0.7, 1.3);
-      const vertices = getVertices(solid);
-      const face = getAtOrThrow(getFaces(solid), 0);
-      const edges = getEdges(solid);
-      expect(getVertices(face)).toHaveLength(4);
-      expect(getEdges(face)).toHaveLength(4);
-      for (const edge of edges) {
-        const ends = getVertices(edge);
-        expect(ends).toHaveLength(2);
-        for (const end of ends) {
-          const same = vertices.filter((vertex) => isSameShape(vertex, end));
-          expect(same).toHaveLength(1);
-          expect(same.map(getHashCode)).toEqual([getHashCode(end)]);
-        }
-      }
-      for (const edge of getEdges(face)) {
-        expect(edges.filter((other) => isSameShape(other, edge))).toHaveLength(1);
+  itOnManifold('is the same for a vertex of an edge and that vertex of the solid', () => {
+    // 0.1 is not exact in 32 bits, and the faces and edges have 32-bit points.
+    const solid = box(0.1, 0.7, 1.3);
+    const vertices = getVertices(solid);
+    const face = getAtOrThrow(getFaces(solid), 0);
+    const edges = getEdges(solid);
+    expect(getVertices(face)).toHaveLength(4);
+    expect(getEdges(face)).toHaveLength(4);
+    for (const edge of edges) {
+      const ends = getVertices(edge);
+      expect(ends).toHaveLength(2);
+      for (const end of ends) {
+        const same = vertices.filter((vertex) => isSameShape(vertex, end));
+        expect(same).toHaveLength(1);
+        expect(same.map(getHashCode)).toEqual([getHashCode(end)]);
       }
     }
-  );
+    for (const edge of getEdges(face)) {
+      expect(edges.filter((other) => isSameShape(other, edge))).toHaveLength(1);
+    }
+  });
 
   itOnManifold('gives the vertices of a shape without a mesh', () => {
     const triangle = unwrap(
@@ -185,23 +182,19 @@ describe('the tags of faces on Manifold', () => {
     expect(withKernel('manifold', () => sidesOfTags(change(taggedBox('a'))))).toEqual(expected);
   });
 
-  it('stay on the faces that offset() moves', () => {
-    withKernel('manifold', () => {
-      const larger = unwrap(offset(taggedBox('a'), 2));
-      expect(sidesOfTags(larger)).toEqual(SIDES.map((side) => [side]));
-    });
+  itOnManifold('stay on the faces that offset() moves', () => {
+    const larger = unwrap(offset(taggedBox('a'), 2));
+    expect(sidesOfTags(larger)).toEqual(SIDES.map((side) => [side]));
   });
 
-  it('go with the color and the origin of a face', () => {
-    withKernel('manifold', () => {
-      const solid = box(20, 20, 20);
-      const top = getFaces(solid).filter((face) => sideOf(face) === 'top');
-      setShapeOrigin(solid, 7);
-      const moved = translate(colorFaces(solid, top, '#ff0000'), [0, 0, 5]);
-      const colors = getFaces(moved).map((face) => [sideOf(face), getFaceColor(moved, face)]);
-      expect(colors.filter(([, color]) => color)).toEqual([['top', expect.anything()]]);
-      expect(new Set(getFaceOrigins(moved)?.values())).toEqual(new Set([7]));
-      expect(getFaceOrigins(moved)?.size).toBe(6);
-    });
+  itOnManifold('go with the color and the origin of a face', () => {
+    const solid = box(20, 20, 20);
+    const top = getFaces(solid).filter((face) => sideOf(face) === 'top');
+    setShapeOrigin(solid, 7);
+    const moved = translate(colorFaces(solid, top, '#ff0000'), [0, 0, 5]);
+    const colors = getFaces(moved).map((face) => [sideOf(face), getFaceColor(moved, face)]);
+    expect(colors.filter(([, color]) => color)).toEqual([['top', expect.anything()]]);
+    expect(new Set(getFaceOrigins(moved)?.values())).toEqual(new Set([7]));
+    expect(getFaceOrigins(moved)?.size).toBe(6);
   });
 });

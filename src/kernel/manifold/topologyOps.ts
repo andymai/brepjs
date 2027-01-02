@@ -174,17 +174,15 @@ function readParts(mesh: object, parent: OpNode, type: MeshPartType): KernelShap
 /** The edges and vertices of one part of a solid. They are the same shapes as those of the solid. */
 function partsOfPart(part: KernelShape, { subType, siblings }: MeshPart, type: ShapeType) {
   if (type === subType) return [part];
-  if (subType === 'face') {
-    const { faceId } = part as NativeFace;
-    if (type === 'edge') {
-      return siblings('edge').filter((edge: NativeEdge) => edge.faces.includes(faceId));
-    }
-    if (type !== 'vertex') return [];
-    return siblings('vertex').filter((vertex: NativeVertex) => vertex.faces.has(faceId));
+  const { faceId } = part as NativeFace;
+  if (type === 'edge' && subType === 'face') {
+    return siblings('edge').filter((edge: NativeEdge) => edge.faces.includes(faceId));
   }
   if (type !== 'vertex') return [];
   const { ends } = part as NativeEdge;
-  return siblings('vertex').filter((vertex: NativeVertex) => ends.includes(vertex.meshVertex));
+  return siblings('vertex').filter((vertex: NativeVertex) =>
+    subType === 'face' ? vertex.faces.has(faceId) : ends.includes(vertex.meshVertex)
+  );
 }
 
 /** The ends of an edge from its points, or the corners of a wire from its sides. */
@@ -215,18 +213,22 @@ function vertexPart(point: Vec3, index: number, parent: OpNode): KernelShape {
 function replayedVertices(part: KernelShape, profile: OpNode, occt: KernelAdapter): KernelShape[] {
   const hash = (vertex: KernelShape) => occt.hashCode(vertex, 2 ** 31 - 1);
   const own = occt.iterShapes(part, 'vertex');
-  const ownByHash = new Map<number, KernelShape[]>();
-  for (const v of own) ownByHash.set(hash(v), [v, ...(ownByHash.get(hash(v)) ?? [])]);
   const all = occt.iterShapes(brepCache.get(profile) ?? part, 'vertex');
-  const vertices = all.flatMap((vertex, index) => {
-    if (!ownByHash.get(hash(vertex))?.some((other) => occt.isSame(other, vertex))) return [];
-    return [vertexPart(occt.vertexPosition(vertex), index, profile)];
-  });
-  for (const vertex of [...own, ...all]) occt.dispose(vertex);
-  return vertices;
+  try {
+    const ownByHash = new Map<number, KernelShape[]>();
+    for (const v of own) ownByHash.set(hash(v), [v, ...(ownByHash.get(hash(v)) ?? [])]);
+    return all.flatMap((vertex, index) => {
+      if (!ownByHash.get(hash(vertex))?.some((other) => occt.isSame(other, vertex))) return [];
+      return [vertexPart(occt.vertexPosition(vertex), index, profile)];
+    });
+  } finally {
+    for (const vertex of [...own, ...all]) occt.dispose(vertex);
+  }
 }
 
 function cornersOfFace(face: ManifoldShape): Vec3[] {
+  const { outline: known } = face.node.params as { outline?: unknown[] };
+  if (!known?.length) return []; // A face of a solid, with new holes, does not know its outline.
   const section = profileCrossSection(face);
   const outlines = [section.outline, ...(section.holes ?? [])];
   return outlines.flatMap((outline) => placeRing({ ...section, outline }, section));
