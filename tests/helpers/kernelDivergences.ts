@@ -777,6 +777,11 @@ export const divergences: DivergenceMap = {
   },
 
   occt: {
+    cutTouchingPockets: {
+      kind: 'skip',
+      reason:
+        'opencascade.js: a second cut can remove nothing when its tool touches the hole of the first cut.',
+    },
     'hullFns.thinSide': {
       kind: 'skip',
       reason:
