@@ -47,7 +47,10 @@ const snippets = [...walkDocs()]
   .flatMap(extractSnippets)
   .filter(({ setup, code, fragment }) => !fragment && /^\s*import\b/m.test(`${setup}\n${code}`));
 const sources = new Map(
-  snippets.map((s) => [fileOf(s), { snippet: s, text: `${s.setup}\n${s.code}\nexport {};\n` }])
+  snippets.map((s) => [
+    fileOf(s),
+    { snippet: s, text: [...(s.setup ? [s.setup] : []), s.code, 'export {};'].join('\n') },
+  ])
 );
 
 /** What a bundler resolves, and packages that the pages name but this repo does not install. */
@@ -64,24 +67,25 @@ host.readFile = (name) =>
   name === AMBIENT ? ambient : (sources.get(name)?.text ?? readFile(name));
 
 const program = ts.createProgram([AMBIENT, ...sources.keys()], options, host);
-let errors = 0;
+const errors = new Set<string>();
 for (const source of program.getSourceFiles()) {
   const snippet = sources.get(source.fileName)?.snippet;
   if (!snippet) continue;
-  const setupLines = snippet.setup.split('\n').length;
+  const { file, startLine, setupLines } = snippet;
   for (const d of [
     ...program.getSyntacticDiagnostics(source),
     ...program.getSemanticDiagnostics(source),
   ]) {
-    errors++;
     const line = source.getLineAndCharacterOfPosition(d.start ?? 0).line;
-    const at = `${relative(ROOT, snippet.file)}:${snippet.startLine + line - setupLines}`;
-    console.error(`${at} TS${d.code}: ${ts.flattenDiagnosticMessageText(d.messageText, ' ')}`);
+    const pageLine = setupLines[line] ?? startLine + line - setupLines.length;
+    const message = ts.flattenDiagnosticMessageText(d.messageText, ' ');
+    errors.add(`${relative(ROOT, file)}:${pageLine} TS${d.code}: ${message}`);
   }
 }
-if (errors > 0) {
+if (errors.size > 0) {
+  console.error([...errors].join('\n'));
   console.error(
-    `\n${errors} error(s). Correct the example, or put <!-- @fragment --> above it when it uses names from its page.`
+    `\n${errors.size} error(s). Correct the example, or put <!-- @fragment --> above it when it uses names from its page.`
   );
   process.exit(1);
 }

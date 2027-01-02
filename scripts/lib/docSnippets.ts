@@ -9,6 +9,8 @@ export interface Snippet {
   blockIndex: number;
   startLine: number;
   setup: string;
+  /** The line in the page of each line of `setup`. */
+  setupLines: readonly number[];
   code: string;
   run: boolean;
   fragment: boolean;
@@ -48,6 +50,7 @@ export function extractSnippets(file: string): Snippet[] {
   const lines = readFileSync(file, 'utf8').split('\n');
   const snippets: Snippet[] = [];
   let cumulativeSetup = '';
+  let setupLines: number[] = [];
   let blockIndex = 0;
   let i = 0;
   while (i < lines.length) {
@@ -60,12 +63,14 @@ export function extractSnippets(file: string): Snippet[] {
       const { run, setup, fragment, volume } = lookbackDirective(lines, i);
       if (setup) {
         cumulativeSetup += (cumulativeSetup ? '\n' : '') + code;
+        setupLines = [...setupLines, ...code.split('\n').map((_, k) => codeStart + 1 + k)];
       } else {
         snippets.push({
           file,
           blockIndex: blockIndex++,
           startLine: codeStart + 1,
           setup: cumulativeSetup,
+          setupLines,
           code,
           run,
           fragment,
