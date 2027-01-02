@@ -75,7 +75,7 @@ An unbaselined pattern violation reached main and now fails the `quality` job on
 
 OCCT WASM linear memory grows monotonically across tests; a long run over-commits the 16 GB runner into swap and a fork stalls past the 90s per-test timeout (`#1102`, rationale in the comments of the `test` job). The 4-way shard exists precisely so each fork exits before accumulation hits that threshold. **Do not "fix" by widening the timeout.** Check whether one shard is genuinely slower (real leak / new heavy test) or just an infra blip — re-run the single shard. Coverage can't shard (vitest `--merge-reports` can't recombine v8 coverage here), which is why the `coverage` job runs single-runner with a raised timeout. Test-authoring details in the `writing-tests` skill.
 
-### `test-brepkit` fails against the known-failure list
+### `test-brepkit` or `test-manifold` fails against the known-failure list
 
 The job ignores vitest's exit code and compares the failures with `tests/knownFailures/brepkit.json`, where each file names its kernel issue. Each `::error::` line names the cause:
 
@@ -83,7 +83,9 @@ The job ignores vitest's exit code and compares the failures with `tests/knownFa
 - **listed test no longer fails**: brepkit (usually a `brepkit-wasm` bump) or the change fixed it. Remove it by regenerating the list.
 - **listed file did not run** or **no tracking issue**: a renamed test file, or a new file on the list with `TODO` tracking.
 
-Regenerate from a full run: `npx vitest run --project brepkit --reporter=json --outputFile=brepkit-report.json`, then `npx tsx scripts/checkKernelBaseline.ts brepkit --update brepkit-report.json`. The update keeps each file's `tracking`. `test-manifold` works the same way, with `tests/knownFailures/manifold.json`. A hang (one example, `bench-vise`, never returns on brepkit) cannot be stopped by a test timeout, because the kernel call is synchronous. Skip it through the registry before it starts.
+Regenerate from a full run: `npx vitest run --project brepkit --reporter=json --outputFile=brepkit-report.json`, then `npx tsx scripts/checkKernelBaseline.ts brepkit --update brepkit-report.json`. The update keeps each file's `tracking`. A hang (one example, `bench-vise`, never returns on brepkit) cannot be stopped by a test timeout, because the kernel call is synchronous. Skip it through the registry before it starts.
+
+`test-manifold` works the same way, with the project `manifold` and the list `tests/knownFailures/manifold.json`. The adapter is in this repo (`src/kernel/manifold/`), so first repair a fault there. Track a fault that stays on the list in an issue of andymai/brepjs.
 
 ### `packages-verify` fails on `smoke` or `smoke:standalone`
 

@@ -155,7 +155,7 @@ describe('octahedron', () => {
 });
 ```
 
-For a brepjs upstream contribution, the conformance suite picks this up automatically; the same test runs against every kernel project (occt-wasm and brepkit in CI, the others on demand).
+For a brepjs upstream contribution, the conformance suite picks this up automatically; the same test runs against every kernel project (occt-wasm, brepkit and Manifold in CI, occt on demand).
 
 ### Step 5: fluent wrapper exposure (Layer 2)
 
