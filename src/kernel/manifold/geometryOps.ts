@@ -22,6 +22,7 @@ import { cross, dot, normalize3 } from './approximations.js';
 import { asManifoldShape, brepCache, occtOrThrow, resolveOcct, unwrap } from './meshHandle.js';
 import { replay } from './replay.js';
 import { isNativeFace, type NativeFace } from './nativeFaces.js';
+import { wiresOfFace } from './faceWires.js';
 import {
   isNativeEdge,
   isNativeVertex,
@@ -257,7 +258,7 @@ export function makeGeometryOps(_module: ManifoldModule): KernelCurveOps & Kerne
     },
     uvBounds: (face) =>
       isNativeFace(face) ? planeBounds(face) : viaOcct(face, (s, occt) => occt.uvBounds(s)),
-    outerWire: (face) => viaOcct(face, (s, occt) => occt.outerWire(s)),
+    outerWire: (face) => wiresOfFace(face)[0] ?? viaOcct(face, (s, occt) => occt.outerWire(s)),
     surfaceNormal: (face, u, v) =>
       isNativeFace(face)
         ? face.normal

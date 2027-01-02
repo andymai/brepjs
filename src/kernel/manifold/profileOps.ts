@@ -144,7 +144,7 @@ function sampleBezier(points: Pts): Pts {
 }
 
 /** Newell's method: area-weighted normal of a (possibly non-convex) planar ring, with twice its area. */
-function areaNormal(ring: Pts): Vec3 {
+export function areaNormal(ring: Pts): Vec3 {
   let nx = 0;
   let ny = 0;
   let nz = 0;
@@ -239,6 +239,11 @@ export interface WireParams {
 
 function splitAtGaps(path: Pts, gaps: number[] = []): Pts[] {
   return [0, ...gaps].map((start, i) => path.slice(start, gaps[i]));
+}
+
+/** The points of each piece between two gaps of a wire. */
+export function wirePolylines({ ring = [], closed, gaps, endsMeet = closed }: WireParams): Pts[] {
+  return splitAtGaps(endsMeet ? [...ring, ...ring.slice(0, 1)] : ring, gaps);
 }
 
 /**
@@ -342,6 +347,12 @@ function frameFromRing(ring: Pts): { outline: Vec2[]; origin: Vec3; xAxis: Vec3;
     })
   );
   return { outline, origin, xAxis, yAxis };
+}
+
+/** The closed wire through the points of a flat ring. */
+export function wireFromRing(ring: Pts): KernelShape {
+  const params = { ring, closed: true, ...frameFromRing(ring) };
+  return wrap(PLACEHOLDER, makeNode('profileWire', params, [])) as KernelShape;
 }
 
 const OCCT_CURVE_SEGMENTS = 12;
@@ -462,10 +473,7 @@ export function makeProfileBuilders(module: ManifoldModule): ProfileBuilders {
     const ms = asManifoldShape(shape);
     if (ms) {
       const params = (ms.node as { params?: WireParams & { pts?: Pts } }).params;
-      const ring = params?.ring;
-      if (!ring) return [params?.pts ?? []];
-      const { closed, gaps, endsMeet = closed } = params;
-      return splitAtGaps(endsMeet ? [...ring, ...ring.slice(0, 1)] : ring, gaps);
+      return params?.ring ? wirePolylines(params) : [params?.pts ?? []];
     }
     const occt = resolveOcct();
     return occt ? [sampleOcctEdge(occt, shape)] : [];

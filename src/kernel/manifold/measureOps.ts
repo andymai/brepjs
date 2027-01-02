@@ -24,7 +24,15 @@ import {
   unwrap,
 } from './meshHandle.js';
 import { replay } from './replay.js';
-import { cross, length3, placeRing, profileCrossSection, type Vec2 } from './approximations.js';
+import {
+  cross,
+  length3,
+  placeRing,
+  profileCrossSection,
+  sub,
+  type Vec2,
+} from './approximations.js';
+import { wirePolylines, type WireParams } from './profileOps.js';
 import { isNativeFace } from './nativeFaces.js';
 import { descLength, descOf } from './curveDesc.js';
 
@@ -337,22 +345,16 @@ export function makeMeasureOps(_module: ManifoldModule): KernelMeasureOps {
       // dropped it) — measure the sampled polyline, which is the geometry that
       // actually travelled with the shape.
       const node = asManifoldShape(shape)?.node as
-        { op?: string; params?: { pts?: ReadonlyArray<readonly number[]> } } | undefined;
-      const pts = node?.op === 'profileEdge' ? node.params?.pts : undefined;
-      if (pts && pts.length > 1) {
-        let total = 0;
-        for (let i = 1; i < pts.length; i++) {
-          const a = pts[i - 1] ?? [];
-          const b = pts[i] ?? [];
-          total += Math.hypot(
-            (b[0] ?? 0) - (a[0] ?? 0),
-            (b[1] ?? 0) - (a[1] ?? 0),
-            (b[2] ?? 0) - (a[2] ?? 0)
-          );
-        }
-        return total;
+        { op?: string; params: WireParams & { pts?: Vec3[] } } | undefined;
+      const { op, params } = node ?? {};
+      if (params && (op === 'profileEdge' || op === 'profileWire')) {
+        const lines = op === 'profileWire' ? wirePolylines(params) : [params.pts ?? []];
+        return lines
+          .flatMap((pts) => pts.slice(1).map((p, k) => length3(sub(p, pts[k] ?? p))))
+          .reduce((sum, side) => sum + side, 0);
       }
-      return notImplemented('length');
+      const part = replayedPart(shape);
+      return part ? occtOrThrow('length').length(part) : notImplemented('length');
     },
     centerOfMass: (shape) => centerOfMass(shape),
     linearCenterOfMass: (shape) => centerOfMass(shape),

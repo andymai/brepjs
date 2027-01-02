@@ -9,7 +9,6 @@
       "tracking": "andymai/brepjs#3183",
       "tests": [
         "Families civil Product Body authority > B11 preserves both overlapping items despite the old equal scalar values",
-        "Families civil Product Body authority > fails closed with FAMILIES_PRODUCT_BODY_EMPTY",
         "Families civil Product Body authority > keeps 2 retained items live after the evaluator and topology cache close",
         "Families civil Product Body authority > retains disconnected railing"
       ]
@@ -36,50 +35,10 @@
         "releases wrapped and unwrapped children when later authored item wrapping fails"
       ]
     },
-    "packages/brepjs-bim/tests/irDrift.test.ts": {
-      "tracking": "andymai/brepjs#3183",
-      "tests": [
-        "IR drift gate: profile+extrude vs *ToSolid > column (RECTANGLE_HOLLOW): holes coincide with the extended spec path"
-      ]
-    },
     "packages/brepjs-bim/tests/modelOpeningOwnership.test.ts": {
       "tracking": "andymai/brepjs#3183",
       "tests": [
         "rejects an opening that would split a singleton Wall Body without partial adoption"
-      ]
-    },
-    "packages/brepjs-bim/tests/modelTemporaryCleanup.test.ts": {
-      "tracking": "andymai/brepjs#3183",
-      "tests": [
-        "Beam preserves a nested profile cleanup report and releases a successful retry",
-        "Column preserves a nested profile cleanup report and releases a successful retry",
-        "Pile preserves a nested profile cleanup report and releases a successful retry",
-        "preserves a nested construction error while attempting every remaining temporary release",
-        "returns a usable face with both voids after releasing every profile temporary",
-        "temporary cleanup throws after native release > nested profile retains its output through holeWire 0 cleanup",
-        "temporary cleanup throws after native release > nested profile retains its output through profile 0 cleanup",
-        "temporary cleanup throws after native release > nested profile retains its output through profile 1 cleanup",
-        "temporary cleanup throws before native release > nested profile retains its output through holeWire 0 cleanup",
-        "temporary cleanup throws before native release > nested profile retains its output through profile 0 cleanup",
-        "temporary cleanup throws before native release > nested profile retains its output through profile 1 cleanup"
-      ]
-    },
-    "packages/brepjs-bim/tests/profileExchange.test.ts": {
-      "tracking": "andymai/brepjs#3183",
-      "tests": [
-        "IFC sweep and void reconstruction > keeps a circular inner curve as a through-hole",
-        "fillets and material quantities > gives a rounded hollow rectangle the same material in the solid, the quantities, and the reimport",
-        "fillets and material quantities > rounds the corners of a hollow rectangle at the tangent points"
-      ]
-    },
-    "packages/brepjs-bim/tests/profilesExtended.test.ts": {
-      "tracking": "andymai/brepjs#3183",
-      "tests": [
-        "extendedProfileToFace > ARBITRARY_WITH_VOIDS builds a valid non-empty face",
-        "extendedProfileToFace > CIRCLE_HOLLOW builds a valid non-empty face",
-        "extendedProfileToFace > RECTANGLE_HOLLOW builds a valid non-empty face",
-        "extendedProfileToFace > hollow profile face area is less than its solid outer bound",
-        "extendedProfileToFace validation > accepts an inner radius larger than the outer radius less the wall"
       ]
     },
     "packages/brepjs-bim/tests/typedCivilExactBody.test.ts": {
@@ -108,16 +67,6 @@
         "round cutouts keep true curves in the solid > an obround slot as wide as it is long is a circle"
       ]
     },
-    "packages/brepjs-sheetmetal/tests/nfpNest.test.ts": {
-      "tracking": "andymai/brepjs#3183",
-      "tests": [
-        "nest — true-shape (nfp) > INTERLOCKING WIN: nfp utilization strictly beats bbox on L-shaped parts",
-        "nest — true-shape (nfp) > NO OVERLAP at the polygon level over all placed pairs, within usable bounds",
-        "nest — true-shape (nfp) > oversized part -> unplaced + warning, no infinite loop",
-        "nest — true-shape (nfp) > rotations: a part that only interlocks rotated is still placed",
-        "nestToDXF — true-shape sheet > places each part at its (x, y, rotation); a second part is shifted"
-      ]
-    },
     "tests/2d.test.ts": {
       "tracking": "andymai/brepjs#3183",
       "tests": ["Blueprints.sketchOnFace > sketches blueprints on a box face"]
@@ -128,8 +77,7 @@
         "adjacentFaceHashes > returns the hashes of the adjacent faces (agrees with adjacentFaces)",
         "edgesOfFace > returns edges for a sphere face",
         "sharedEdges > returns 0 shared edges between opposite box faces",
-        "sharedEdges > returns 1 shared edge between two adjacent box faces",
-        "wiresOfFace > returns exactly 1 wire for a simple box face"
+        "sharedEdges > returns 1 shared edge between two adjacent box faces"
       ]
     },
     "tests/api.test.ts": {
@@ -145,12 +93,8 @@
       "tracking": "andymai/brepjs#3183",
       "tests": [
         "autoHeal — healing pipeline (invalid shape paths) > applies sewing step when sewTolerance is provided",
-        "autoHeal — healing pipeline (invalid shape paths) > exercises wire healing pipeline",
         "autoHeal — healing pipeline (invalid shape paths) > fixes a wire that sewing turns into a compound",
-        "autoHeal — healing pipeline (invalid shape paths) > reports final validation as invalid when healed shape still fails",
-        "heal (polymorphic) > dispatches to healWire for wires",
-        "healWire > heals a wire from a box",
-        "healWire > heals a wire with face context"
+        "autoHeal — healing pipeline (invalid shape paths) > reports final validation as invalid when healed shape still fails"
       ]
     },
     "tests/batchOps.test.ts": {
@@ -255,10 +199,6 @@
         "pocket() > returns Err with COMPOUND_NO_FACES for shape with no faces"
       ]
     },
-    "tests/csg/csgLoft.test.ts": {
-      "tracking": "andymai/brepjs#3183",
-      "tests": ["Loft node > rejects a non-face section at evaluation with a Result error"]
-    },
     "tests/csg/csgMesh.test.ts": {
       "tracking": "andymai/brepjs#3183",
       "tests": [
@@ -288,10 +228,7 @@
     },
     "tests/curveFns.test.ts": {
       "tracking": "andymai/brepjs#3183",
-      "tests": [
-        "curveLength > returns correct length for a wire",
-        "offsetWire2D > offsets a planar wire"
-      ]
+      "tests": ["offsetWire2D > offsets a planar wire"]
     },
     "tests/curves.test.ts": {
       "tracking": "andymai/brepjs#3183",
@@ -368,17 +305,9 @@
     "tests/dxfImport.test.ts": {
       "tracking": "andymai/brepjs#3183",
       "tests": [
-        "importDXF > imports a rectangle from DXF",
-        "importDXF entity types > imports a CIRCLE entity",
-        "importDXF entity types > imports an ARC entity",
-        "importDXF entity types > imports multiple entity types in one file",
-        "importDXF entity types > joins endpoints that differ by float noise and skips zero-length lines",
         "importDXF entity types > keeps a circle far smaller than the joining tolerance",
         "importDXF entity types > keeps a shallow arc exact and an edge just over the kernel tolerance",
-        "importDXF entity types > lifts a 2D POLYLINE to its header's elevation and skips mesh forms",
-        "importDXF entity types > reads an LWPOLYLINE, a bulge as an arc on the side its sign gives",
-        "importDXF entity types > reads back the POLYLINE entities exportDXF writes",
-        "importDXF entity types > returns each disconnected outline as its own wire"
+        "importDXF entity types > reads an LWPOLYLINE, a bulge as an arc on the side its sign gives"
       ]
     },
     "tests/exporterFns.test.ts": {
@@ -419,21 +348,12 @@
         "getSurfaceType — surface type map coverage > returns CONE for a cone lateral face",
         "getSurfaceType — surface type map coverage > returns SPHERE for a sphere face",
         "getSurfaceType — surface type map coverage > returns TORUS for a torus face",
-        "outerWire / innerWires > returns empty inner wires for simple face",
-        "outerWire / innerWires > returns outer wire of a face",
         "projectPointOnFace > isErr returned for a projection that fails (invalid/degenerate face)",
         "projectPointOnFace > projects a point onto a cylindrical face and returns ok",
         "projectPointOnFace > projects a point onto a spherical face and returns ok",
         "projectPointOnFace > returned PointProjectionResult has all required fields",
         "removeHolesFromFace > is a no-op on a face without holes",
         "removeHolesFromFace > removes holes from a face with a hole"
-      ]
-    },
-    "tests/fill.test.ts": {
-      "tracking": "andymai/brepjs#3183",
-      "tests": [
-        "fill > removes holes from a face",
-        "fill > returns unchanged face when no holes exist"
       ]
     },
     "tests/functionalApi.test.ts": {
@@ -454,13 +374,7 @@
       "tracking": "andymai/brepjs#3183",
       "tests": [
         "autoHeal > already-valid shapes (short-circuit path) > works for an already-valid face",
-        "autoHeal > already-valid shapes (short-circuit path) > works for an already-valid wire",
-        "autoHeal > non-solid shapes through autoHeal pipeline > autoHeal on a wire returns a shape",
-        "heal > dispatches to healWire for wires",
-        "healWire > heals a valid wire (no-op)",
-        "healWire > heals a wire with face context",
-        "isValid > returns true for a valid face",
-        "type-guard error branches > healFace returns NOT_A_FACE when given a wire"
+        "isValid > returns true for a valid face"
       ]
     },
     "tests/historyFns.test.ts": {
@@ -520,18 +434,12 @@
         "curveOps > approximatePoints",
         "curveOps > approximatePoints with options",
         "curveOps > interpolatePoints",
-        "healingOps > healWire",
-        "healingOps > healWire with face context",
         "healingOps > sew",
         "ioOps > STEP export and import round-trip",
         "modifierOps > thicken",
         "sweepOps > extrude",
         "sweepOps > revolve",
-        "sweepOps > sweep with spine wire",
-        "sweepOps > sweep without transitionMode",
-        "topologyOps > iterShapes returns wires",
-        "topologyOps > shapeType",
-        "topologyOps JS fallback > JS fallback handles wires"
+        "topologyOps > shapeType"
       ]
     },
     "tests/kernelCall.test.ts": {
@@ -542,9 +450,7 @@
       "tracking": "andymai/brepjs#3183",
       "tests": [
         "loft > lofts one profile to a endPoint",
-        "loft > lofts one profile to a startPoint",
-        "loft > refuses for an edge of 0.001 a point in line with it at 5",
-        "loft > refuses for an edge of 10 a point in line with it at 500000"
+        "loft > lofts one profile to a startPoint"
       ]
     },
     "tests/make2dOffset.test.ts": {
@@ -727,7 +633,6 @@
       "tracking": "andymai/brepjs#3183",
       "tests": [
         "getBounds > bounds a curved face by its surface, not only its edges",
-        "getEdges / getFaces / getWires > gets wires from a box",
         "getSolids / getShells / getCompSolids > gets a shell from a box",
         "getSolids / getShells / getCompSolids > unwraps both solids from a compound of two disjoint boxes",
         "vertexPosition > returns Vec3 tuple for vertex"
@@ -793,7 +698,6 @@
         "FaceSketcher > done returns an open sketch with default direction",
         "FaceSketcher > draws a closed rectangle in the middle of each box face",
         "FaceSketcher > takes an outline that touches itself at a corner on a planar face",
-        "Projection and face outline > drawFaceOutline returns a drawing from a face",
         "Projection and face outline > drawProjection gives the front view its width and its height",
         "Projection and face outline > drawProjection gives the right view its width and its height",
         "Projection and face outline > drawProjection gives the top view its width and its height",
@@ -886,12 +790,8 @@
       "tracking": "andymai/brepjs#3183",
       "tests": [
         "Face > CYLINDRE",
-        "Face > innerWires",
-        "Face > outerWire",
-        "Face > wires",
         "Vertex > asTuple",
         "Wire > offset2D",
-        "Wire > props",
         "shapeHelpers > makeBSpline",
         "shapeHelpers > makeHelix",
         "shapeHelpers > makeHelix left",
@@ -923,23 +823,10 @@
         "wireLoop > shares the closing vertex, so the extruded prism has 8 vertices and fillets"
       ]
     },
-    "tests/wireFinder.test.ts": {
-      "tracking": "andymai/brepjs#3183",
-      "tests": [
-        "wireFinder > filters by edge count (box wires have 4 edges each)",
-        "wireFinder > filters closed wires",
-        "wireFinder > find with unique returns Ok when exactly one match",
-        "wireFinder > finds all wires of a box",
-        "wireFinder > finds wires on a cylinder",
-        "wireFinder > supports chaining multiple filters",
-        "wireFinder > supports when() custom predicate"
-      ]
-    },
     "tests/wrapperFns.test.ts": {
       "tracking": "andymai/brepjs#3183",
       "tests": [
         "Wrapped3D booleans > fuseAll() keeps a loose vertex next to the only solid",
-        "Wrapped3D queries > wires() returns wire array",
         "WrappedFace > curved faces > extrude() adds no triangulation to the solid",
         "WrappedFace > curved faces > extrude() frees the solid when the volume check fails",
         "WrappedFace > curved faces > extrude() gives the same answer far from the origin",
@@ -950,9 +837,6 @@
         "WrappedFace > curved faces > extrude() keeps a thin sweep along a face with a small slope",
         "WrappedFace > curved faces > extrude() throws when the face sweeps over itself",
         "WrappedFace > curved faces > revolve() throws when the face sweeps over itself",
-        "WrappedFace > outerWire() returns the outer wire",
-        "WrappedFace: additional methods > innerWires() returns empty array for simple face",
-        "WrappedFace: additional methods > outerWire() returns a wire",
         "Wrapper: boolean variants > section() should accept custom plane options",
         "Wrapper: boolean variants > section() should slice shape with plane",
         "Wrapper: boolean variants > slice() should slice shape with multiple planes",
