@@ -1,0 +1,33 @@
+docs/kernel-conformance.md
+  s_abe24e0cd2b5f1::t_f49ee2476c5047 3,33,94-95,120,162
+tests/helpers/kernelDivergences.ts
+  s_f09af1145b2deb::t_f9de779b92a3fe 249-253
+tests/knownFailures/manifold.json
+  s_f09af1145b2deb::t_a9cfc35886c659 178-245,669-691,837-882,905,908-909,912,915-933,1021-1047
+tests/modifierFns.test.ts
+  s_f09af1145b2deb::t_3e52f6955a07d6 366-367
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ce82a90d56aecaad2c93f0b9aa0ca583f3ae38bc",
+  "prompts": {},
+  "sessions": {
+    "s_abe24e0cd2b5f1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0fde48e8-30aa-4576-aaa2-04768ec81072",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    },
+    "s_f09af1145b2deb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c1375484-d592-4d3d-bac8-a0a90764d0a9",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
