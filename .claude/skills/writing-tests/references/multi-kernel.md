@@ -9,7 +9,7 @@ Projects are generated in `vitest.config.ts` from `kernelConfigs` in `tests/help
 | `occt-wasm` | occt-wasm npm package (`OcctKernel.init()` + `OcctWasmAdapter.fromKernel`) | **default; a CI merge gate** (`default: true` in the registry)     | `'informational'` at project level; enforced via root config |
 | `occt`      | OpenCascade.js WASM (`brepjs-opencascade`, `initFromOC`)                   | opt-in (`npm run test:occt`)                                       | own thresholds: 84/74/90/84                                  |
 | `brepkit`   | brepkit-wasm (`BrepkitAdapter`)                                            | CI `test-brepkit` job, gated by `tests/knownFailures/brepkit.json` | `'informational'`                                            |
-| `manifold`  | Manifold mesh kernel (`brepjs-manifold`)                                   | opt-in (`npx vitest run --project manifold ...`); no npm script    | `'informational'`                                            |
+| `manifold`  | Manifold mesh kernel (`brepjs-manifold`)                                   | CI `test-manifold` job, with `tests/knownFailures/manifold.json`   | `'informational'`                                            |
 
 `defaultKernelId()` in `kernelRegistry.ts` is the single source of truth for the default. If the default kernel ever changes, re-measure coverage with `npm run test:full` and re-floor the root thresholds (see the comment above `thresholds` in `vitest.config.ts`).
 
@@ -117,4 +117,4 @@ The kernel-agnostic behavioral spec. Rules (full text in `tests/parity/README.md
 3. Round-trip I/O invariants to precision 6.
 4. Positional offsets must use the quantized `fcOffset` generator, not raw `fc.double` — sub-micron offsets put OCCT booleans in unstable near-coincident configurations and fast-check shrinks straight toward them.
 
-The occt-wasm and brepkit projects are both required gates in CI: a brepkit parity failure that is not in `tests/knownFailures/brepkit.json` blocks the PR. CI does not run the occt and manifold projects.
+The occt-wasm, brepkit and manifold projects are required gates in CI: a brepkit or Manifold failure that is not in its list in `tests/knownFailures/` blocks the PR. CI does not run the occt project.

@@ -18,7 +18,7 @@ npx vitest run --project mykernel    # your custom adapter
 
 Each kernel is a Vitest project defined in `tests/helpers/kernelRegistry.ts`. The project sets the `TEST_KERNEL` environment variable, and `initKernel()` (`tests/helpers/kernelInit.ts`) reads it and invokes the right `init` path. A custom kernel needs an entry in both files.
 
-brepjs's CI gate runs the suite against the default kernel (occt-wasm), sharded four ways, and against brepkit. The brepkit job compares its failures with `tests/knownFailures/brepkit.json`, and a failure that is not on that list fails the job. The other kernels run on demand with the commands above. `npm run conformance:generate` turns the registry's capability flags and recorded divergences into the matrix at `docs/kernel-conformance.md`.
+brepjs's CI gate runs the suite against the default kernel (occt-wasm), sharded four ways, and against brepkit and Manifold. Each of these two jobs compares its failures with a list, such as `tests/knownFailures/brepkit.json`, and a failure that is not on the list fails the job. The other kernels run on demand with the commands above. `npm run conformance:generate` turns the registry's capability flags and recorded divergences into the matrix at `docs/kernel-conformance.md`.
 
 ## What the suite tests
 

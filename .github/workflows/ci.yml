@@ -493,6 +493,21 @@ jobs:
         run: npx vitest run --project brepkit --reporter=dot --reporter=json --outputFile.json=brepkit-report.json || true
       - run: npx tsx scripts/checkKernelBaseline.ts brepkit brepkit-report.json
 
+  test-manifold:
+    # The suite on the Manifold kernel, without the files in `excludeTests` of
+    # tests/helpers/kernelRegistry.ts. It compares the failures with
+    # tests/knownFailures/manifold.json, as test-brepkit does.
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - name: Run the manifold project
+        run: npx vitest run --project manifold --reporter=dot --reporter=json --outputFile.json=manifold-report.json || true
+      - run: npx tsx scripts/checkKernelBaseline.ts manifold manifold-report.json
+
   docs-tests:
     # Docs-only changes never set the `code` filter, so the sharded `test` job
     # (which owns doc-snippet execution otherwise) skips them entirely; this
@@ -726,6 +741,7 @@ jobs:
         mesh2solid-engine-rust,
         test,
         test-brepkit,
+        test-manifold,
         docs-tests,
         size,
         benchmark,
