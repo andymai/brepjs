@@ -175,6 +175,74 @@
         "blueprint sketching + stretch > sketchOnFace2D maps the blueprint onto a face surface"
       ]
     },
+    "tests/boolean2dRegression.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "an inside test whose line touches a corner (#3050) > cuts a disc from the middle of a concave arc",
+        "arcs crossing lines and arcs > combines two crossing circles",
+        "arcs crossing lines and arcs > cuts a circle centered on the outline",
+        "arcs crossing lines and arcs > cuts a circle crossing an edge off-center",
+        "arcs crossing lines and arcs > cuts and fuses a circle centered inside that crosses one edge",
+        "arcs crossing lines and arcs > fuses a circle centered on the outline",
+        "arcs that coincide along part of their length > combines a circle with a copy split at different points",
+        "arcs that coincide along part of their length > combines a circle with an identical copy",
+        "arcs that coincide along part of their length > cuts a circle that coincides with a rounded end",
+        "chained booleans across already-split edges > cuts a circle across a full-width slot",
+        "chained booleans across already-split edges > cuts a second half disc from an edge split by the first",
+        "chained booleans across already-split edges > cuts two notches from the same edge",
+        "chained booleans across already-split edges > fuses a circle onto an edge split by an earlier notch",
+        "chained booleans across already-split edges > offsets a rectangle inward",
+        "geometric correctness > fuses the full area when two Bezier curves cross near a tangent",
+        "issue #712: rotateToStartAtSegment crash > intersects draw()-built profile with rounded rect (shared edge at arc junction)",
+        "outlines nested without crossing > cuts an outline that sits inside an existing hole",
+        "outlines nested without crossing > fills a hole with an outline that covers it",
+        "outlines nested without crossing > fuses separate outlines into one that contains them all",
+        "outlines sharing an exact edge > cuts a notch that shares part of an edge",
+        "outlines sharing an exact edge > fuses two squares that share a whole edge",
+        "outlines that reach their intersection points in a different order (#2987) > closes a U with a bar that is flush with its sides",
+        "outlines that reach their intersection points in a different order (#2987) > combines a U with a slot whose round ends go through its arms",
+        "outlines that reach their intersection points in a different order (#2987) > combines two quarter disks that touch from the inside",
+        "outlines that reach their intersection points in a different order (#2987) > cuts and intersects two outlines that cross four times",
+        "outlines that reach their intersection points in a different order (#2987) > does not give an outline that goes back along itself",
+        "outlines that reach their intersection points in a different order (#2987) > does not give one line that goes out and back",
+        "outlines that reach their intersection points in a different order (#2987) > makes a frame from two L shapes",
+        "outlines that reach their intersection points in a different order (#2987) > ownership of the curves > keeps the inputs when the result is deleted",
+        "outlines that touch without crossing > combines a square with its inscribed circle",
+        "outlines that touch without crossing > keeps outlines that touch at a single point apart"
+      ]
+    },
+    "tests/booleanFns.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "compound > builds a compound from shapes",
+        "cutAll > keeps face tags on the copy of the base for empty tools",
+        "fuse > simplifies a tracked fuse and keeps both operands face tags",
+        "fuseAll > keeps face tags on the copy of a single shape",
+        "null-shape pre-validation > cut rejects null base",
+        "null-shape pre-validation > cut rejects null tool",
+        "null-shape pre-validation > cutAll rejects a null base with no tools",
+        "null-shape pre-validation > cutAll rejects null base",
+        "null-shape pre-validation > fuse rejects null first operand",
+        "null-shape pre-validation > fuse rejects null second operand",
+        "null-shape pre-validation > fuseAll rejects a lone null shape",
+        "null-shape pre-validation > fuseAll rejects null shape in array",
+        "null-shape pre-validation > intersect rejects null operand",
+        "null-shape pre-validation > section rejects null shape",
+        "null-shape pre-validation > split rejects a null shape with no tools",
+        "null-shape pre-validation > split rejects null shape",
+        "section > accepts custom planeSize option",
+        "section > returns result for plane not intersecting shape",
+        "section > sections a box at mid-height with XY plane",
+        "section > sections a box with XZ plane",
+        "section > sections a box with named XY plane at z=0 origin",
+        "section > sections a sphere producing a circular cross-section",
+        "section with approximation: false > sections without curve approximation",
+        "sectionToFace > sections a box at mid-height and returns a face",
+        "sectionToFace > sections a sphere producing a circular face",
+        "slice > slices a box at multiple planes",
+        "slice > slices with a single plane"
+      ]
+    },
     "tests/booleanPipeline.test.ts": {
       "tracking": "andymai/brepjs#2963",
       "tests": [
@@ -598,6 +666,29 @@
         "OCCT-specific: minkowskiFns > minkowski > error handling > returns error for null tool input"
       ]
     },
+    "tests/modifierFns.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "chamfer distances the kernel cannot build > chamfers two different distances through the evolution-tracking path too",
+        "chamfer with callback returning null or array > callback returning [d1, d2] applies asymmetric chamfer",
+        "fillet > fillets specific edges",
+        "fillet > supports per-edge callback",
+        "fillet with callback returning null or array > callback returning [r1, r2] applies variable fillet",
+        "null-shape pre-validation > chamfer rejects null shape",
+        "null-shape pre-validation > fillet rejects null shape",
+        "null-shape pre-validation > offset rejects null shape",
+        "null-shape pre-validation > shell rejects null shape",
+        "removeFaces > is chainable on the fluent wrapper",
+        "removeFaces > keeps a filled hole apart from a collar of equal area and centroid",
+        "removeFaces > removes a cylindrical hole",
+        "removeFaces > removes a pocket and closes the face it was cut into",
+        "shell > keeps a wall just under half the width",
+        "shell > rejects a wall past a curved face that comes back inverted",
+        "shell > rejects a wall that leaves no valid body",
+        "shell > rejects an inverted curved wall on the no-history path too",
+        "thicken > produces expected volume for a rectangular face thickened by a known amount"
+      ]
+    },
     "tests/multiGuidedSweepNative.test.ts": {
       "tracking": "andymai/brepjs#2963",
       "tests": [
@@ -743,6 +834,52 @@
         "type guards > isVertex > returns true for vertex"
       ]
     },
+    "tests/sketchFns.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "CompoundSketch getters > wires returns a compound of all sketch wires",
+        "CompoundSketch instance methods > face() builds a face with the inner wires as holes",
+        "compoundSketchFace > returns a face with holes from a compound sketch",
+        "compoundSketchLoft > lofts a frustum with a tapered square hole",
+        "compoundSketchLoft > lofts between two compound sketches",
+        "sketchExtrude > extrudes a drawing with a hole, as sketchOnPlane returns it",
+        "sketchExtrude > extrudes several separate profiles into one compound",
+        "sketchRevolve > revolves a drawing with a hole, as sketchOnPlane returns it"
+      ]
+    },
+    "tests/sketcher2d.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "FaceSketcher > a FaceSketcher gives the exact face or an error on a cylinder",
+        "FaceSketcher > a FaceSketcher gives the exact face or an error on a cylinder, a full turn",
+        "FaceSketcher > a FaceSketcher gives the exact face or an error on a cylinder, clockwise",
+        "FaceSketcher > a FaceSketcher gives the exact face or an error on a sphere, 0.6 of a turn",
+        "FaceSketcher > a drawing gives a face on the side of a cylinder",
+        "FaceSketcher > a drawing with one hole gives a face on the side of a cylinder",
+        "FaceSketcher > a drawing with two holes gives a face on the side of a cylinder",
+        "FaceSketcher > a face on the side of a cylinder leaves its outline as it was",
+        "FaceSketcher > a line around a cone gives a ring that extrudes",
+        "FaceSketcher > a line around a cylinder gives a ring that extrudes",
+        "FaceSketcher > a line around a sphere gives a ring that extrudes",
+        "FaceSketcher > a line around a torus gives a ring that extrudes",
+        "FaceSketcher > a line around the tube of a torus gives a ring that extrudes",
+        "FaceSketcher > accepts custom origin",
+        "FaceSketcher > closeWithCustomCorner applies fillet at closing corner",
+        "FaceSketcher > closeWithMirror mirrors curves and closes",
+        "FaceSketcher > done returns an open sketch with default direction",
+        "FaceSketcher > draws a closed rectangle in the middle of each box face",
+        "FaceSketcher > takes an outline that touches itself at a corner on a planar face",
+        "Projection and face outline > drawFaceOutline returns a drawing from a face",
+        "Projection and face outline > drawProjection gives the front view its width and its height",
+        "Projection and face outline > drawProjection gives the right view its width and its height",
+        "Projection and face outline > drawProjection gives the top view its width and its height",
+        "Projection and face outline > drawProjection returns visible and hidden drawings",
+        "pen arcs on a plane > lifts a bulging and a hollowed half circle as one edge each",
+        "pen arcs on a plane > lifts a single full circle as one closed edge",
+        "pen arcs on a plane > lifts each half-circle cap of a slot as one edge",
+        "pen arcs on a plane > lifts the two half circles of a drawn circle as two edges"
+      ]
+    },
     "tests/sketcher3d.test.ts": {
       "tracking": "andymai/brepjs#2963",
       "tests": [
@@ -765,24 +902,35 @@
         "Sketches collection > wires returns compound wires"
       ]
     },
-    "tests/sketchFns.test.ts": {
-      "tracking": "andymai/brepjs#2963",
-      "tests": [
-        "CompoundSketch getters > wires returns a compound of all sketch wires",
-        "CompoundSketch instance methods > face() builds a face with the inner wires as holes",
-        "compoundSketchFace > returns a face with holes from a compound sketch",
-        "compoundSketchLoft > lofts a frustum with a tapered square hole",
-        "compoundSketchLoft > lofts between two compound sketches",
-        "sketchExtrude > extrudes a drawing with a hole, as sketchOnPlane returns it",
-        "sketchExtrude > extrudes several separate profiles into one compound",
-        "sketchRevolve > revolves a drawing with a hole, as sketchOnPlane returns it"
-      ]
-    },
     "tests/stepConfigFns.test.ts": {
       "tracking": "andymai/brepjs#2963",
       "tests": [
         "exportSTEPConfigured > length units > converts several shapes into one file",
         "exportSTEPConfigured > writes named parts that share geometry as separate parts"
+      ]
+    },
+    "tests/surfaceFns.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "surfaceFromGrid > applies scaleZ option",
+        "surfaceFromGrid > creates a 5x5 flat grid surface",
+        "surfaceFromGrid > creates a flat surface from uniform heights",
+        "surfaceFromGrid > creates a larger 8x8 grid surface",
+        "surfaceFromGrid > creates a surface from a 2x3 asymmetric grid",
+        "surfaceFromGrid > creates a surface from a 3x2 asymmetric grid",
+        "surfaceFromGrid > creates a surface from a 5x5 curved (non-planar) grid",
+        "surfaceFromGrid > creates a surface from a minimum 2x2 grid",
+        "surfaceFromGrid > creates a surface with varying heights",
+        "surfaceFromGrid > gives a valid open shell when the kernel builds no B-spline",
+        "surfaceFromGrid > handles all-zero scaleZ (flat surface)",
+        "surfaceFromGrid > handles negative height values",
+        "surfaceFromGrid > uses default width and depth (cols-1 x rows-1)",
+        "surfaceFromImage > passes width, depth, scaleZ through to surfaceFromGrid",
+        "surfaceFromImage > succeeds with a mocked OffscreenCanvas and 4x4 image pixel data (luminance channel)",
+        "surfaceFromImage > succeeds with blue channel selected",
+        "surfaceFromImage > succeeds with downsample option to reduce grid resolution",
+        "surfaceFromImage > succeeds with green channel selected",
+        "surfaceFromImage > succeeds with red channel selected"
       ]
     },
     "tests/sweepFns.test.ts": {
@@ -869,6 +1017,33 @@
         "wireFinder > finds wires on a cylinder",
         "wireFinder > supports chaining multiple filters",
         "wireFinder > supports when() custom predicate"
+      ]
+    },
+    "tests/wrapperFns.test.ts": {
+      "tracking": "andymai/brepjs#2963",
+      "tests": [
+        "Wrapped3D booleans > fuseAll() keeps a loose vertex next to the only solid",
+        "Wrapped3D queries > wires() returns wire array",
+        "WrappedFace > area() returns face area",
+        "WrappedFace > curved faces > extrude() adds no triangulation to the solid",
+        "WrappedFace > curved faces > extrude() frees the solid when the volume check fails",
+        "WrappedFace > curved faces > extrude() gives the same answer far from the origin",
+        "WrappedFace > curved faces > extrude() gives the same answer for a face that has a coarse mesh",
+        "WrappedFace > curved faces > extrude() keeps a sweep along a face that is almost a cylinder",
+        "WrappedFace > curved faces > extrude() keeps a sweep of a cylinder side with a narrow slit",
+        "WrappedFace > curved faces > extrude() keeps a sweep that encloses a volume",
+        "WrappedFace > curved faces > extrude() keeps a thin sweep along a face with a small slope",
+        "WrappedFace > curved faces > extrude() throws when the face sweeps over itself",
+        "WrappedFace > curved faces > revolve() throws when the face sweeps over itself",
+        "WrappedFace > outerWire() returns the outer wire",
+        "WrappedFace: additional methods > innerWires() returns empty array for simple face",
+        "WrappedFace: additional methods > outerWire() returns a wire",
+        "Wrapper: boolean variants > section() should accept custom plane options",
+        "Wrapper: boolean variants > section() should slice shape with plane",
+        "Wrapper: boolean variants > slice() should slice shape with multiple planes",
+        "Wrapper: meshing and rendering > mesh() should return triangle mesh data",
+        "Wrapper: meshing and rendering > meshEdges() should return edge line data",
+        "Wrapper: method chaining with extended methods > should chain section with other operations"
       ]
     }
   }

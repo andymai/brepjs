@@ -251,6 +251,11 @@ export const divergences: DivergenceMap = {
       reason:
         'The rim of a cylinder is many short straight edges on manifold, and not one closed edge. A fillet of each of them takes minutes.',
     },
+    'modifierFns.offsetSphereInward': {
+      kind: 'skip',
+      reason:
+        'An inward offset of a sphere takes 7 minutes on manifold, and a test timeout cannot stop it.',
+    },
     'modifierFns.filletRadiusToZero': {
       kind: 'not-implemented',
       reason:

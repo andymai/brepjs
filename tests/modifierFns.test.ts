@@ -363,7 +363,8 @@ describe('offset', () => {
     expect(area).toBeGreaterThan(originalArea);
   });
 
-  it('offsets a sphere inward', () => {
+  it('offsets a sphere inward', (ctx) => {
+    skipIfDiverges(ctx, 'modifierFns.offsetSphereInward');
     const s = sphere(5);
     const originalArea = unwrap(measureArea(s));
     const result = offset(s, -1);

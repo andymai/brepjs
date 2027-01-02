@@ -23,11 +23,4 @@ export const manifoldExcludedFiles: readonly string[] = [
   'tests/playgroundFinderSnippet.test.ts',
   'tests/roof.test.ts',
   'tests/sectionToFace.test.ts',
-  // Each of these has more failures, and tests/knownFailures/manifold.json does not list them.
-  'tests/boolean2dRegression.test.ts',
-  'tests/booleanFns.test.ts',
-  'tests/modifierFns.test.ts',
-  'tests/sketcher2d.test.ts',
-  'tests/surfaceFns.test.ts',
-  'tests/wrapperFns.test.ts',
 ];
