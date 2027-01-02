@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.34.29](https://github.com/andymai/brepjs/compare/brepjs-v20.34.28...brepjs-v20.34.29) (2027-01-02)
+
+
+### Bug Fixes
+
+* **manifold:** give the UV coordinates of a flat face ([#3169](https://github.com/andymai/brepjs/issues/3169)) ([0143fa7](https://github.com/andymai/brepjs/commit/0143fa7f343bf0017c925fc2e02826a4c3907f2c))
+
 ## [20.34.28](https://github.com/andymai/brepjs/compare/brepjs-v20.34.27...brepjs-v20.34.28) (2027-01-01)
 
 
