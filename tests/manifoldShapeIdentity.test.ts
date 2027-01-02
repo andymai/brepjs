@@ -106,8 +106,7 @@ describe('the identity of a shape on Manifold', () => {
         [3, 4, 0],
       ])
     );
-    const positions = getVertices(line([1, 2, 3], [4, 5, 6])).map(vertexPosition);
-    expect(positions).toEqual([
+    expect(getVertices(line([1, 2, 3], [4, 5, 6])).map(vertexPosition)).toEqual([
       [1, 2, 3],
       [4, 5, 6],
     ]);
@@ -134,8 +133,6 @@ function taggedBox(prefix: string, at: Vec3 = [0, 0, 0]): ValidSolid {
   return solid;
 }
 
-const numbers = (values: readonly number[]) => values.map((value) => Number(value.toFixed(3)) + 0);
-
 /** For each tag, the bounds of its faces. */
 function taggedFaces(solid: Shape3D): Record<string, number[][]> {
   const tags = ['a', 'b'].flatMap((prefix) => SIDES.map((side) => `${prefix} ${side}`));
@@ -143,7 +140,7 @@ function taggedFaces(solid: Shape3D): Record<string, number[][]> {
     tags.map((tag) => [
       tag,
       findFacesByTag(solid, tag)
-        .map((face) => numbers(Object.values(getBounds(face))))
+        .map((face) => Object.values(getBounds(face)).map((value) => Number(value.toFixed(3)) + 0))
         .sort((one, other) => one.join().localeCompare(other.join())),
     ])
   );
