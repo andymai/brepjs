@@ -1,0 +1,28 @@
+tests/manifoldFlatFaceUv.test.ts
+  s_f09af1145b2deb::t_162e5c5118f14a 1-61
+src/kernel/manifold/topologyOps.ts
+  s_f09af1145b2deb::t_162e5c5118f14a 17,208,216-219,221-234,240-242,245,256
+  s_f09af1145b2deb::t_bc150602906085 83,150,158,207,220
+src/kernel/manifold/geometryOps.ts
+  s_f09af1145b2deb::t_162e5c5118f14a 24,126-129,132-157,250,256-259,262
+tests/manifoldShapeIdentity.test.ts
+  s_f09af1145b2deb::t_2d5b691be83daf 50-53,58-63,65-67,69-74,76,78,98,101-120
+tests/manifoldWithoutOcct.test.ts
+  s_f09af1145b2deb::t_d81f6985198649 1-12
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0da75519848780e39523f9e36d1c10ceec03c045",
+  "prompts": {},
+  "sessions": {
+    "s_f09af1145b2deb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c1375484-d592-4d3d-bac8-a0a90764d0a9",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
