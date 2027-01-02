@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.34.32](https://github.com/andymai/brepjs/compare/brepjs-v20.34.31...brepjs-v20.34.32) (2027-01-02)
+
+
+### Bug Fixes
+
+* **kernel:** move to occt-wasm 5.33.1 for equal fillet corners and cuts that touch ([#3178](https://github.com/andymai/brepjs/issues/3178)) ([60647cd](https://github.com/andymai/brepjs/commit/60647cdddbea6bdb7d2a700fc8681d4d32f7bc9e))
+
 ## [20.34.31](https://github.com/andymai/brepjs/compare/brepjs-v20.34.30...brepjs-v20.34.31) (2027-01-02)
 
 
