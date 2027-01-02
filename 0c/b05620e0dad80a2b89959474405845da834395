@@ -1,0 +1,31 @@
+docs/kernel-conformance.md
+  s_f09af1145b2deb::t_457a3a64251b82 3,37,48,50,120
+tests/helpers/kernelDivergences.ts
+  s_f09af1145b2deb::t_2e8405f3819431 208-227
+tests/knownFailures/manifold.json
+  s_73e8663a51c07e::t_dd41a02d043058 5,9,18,25,31,40,46,52,68,76,96,102,106,112,122,132,136,146,157,169,173,179,215,235,241,254,262,266,274,278,287,291,295,301,311,318,322,329,349,367,371,380,401,417,428,437,447,467,474,482,486,496,510,517,526,530,551,558,581,585,594,603,616,629,645,649,656,675,682,688,699,717,725,732,739,747,765,774,784,798,808,820,833,866,888,895,919,923,930,950,971,977,993,1005
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0cb05620e0dad80a2b89959474405845da834395",
+  "prompts": {},
+  "sessions": {
+    "s_73e8663a51c07e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "67310d90-d3e4-44fa-b484-a02c614e7cba",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    },
+    "s_f09af1145b2deb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c1375484-d592-4d3d-bac8-a0a90764d0a9",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
