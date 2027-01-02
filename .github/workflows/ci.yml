@@ -112,6 +112,7 @@ jobs:
       - uses: ./.github/actions/setup
       - run: npm run typecheck
       - run: npm run typecheck:tests
+      - run: npm run check:doc-types
 
   lint:
     needs: changes
@@ -505,6 +506,7 @@ jobs:
       - uses: ./.github/actions/setup
       - run: npm run docs:extract-tests
       - run: npx vitest run --project occt-wasm tests/docs
+      - run: npm run check:doc-types
 
   coverage:
     # Coverage thresholds run on main only — informational, not a PR gate (kept

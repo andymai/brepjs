@@ -11,6 +11,8 @@ IFC carries the model; three sibling formats carry the workflows around it.
 
 `deriveCobieModel(model, meta)` (alias `exportCobie`) extracts the facility-management view: contacts, facility, floors, spaces, zones, types, components, systems, and attributes, straight from the model's spatial structure and psets.
 
+<!-- @fragment -->
+
 ```typescript
 import { deriveCobieModel, serializeCobieToCsv, serializeCobieToJson } from 'brepjs-bim/cobie';
 
@@ -24,6 +26,8 @@ const json = serializeCobieToJson(cobie);
 ## IDS 1.0 (requirement checking)
 
 The Information Delivery Specification is buildingSMART's machine-readable requirements format ("every external wall must carry a FireRating"). `parseIdsXml` reads and **audits** an IDS document the way the official IDS Audit tool does (entity names validated against the IFC schemas, attribute names against the applicable entities, value constraints against the declared data types — an invalid document is rejected, never silently mis-checked). `checkIdsData` (alias `checkIds`) then evaluates every specification against IFC file bytes directly, covering every entity instance in the file.
+
+<!-- @fragment -->
 
 ```typescript
 import { parseIdsXml, checkIds } from 'brepjs-bim/ids';
@@ -42,6 +46,8 @@ The checker passes the complete official buildingSMART IDS conformance suite (33
 ## BCF 3.0 (issue exchange)
 
 The BIM Collaboration Format moves issues (topics, comments, viewpoints, component selections) between tools without moving the model. `parseBcfFiles` reads an unzipped BCF container into typed data; `serializeBcfFiles` writes one in the layout the BCF 3.0 schemas define. Zip packaging is deliberately left to the caller, so the library stays dependency-free.
+
+<!-- @fragment -->
 
 ```typescript
 import { parseBcfFiles, serializeBcfFiles } from 'brepjs-bim/bcf';

@@ -47,11 +47,14 @@ npm run docs:dev            # local preview at http://localhost:5173
 npm run docs:build          # production build (output: apps/docs/.vitepress/dist)
 npm run docs:extract-tests  # extract code blocks from docs into tests/docs/extracted.test.ts
 npm run test:docs           # extract + run the doc tests
+npm run check:doc-types     # compile the doc examples that import something
 npm run docs:api            # build TypeDoc API reference
 npm run docs:generate-lookup # regenerate docs/function-lookup.md from sources
 ```
 
 When you add or modify a code block in a chapter, the doc-test harness picks it up automatically. Every fenced ` ```typescript ` or ` ```ts ` block becomes a test, but the harness skips it by default. Mark a block with `<!-- @run-test -->` (immediately preceding) to run it on the default `occt-wasm` kernel. `<!-- @run-test volume=851.95 -->` also compares the volume of the default export. Use `<!-- @setup -->` for shared setup that's prepended to subsequent blocks in the same file.
+
+CI also compiles each block that has an `import` against the types of this repo, in strict mode. Put `<!-- @fragment -->` directly above such a block when it uses names that only its page explains. Nothing checks that block then, so first try to make the example complete.
 
 ### Docs deployment
 

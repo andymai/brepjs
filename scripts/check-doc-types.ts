@@ -1,0 +1,88 @@
+/**
+ * Compiles the ```ts examples of apps/docs in strict mode against the types of this repo.
+ *
+ * An example that imports something is a complete program, so the check compiles it. An example
+ * without an import is a fragment, and the check skips it.
+ *
+ * Markers (in an HTML comment directly above a fenced block):
+ *   <!-- @setup -->    : put this block before each later example of the page
+ *   <!-- @fragment --> : this example imports something, but it uses names from the page
+ *
+ * Run with `npm run check:doc-types`.
+ */
+import { dirname, join, relative, resolve } from 'node:path';
+import ts from 'typescript';
+import { extractSnippets, walkDocs, type Snippet } from './lib/docSnippets.js';
+
+const ROOT = resolve(import.meta.dirname, '..');
+const pkg = (path: string) => [join(ROOT, 'packages', path)];
+
+const options: ts.CompilerOptions = {
+  target: ts.ScriptTarget.ES2022,
+  module: ts.ModuleKind.ESNext,
+  moduleResolution: ts.ModuleResolutionKind.Bundler,
+  lib: ['lib.es2022.d.ts', 'lib.esnext.disposable.d.ts', 'lib.dom.d.ts'],
+  types: ['node'],
+  strict: true,
+  noEmit: true,
+  jsx: ts.JsxEmit.ReactJSX,
+  skipLibCheck: true,
+  paths: {
+    '@/*': [join(ROOT, 'src/*')],
+    brepjs: [join(ROOT, 'src/index.ts')],
+    'brepjs/*': [join(ROOT, 'src/*.ts')],
+    'brepjs-families': pkg('brepjs-families/src/index.ts'),
+    'brepjs-sheetmetal': pkg('brepjs-sheetmetal/src/index.ts'),
+    'brepjs-cad': pkg('brepjs-cad/src/index.ts'),
+    'brepjs-mesh2solid': pkg('brepjs-mesh2solid/src/index.ts'),
+    'brepjs-bim': pkg('brepjs-bim/src/index.ts'),
+    'brepjs-bim/*': pkg('brepjs-bim/src/*.ts').concat(pkg('brepjs-bim/src/*/index.ts')),
+  },
+};
+
+/** The virtual file of an example: its page and its first line. It sits in the docs folder for its imports. */
+const fileOf = ({ file, startLine }: Snippet) => `${resolve(file)}.${startLine}.tsx`;
+
+const snippets = [...walkDocs()]
+  .flatMap(extractSnippets)
+  .filter(({ code, fragment }) => !fragment && /^\s*import\b/m.test(code));
+const sources = new Map(
+  snippets.map((s) => [fileOf(s), { snippet: s, text: `${s.setup}\n${s.code}\nexport {};\n` }])
+);
+
+/** What a bundler resolves, and packages that the pages name but this repo does not install. */
+const AMBIENT = join(ROOT, 'apps/docs/ambient.d.ts');
+const ambient = ['*?url', '*?worker', '@react-three/drei', 'next/dynamic', 'replicad']
+  .concat('three-csg-ts')
+  .map((name) => `declare module '${name}';`)
+  .join('\n');
+
+const host = ts.createCompilerHost(options);
+const { fileExists, readFile } = host;
+host.fileExists = (name) => name === AMBIENT || sources.has(name) || fileExists(name);
+host.readFile = (name) =>
+  name === AMBIENT ? ambient : (sources.get(name)?.text ?? readFile(name));
+
+const program = ts.createProgram([AMBIENT, ...sources.keys()], options, host);
+let errors = 0;
+for (const source of program.getSourceFiles()) {
+  const snippet = sources.get(source.fileName)?.snippet;
+  if (!snippet) continue;
+  const setupLines = snippet.setup.split('\n').length;
+  for (const d of [
+    ...program.getSyntacticDiagnostics(source),
+    ...program.getSemanticDiagnostics(source),
+  ]) {
+    errors++;
+    const line = source.getLineAndCharacterOfPosition(d.start ?? 0).line;
+    const at = `${relative(ROOT, snippet.file)}:${snippet.startLine + line - setupLines}`;
+    console.error(`${at} TS${d.code}: ${ts.flattenDiagnosticMessageText(d.messageText, ' ')}`);
+  }
+}
+if (errors > 0) {
+  console.error(
+    `\n${errors} error(s). Correct the example, or put <!-- @fragment --> above it when it uses names from its page.`
+  );
+  process.exit(1);
+}
+console.log(`${snippets.length} examples compile.`);

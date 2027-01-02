@@ -94,6 +94,7 @@ See [Vite, Next.js, Astro](../integration/frameworks) for full bundler patterns.
 brepjs requires WASM and cannot run during server-side rendering. Wrap your CAD components in client-only dynamic imports:
 
 <!-- @no-test -->
+<!-- @fragment -->
 
 ```typescript
 import dynamic from 'next/dynamic';

@@ -23,9 +23,9 @@ function BrepMesh({ part, tolerance = 0.1 }: { part: Shape3D; tolerance?: number
   return (
     <mesh>
       <bufferGeometry>
-        <bufferAttribute attach="attributes-position" array={data.position} itemSize={3} count={data.position.length / 3} />
-        <bufferAttribute attach="attributes-normal" array={data.normal} itemSize={3} count={data.normal.length / 3} />
-        <bufferAttribute attach="index" array={data.index} itemSize={1} count={data.index.length} />
+        <bufferAttribute attach="attributes-position" args={[data.position, 3]} />
+        <bufferAttribute attach="attributes-normal" args={[data.normal, 3]} />
+        <bufferAttribute attach="index" args={[data.index, 1]} />
       </bufferGeometry>
       <meshStandardMaterial color="#c0c0c0" metalness={0.4} roughness={0.6} />
     </mesh>
@@ -42,6 +42,7 @@ function BrepMesh({ part, tolerance = 0.1 }: { part: Shape3D; tolerance?: number
 ```typescript
 import { Canvas } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
+import type { JSX } from 'react';
 import { box } from 'brepjs/quick';
 
 declare function BrepMesh(props: { part: import('brepjs').Shape3D }): JSX.Element;
@@ -93,9 +94,9 @@ function PartFromWorker({ params }: { params: object }) {
   return (
     <mesh>
       <bufferGeometry>
-        <bufferAttribute attach="attributes-position" array={data.position} itemSize={3} count={data.position.length / 3} />
-        <bufferAttribute attach="attributes-normal" array={data.normal} itemSize={3} count={data.normal.length / 3} />
-        <bufferAttribute attach="index" array={data.index} itemSize={1} count={data.index.length} />
+        <bufferAttribute attach="attributes-position" args={[data.position, 3]} />
+        <bufferAttribute attach="attributes-normal" args={[data.normal, 3]} />
+        <bufferAttribute attach="index" args={[data.index, 1]} />
       </bufferGeometry>
       <meshStandardMaterial color="#c0c0c0" />
     </mesh>
@@ -136,9 +137,9 @@ function SelectableBrepMesh({ part }: { part: Shape3D }) {
       }}
     >
       <bufferGeometry>
-        <bufferAttribute attach="attributes-position" array={data.position} itemSize={3} count={data.position.length / 3} />
-        <bufferAttribute attach="attributes-normal" array={data.normal} itemSize={3} count={data.normal.length / 3} />
-        <bufferAttribute attach="index" array={data.index} itemSize={1} count={data.index.length} />
+        <bufferAttribute attach="attributes-position" args={[data.position, 3]} />
+        <bufferAttribute attach="attributes-normal" args={[data.normal, 3]} />
+        <bufferAttribute attach="index" args={[data.index, 1]} />
       </bufferGeometry>
       <meshStandardMaterial color={selected ? '#3399ff' : '#c0c0c0'} />
     </mesh>
@@ -185,7 +186,7 @@ function BrepEdges({ part, tolerance = 0.05 }: { part: Shape3D; tolerance?: numb
   return (
     <lineSegments>
       <bufferGeometry>
-        <bufferAttribute attach="attributes-position" array={data.position} itemSize={3} count={data.position.length / 3} />
+        <bufferAttribute attach="attributes-position" args={[data.position, 3]} />
       </bufferGeometry>
       <lineBasicMaterial color="#111111" />
     </lineSegments>

@@ -9,6 +9,8 @@ description: 'toIfc serializes a BimDocument to IFC-SPF bytes (IFC4 or IFC4X3); 
 
 `toIfc(model, meta)` walks the model and returns IFC-SPF bytes.
 
+<!-- @fragment -->
+
 ```typescript
 import { toIfc } from 'brepjs-bim/ifc';
 
@@ -33,6 +35,8 @@ Declare shared IFC types with `BimDocument.defineType` and assign them with `ass
 ## Import
 
 `fromIfc(bytes)` parses an IFC file (via `web-ifc`) into an `ImportedModel`: elements with geometry, property sets, materials, and the spatial tree.
+
+<!-- @fragment -->
 
 ```typescript
 import { fromIfc, disposeImportedModel } from 'brepjs-bim/ifc';

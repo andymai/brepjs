@@ -229,7 +229,9 @@ try {
 }
 
 // Pattern 2: scoped evaluator (one-off build)
-using ev = new csg.Evaluator(); // disposed at block exit
+{
+  using ev = new csg.Evaluator(); // disposed at block exit
+}
 
 // Pattern 3: one-shot
 csg.withEvaluator({}, (ev) => {

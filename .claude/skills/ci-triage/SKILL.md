@@ -17,7 +17,7 @@ The `changes` job path-filters into the outputs `code`, `site`, `voxel`, `mesh2s
 
 | Job                                        | Command(s)                                                                                                   | Event / gate                       |
 | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------ | ---------------------------------- |
-| `typecheck`                                | `npm run typecheck` + `typecheck:tests`                                                                      | PR+push, `code`                    |
+| `typecheck`                                | `npm run typecheck` + `typecheck:tests` + `check:doc-types`                                                  | PR+push, `code`                    |
 | `lint`                                     | `npm run lint` + `format:check`                                                                              | PR+push, `code`                    |
 | `quality`                                  | `check:boundaries` + `check:patterns` + `knip`                                                               | PR+push, `code`                    |
 | `build`                                    | `npm run build` + `docs:api` + function-lookup staleness gate                                                | PR+push, `code`                    |
@@ -31,7 +31,7 @@ The `changes` job path-filters into the outputs `code`, `site`, `voxel`, `mesh2s
 | `mesh2solid-engine-rust`                   | `cargo test` + `cargo clippy -D warnings`                                                                    | PR+push, `mesh2solid` only         |
 | `test`                                     | `docs:extract-tests`, then `test:ci --shard=N/4`, matrix `[1,2,3,4]`                                         | PR+push, `code`                    |
 | `test-brepkit`                             | `vitest run --project brepkit`, then `scripts/checkKernelBaseline.ts` against the known-failure list         | PR+push, `code`                    |
-| `docs-tests`                               | `docs:extract-tests`, then `vitest run tests/docs`                                                           | PR+push, `docs` without `code`     |
+| `docs-tests`                               | `docs:extract-tests`, then `vitest run tests/docs` + `check:doc-types`                                       | PR+push, `docs` without `code`     |
 | `release-install-check`                    | `npm ci --ignore-scripts`                                                                                    | release PRs only                   |
 | `coverage`                                 | `test:full` (maxWorkers=2, timeout 180s)                                                                     | **push-only**, `continue-on-error` |
 | `size`                                     | size-limit-action                                                                                            | **PR-only**                        |

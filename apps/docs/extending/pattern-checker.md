@@ -40,6 +40,8 @@ withKernel('brepkit', async () => {
 
 **Fix**: For async work, use `getKernel(id)` directly:
 
+<!-- @fragment -->
+
 ```typescript
 // ✓
 import { getKernel } from 'brepjs';
@@ -62,6 +64,8 @@ const v = solid.wrapped.Volume();
 **Why**: Layer 2+ must route through `getKernel()` so the kernel is swappable. Direct `.wrapped` calls break dual-kernel testing.
 
 **Fix**:
+
+<!-- @fragment -->
 
 ```typescript
 // ✓
